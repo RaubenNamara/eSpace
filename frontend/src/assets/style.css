@@ -856,3 +856,30 @@ body {
    follows in proportion), with Inter's own small-size tuning for crisper letters */
 html { font-size: 14.5px; }
 body { font-optical-sizing: auto; font-feature-settings: 'kern' 1, 'calt' 1; }
+
+/* ---------------------------------------------------------------------------------------------
+   Placed media from the rich text editor (components/teacher/CKEditor.vue): pictures set to wrap
+   or sit left/centre/right (CKEditor image styles), resized pictures, and videos / online media
+   positioned with Insert > Position (media-left ...). Wherever that content is shown.
+   --------------------------------------------------------------------------------------------- */
+figure.image { display: table; clear: both; margin: 0.9em auto; text-align: center; }
+figure.image img { display: block; margin: 0 auto; max-width: 100%; min-width: 100%; height: auto; }
+figure.image.image_resized { max-width: 100%; display: block; box-sizing: border-box; }
+figure.image.image_resized img { width: 100%; }
+figure.image > figcaption { display: table-caption; caption-side: bottom; padding: 0.4em; font-size: 0.85em; color: #4b5563; }
+img.image_resized { height: auto; }
+.image-style-align-left { float: left; margin: 0.2em 1.2em 0.6em 0 !important; max-width: 50%; }
+.image-style-align-right { float: right; margin: 0.2em 0 0.6em 1.2em !important; max-width: 50%; }
+.image-style-align-center { margin-left: auto !important; margin-right: auto !important; }
+.image-style-block-align-left { margin-left: 0 !important; margin-right: auto !important; }
+.image-style-block-align-right { margin-left: auto !important; margin-right: 0 !important; }
+.image-style-side { float: right; margin-left: 1.2em; max-width: 50%; }
+img.image-style-align-left, img.image-style-align-right { max-width: 50%; }
+.media-left { float: left; margin: 0.2em 1.2em 0.6em 0 !important; max-width: 50%; }
+.media-right { float: right; margin: 0.2em 0 0.6em 1.2em !important; max-width: 50%; }
+.media-center { display: block; margin-left: auto !important; margin-right: auto !important; clear: both; }
+video.media-left, video.media-right { width: 50%; }
+figure.media.media-left, figure.media.media-right { width: 50%; }
+@media (max-width: 640px) {
+  .image-style-align-left, .image-style-align-right, .image-style-side, .media-left, .media-right { float: none; max-width: 100%; width: auto; margin: 0.6em auto !important; }
+}

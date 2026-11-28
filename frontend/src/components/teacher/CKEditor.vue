@@ -27,6 +27,27 @@
         @error="onError"
       ></Ckeditor>
     </template>
+    <!-- Insert Table... -->
+    <Teleport to="body">
+      <div v-if="tableDialog" class="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" @click.self="tableDialog = null">
+        <form class="w-full max-w-xs rounded-xl bg-white dark:bg-gray-800 shadow-2xl border border-gray-200 dark:border-gray-700 p-4 space-y-3" role="dialog" aria-modal="true" aria-labelledby="ins-table-title" @submit.prevent="insertTableFromDialog">
+          <h2 id="ins-table-title" class="text-base font-semibold text-gray-900 dark:text-white">Insert Table</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="text-sm text-gray-700 dark:text-gray-200">Columns
+              <input v-model.number="tableDialog.columns" type="number" min="1" max="30" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900">
+            </label>
+            <label class="text-sm text-gray-700 dark:text-gray-200">Rows
+              <input v-model.number="tableDialog.rows" type="number" min="1" max="100" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900">
+            </label>
+          </div>
+          <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200"><input v-model="tableDialog.header" type="checkbox" class="rounded"> First row is a header</label>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" class="px-3 py-1.5 rounded-lg text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click="tableDialog = null">Cancel</button>
+            <button type="submit" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-[#185abd] text-white hover:bg-[#1450a8]">OK</button>
+          </div>
+        </form>
+      </div>
+    </Teleport>
     <div v-if="wordCount > 0 || characterCount > 0" class="word-count-footer">
       <span class="word-count-item">{{ wordCount }} words</span>
       <span class="word-count-item">{{ characterCount }} characters</span>
@@ -141,7 +162,7 @@ import {
 // UI building block for the custom "Insert Video" toolbar button (see InsertVideoPlugin below) -
 // there's no built-in CKEditor video plugin, so this is hand-rolled the same lightweight way
 // SimpleUploadAdapterPlugin below wires in its own custom behavior.
-import { ButtonView } from 'ckeditor5'
+import { ButtonView, createDropdown, addListToDropdown, UIModel, Collection, FindAndReplace, ShowBlocks } from 'ckeditor5'
 import { useToastStore } from '@/stores/toast'
 
 const toast = useToastStore()
@@ -412,6 +433,393 @@ async function insertVideo(editor: any, file: File) {
   }
 }
 
+// "Change case" (Aa), as in Word: UPPERCASE, lowercase, Sentence case, Capitalize Each Word,
+// tOGGLE cASE on the selected text, keeping its formatting. CKEditor's own case change is a paid
+// add-on, so it is done here: each piece of selected text is replaced by the changed text with the
+// same attributes (bold, colour...).
+const CASES: { key: string; label: string }[] = [
+  { key: 'sentence', label: 'Sentence case.' },
+  { key: 'lower', label: 'lowercase' },
+  { key: 'upper', label: 'UPPERCASE' },
+  { key: 'title', label: 'Capitalize Each Word' },
+  { key: 'toggle', label: 'tOGGLE cASE' }
+]
+const changeCaseText = (text: string, how: string): string => {
+  if (how === 'upper') return text.toUpperCase()
+  if (how === 'lower') return text.toLowerCase()
+  if (how === 'toggle') return Array.from(text).map(c => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase())).join('')
+  if (how === 'title') return text.toLowerCase().replace(/(^|[^\p{L}\p{N}'’])(\p{L})/gu, (_m, a, l) => a + l.toUpperCase())
+  // sentence: lower, then a capital at the start and after . ! ? or a new paragraph (a line break)
+  return text.toLowerCase().replace(/(^\s*|[.!?]\s+|\n\s*)(\p{L})/gu, (_m, a, l) => a + l.toUpperCase())
+}
+class CaseChangePlugin {
+  constructor(editor: any) {
+    const apply = (how: string) => {
+      const model = editor.model
+      const selection = model.document.selection
+      model.change((writer: any) => {
+        // nothing selected: the word the cursor is in, as Word does
+        let targets: any[] = Array.from(selection.getRanges())
+        if (selection.isCollapsed) {
+          const pos = selection.getFirstPosition()
+          const block = pos.parent
+          let text = ''
+          for (const child of block.getChildren()) text += child.is('$text') ? child.data : '\u0000'
+          const isWord = (c: string | undefined) => !!c && /[\p{L}\p{N}'’]/u.test(c)
+          let a = pos.offset
+          let z = pos.offset
+          while (a > 0 && isWord(text[a - 1])) a--
+          while (z < text.length && isWord(text[z])) z++
+          if (a === z) return
+          targets = [writer.createRange(writer.createPositionAt(block, a), writer.createPositionAt(block, z))]
+        }
+        // every piece of text in the selection, in order; paragraphs joined by a line break so a sentence
+        // starts with each one
+        const pieces: { start: any; end: any; data: string; attrs: any[] }[] = []
+        let lastParent: any = null
+        let joined = ''
+        for (const range of targets) {
+          for (const v of range.getWalker({ singleCharacters: false })) {
+            if (v.type !== 'text') continue
+            const item = v.item
+            if (lastParent && item.parent !== lastParent) joined += '\n'
+            lastParent = item.parent
+            pieces.push({ start: v.previousPosition, end: v.nextPosition, data: item.data, attrs: Array.from(item.getAttributes()) })
+            joined += item.data
+          }
+        }
+        if (!pieces.length) return
+        // changed all at once (sentences run across bold words...); one piece at a time if the
+        // length changed (e.g. a letter that becomes two)
+        const changed = changeCaseText(joined, how)
+        const sameLength = changed.length === joined.length
+        let at = 0
+        const out: string[] = []
+        pieces.forEach((p, i) => {
+          if (i > 0 && joined[at] === '\n') at++
+          out.push(sameLength ? changed.slice(at, at + p.data.length) : changeCaseText(p.data, how))
+          at += p.data.length
+        })
+        const ranges = selection.isCollapsed ? [] : targets.map((r: any) => writer.createRange(r.start, r.end))
+        for (let i = pieces.length - 1; i >= 0; i--) {
+          const p = pieces[i]
+          if (out[i] === p.data) continue
+          writer.remove(writer.createRange(p.start, p.end))
+          writer.insertText(out[i], Object.fromEntries(p.attrs), p.start)
+        }
+        if (sameLength && ranges.length) writer.setSelection(ranges)
+      })
+      editor.editing.view.focus()
+    }
+    editor.ui.componentFactory.add('changeCase', (locale: any) => {
+      const dropdown = createDropdown(locale)
+      dropdown.buttonView.set({
+        label: 'Change case (select text, or put the cursor in a word)',
+        tooltip: true,
+        withText: false,
+        icon: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M5.6 4h1.8l4 11H9.5l-1-2.9H4.4L3.4 15H1.6l4-11zm-.7 6.6h3.1L6.5 6.1 4.9 10.6zM15.3 7.6c1.9 0 2.9.9 2.9 2.6V15h-1.6v-1c-.4.7-1.2 1.2-2.3 1.2-1.4 0-2.4-.8-2.4-2.1 0-1.4 1-2.1 3-2.2l1.6-.1v-.5c0-.8-.5-1.3-1.4-1.3-.8 0-1.3.3-1.5.9h-1.5c.2-1.4 1.4-2.3 3.2-2.3zm1.3 4.2-1.4.1c-1 .1-1.6.5-1.6 1.1 0 .6.5 1 1.3 1 .9 0 1.7-.6 1.7-1.5v-.7z"/></svg>'
+      })
+      const items = new Collection<any>()
+      CASES.forEach(c => items.add({ type: 'button', model: new UIModel({ label: c.label, withText: true, commandValue: c.key }) }))
+      addListToDropdown(dropdown, items as any)
+      dropdown.on('execute', (evt: any) => apply(evt.source.commandValue))
+      // always usable (with nothing selected it changes the word the cursor is in); not when read-only
+      const sync = () => { dropdown.isEnabled = !editor.isReadOnly }
+      editor.model.document.selection.on('change:range', sync)
+      editor.on('change:isReadOnly', sync)
+      sync()
+      return dropdown
+    })
+  }
+
+  static get pluginName() {
+    return 'CaseChange'
+  }
+}
+
+// Cut, Copy and Paste buttons for the ribbon's Clipboard group. Cut and copy go through the
+// editor's own clipboard handling (the browser's cut/copy on the selection); paste reads the
+// clipboard when the browser allows it, else says to press Ctrl+V.
+const CLIP_ICONS: Record<string, string> = {
+  cut: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M6 3l4 6.5L14 3h1.8l-4.8 7.8 1.7 2.7a3 3 0 1 1-1.3.9L10 12.3l-1.4 2.1a3 3 0 1 1-1.3-.9L9 10.8 4.2 3H6zm-.5 11.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>',
+  copy: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M7 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 1.5a.5.5 0 0 0-.5.5v9a.5.5 0 0 0 .5.5h8a.5.5 0 0 0 .5-.5V4a.5.5 0 0 0-.5-.5H7zM3 6.5V16a2 2 0 0 0 2 2h7v-1.5H5a.5.5 0 0 1-.5-.5V6.5H3z"/></svg>',
+  paste: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M7.5 1.5h5a1 1 0 0 1 1 1V3H15a2 2 0 0 1 2 2v3h-1.5V5a.5.5 0 0 0-.5-.5h-1.5v.5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-.5H5a.5.5 0 0 0-.5.5v11a.5.5 0 0 0 .5.5h3V18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h1.5v-.5a1 1 0 0 1 1-1zM8 3v1.5h4V3H8zm2 6h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zm.5 1.5v6h6v-6h-6z"/></svg>'
+}
+class ClipboardButtonsPlugin {
+  constructor(editor: any) {
+    const add = (name: string, label: string, run: () => void) => {
+      editor.ui.componentFactory.add(name, (locale: any) => {
+        const button = new ButtonView(locale)
+        button.set({ label, icon: CLIP_ICONS[name], tooltip: true })
+        button.on('execute', run)
+        const sync = () => { button.isEnabled = !editor.isReadOnly && (name === 'paste' || !editor.model.document.selection.isCollapsed) }
+        editor.model.document.selection.on('change:range', sync)
+        editor.on('change:isReadOnly', sync)
+        sync()
+        return button
+      })
+    }
+    const native = (cmd: 'cut' | 'copy') => {
+      editor.editing.view.focus()
+      try {
+        if (!document.execCommand(cmd)) throw new Error('refused')
+      } catch {
+        toast.info(`Press Ctrl+${cmd === 'cut' ? 'X' : 'C'} to ${cmd} - this browser doesn't allow the button.`)
+      }
+    }
+    add('cut', 'Cut (Ctrl+X)', () => native('cut'))
+    add('copy', 'Copy (Ctrl+C)', () => native('copy'))
+    add('paste', 'Paste (Ctrl+V)', async () => {
+      editor.editing.view.focus()
+      try {
+        let html = ''
+        let text = ''
+        if ((navigator.clipboard as any)?.read) {
+          for (const item of await navigator.clipboard.read()) {
+            if (item.types.includes('text/html')) html = await (await item.getType('text/html')).text()
+            else if (item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text()
+          }
+        } else {
+          text = await navigator.clipboard.readText()
+        }
+        if (!html && !text) return
+        const content = html
+          ? editor.data.toModel(editor.data.processor.toView(html))
+          : editor.data.toModel(editor.data.processor.toView(text.split(/\r?\n/).map((l: string) => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('')))
+        editor.model.insertContent(content)
+      } catch {
+        toast.info('Press Ctrl+V to paste - this browser doesn\'t let the button read the clipboard.')
+      }
+    })
+  }
+
+  static get pluginName() {
+    return 'ClipboardButtons'
+  }
+}
+
+// "Position" (Insert > Arrange): where the selected picture, video or online media sits - in line
+// with the text, on the left or right with the text wrapping round it, or centred on its own line.
+// A picture uses CKEditor's image styles; a video or online media gets a class (media-left ...)
+// through the General HTML Support plugin. The page that shows the content draws the classes
+// (assets/style.css "Placed media").
+const POSITIONS = [
+  { key: 'inline', label: 'In line with text', image: 'inline' },
+  { key: 'left', label: 'Left, text wraps around', image: 'alignLeft' },
+  { key: 'center', label: 'Centre, on its own line', image: 'alignCenter' },
+  { key: 'right', label: 'Right, text wraps around', image: 'alignRight' }
+]
+const MEDIA_CLASSES = ['media-left', 'media-center', 'media-right']
+class ObjectPositionPlugin {
+  constructor(editor: any) {
+    // General HTML Support writes an online media's position class into the saved HTML only; show
+    // it in the editor too, so the teacher sees the media move as it will for learners
+    editor.conversion.for('editingDowncast').add((dispatcher: any) => {
+      dispatcher.on('attribute:htmlFigureAttributes:media', (_evt: any, data: any, api: any) => {
+        const view = api.mapper.toViewElement(data.item)
+        if (!view) return
+        const old: string[] = (data.attributeOldValue?.classes || []).filter((c: string) => MEDIA_CLASSES.includes(c))
+        const now: string[] = (data.attributeNewValue?.classes || []).filter((c: string) => MEDIA_CLASSES.includes(c))
+        old.forEach(c => api.writer.removeClass(c, view))
+        now.forEach(c => api.writer.addClass(c, view))
+      }, { priority: 'low' })
+    })
+    const place = (key: string) => {
+      const model = editor.model
+      const el = model.document.selection.getSelectedElement()
+      const pos = POSITIONS.find(p => p.key === key)!
+      if (el && (el.name === 'imageBlock' || el.name === 'imageInline')) {
+        editor.execute('imageStyle', { value: pos.image })
+      } else if (el && (el.name === 'htmlVideo' || el.name === 'media')) {
+        const ghs = editor.plugins.get('GeneralHtmlSupport')
+        const viewName = el.name === 'media' ? 'figure' : 'video'
+        model.change(() => {
+          ghs.removeModelHtmlClass(viewName, MEDIA_CLASSES, el)
+          if (key !== 'inline') ghs.addModelHtmlClass(viewName, `media-${key}`, el)
+        })
+      } else {
+        toast.info('Click a picture, video or online media first, then choose its position.')
+        return
+      }
+      editor.editing.view.focus()
+    }
+    editor.ui.componentFactory.add('objectPosition', (locale: any) => {
+      const dropdown = createDropdown(locale)
+      dropdown.buttonView.set({
+        label: 'Position',
+        tooltip: 'Position the selected picture, video or media',
+        withText: false,
+        icon: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M2 3h16v1.5H2V3zm0 12.5h16V17H2v-1.5zM2 6.5h7v7H2v-7zm1.5 1.5v4h4V8h-4zM11 7h7v1.5h-7V7zm0 2.75h7v1.5h-7v-1.5zm0 2.75h7V14h-7v-1.5z"/></svg>'
+      })
+      const items = new Collection<any>()
+      POSITIONS.forEach(p => items.add({ type: 'button', model: new UIModel({ label: p.label, withText: true, commandValue: p.key }) }))
+      addListToDropdown(dropdown, items as any)
+      dropdown.on('execute', (evt: any) => place(evt.source.commandValue))
+      const sync = () => { dropdown.isEnabled = !editor.isReadOnly }
+      editor.on('change:isReadOnly', sync)
+      sync()
+      return dropdown
+    })
+  }
+
+  static get pluginName() {
+    return 'ObjectPosition'
+  }
+}
+
+// The toolbar laid out like Word's ribbon: tabs (Home, Insert, View), each with named groups.
+// A group has big buttons (an icon with its name under it, like Word's Paste or Table) and then
+// rows of small ones ('-' starts the next row). Shared by every page that uses this editor.
+interface RibbonGroup { tab: string; label: string; big?: string[]; items: string[] }
+const RIBBON_TABS = [{ key: 'home', label: 'Home' }, { key: 'insert', label: 'Insert' }, { key: 'view', label: 'View' }]
+const RIBBON_GROUPS: RibbonGroup[] = [
+  { tab: 'home', label: 'Clipboard', big: ['paste'], items: ['cut', 'copy', '-', 'undo', 'redo'] },
+  { tab: 'home', label: 'Font', items: ['fontFamily', 'fontSize', 'changeCase', 'removeFormat', '-', 'bold', 'italic', 'underline', 'strikethrough', 'subscript', 'superscript', 'highlight', 'fontColor', 'fontBackgroundColor'] },
+  { tab: 'home', label: 'Paragraph', items: ['bulletedList', 'numberedList', 'todoList', 'outdent', 'indent', '-', 'alignment', 'blockQuote', 'horizontalLine'] },
+  { tab: 'home', label: 'Styles', items: ['heading'] },
+  { tab: 'home', label: 'Editing', big: ['findAndReplace'], items: ['selectAll'] },
+  { tab: 'insert', label: 'Tables', big: ['insertTable'], items: [] },
+  { tab: 'insert', label: 'Illustrations', big: ['uploadImage'], items: [] },
+  { tab: 'insert', label: 'Media', big: ['insertVideo', 'mediaEmbed'], items: [] },
+  { tab: 'insert', label: 'Links', big: ['link'], items: [] },
+  { tab: 'insert', label: 'Symbols', big: ['specialCharacters'], items: ['horizontalLine'] },
+  { tab: 'insert', label: 'Arrange', big: ['objectPosition'], items: [] },
+  { tab: 'insert', label: 'Code', items: ['codeBlock', 'code', '-', 'htmlEmbed'] },
+  { tab: 'view', label: 'Show', big: ['showBlocks', 'sourceEditing'], items: [] }
+]
+// the name under a big button
+const RIBBON_BIG_LABELS: Record<string, string> = {
+  paste: 'Paste', findAndReplace: 'Find & Replace', insertTable: 'Table', uploadImage: 'Picture', insertVideo: 'Video',
+  mediaEmbed: 'Online Media', link: 'Link', objectPosition: 'Position', specialCharacters: 'Symbol', showBlocks: 'Show Blocks', sourceEditing: 'Source'
+}
+// toolbar config items: each group's big then small buttons, groups split by separators
+const ribbonItems = () => RIBBON_GROUPS.flatMap((g, i) => {
+  const own = [...(g.big || []), ...(g.items.length && g.big?.length ? ['-'] : []), ...g.items]
+  return i ? ['|', ...own] : own
+})
+// After the editor is made: CKEditor's toolbar (one flat strip, in ribbonItems() order) is laid
+// out as the ribbon - the buttons are still CKEditor's own, with their own drop-downs.
+// More in the Table drop-down, as Word's: "Insert Table..." (a box for any size, with or without a
+// header row) and a few ready-made tables
+const QUICK_TABLES = [
+  { label: 'Table with a header row (3 columns)', rows: 4, columns: 3, headingRows: 1 },
+  { label: 'Two-column list', rows: 5, columns: 2, headingRows: 0 },
+  { label: 'Marking grid (5 columns, header row)', rows: 6, columns: 5, headingRows: 1 }
+]
+const extendTableDropdown = (editor: any, dropdown: any, openTableDialog: () => void) => {
+  dropdown.on('change:isOpen', () => {
+    if (!dropdown.isOpen) return
+    const panel = dropdown.panelView?.element as HTMLElement | undefined
+    if (!panel || panel.querySelector('.ck-table-more')) return
+    const more = panel.appendChild(document.createElement('div'))
+    more.className = 'ck-table-more'
+    const add = (label: string, cls: string, run: () => void) => {
+      const btn = more.appendChild(document.createElement('button'))
+      btn.type = 'button'
+      btn.className = `ck-table-more__item ${cls}`
+      btn.textContent = label
+      btn.addEventListener('mousedown', ev => ev.preventDefault())
+      btn.addEventListener('click', () => { dropdown.isOpen = false; run() })
+    }
+    add('Insert Table...', 'is-dialog', openTableDialog)
+    const head = more.appendChild(document.createElement('p'))
+    head.className = 'ck-table-more__head'
+    head.textContent = 'Quick Tables'
+    QUICK_TABLES.forEach(t => add(t.label, 'is-quick', () => {
+      editor.execute('insertTable', { rows: t.rows, columns: t.columns, headingRows: t.headingRows })
+      editor.editing.view.focus()
+    }))
+  })
+}
+
+const buildRibbon = (editor: any, openTableDialog: () => void = () => {}) => {
+  const toolbarEl = editor.ui.view.toolbar?.element as HTMLElement | undefined
+  const itemsEl = toolbarEl?.querySelector('.ck-toolbar__items') as HTMLElement | null
+  if (!toolbarEl || !itemsEl || toolbarEl.classList.contains('ck-ribbon')) return
+  const tokens = ribbonItems()
+  const children = Array.from(itemsEl.children) as HTMLElement[]
+  // every item must have been made (an unknown name is left out by CKEditor), or the plain strip stays
+  if (children.length !== tokens.length) { console.warn('Ribbon layout skipped: toolbar items differ'); return }
+  toolbarEl.classList.add('ck-ribbon')
+
+  const groups: HTMLElement[] = []
+  let gi = 0
+  let ti = 0
+  for (const group of RIBBON_GROUPS) {
+    const el = document.createElement('div')
+    el.className = 'ck-ribbon-group'
+    el.dataset.tab = group.tab
+    el.setAttribute('role', 'group')
+    el.setAttribute('aria-label', group.label)
+    const body = el.appendChild(document.createElement('div'))
+    body.className = 'ck-ribbon-group__body'
+    const bigs = body.appendChild(document.createElement('div'))
+    bigs.className = 'ck-ribbon-bigs'
+    const rows = body.appendChild(document.createElement('div'))
+    rows.className = 'ck-ribbon-rows'
+    let row = rows.appendChild(document.createElement('div'))
+    row.className = 'ck-ribbon-row'
+    const name = el.appendChild(document.createElement('div'))
+    name.className = 'ck-ribbon-group__label'
+    name.textContent = group.label
+    // this group's tokens, up to the next separator
+    while (ti < tokens.length && tokens[ti] !== '|') {
+      const token = tokens[ti]
+      const child = children[ti]
+      if (token === '-') {
+        child.style.display = 'none'
+        rows.appendChild(child)
+        if (row.childElementCount) { row = rows.appendChild(document.createElement('div')); row.className = 'ck-ribbon-row' }
+      } else if (group.big?.includes(token)) {
+        // in a wrapper of our own: CKEditor rewrites a button's classes whenever its state changes
+        // (e.g. Table is disabled inside a table), which would wipe a class put on the button
+        const wrap = bigs.appendChild(document.createElement('span'))
+        wrap.className = `ck-ribbon-big-wrap${child.classList.contains('ck-dropdown') ? ' is-dropdown' : ''}`
+        wrap.dataset.ribbonLabel = RIBBON_BIG_LABELS[token] || ''
+        wrap.appendChild(child)
+      } else {
+        row.appendChild(child)
+      }
+      ti++
+    }
+    if (!bigs.childElementCount) bigs.remove()
+    if (!rows.querySelector('.ck-ribbon-row > *')) rows.remove()
+    if (ti < tokens.length) { children[ti].style.display = 'none'; el.appendChild(children[ti]); ti++ }
+    groups.push(el)
+    gi++
+  }
+  groups.forEach(g => itemsEl.appendChild(g))
+
+  // the tabs: one shows its groups; picking one keeps the cursor where it was in the text
+  const tabs = document.createElement('div')
+  tabs.className = 'ck-ribbon-tabs'
+  tabs.setAttribute('role', 'tablist')
+  const show = (key: string) => {
+    groups.forEach(g => { g.hidden = g.dataset.tab !== key })
+    tabs.querySelectorAll('button').forEach(t => {
+      const on = (t as HTMLElement).dataset.tab === key
+      t.classList.toggle('is-on', on)
+      t.setAttribute('aria-selected', String(on))
+    })
+  }
+  for (const t of RIBBON_TABS) {
+    const btn = tabs.appendChild(document.createElement('button'))
+    btn.type = 'button'
+    btn.className = 'ck-ribbon-tab'
+    btn.dataset.tab = t.key
+    btn.setAttribute('role', 'tab')
+    btn.textContent = t.label
+    btn.addEventListener('mousedown', ev => ev.preventDefault())
+    btn.addEventListener('click', () => show(t.key))
+  }
+  toolbarEl.insertBefore(tabs, toolbarEl.firstChild)
+  show('home')
+  // the toolbar's views come in the same order as the tokens
+  const tableAt = tokens.indexOf('insertTable')
+  const tableDropdown = tableAt >= 0 ? editor.ui.view.toolbar.items.get(tableAt) : null
+  if (tableDropdown?.panelView) extendTableDropdown(editor, tableDropdown, openTableDialog)
+}
+
 class InsertVideoPlugin {
   constructor(editor: any) {
     editor.ui.componentFactory.add('insertVideo', (locale: any) => {
@@ -517,54 +925,17 @@ const configureEditor = () => {
       PasteFromOffice,
       WordCount,
       SimpleUploadAdapterPlugin,
-      InsertVideoPlugin
+      InsertVideoPlugin,
+      CaseChangePlugin,
+      ClipboardButtonsPlugin,
+      ObjectPositionPlugin,
+      FindAndReplace,
+      ShowBlocks
     ],
     placeholder: props.placeholder,
     toolbar: {
-      items: [
-        'undo',
-        'redo',
-        '|',
-        'heading',
-        '|',
-        'fontFamily',
-        'fontSize',
-        'fontColor',
-        'fontBackgroundColor',
-        '|',
-        'bold',
-        'italic',
-        'underline',
-        'strikethrough',
-        'superscript',
-        'subscript',
-        '|',
-        'highlight',
-        'removeFormat',
-        '|',
-        'alignment',
-        'outdent',
-        'indent',
-        '|',
-        'bulletedList',
-        'numberedList',
-        'todoList',
-        '|',
-        'link',
-        'uploadImage',
-        'insertVideo',
-        'mediaEmbed',
-        'insertTable',
-        '|',
-        'blockQuote',
-        'code',
-        'codeBlock',
-        'horizontalLine',
-        'specialCharacters',
-        'htmlEmbed',
-        '|',
-        'sourceEditing'
-      ],
+      // Word's Home ribbon: the groups in order, a separator between them (see buildRibbon)
+      items: ribbonItems(),
       // CKEditor's default (false) groups overflowing items behind a "..." dropdown - on a
       // narrow phone width that dropdown balloon ends up positioned off-screen/clipped (see the
       // horizontally-scrollable strip below instead), so most of the ~40 buttons became
@@ -607,15 +978,16 @@ const configureEditor = () => {
       }
     },
     image: {
+      // where it sits (in line, wrapped left/right, or on its own line), its size, caption, link
       toolbar: [
-        'imageTextAlternative',
-        'toggleImageCaption',
-        '|',
         'imageStyle:inline',
-        'imageStyle:block',
-        'imageStyle:side',
+        'imageStyle:wrapText',
+        'imageStyle:breakText',
         '|',
         'resizeImage',
+        '|',
+        'toggleImageCaption',
+        'imageTextAlternative',
         'linkImage'
       ],
       resizeOptions: [
@@ -712,7 +1084,7 @@ const configureEditor = () => {
         },
         {
           name: 'figure',
-          classes: ['media']
+          classes: ['media', 'media-left', 'media-center', 'media-right']
         },
         {
           // Without this, a <video> inserted by the custom "Insert Video" toolbar button (see
@@ -724,7 +1096,7 @@ const configureEditor = () => {
             controls: true,
             preload: true
           },
-          classes: ['enote-video']
+          classes: ['enote-video', 'media-left', 'media-center', 'media-right']
         }
       ]
     },
@@ -773,8 +1145,24 @@ const emitUpdate = (...args: unknown[]) => {
   emit('update:modelValue', value)
 }
 
+// ---- Insert Table... (from the Table drop-down) ----
+let editorInstance: any = null
+const tableDialog = ref<{ columns: number; rows: number; header: boolean } | null>(null)
+const openTableDialog = () => { tableDialog.value = { columns: 3, rows: 3, header: false } }
+const insertTableFromDialog = () => {
+  const d = tableDialog.value
+  if (!d || !editorInstance) return
+  const columns = Math.min(30, Math.max(1, Math.round(Number(d.columns) || 1)))
+  const rows = Math.min(100, Math.max(1, Math.round(Number(d.rows) || 1)))
+  editorInstance.execute('insertTable', { rows, columns, headingRows: d.header ? 1 : 0 })
+  editorInstance.editing.view.focus()
+  tableDialog.value = null
+}
+
 const onReady = (editor: any) => {
   emit('ready', editor)
+  editorInstance = editor
+  try { buildRibbon(editor, openTableDialog) } catch (err) { console.warn('Ribbon layout skipped', err) }
   
   try {
     const editorElement = editor.ui.getEditableElement()
@@ -851,10 +1239,15 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 
-.ckeditor-wrapper :deep(.ck-editor__editable) {
+/* the editing box only - not a table cell, which is a "nested editable" too: a cell that scrolls
+   showed a scrollbar in every cell (the column-resize handle sticks out a few pixels) */
+.ckeditor-wrapper :deep(.ck-editor__editable:not(.ck-editor__nested-editable)) {
   min-height: 350px;
   max-height: 700px;
   overflow-y: auto;
+}
+.ckeditor-wrapper :deep(.ck-editor__nested-editable) { overflow: visible !important; }
+.ckeditor-wrapper :deep(.ck-editor__editable) {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-size: 16px;
   line-height: 1.6;
@@ -879,7 +1272,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.ckeditor-wrapper :deep(.ck-editor__editable) {
+.ckeditor-wrapper :deep(.ck-editor__editable:not(.ck-editor__nested-editable)) {
   border-top: 1px solid #e5e7eb;
   border-radius: 0 0 0.5rem 0.5rem;
 }
@@ -889,9 +1282,18 @@ onBeforeUnmount(() => {
   height: auto;
 }
 
+/* a new table starts compact and on the left, as in Word (each empty column about 6em); a teacher
+   can drag the columns wider or give it a width in Table properties */
 .ckeditor-wrapper :deep(table) {
-  width: 100%;
   border-collapse: collapse;
+}
+.ckeditor-wrapper :deep(figure.table:not([style*="width"])) {
+  margin-left: 0;
+}
+.ckeditor-wrapper :deep(figure.table:not([style*="width"]) > table:not(.ck-table-resized) td),
+.ckeditor-wrapper :deep(figure.table:not([style*="width"]) > table:not(.ck-table-resized) th) {
+  /* a preferred width (cells holding more still grow); a dragged column keeps the width it was given */
+  width: 6em;
 }
 
 .ckeditor-wrapper :deep(.media-wrapper) {
@@ -995,6 +1397,10 @@ onBeforeUnmount(() => {
    rows (which would eat most of the screen) or grouping into a dropdown (see
    shouldNotGroupWhenFull above for why that dropdown doesn't work well here). */
 @media (max-width: 768px) {
+  .ckeditor-wrapper :deep(.ck-ribbon .ck-toolbar__items) {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+  }
   .ckeditor-wrapper :deep(.ck-toolbar) {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -1009,6 +1415,203 @@ onBeforeUnmount(() => {
 .ckeditor-wrapper.toolbar-hidden :deep(.ck-toolbar) {
   display: none;
 }
+
+/* ---- Word-like ribbon (buildRibbon): tabs, then the tab's named groups ---- */
+.ckeditor-wrapper :deep(.ck-toolbar.ck-ribbon) {
+  /* compact: smaller buttons and icons than CKEditor's defaults */
+  --ck-ui-component-min-height: 24px;
+  --ck-icon-size: 16px;
+  --ck-font-size-base: 12px;
+  padding: 0;
+  background: #f8f9fb;
+  flex-wrap: wrap;
+  border-color: #e3e6ea;
+}
+.ckeditor-wrapper :deep(.ck-ribbon-tabs) {
+  flex: 0 0 100%;
+  display: flex;
+  gap: 2px;
+  padding: 0 8px;
+  background: #ffffff;
+  border-bottom: 1px solid #e3e6ea;
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+.ckeditor-wrapper :deep(.ck-ribbon-tab) {
+  position: relative;
+  padding: 4px 11px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #4b5563;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.ckeditor-wrapper :deep(.ck-ribbon-tab:hover) { color: #1f2937; background: #f3f4f6; }
+.ckeditor-wrapper :deep(.ck-ribbon-tab.is-on) { color: #185abd; font-weight: 600; }
+.ckeditor-wrapper :deep(.ck-ribbon-tab.is-on)::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: #185abd;
+}
+.ckeditor-wrapper :deep(.ck-ribbon .ck-toolbar__items) {
+  /* groups wrap onto another line if the box is narrow - not scrolled, which would clip the
+     drop-downs (table grid, colours...) opening below the buttons */
+  flex-wrap: wrap !important;
+  align-items: stretch;
+  row-gap: 2px;
+  padding: 2px 2px 0;
+}
+.ckeditor-wrapper :deep(.ck-ribbon-group) {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-right: 1px solid #e3e6ea;
+}
+.ckeditor-wrapper :deep(.ck-ribbon-group[hidden]) { display: none; }
+.ckeditor-wrapper :deep(.ck-ribbon-group__body) {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  flex: 1;
+  min-height: 0;
+}
+.ckeditor-wrapper :deep(.ck-ribbon-bigs) { display: flex; gap: 2px; }
+.ckeditor-wrapper :deep(.ck-ribbon-rows) { display: flex; flex-direction: column; justify-content: center; }
+.ckeditor-wrapper :deep(.ck-ribbon-row) { display: flex; align-items: center; flex-wrap: nowrap; }
+.ckeditor-wrapper :deep(.ck-ribbon-row > .ck) { margin: 0 !important; }
+.ckeditor-wrapper :deep(.ck-ribbon .ck-button) { padding: 2px 3px !important; }
+/* big buttons: the icon above its name (the name drawn by the wrapper, over the button's lower
+   part, so a click on it still reaches the button) */
+.ckeditor-wrapper :deep(.ck-ribbon-big-wrap) { position: relative; display: inline-flex; }
+.ckeditor-wrapper :deep(.ck-ribbon-big-wrap > .ck-dropdown) { display: flex; }
+.ckeditor-wrapper :deep(.ck.ck-toolbar.ck-ribbon .ck-ribbon-big-wrap > .ck.ck-button),
+.ckeditor-wrapper :deep(.ck.ck-toolbar.ck-ribbon .ck-ribbon-big-wrap > .ck.ck-dropdown > .ck.ck-button) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center;
+  justify-content: flex-start;
+  height: 48px !important;
+  min-width: 46px;
+  padding: 5px 4px 17px !important;
+  border-radius: 6px;
+}
+.ckeditor-wrapper :deep(.ck.ck-toolbar.ck-ribbon .ck-ribbon-big-wrap .ck-button > .ck-icon) { width: 20px; height: 20px; margin: 0 !important; }
+.ckeditor-wrapper :deep(.ck.ck-toolbar.ck-ribbon .ck-ribbon-big-wrap > .ck-button > .ck-button__label),
+.ckeditor-wrapper :deep(.ck.ck-toolbar.ck-ribbon .ck-ribbon-big-wrap > .ck-dropdown > .ck-button > .ck-button__label),
+.ckeditor-wrapper :deep(.ck.ck-toolbar.ck-ribbon .ck-ribbon-big-wrap > .ck-dropdown > .ck-button > .ck-dropdown__arrow) { display: none !important; }
+.ckeditor-wrapper :deep(.ck-ribbon-big-wrap)::after {
+  content: attr(data-ribbon-label);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  font-size: 10.5px;
+  line-height: 1.1;
+  text-align: center;
+  color: #374151;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ckeditor-wrapper :deep(.ck-ribbon-big-wrap.is-dropdown)::after { content: attr(data-ribbon-label) ' ▾'; }
+.ckeditor-wrapper :deep(.ck-ribbon-big-wrap:has(.ck-disabled))::after { opacity: 0.45; }
+.ckeditor-wrapper :deep(.ck-ribbon-group__label) {
+  padding: 1px 0 3px;
+  font-size: 10px;
+  line-height: 1;
+  color: #6b7280;
+  text-align: center;
+  white-space: nowrap;
+}
+.ckeditor-wrapper :deep(.ck-ribbon .ck-button) { border-radius: 4px; }
+.ckeditor-wrapper :deep(.ck-ribbon .ck-button:not(.ck-disabled):hover) { background: #e8edf5; }
+.ckeditor-wrapper :deep(.ck-ribbon .ck-button.ck-on) { background: #dbe6f7; color: #185abd; }
+.ckeditor-wrapper :deep(.ck-ribbon .ck-heading-dropdown .ck-button__label) { width: 6.5em; }
+.dark .ckeditor-wrapper :deep(.ck-toolbar.ck-ribbon) { background: #1f2937; border-color: #374151; }
+.dark .ckeditor-wrapper :deep(.ck-ribbon-tabs) { background: #111827; border-bottom-color: #374151; }
+.dark .ckeditor-wrapper :deep(.ck-ribbon-tab) { color: #9ca3af; }
+.dark .ckeditor-wrapper :deep(.ck-ribbon-tab:hover) { color: #f3f4f6; background: #1f2937; }
+.dark .ckeditor-wrapper :deep(.ck-ribbon-tab.is-on) { color: #93c5fd; }
+.dark .ckeditor-wrapper :deep(.ck-ribbon-tab.is-on)::after { background: #93c5fd; }
+.dark .ckeditor-wrapper :deep(.ck-ribbon-group) { border-right-color: #374151; }
+.dark .ckeditor-wrapper :deep(.ck-ribbon-group__label) { color: #9ca3af; }
+.dark .ckeditor-wrapper :deep(.ck-ribbon-big-wrap)::after { color: #e5e7eb; }
+.dark .ckeditor-wrapper :deep(.ck-ribbon .ck-button:not(.ck-disabled):hover) { background: #374151; }
+.dark .ckeditor-wrapper :deep(.ck-ribbon .ck-button.ck-on) { background: #1e3a6b; color: #bfdbfe; }
+/* ---- the Table drop-down like Word's: "4 × 3 Table" on top, square cells that light up orange ---- */
+.ckeditor-wrapper :deep(.ck-insert-table-dropdown__grid) { order: 2; padding: 2px 6px 6px; }
+.ckeditor-wrapper :deep(.ck-dropdown__panel:has(.ck-insert-table-dropdown__grid) > .ck) { display: flex; flex-direction: column; }
+.ckeditor-wrapper :deep(.ck-insert-table-dropdown__label) {
+  order: 1;
+  padding: 6px 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left !important;
+  color: #374151;
+  background: #f3f4f6;
+  border-bottom: 1px solid #e5e7eb;
+}
+.ckeditor-wrapper :deep(.ck-insert-table-dropdown__label)::after { content: ' Table'; }
+.ckeditor-wrapper :deep(.ck-insert-table-dropdown-grid-box) {
+  border: 1px solid #9ca3af !important;
+  border-radius: 0 !important;
+  background: #ffffff;
+}
+.ckeditor-wrapper :deep(.ck-insert-table-dropdown-grid-box.ck-on) {
+  border-color: #f97316 !important;
+  background: #fff1e6 !important;
+}
+.ckeditor-wrapper :deep(.ck-table-more) { order: 3; border-top: 1px solid #e5e7eb; padding: 4px 0; min-width: 210px; }
+.ckeditor-wrapper :deep(.ck-table-more__item) {
+  display: block;
+  width: 100%;
+  padding: 5px 12px;
+  font-size: 12px;
+  text-align: left;
+  color: #1f2937;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.ckeditor-wrapper :deep(.ck-table-more__item:hover) { background: #e8edf5; }
+.ckeditor-wrapper :deep(.ck-table-more__item.is-dialog) { font-weight: 600; }
+.ckeditor-wrapper :deep(.ck-table-more__head) { margin: 4px 0 0; padding: 4px 12px 2px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #6b7280; }
+.dark .ckeditor-wrapper :deep(.ck-insert-table-dropdown__label) { background: #111827; color: #e5e7eb; border-bottom-color: #374151; }
+.dark .ckeditor-wrapper :deep(.ck-table-more__item) { color: #e5e7eb; }
+.dark .ckeditor-wrapper :deep(.ck-table-more__item:hover) { background: #374151; }
+.dark .ckeditor-wrapper :deep(.ck-table-more) { border-top-color: #374151; }
+/* phones: the tab's groups are one line that scrolls sideways (after the rules above, so it wins) */
+@media (max-width: 768px) {
+  .ckeditor-wrapper :deep(.ck-ribbon .ck-toolbar__items) {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    padding: 2px 0;
+    scrollbar-width: none;
+  }
+  /* one slim line: every button in a single row, no group names, big buttons icon-only */
+  .ckeditor-wrapper :deep(.ck-toolbar.ck-ribbon) { --ck-ui-component-min-height: 22px; --ck-icon-size: 15px; }
+  .ckeditor-wrapper :deep(.ck-ribbon-tab) { padding: 3px 9px; font-size: 11.5px; }
+  .ckeditor-wrapper :deep(.ck-ribbon-group) { padding: 0 3px; }
+  .ckeditor-wrapper :deep(.ck-ribbon-group__label) { display: none; }
+  .ckeditor-wrapper :deep(.ck-ribbon-group__body),
+  .ckeditor-wrapper :deep(.ck-ribbon-rows) { flex-direction: row; align-items: center; gap: 0; }
+  .ckeditor-wrapper :deep(.ck.ck-toolbar.ck-ribbon .ck-ribbon-big-wrap > .ck.ck-button),
+  .ckeditor-wrapper :deep(.ck.ck-toolbar.ck-ribbon .ck-ribbon-big-wrap > .ck.ck-dropdown > .ck.ck-button) {
+    height: 26px !important;
+    min-width: 0;
+    padding: 2px 3px !important;
+    justify-content: center;
+  }
+  .ckeditor-wrapper :deep(.ck.ck-toolbar.ck-ribbon .ck-ribbon-big-wrap .ck-button > .ck-icon) { width: 16px; height: 16px; }
+  .ckeditor-wrapper :deep(.ck-ribbon-big-wrap)::after { display: none !important; }
+  .ckeditor-wrapper :deep(.ck-ribbon .ck-heading-dropdown .ck-button__label) { width: 5.5em; }
+}
+
 
 .ckeditor-wrapper.toolbar-hidden :deep(.ck-editor__main .ck-editor__editable) {
   border-radius: 0.5rem;
