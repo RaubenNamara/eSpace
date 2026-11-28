@@ -690,7 +690,7 @@ const RIBBON_GROUPS: RibbonGroup[] = [
 // the name under a big button
 const RIBBON_BIG_LABELS: Record<string, string> = {
   paste: 'Paste', findAndReplace: 'Find & Replace', insertTable: 'Table', uploadImage: 'Picture', insertVideo: 'Video',
-  mediaEmbed: 'Online Media', link: 'Link', objectPosition: 'Position', specialCharacters: 'Symbol', showBlocks: 'Show Blocks', sourceEditing: 'Source'
+  mediaEmbed: 'Media', link: 'Link', objectPosition: 'Position', specialCharacters: 'Symbol', showBlocks: 'Show Blocks', sourceEditing: 'Source'
 }
 // toolbar config items: each group's big then small buttons, groups split by separators
 const ribbonItems = () => RIBBON_GROUPS.flatMap((g, i) => {
