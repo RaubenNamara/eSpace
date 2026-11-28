@@ -762,10 +762,11 @@
             <p class="text-gray-500 dark:text-gray-400">This topic has no pages yet.</p>
           </div>
 
-          <!-- Navigation Buttons - replaced by floating overlay arrows in Read Mode. On a desktop the
-               bar sticks to the bottom of the screen, so turning the page is always in reach,
-               however far down the reader has scrolled. -->
-          <div v-if="!readMode && !topicLoading" class="self-center w-fit mx-auto flex items-center justify-center gap-3 sm:gap-5 flex-shrink-0 mb-2 lg:mb-1 px-2 py-1 rounded-full bg-white/95 dark:bg-gray-800/95 backdrop-blur shadow-xl shadow-black/20 ring-1 ring-black/5 dark:ring-white/10 lg:sticky lg:bottom-1 lg:z-30">
+          <!-- Navigation Buttons - replaced by floating overlay arrows in Read Mode. The pill floats
+               over the bottom of the book (the negative top margin cancels its own height, so the
+               book runs down to the bottom of the screen) and sticks there however far the reader
+               scrolls, so turning the page is always in reach. -->
+          <div v-if="!readMode && !topicLoading" class="self-center w-fit mx-auto flex items-center justify-center gap-3 sm:gap-5 flex-shrink-0 -mt-[46px] mb-2 px-2 py-1 rounded-full bg-white/95 dark:bg-gray-800/95 backdrop-blur shadow-xl shadow-black/20 ring-1 ring-black/5 dark:ring-white/10 sticky bottom-2 z-30">
             <button
               @click="handlePrevious"
               :disabled="!hasPreviousPage"
