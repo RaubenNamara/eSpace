@@ -26,7 +26,7 @@ export const useChatBadgeStore = defineStore('chatBadge', () => {
       return
     }
     try {
-      const res = await axios.get(`/api/${role}/chat/unread-count`)
+      const res = await axios.get(`/api/${role}/chat/unread-count`, { params: { _: Date.now() } })
       const count = Number(res.data.data.count) || 0
       // more unread than last time: a new message has come in - chime (WhatsApp-like)
       if (known && count > unreadCount.value && !pageHandlesSound.value && chatSoundOn()) playChatSound('notify')
