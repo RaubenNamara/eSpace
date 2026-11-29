@@ -60,6 +60,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 // Set JSON header
 header('Content-Type: application/json; charset=utf-8');
+// API answers are live data (chats, marks, notifications): never kept by the browser or a proxy /
+// CDN in front of the site, or a page checking for new messages would keep getting the old answer.
+// A controller that wants caching (e.g. PublicStatsController) sets its own Cache-Control after this.
+header('Cache-Control: private, no-store, max-age=0');
+header('Pragma: no-cache');
 
 // An upload bigger than the server's post_max_size is thrown away by PHP before any of our code
 // runs ($_POST and $_FILES arrive empty), which would otherwise surface as a confusing "choose a

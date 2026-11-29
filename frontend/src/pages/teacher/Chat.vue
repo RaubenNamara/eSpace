@@ -317,7 +317,8 @@ const scrollToMessage = (id: number) => {
 
 const loadConversations = async () => {
   try {
-    const response = await axios.get(`${API_BASE}/conversations`)
+    // a fresh number each time, so no cache in between can answer with an old list
+    const response = await axios.get(`${API_BASE}/conversations`, { params: { _: Date.now() } })
     if (response.data.success) {
       conversations.value = response.data.data.conversations || []
       chimeForOtherChats()
@@ -329,7 +330,7 @@ const loadConversations = async () => {
 const loadMessages = async (conversationId: number, showLoading = true) => {
   if (showLoading) loadingMessages.value = true
   try {
-    const response = await axios.get(`${API_BASE}/conversations/${conversationId}`)
+    const response = await axios.get(`${API_BASE}/conversations/${conversationId}`, { params: { _: Date.now() } })
     if (response.data.success) {
       const wasAtBottom = !messagesContainer.value || messagesContainer.value.scrollHeight - messagesContainer.value.scrollTop - messagesContainer.value.clientHeight < 100
       const list: ChatMessage[] = response.data.data.messages || []
@@ -473,6 +474,13 @@ const sendMessage = async ({ message, html, file, replyToId }: { message: string
   }
 }
 
+// coming back to the tab: check at once (a browser slows timers in a tab that isn't being looked at)
+const onTabVisible = () => {
+  if (document.visibilityState !== 'visible') return
+  loadConversations()
+  if (activeConversation.value) loadMessages(activeConversation.value.id, false)
+}
+
 let messagePollTimer: number | null = null
 let conversationPollTimer: number | null = null
 
@@ -501,6 +509,7 @@ onMounted(() => {
   }, 3000)
 
   document.addEventListener('click', handleThreadMenuClickOutside)
+  document.addEventListener('visibilitychange', onTabVisible)
 })
 
 onBeforeUnmount(() => {
@@ -509,6 +518,7 @@ onBeforeUnmount(() => {
   if (messagePollTimer) window.clearInterval(messagePollTimer)
   if (conversationPollTimer) window.clearInterval(conversationPollTimer)
   document.removeEventListener('click', handleThreadMenuClickOutside)
+  document.removeEventListener('visibilitychange', onTabVisible)
 })
 
 // --- WhatsApp Web look: rail, day separators, runs, search in chat, jump to newest ---

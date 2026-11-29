@@ -358,7 +358,8 @@ const loadDepartments = async () => {
 
 const loadConversations = async () => {
   try {
-    const params: Record<string, string> = {}
+    // a fresh number each time, so no cache in between can answer with an old list
+    const params: Record<string, string> = { _: String(Date.now()) }
     if (departmentFilter.value) params.department_id = departmentFilter.value
     const response = await axios.get(`${API_BASE}/conversations`, { params })
     if (response.data.success) {
@@ -373,7 +374,7 @@ const loadConversations = async () => {
 const loadMessages = async (conversationId: number, showLoading = true) => {
   if (showLoading) loadingMessages.value = true
   try {
-    const response = await axios.get(`${API_BASE}/conversations/${conversationId}`)
+    const response = await axios.get(`${API_BASE}/conversations/${conversationId}`, { params: { _: Date.now() } })
     if (response.data.success) {
       const el = messagesContainer.value
       const wasAtBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 100
@@ -422,6 +423,13 @@ const openConversation = (conv: Conversation) => {
   loadMessages(conv.id)
 }
 
+// coming back to the tab: check at once (a browser slows timers in a tab that isn't being looked at)
+const onTabVisible = () => {
+  if (document.visibilityState !== 'visible') return
+  loadConversations()
+  if (activeConversation.value) loadMessages(activeConversation.value.id, false)
+}
+
 let pollTimer: number | null = null
 
 onMounted(() => {
@@ -431,10 +439,12 @@ onMounted(() => {
     loadConversations()
     if (activeConversation.value) loadMessages(activeConversation.value.id, false)
   }, 8000)
+  document.addEventListener('visibilitychange', onTabVisible)
 })
 
 onBeforeUnmount(() => {
   if (pollTimer) window.clearInterval(pollTimer)
+  document.removeEventListener('visibilitychange', onTabVisible)
 })
 </script>
 
