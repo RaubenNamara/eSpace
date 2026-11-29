@@ -281,6 +281,8 @@ class VirtualLabService
                 // where exactly, so a page can tell a class (or class level) that already has it this term
                 'class_id' => $r['class_id'] !== null ? (int) $r['class_id'] : null,
                 'class_group_name' => $r['class_group_name'] ?: null,
+                // the class level ("S.2") whether it went to one stream or all of them
+                'class_level' => $r['class_group_name'] ?: ($r['class_name'] ?? null),
                 'term_id' => $r['term_id'] !== null ? (int) $r['term_id'] : null,
                 'by_admin' => $r['teacher_id'] === null && $r['published_by_hod'] === null,
                 'by_hod' => $r['teacher_id'] === null && $r['published_by_hod'] !== null,
@@ -896,39 +898,29 @@ class VirtualLabService
             'status' => 'active',
         ];
 
-        if ($classId !== null) {
-            // unique_lab_assignment (experiment_id, class_id, term_id) covers this case natively. A
-            // row withdrawn earlier (deleted_at set) is brought back rather than staying hidden.
-            $prior = $this->getDb()->prepare('SELECT deleted_at FROM virtual_lab_assignments WHERE experiment_id = :e AND class_id = :c AND term_id = :t');
-            $prior->execute(['e' => $experimentId, 'c' => $classId, 't' => $termId]);
-            $priorRow = $prior->fetch();
-            $this->lastPublishWasNew = !$priorRow || $priorRow['deleted_at'] !== null;
+        // One assignment per experiment, class (or class level, "All Streams"), term and department:
+        // publishing again updates it (and brings back one withdrawn earlier); another department
+        // publishing to the same class gets its own, since students only see their department's.
+        // A teacher's row has no department_id - it counts as its subject's department, the same
+        // rule students are matched by (see migration 173).
+        $subjectDept = $this->getDb()->prepare('SELECT department_id FROM subjects WHERE id = :id');
+        $subjectDept->execute(['id' => $experiment['subject_id']]);
+        $effectiveDept = $departmentId ?? (($d = $subjectDept->fetchColumn()) !== false && $d !== null ? (int) $d : null);
 
-            $stmt = $this->getDb()->prepare(
-                'INSERT INTO virtual_lab_assignments (experiment_id, class_id, class_group_name, subject_id, department_id, teacher_id, published_by_admin, published_by_hod, term_id, academic_year, due_date, marks, status, created_at, updated_at)
-                 VALUES (:experiment_id, :class_id, :class_group_name, :subject_id, :department_id, :teacher_id, :published_by_admin, :published_by_hod, :term_id, :academic_year, :due_date, :marks, :status, NOW(), NOW())
-                 ON DUPLICATE KEY UPDATE due_date = VALUES(due_date), marks = VALUES(marks), status = VALUES(status), subject_id = VALUES(subject_id), deleted_at = NULL, updated_at = NOW()'
-            );
-            $stmt->execute($params);
-
-            if (\eSpace\Config\Database::lastInsertId() > 0) {
-                return (int) \eSpace\Config\Database::lastInsertId();
-            }
-
-            $stmt = $this->getDb()->prepare('SELECT id FROM virtual_lab_assignments WHERE experiment_id = :e AND class_id = :c AND term_id = :t');
-            $stmt->execute(['e' => $experimentId, 'c' => $classId, 't' => $termId]);
-            return (int) $stmt->fetch()['id'];
-        }
-
-        // "All Streams": class_id is NULL, so the unique key can't de-duplicate re-publishing to
-        // the same class level (InnoDB treats every NULL as distinct) - look up any existing row
-        // for this (experiment, class_group_name, term) by hand and update it instead of blindly
-        // inserting a second row.
-        $stmt = $this->getDb()->prepare(
-            'SELECT id, deleted_at FROM virtual_lab_assignments WHERE experiment_id = :e AND class_id IS NULL AND class_group_name = :g AND term_id = :t'
+        $where = $classId !== null ? 'a.class_id = :c' : 'a.class_id IS NULL AND a.class_group_name = :g';
+        $find = $this->getDb()->prepare(
+            "SELECT a.id, a.deleted_at FROM virtual_lab_assignments a
+             LEFT JOIN subjects s ON s.id = a.subject_id
+             WHERE a.experiment_id = :e AND a.term_id = :t AND {$where}
+               AND COALESCE(a.department_id, s.department_id) <=> :d
+             ORDER BY a.deleted_at IS NULL DESC, a.id DESC
+             LIMIT 1"
         );
-        $stmt->execute(['e' => $experimentId, 'g' => $classGroupName, 't' => $termId]);
-        $existing = $stmt->fetch();
+        $find->execute(array_merge(
+            ['e' => $experimentId, 't' => $termId, 'd' => $effectiveDept],
+            $classId !== null ? ['c' => $classId] : ['g' => $classGroupName]
+        ));
+        $existing = $find->fetch();
         $this->lastPublishWasNew = !$existing || $existing['deleted_at'] !== null;
 
         if ($existing) {
@@ -941,10 +933,8 @@ class VirtualLabService
 
         $stmt = $this->getDb()->prepare(
             'INSERT INTO virtual_lab_assignments (experiment_id, class_id, class_group_name, subject_id, department_id, teacher_id, published_by_admin, published_by_hod, term_id, academic_year, due_date, marks, status, created_at, updated_at)
-             VALUES (:experiment_id, NULL, :class_group_name, :subject_id, :department_id, :teacher_id, :published_by_admin, :published_by_hod, :term_id, :academic_year, :due_date, :marks, :status, NOW(), NOW())'
+             VALUES (:experiment_id, :class_id, :class_group_name, :subject_id, :department_id, :teacher_id, :published_by_admin, :published_by_hod, :term_id, :academic_year, :due_date, :marks, :status, NOW(), NOW())'
         );
-        // class_id is written as a literal NULL here, so it must not be passed as a parameter too
-        unset($params['class_id']);
         $stmt->execute($params);
         return (int) \eSpace\Config\Database::lastInsertId();
     }

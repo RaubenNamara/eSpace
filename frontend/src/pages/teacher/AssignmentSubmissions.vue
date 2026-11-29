@@ -223,13 +223,13 @@
           </Teleport>
 
           <div
-            v-for="(question, index) in markingData.questions"
+            v-for="(question, index) in scriptQuestions"
             :key="question.id"
             class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-6"
           >
             <div class="mb-5">
               <div class="mb-2 flex items-center justify-between gap-3">
-                <span class="inline-flex h-7 min-w-[2rem] items-center justify-center rounded-lg bg-indigo-50 px-2 text-xs font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">Q{{ index + 1 }}</span>
+                <span class="inline-flex h-7 min-w-[2rem] items-center justify-center rounded-lg bg-indigo-50 px-2 text-xs font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">{{ question._label || `Q${index + 1}` }}</span>
                 <span class="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-bold tabular-nums text-gray-700 dark:bg-gray-700 dark:text-gray-200 whitespace-nowrap">{{ fmtMarks(question.marks) }} {{ Number(question.marks) === 1 ? 'mark' : 'marks' }}</span>
               </div>
               <div class="min-w-0 overflow-x-auto">
@@ -246,7 +246,7 @@
 
             <!-- Free-response question: typed answer (annotatable), drawing layer, and PDF/image
                  evidence, all rendered inside TeacherMarkingCanvas -->
-            <template v-else>
+            <template v-else-if="!question._context">
               <TeacherMarkingCanvas
                 :question="question"
                 :assignment-id="assignmentId"
@@ -373,6 +373,20 @@ const emptyText = computed(() => listSearch.value.trim()
     ? { title: 'No marked scripts yet', message: 'Scripts move here once you mark them.' }
     : { title: 'Everyone who started has handed in', message: 'Students who have not opened it are not listed.' })
 const markingData = ref<{ submission: any; questions: any[] } | null>(null)
+// The script as it is read: a scenario's answers are on its parts, so the scenario is a card with
+// just its text (Q2) and each part follows with its own answer to read and mark on (Q2 (a)...).
+// Marks are still given on the scenario as a whole, in the marking panel (markingData.questions).
+const scriptQuestions = computed(() => {
+  const out: any[] = []
+  ;(markingData.value?.questions || []).forEach((q, i) => {
+    const parts = q.question_type === 'scenario' ? (q.sub_questions || []) : []
+    // the scenario is worth what its parts add up to
+    const marks = parts.length ? parts.reduce((s: number, p: any) => s + Number(p.marks || 0), 0) : q.marks
+    out.push({ ...q, marks, _label: `Q${i + 1}`, _context: parts.length > 0 })
+    parts.forEach((p: any, j: number) => out.push({ ...p, _label: `Q${i + 1} (${String.fromCharCode(97 + j)})` }))
+  })
+  return out
+})
 
 const loading = ref(false)
 const error = ref<string | null>(null)

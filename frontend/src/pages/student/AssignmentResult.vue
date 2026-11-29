@@ -115,7 +115,7 @@
         >
           <div class="mb-5">
             <div class="mb-2 flex items-center justify-between gap-3">
-              <span class="inline-flex h-7 min-w-[2rem] items-center justify-center rounded-lg bg-indigo-50 px-2 text-xs font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">Q{{ index + 1 }}</span>
+              <span class="inline-flex h-7 min-w-[2rem] items-center justify-center rounded-lg bg-indigo-50 px-2 text-xs font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">{{ question._label || `Q${index + 1}` }}</span>
               <span v-if="(mode === 'result' || oversightRole) && question.question_mark" class="inline-flex items-center rounded-full bg-rose-50 px-3 py-1 text-sm font-bold tabular-nums text-rose-700 ring-1 ring-rose-100 whitespace-nowrap dark:bg-rose-900/30 dark:text-rose-300 dark:ring-rose-800">
                 {{ fmtMarks(question.question_mark.marks_awarded) }} / {{ fmtMarks(question.marks) }}
               </span>
@@ -167,7 +167,7 @@
 
           <!-- Free-response question: typed answer (rendered on a canvas so any teacher marks
                made directly over it are visible), plus its drawing/PDF layer(s) -->
-          <template v-else>
+          <template v-else-if="!question._context">
             <div v-if="typedAnswerLayers[question.id]" class="mb-4 sm:ml-10">
               <div class="mark-sheet-frame" :style="typedAnswerLayers[question.id].phone ? { maxWidth: `${typedAnswerLayers[question.id].width}px` } : undefined">
               <AnnotationCanvas
@@ -260,6 +260,19 @@ const error = ref<string | null>(null)
 const submission = ref<any>(null)
 const answers = ref<any[]>([])
 const questions = ref<any[]>([])
+// A scenario's answers are on its parts: the scenario becomes a card with just its text (Q2) and
+// each part follows as its own card (Q2 (a), Q2 (b)...) with that part's answer, files and marks
+function withParts(list: any[]): any[] {
+  const out: any[] = []
+  list.forEach((q, i) => {
+    const parts = q.question_type === 'scenario' ? (q.sub_questions || []) : []
+    // the scenario is worth what its parts add up to
+    const marks = parts.length ? parts.reduce((s: number, p: any) => s + Number(p.marks || 0), 0) : q.marks
+    out.push({ ...q, marks, _label: `Q${i + 1}`, _context: parts.length > 0 })
+    parts.forEach((p: any, j: number) => out.push({ ...p, _label: `Q${i + 1} (${String.fromCharCode(97 + j)})` }))
+  })
+  return out
+}
 const summary = ref<{ marks_awarded: number; total_marks: number; percentage: number; grade: string } | null>(null)
 const school = ref<{ name: string | null; logo: string | null } | null>(null)
 const logoFailed = ref(false)
@@ -525,7 +538,7 @@ const load = async () => {
     if (response.data.success) {
       submission.value = response.data.data.submission
       answers.value = response.data.data.answers || []
-      questions.value = response.data.data.questions || []
+      questions.value = withParts(response.data.data.questions || [])
       summary.value = response.data.data.summary || null
       school.value = response.data.data.school || null
       answersReveal.value = response.data.data.answers_reveal || null

@@ -243,6 +243,19 @@ class MarkingController extends Controller
                 }
             }
 
+            unset($question);
+            // A scenario's answers are on its parts (a), (b)...: each part gets its answer, files and
+            // layers, so the teacher can read and mark on them (the mark stays on the scenario)
+            foreach ($questions as &$question) {
+                if (!empty($question['sub_questions'])) {
+                    $question['sub_questions'] = array_map(
+                        fn ($sub) => \eSpace\App\Services\SubmissionScriptService::questionWithLayers($db, $sub, (int) $submissionId, ['multiple_choice_single', 'multiple_choice_multiple', 'true_false']),
+                        $question['sub_questions']
+                    );
+                }
+            }
+            unset($question);
+
             $this->success([
                 'submission' => $submissionDetail,
                 'questions' => $questions,

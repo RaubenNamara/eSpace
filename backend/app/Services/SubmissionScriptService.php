@@ -178,83 +178,97 @@ class SubmissionScriptService
         $objectiveTypes = ['multiple_choice_single', 'multiple_choice_multiple', 'true_false'];
 
         foreach ($questions as &$question) {
-            $questionId = (int) $question['id'];
-
-            if (in_array($question['question_type'], $objectiveTypes, true)) {
-                $optStmt = $db->prepare("SELECT * FROM assignment_question_options WHERE question_id = :question_id ORDER BY display_order ASC");
-                $optStmt->execute(['question_id' => $questionId]);
-                $question['options'] = $optStmt->fetchAll();
+            $question = self::questionWithLayers($db, $question, $submissionId, $objectiveTypes);
+            // A scenario's answers are on its parts (a), (b)... - each part gets the same answer,
+            // files, drawings and marks, or the script looks empty
+            if (!empty($question['sub_questions'])) {
+                $question['sub_questions'] = array_map(fn ($sub) => self::questionWithLayers($db, $sub, $submissionId, $objectiveTypes), $question['sub_questions']);
             }
-
-            if ($question['question_type'] === 'scenario') {
-                $subStmt = $db->prepare("SELECT * FROM assignment_questions WHERE parent_question_id = :parent_id AND deleted_at IS NULL ORDER BY display_order ASC");
-                $subStmt->execute(['parent_id' => $questionId]);
-                $question['sub_questions'] = $subStmt->fetchAll();
-            }
-
-            $ansStmt = $db->prepare("SELECT * FROM assignment_answers WHERE submission_id = :submission_id AND question_id = :question_id");
-            $ansStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
-            $question['answer'] = $ansStmt->fetch() ?: null;
-            $question['practical_files'] = \eSpace\App\Utils\Practical::files($db, $submissionId, $question, $question['answer']);
-
-            if (!in_array($question['question_type'], $objectiveTypes, true)) {
-                $qaStmt = $db->prepare("SELECT page_number, annotation_data FROM question_annotations WHERE question_id = :question_id ORDER BY page_number ASC");
-                $qaStmt->execute(['question_id' => $questionId]);
-                $questionPages = [];
-                foreach ($qaStmt->fetchAll() as $row) {
-                    $questionPages[(int) $row['page_number']] = json_decode($row['annotation_data'] ?? '[]', true) ?: [];
-                }
-                $question['question_annotations'] = $questionPages;
-
-                $saStmt = $db->prepare("SELECT page_number, annotation_data FROM student_answer_annotations WHERE submission_id = :submission_id AND question_id = :question_id ORDER BY page_number ASC");
-                $saStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
-                $answerPages = [];
-                foreach ($saStmt->fetchAll() as $row) {
-                    $answerPages[(int) $row['page_number']] = json_decode($row['annotation_data'] ?? '[]', true) ?: [];
-                }
-                $question['answer_annotations'] = $answerPages;
-
-                $maStmt = $db->prepare("SELECT page_number, annotation_data FROM assignment_annotations WHERE submission_id = :submission_id AND question_id = :question_id AND attachment_id IS NULL ORDER BY page_number ASC");
-                $maStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
-                $markingPages = [];
-                foreach ($maStmt->fetchAll() as $row) {
-                    $markingPages[(int) $row['page_number']] = json_decode($row['annotation_data'] ?? '[]', true) ?: [];
-                }
-                $question['marking_annotations'] = $markingPages;
-
-                // Supplementary "additional files" - every extra file the student attached,
-                // each with any marks the teacher has made on it (view-only here).
-                $afStmt = $db->prepare(
-                    "SELECT id, file_path, original_name, file_type FROM assignment_answer_attachments
-                     WHERE submission_id = :submission_id AND question_id = :question_id ORDER BY display_order ASC, id ASC"
-                );
-                $afStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
-                $question['answer_attachments'] = array_map(function ($row) use ($db, $submissionId, $questionId) {
-                    $fileMaStmt = $db->prepare(
-                        "SELECT page_number, annotation_data FROM assignment_annotations
-                         WHERE submission_id = :submission_id AND question_id = :question_id AND attachment_id = :attachment_id
-                         ORDER BY page_number ASC"
-                    );
-                    $fileMaStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId, 'attachment_id' => $row['id']]);
-                    $filePages = [];
-                    foreach ($fileMaStmt->fetchAll() as $faRow) {
-                        $filePages[(int) $faRow['page_number']] = json_decode($faRow['annotation_data'] ?? '[]', true) ?: [];
-                    }
-                    return [
-                        'id' => (int) $row['id'],
-                        'path' => $row['file_path'],
-                        'original_name' => $row['original_name'],
-                        'file_type' => $row['file_type'],
-                        'marking_annotations' => $filePages,
-                    ];
-                }, $afStmt->fetchAll());
-            }
-
-            $qmStmt = $db->prepare("SELECT marks_awarded, feedback FROM question_marks WHERE submission_id = :submission_id AND question_id = :question_id");
-            $qmStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
-            $question['question_mark'] = $qmStmt->fetch() ?: null;
         }
+        unset($question);
 
         return $questions;
+    }
+
+    /** One question with this submission's answer, layers and marks (also the teacher's marking view, for scenario parts) */
+    public static function questionWithLayers(\PDO $db, array $question, int $submissionId, array $objectiveTypes): array
+    {
+        $questionId = (int) $question['id'];
+
+        if (in_array($question['question_type'], $objectiveTypes, true)) {
+            $optStmt = $db->prepare("SELECT * FROM assignment_question_options WHERE question_id = :question_id ORDER BY display_order ASC");
+            $optStmt->execute(['question_id' => $questionId]);
+            $question['options'] = $optStmt->fetchAll();
+        }
+
+        if ($question['question_type'] === 'scenario') {
+            $subStmt = $db->prepare("SELECT * FROM assignment_questions WHERE parent_question_id = :parent_id AND deleted_at IS NULL ORDER BY display_order ASC");
+            $subStmt->execute(['parent_id' => $questionId]);
+            $question['sub_questions'] = $subStmt->fetchAll();
+        }
+
+        $ansStmt = $db->prepare("SELECT * FROM assignment_answers WHERE submission_id = :submission_id AND question_id = :question_id");
+        $ansStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
+        $question['answer'] = $ansStmt->fetch() ?: null;
+        $question['practical_files'] = \eSpace\App\Utils\Practical::files($db, $submissionId, $question, $question['answer']);
+
+        if (!in_array($question['question_type'], $objectiveTypes, true)) {
+            $qaStmt = $db->prepare("SELECT page_number, annotation_data FROM question_annotations WHERE question_id = :question_id ORDER BY page_number ASC");
+            $qaStmt->execute(['question_id' => $questionId]);
+            $questionPages = [];
+            foreach ($qaStmt->fetchAll() as $row) {
+                $questionPages[(int) $row['page_number']] = json_decode($row['annotation_data'] ?? '[]', true) ?: [];
+            }
+            $question['question_annotations'] = $questionPages;
+
+            $saStmt = $db->prepare("SELECT page_number, annotation_data FROM student_answer_annotations WHERE submission_id = :submission_id AND question_id = :question_id ORDER BY page_number ASC");
+            $saStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
+            $answerPages = [];
+            foreach ($saStmt->fetchAll() as $row) {
+                $answerPages[(int) $row['page_number']] = json_decode($row['annotation_data'] ?? '[]', true) ?: [];
+            }
+            $question['answer_annotations'] = $answerPages;
+
+            $maStmt = $db->prepare("SELECT page_number, annotation_data FROM assignment_annotations WHERE submission_id = :submission_id AND question_id = :question_id AND attachment_id IS NULL ORDER BY page_number ASC");
+            $maStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
+            $markingPages = [];
+            foreach ($maStmt->fetchAll() as $row) {
+                $markingPages[(int) $row['page_number']] = json_decode($row['annotation_data'] ?? '[]', true) ?: [];
+            }
+            $question['marking_annotations'] = $markingPages;
+
+            // Supplementary "additional files" - every extra file the student attached,
+            // each with any marks the teacher has made on it (view-only here).
+            $afStmt = $db->prepare(
+                "SELECT id, file_path, original_name, file_type FROM assignment_answer_attachments
+                 WHERE submission_id = :submission_id AND question_id = :question_id ORDER BY display_order ASC, id ASC"
+            );
+            $afStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
+            $question['answer_attachments'] = array_map(function ($row) use ($db, $submissionId, $questionId) {
+                $fileMaStmt = $db->prepare(
+                    "SELECT page_number, annotation_data FROM assignment_annotations
+                     WHERE submission_id = :submission_id AND question_id = :question_id AND attachment_id = :attachment_id
+                     ORDER BY page_number ASC"
+                );
+                $fileMaStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId, 'attachment_id' => $row['id']]);
+                $filePages = [];
+                foreach ($fileMaStmt->fetchAll() as $faRow) {
+                    $filePages[(int) $faRow['page_number']] = json_decode($faRow['annotation_data'] ?? '[]', true) ?: [];
+                }
+                return [
+                    'id' => (int) $row['id'],
+                    'path' => $row['file_path'],
+                    'original_name' => $row['original_name'],
+                    'file_type' => $row['file_type'],
+                    'marking_annotations' => $filePages,
+                ];
+            }, $afStmt->fetchAll());
+        }
+
+        $qmStmt = $db->prepare("SELECT marks_awarded, feedback FROM question_marks WHERE submission_id = :submission_id AND question_id = :question_id");
+        $qmStmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
+        $question['question_mark'] = $qmStmt->fetch() ?: null;
+
+        return $question;
     }
 }

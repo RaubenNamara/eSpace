@@ -150,6 +150,7 @@ export interface ExperimentPublication {
   department_name: string | null
   class_id?: number | null
   class_group_name?: string | null
+  class_level?: string | null
   term_id?: number | null
   by_admin: boolean
   by_hod?: boolean
