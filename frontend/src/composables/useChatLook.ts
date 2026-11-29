@@ -52,8 +52,10 @@ export interface ChatLook {
   theme: Keys<typeof CHAT_THEMES>
   fontStyle: Keys<typeof CHAT_FONT_STYLES>
   mode: Keys<typeof CHAT_MODES>
+  /** the new-message sounds (utils/chatSound) */
+  sound: boolean
 }
-export const DEFAULT_LOOK: ChatLook = { theme: 'classic', fontStyle: 'normal', mode: 'app' }
+export const DEFAULT_LOOK: ChatLook = { theme: 'classic', fontStyle: 'normal', mode: 'app', sound: true }
 
 const look = reactive<ChatLook>({ ...DEFAULT_LOOK })
 let loadedFor = ''
@@ -73,11 +75,23 @@ export function loadStyleFont(key: string) {
   document.head.appendChild(link)
 }
 
+const storageKeyFor = (auth: ReturnType<typeof useAuthStore>) => `tusome.chatLook.${auth.userRole || 'user'}.${(auth.user as any)?.id ?? ''}`
+
+/** Whether this person wants the new-message sounds (on unless they switched them off in Chat look) */
+export function chatSoundOn(): boolean {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKeyFor(useAuthStore())) || '{}')
+    return saved.sound !== false
+  } catch {
+    return true
+  }
+}
+
 /** root: true on a chat page itself (not the look panel) - it applies the chat's light/dark while open */
 export function useChatLook(opts: { root?: boolean } = {}) {
   const auth = useAuthStore()
   const appTheme = useThemeStore()
-  const storageKey = computed(() => `tusome.chatLook.${auth.userRole || 'user'}.${(auth.user as any)?.id ?? ''}`)
+  const storageKey = computed(() => storageKeyFor(auth))
 
   // read this account's choice once per sign-in (older saved fonts and sizes are simply ignored)
   if (loadedFor !== storageKey.value) {
@@ -88,6 +102,7 @@ export function useChatLook(opts: { root?: boolean } = {}) {
       theme: valid(CHAT_THEMES, saved.theme, DEFAULT_LOOK.theme),
       fontStyle: valid(CHAT_FONT_STYLES, saved.fontStyle, DEFAULT_LOOK.fontStyle),
       mode: valid(CHAT_MODES, saved.mode, DEFAULT_LOOK.mode),
+      sound: saved.sound !== false,
     })
   }
   loadStyleFont(look.fontStyle)

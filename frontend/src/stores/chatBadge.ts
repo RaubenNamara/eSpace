@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import axios from 'axios'
 import { useAuthStore } from './auth'
+import { playChatSound } from '@/utils/chatSound'
+import { chatSoundOn } from '@/composables/useChatLook'
 
 /**
  * Shared unread-message count for the header Messages icon. Kept in its own small store
@@ -12,6 +14,10 @@ import { useAuthStore } from './auth'
  */
 export const useChatBadgeStore = defineStore('chatBadge', () => {
   const unreadCount = ref(0)
+  // the count has been read once since sign-in (the first reading never chimes)
+  let known = false
+  // a chat page is open: it plays the sounds itself, knowing which chat is in front
+  const pageHandlesSound = ref(false)
 
   async function refresh() {
     const authStore = useAuthStore()
@@ -21,11 +27,15 @@ export const useChatBadgeStore = defineStore('chatBadge', () => {
     }
     try {
       const res = await axios.get(`/api/${role}/chat/unread-count`)
-      unreadCount.value = res.data.data.count
+      const count = Number(res.data.data.count) || 0
+      // more unread than last time: a new message has come in - chime (WhatsApp-like)
+      if (known && count > unreadCount.value && !pageHandlesSound.value && chatSoundOn()) playChatSound('notify')
+      known = true
+      unreadCount.value = count
     } catch (err) {
       // Best-effort - the badge just stays at its last known value.
     }
   }
 
-  return { unreadCount, refresh }
+  return { unreadCount, refresh, pageHandlesSound }
 })
