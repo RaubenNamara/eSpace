@@ -3,7 +3,8 @@
   <!-- A PowerPoint with its PDF copy (made when it was uploaded) opens in the same book as a PDF -->
   <LibraryPdfViewer v-else-if="readerBook" :book="readerBook" :start-in-read-mode="startInReadMode" :student-view="studentView" @close="$emit('close')" />
   <LibraryOfficeViewer v-else-if="checked" :book="book" @close="$emit('close')" />
-  <div v-else class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
+  <div v-else class="fixed inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center gap-4 z-50">
+    <div class="w-14 h-14 rounded-full border-[6px] border-white/20 border-t-white animate-spin" role="status" aria-label="Loading"></div>
     <p class="text-white/80 text-sm">Loading book…</p>
   </div>
 </template>

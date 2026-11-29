@@ -240,19 +240,12 @@
       @close="readersFor = null"
     />
 
-    <TopicViewer
-      v-if="viewingTopic"
-      :topic="(viewingTopic as any)"
-      :all-topics="(viewerList as any)"
-      @close="viewingTopic = null"
-      @next-topic="goToAdjacentTopic(1)"
-      @previous-topic="goToAdjacentTopic(-1)"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, h, defineComponent, type PropType } from 'vue'
+import { useRouter } from 'vue-router'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatStrip, { type StatItem } from '@/components/ui/StatStrip.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -263,7 +256,6 @@ import AudiencePanel from '@/components/common/AudiencePanel.vue'
 import Bookshelf from '@/components/library/Bookshelf.vue'
 import ShelfBook from '@/components/library/ShelfBook.vue'
 import ShelfSlot from '@/components/library/ShelfSlot.vue'
-import TopicViewer from '../../components/student/TopicViewer.vue'
 import { apiService } from '../../services/api'
 import { parseCoverDesign } from '@/utils/enoteCover'
 import { subjectTag } from '@/utils/subjectTag'
@@ -275,6 +267,7 @@ import { useConfirmStore } from '@/stores/confirm'
 
 const toast = useToastStore()
 const confirmDialog = useConfirmStore()
+const router = useRouter()
 
 interface Department { id: number; name: string }
 
@@ -285,7 +278,6 @@ const search = ref('')
 const statusFilter = ref<string | null>(null)
 const departmentFilter = ref('')
 const subjectFilter = ref('')
-const viewingTopic = ref<ENoteTopic | null>(null)
 
 // --- filters (all on the loaded list, like the eLibrary) ---
 const teacherName = (t: ENoteTopic) => t.teacher_first_name ? `${t.teacher_first_name} ${t.teacher_last_name ?? ''}`.trim() : 'Unknown teacher'
@@ -422,8 +414,6 @@ const readingGroups = computed<ReadingGroup[]>(() => {
 // Published first, the least-read on top - where a nudge to the teacher helps most
 const streamTopics = (stream: StreamGroup) => [...stream.topics].sort((a, b) =>
   (a.status === 'published' ? 0 : 1) - (b.status === 'published' ? 0 : 1) || bookReach([a]).percent - bookReach([b]).percent || a.title.localeCompare(b.title))
-// the reader's next/previous follows this order
-const readingList = computed(() => readingGroups.value.flatMap(g => g.streams.flatMap(streamTopics)))
 
 const openReadingClasses = ref(new Set<string>())
 const selectedStream = ref<Record<string, string>>({})
@@ -539,26 +529,9 @@ const changeStatus = async (topic: ENoteTopic, status: string) => {
   }
 }
 
-// The viewer steps through the topics in the order the list shows them
-const viewerList = computed(() => readingList.value)
-const fetchTopicDetail = async (id: number): Promise<ENoteTopic | null> => {
-  try {
-    const response = await apiService.get(`/admin/enotes/${id}`)
-    return response.data.success ? response.data.data : null
-  } catch (error) {
-    console.error('Failed to fetch topic detail:', error)
-    toast.error('Failed to open the topic')
-    return null
-  }
-}
-const openViewer = async (topic: ENoteTopic) => {
-  viewingTopic.value = await fetchTopicDetail(topic.id)
-}
-const goToAdjacentTopic = async (direction: 1 | -1) => {
-  if (!viewingTopic.value) return
-  const list = viewerList.value
-  const next = list[list.findIndex(t => t.id === viewingTopic.value!.id) + direction]
-  if (next) viewingTopic.value = await fetchTopicDetail(next.id)
+// Opens the topic in the same book reader students read it in (pages/teacher/ENotePreview.vue)
+const openViewer = (topic: ENoteTopic) => {
+  router.push(`/admin/notes/${topic.id}`)
 }
 
 const deleteTopic = async (topic: ENoteTopic) => {

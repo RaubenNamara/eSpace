@@ -209,11 +209,15 @@
           ]"
           @contextmenu.prevent
         >
-          <div v-if="loading" class="text-white/80 py-20 text-sm">Loading book…</div>
+          <!-- a thick ring that keeps turning until the book is ready -->
+          <div v-if="loading" class="py-20 flex flex-col items-center gap-4">
+            <div class="w-14 h-14 rounded-full border-[6px] border-white/20 border-t-white animate-spin" role="status" aria-label="Loading"></div>
+            <p class="text-white/80 text-sm">Loading book…</p>
+          </div>
           <div v-else-if="error" class="text-red-400 py-20 text-sm">{{ error }}</div>
-          <div v-else-if="preparing" class="w-full max-w-xs text-center">
-            <p class="text-sm text-white/80 mb-2">Opening your book…</p>
-            <div class="h-1.5 rounded-full bg-emerald-600/60 animate-pulse"></div>
+          <div v-else-if="preparing" class="py-20 flex flex-col items-center gap-4">
+            <div class="w-14 h-14 rounded-full border-[6px] border-white/20 border-t-white animate-spin" role="status" aria-label="Loading"></div>
+            <p class="text-sm text-white/80">Opening your book…</p>
           </div>
           <div
             v-else

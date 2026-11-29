@@ -500,6 +500,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'videos', name: 'AdminVideos', component: AdminVideos },
       { path: 'itembank', name: 'AdminItemBank', component: AdminItemBank },
       { path: 'notes', name: 'AdminNotes', component: AdminNotes },
+      // the same book reader students, teachers and HODs read in (read-only oversight)
+      { path: 'notes/:id', name: 'AdminNoteTopic', component: ENotePreview, meta: { previewRole: 'admin', immersiveReader: true } },
       { path: 'assessments', name: 'AdminAssessments', component: AdminAssessments },
       { path: 'supervision', name: 'AdminSupervision', component: () => import('../pages/admin/Supervision.vue') },
       { path: 'supervision/report', name: 'AdminTeacherReport', component: () => import('../pages/admin/TeacherReport.vue') },

@@ -141,7 +141,7 @@ class ENoteController extends Controller
 
         $sql = "SELECT et.id, et.title, et.description, et.total_pages, et.estimated_reading_time,
                        et.status, et.published_at, et.archived_at, et.created_at, et.updated_at,
-                       et.subject_id, et.class_id, et.department_id, et.teacher_id, et.narration_voice,
+                       et.subject_id, et.class_id, et.department_id, et.teacher_id, et.narration_voice, et.learning_outcomes,
                        s.name as subject_name, s.code as subject_code,
                        c.name as class_name, c.level as class_level, c.stream_name as class_stream_name,
                        d.name as department_name,
@@ -161,6 +161,10 @@ class ENoteController extends Controller
             $this->notFound('Topic not found');
             return;
         }
+        // the reader's "In this topic you will" list
+        $topic['learning_outcomes'] = !empty($topic['learning_outcomes'])
+            ? (json_decode($topic['learning_outcomes'], true) ?: [])
+            : [];
 
         $stmt = $this->db->prepare(
             "SELECT id, topic_id, order_number, title, content, is_active, created_at, updated_at
