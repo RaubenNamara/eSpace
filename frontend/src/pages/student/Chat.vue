@@ -13,12 +13,13 @@
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
           <span v-if="totalUnread" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--wa-green)] text-[var(--wa-on-accent)] text-[10px] font-bold leading-[18px] text-center">{{ totalUnread > 99 ? '99+' : totalUnread }}</span>
         </button>
-        <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5" title="Chat look: colours, font and text size" aria-label="Chat look" @click="showLook = true"><svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 110-18c4.97 0 9 3.58 9 8 0 2.76-2.24 4-5 4h-1.5a1.5 1.5 0 00-1.2 2.4c.43.57.2 1.6-.7 2.1-.2.1-.4.2-.6.2z" /><circle cx="7.5" cy="10.5" r="1.2" fill="currentColor" stroke="none" /><circle cx="11" cy="7" r="1.2" fill="currentColor" stroke="none" /><circle cx="15.5" cy="7.5" r="1.2" fill="currentColor" stroke="none" /></svg></button>
         <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5" title="New chat" @click="showNewChat = true">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8.5v7M8.5 12h7" /></svg>
         </button>
       </div>
       <div class="flex flex-col items-center gap-2">
+        <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10" title="Chat look: colours and font" aria-label="Chat look" @click="showLook = true"><svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.33 4.32c.43-1.76 2.92-1.76 3.35 0a1.72 1.72 0 002.57 1.06c1.54-.94 3.3.83 2.37 2.37a1.72 1.72 0 001.06 2.57c1.76.43 1.76 2.92 0 3.35a1.72 1.72 0 00-1.06 2.57c.94 1.54-.83 3.3-2.37 2.37a1.72 1.72 0 00-2.57 1.06c-.43 1.76-2.92 1.76-3.35 0a1.72 1.72 0 00-2.57-1.06c-1.54.94-3.3-.83-2.37-2.37a1.72 1.72 0 00-1.06-2.57c-1.76-.43-1.76-2.92 0-3.35a1.72 1.72 0 001.06-2.57c-.94-1.54.83-3.3 2.37-2.37a1.72 1.72 0 002.57-1.06z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg></button>
+        <span class="w-6 h-px bg-[var(--wa-border)]" aria-hidden="true"></span>
         <router-link :to="homePath" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5" title="Tusome home">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
         </router-link>
@@ -29,21 +30,34 @@
 
     <!-- Chat list -->
     <section class="w-full md:w-[340px] lg:w-[400px] flex-shrink-0 flex flex-col bg-[var(--wa-panel)] md:border-r border-[var(--wa-border)]" :class="activeConversation ? 'hidden md:flex' : 'flex'">
-      <header class="h-16 flex-shrink-0 px-4 flex items-center justify-between">
+      <header class="h-16 flex-shrink-0 pl-4 pr-3 flex items-center justify-between">
         <div class="flex items-center gap-2"><AppMenuButton class="md:hidden text-[var(--wa-icon)]" /><h1 class="text-[22px] font-bold text-[var(--wa-text)]">Chats</h1></div>
-        <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5" title="Chat look: colours, font and text size" aria-label="Chat look" @click="showLook = true"><svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 110-18c4.97 0 9 3.58 9 8 0 2.76-2.24 4-5 4h-1.5a1.5 1.5 0 00-1.2 2.4c.43.57.2 1.6-.7 2.1-.2.1-.4.2-.6.2z" /><circle cx="7.5" cy="10.5" r="1.2" fill="currentColor" stroke="none" /><circle cx="11" cy="7" r="1.2" fill="currentColor" stroke="none" /><circle cx="15.5" cy="7.5" r="1.2" fill="currentColor" stroke="none" /></svg></button>
-        <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5" title="New chat" @click="showNewChat = true">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8.5v7M8.5 12h7" /></svg>
-        </button>
+        <div class="flex items-center gap-0.5">
+          <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10" title="New chat" aria-label="New chat" @click="showNewChat = true">
+            <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="M12 8.5v7M8.5 12h7" /></svg>
+          </button>
+          <div class="relative" ref="listMenuRef">
+            <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10" :class="showListMenu ? 'bg-black/5 dark:bg-white/10' : ''" title="Menu" aria-label="Menu" @click="showListMenu = !showListMenu">
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
+            </button>
+            <div v-if="showListMenu" class="absolute right-0 top-full mt-1 w-56 rounded-xl shadow-xl bg-[var(--wa-menu)] py-2 z-30">
+              <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showNewChat = true">New chat</button>
+              <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showNewGroup = true">New study group</button>
+              <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; chatFilter = 'unread'">Unread chats</button>
+              <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showLook = true">Chat look</button>
+              <router-link :to="homePath" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false">Tusome home</router-link>
+            </div>
+          </div>
+        </div>
       </header>
 
       <div class="px-3 flex-shrink-0">
-        <label class="flex items-center gap-3 h-[35px] px-3 rounded-lg bg-[var(--wa-search)] focus-within:ring-2 focus-within:ring-[var(--wa-green)]">
+        <label class="flex items-center gap-3 h-10 px-4 rounded-full bg-[var(--wa-search)] border border-transparent focus-within:border-[var(--wa-green)] focus-within:bg-[var(--wa-input)] transition-colors">
           <svg class="w-4 h-4 flex-shrink-0 text-[var(--wa-icon)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
           <input v-model="conversationSearch" type="text" placeholder="Search or start a new chat" class="flex-1 min-w-0 bg-transparent border-0 p-0 text-[15px] text-[var(--wa-text)] placeholder-[var(--wa-muted)] focus:ring-0 focus:outline-none">
         </label>
         <!-- Quick filters -->
-        <div class="mt-2.5 mb-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none]">
+        <div class="mt-3 mb-2 flex gap-2 overflow-x-auto [scrollbar-width:none]">
           <button
             v-for="f in chatFilters"
             :key="f.key"
@@ -63,7 +77,7 @@
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6 0a4 4 0 10-4-4" /></svg>
             </div>
           </div>
-          <div class="min-w-0 flex-1 self-stretch flex items-center gap-2 pr-3 border-b border-[var(--wa-border)]">
+          <div class="min-w-0 flex-1 self-stretch flex items-center gap-2 pr-3">
             <div class="min-w-0 flex-1">
               <h3 class="text-[16px] leading-[21px] text-[var(--wa-text)] truncate">Create study group</h3>
               <p class="text-[14px] leading-5 text-[var(--wa-muted)] truncate">Revise with up to four classmates</p>
@@ -90,7 +104,7 @@
     <!-- Open conversation -->
     <section class="flex-1 flex flex-col min-w-0" :class="activeConversation ? 'flex' : 'hidden md:flex'">
       <template v-if="activeConversation">
-        <header class="h-[59px] flex-shrink-0 px-2 sm:px-4 flex items-center gap-3 bg-[var(--wa-panel-header)] border-b border-[var(--wa-border)] z-10">
+        <header class="h-16 flex-shrink-0 px-2 sm:px-4 flex items-center gap-3 bg-[var(--wa-panel)] border-b border-[var(--wa-border)] z-10">
           <button @click="activeConversation = null" class="md:hidden p-1 text-[var(--wa-icon)]" aria-label="Back to chats">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
           </button>
@@ -113,7 +127,7 @@
               <button @click="showThreadMenu = !showThreadMenu" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/5" title="Menu">
                 <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
               </button>
-              <div v-if="showThreadMenu" class="absolute right-0 top-full mt-1 w-52 rounded-lg shadow-xl bg-[var(--wa-panel)] py-2 z-20 border border-[var(--wa-border)]">
+              <div v-if="showThreadMenu" class="absolute right-0 top-full mt-1 w-56 rounded-xl shadow-xl bg-[var(--wa-menu)] py-2 z-20">
                 <button @click="showThreadMenu = false; toggleThreadSearch()" class="w-full text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]">Search</button>
                 <button @click="showThreadMenu = false; showLook = true" class="w-full text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]">Chat look</button>
                 <button @click="clearActiveChat" class="w-full text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]">Clear chat</button>
@@ -127,21 +141,26 @@
           </div>
         </header>
 
-        <div v-if="threadSearchOpen" class="flex-shrink-0 px-4 py-2 bg-[var(--wa-panel-header)] border-b border-[var(--wa-border)]">
-          <label class="flex items-center gap-3 h-[35px] px-3 rounded-lg bg-[var(--wa-input)]">
+        <div v-if="threadSearchOpen" class="flex-shrink-0 px-4 py-2 bg-[var(--wa-panel)] border-b border-[var(--wa-border)]">
+          <label class="flex items-center gap-3 h-10 px-4 rounded-full bg-[var(--wa-search)]">
             <svg class="w-4 h-4 text-[var(--wa-icon)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
             <input ref="threadSearchInput" v-model="threadSearch" type="text" placeholder="Search messages" class="flex-1 min-w-0 bg-transparent border-0 p-0 text-[15px] text-[var(--wa-text)] placeholder-[var(--wa-muted)] focus:ring-0 focus:outline-none">
             <span v-if="threadSearch" class="text-xs text-[var(--wa-muted)]">{{ messageRows.length }} found</span>
           </label>
         </div>
 
-        <div class="wa-wallpaper relative flex-1 min-h-0">
-          <div ref="messagesContainer" class="wa-scroll absolute inset-0 overflow-y-auto py-3" @scroll="onMessagesScroll">
+        <div class="wa-wallpaper relative flex-1 min-h-0 flex flex-col">
+          <div class="relative flex-1 min-h-0">
+          <div ref="messagesContainer" class="wa-scroll absolute inset-0 overflow-y-auto" @scroll="onMessagesScroll">
+            <div class="min-h-full flex flex-col py-3">
             <div v-if="loadingMessages" class="text-center py-8 text-[var(--wa-muted)] text-sm">Loading messages…</div>
             <template v-else>
               <template v-for="row in messageRows" :key="row.msg.id">
                 <div v-if="row.day" class="flex justify-center my-3">
                   <span class="px-3 py-1.5 rounded-lg text-[12.5px] bg-[var(--wa-date)] text-[var(--wa-muted)] shadow-sm">{{ row.day }}</span>
+                </div>
+                <div v-if="row.unread" id="wa-unread" class="my-2 py-1.5 flex justify-center bg-[var(--wa-unread-band)]">
+                  <span class="px-3 py-1 rounded-full text-[12.5px] font-medium bg-[var(--wa-date)] text-[var(--wa-text)] shadow-sm">{{ row.unread }} unread message{{ row.unread === 1 ? '' : 's' }}</span>
                 </div>
                 <MessageBubble
                   :id="`msg-${row.msg.id}`"
@@ -161,18 +180,19 @@
                 <span class="px-3 py-1.5 rounded-lg text-[12.5px] bg-[var(--wa-date)] text-[var(--wa-muted)] shadow-sm">No messages match "{{ threadSearch }}"</span>
               </div>
             </template>
+            </div>
           </div>
           <!-- jump to the newest message -->
           <button v-if="showJump" type="button" class="absolute right-5 bottom-4 w-10 h-10 rounded-full bg-[var(--wa-panel)] shadow-lg flex items-center justify-center text-[var(--wa-icon)]" title="Scroll to bottom" @click="scrollToBottom">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
           </button>
+          </div>
+          <MessageComposer class="relative" :replying-to="replyingTo" :sending="sending" @send="sendMessage" @cancel-reply="replyingTo = null" @activity="live.reportActivity" />
         </div>
-
-        <MessageComposer :replying-to="replyingTo" :sending="sending" @send="sendMessage" @cancel-reply="replyingTo = null" @activity="live.reportActivity" />
       </template>
 
       <!-- nothing open: WhatsApp's welcome panel, in Tusome's words -->
-      <div v-else class="flex-1 flex flex-col items-center justify-center text-center px-8 bg-[var(--wa-panel-header)] border-b-[6px] border-[var(--wa-green)]">
+      <div v-else class="flex-1 flex flex-col items-center justify-center text-center px-8 bg-[var(--wa-welcome)]">
         <div class="w-24 h-24 rounded-full bg-[var(--wa-chip-on)] flex items-center justify-center mb-6">
           <svg class="w-12 h-12 text-[var(--wa-green)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
         </div>
@@ -269,9 +289,12 @@ const teachers = ref<ChatContact[]>([])
 const classGroups = ref<ChatClassGroup[]>([])
 
 const showThreadMenu = ref(false)
+// the chat list's own menu (top right)
+const showListMenu = ref(false)
+const listMenuRef = ref<HTMLElement | null>(null)
 
 // Chat look: colour theme, font, text size, bubbles, wallpaper (ChatLookPanel)
-const { rootAttrs: chatLookAttrs } = useChatLook()
+const { rootAttrs: chatLookAttrs } = useChatLook({ root: true })
 const showLook = ref(false)
 const threadMenuRef = ref<HTMLElement | null>(null)
 
@@ -372,12 +395,15 @@ const openConversation = async (conv: Conversation) => {
   activeConversation.value = conv
   replyingTo.value = null
   showThreadMenu.value = false
+  unreadFrom.value = conv.unread_count || 0
   conv.unread_count = 0
   // Await this - it's what marks the conversation read server-side. Firing chatBadge.refresh()
   // without waiting raced the two requests, so the badge could re-fetch the old count before the
   // read-status write had actually landed.
   await loadMessages(conv.id)
   chatBadge.refresh()
+  // straight to where the new messages begin, as WhatsApp does
+  if (unreadFrom.value) nextTick(() => document.getElementById('wa-unread')?.scrollIntoView({ block: 'center' }))
 }
 
 // ---- Study groups: created and looked after here in Chats ----
@@ -454,6 +480,7 @@ const clearActiveChat = async () => {
 }
 
 const handleThreadMenuClickOutside = (event: MouseEvent) => {
+  if (showListMenu.value && listMenuRef.value && !listMenuRef.value.contains(event.target as Node)) showListMenu.value = false
   if (showThreadMenu.value && threadMenuRef.value && !threadMenuRef.value.contains(event.target as Node)) {
     showThreadMenu.value = false
   }
@@ -507,6 +534,7 @@ const sendMessage = async ({ message, html, file, replyToId }: { message: string
     }
     if (response.data.success) {
       replyingTo.value = null
+      unreadFrom.value = 0
       await loadMessages(activeConversation.value.id, false)
       await loadConversations()
     }
@@ -579,19 +607,27 @@ const dayLabel = (s: string) => {
 const messageRows = computed(() => {
   const q = threadSearch.value.trim().toLowerCase()
   const list = q ? messages.value.filter(m => (m.message || '').toLowerCase().includes(q)) : messages.value
+  // the first of the messages that were unread when the chat was opened
+  let unreadIdx = -1
+  if (!q && unreadFrom.value) {
+    let n = 0
+    for (let j = list.length - 1; j >= 0 && n < unreadFrom.value; j--) if (!list[j].is_mine) { n++; unreadIdx = j }
+  }
   return list.map((msg, i) => {
     const prev = list[i - 1]
     const newDay = !prev || dayKey(prev.created_at) !== dayKey(msg.created_at)
     const sameSender = !!prev && prev.sender_id === msg.sender_id && prev.sender_role === msg.sender_role
-    return { msg, day: newDay ? dayLabel(msg.created_at) : '', tail: newDay || !sameSender }
+    return { msg, day: newDay ? dayLabel(msg.created_at) : '', tail: newDay || !sameSender || i === unreadIdx, unread: i === unreadIdx ? unreadFrom.value : 0 }
   })
 })
 
 const showJump = ref(false)
+// how many messages were unread when this chat was opened (the "unread messages" marker)
+const unreadFrom = ref(0)
 const onMessagesScroll = () => {
   const el = messagesContainer.value
   if (el) showJump.value = el.scrollHeight - el.scrollTop - el.clientHeight > 300
 }
-watch(() => activeConversation.value?.id, () => { threadSearchOpen.value = false; threadSearch.value = ''; showJump.value = false })
+watch(() => activeConversation.value?.id, id => { threadSearchOpen.value = false; threadSearch.value = ''; showJump.value = false; if (!id) unreadFrom.value = 0 })
 </script>
 

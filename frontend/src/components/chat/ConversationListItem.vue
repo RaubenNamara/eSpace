@@ -2,7 +2,7 @@
   <!-- One row of the chat list, WhatsApp Web style (assets/whatsapp.css) -->
   <button
     @click="$emit('click')"
-    class="w-full flex items-center gap-3 pl-3 pr-0 text-left transition-colors rounded-lg"
+    class="w-full flex items-center gap-3 pl-3 pr-0 text-left transition-colors rounded-xl"
     :class="active ? 'bg-[var(--wa-active)]' : 'hover:bg-[var(--wa-hover)]'"
   >
     <div class="relative flex-shrink-0 py-2.5">
@@ -19,7 +19,7 @@
       ></span>
     </div>
 
-    <div class="min-w-0 flex-1 self-stretch flex flex-col justify-center pr-3 border-b border-[var(--wa-border)]">
+    <div class="min-w-0 flex-1 self-stretch flex flex-col justify-center pr-3">
       <div class="flex items-baseline justify-between gap-2">
         <h3 class="text-[16px] leading-[21px] text-[var(--wa-text)] truncate">{{ displayName }}</h3>
         <span

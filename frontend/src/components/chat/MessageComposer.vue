@@ -3,7 +3,7 @@
        The message box is a small Tiptap editor: Enter sends, Shift+Enter starts a new line, web
        addresses become links, and Ctrl+B / Ctrl+I / Ctrl+U still format. The server cleans what is
        sent (backend ChatHtml). -->
-  <div class="bg-[var(--wa-panel-header)] px-2 sm:px-4 py-2.5">
+  <div class="px-2 sm:px-4 pt-1 pb-2.5 sm:pb-3">
     <!-- Reply preview -->
     <div v-if="replyingTo" class="flex items-start justify-between gap-2 mb-2 px-3 py-2 rounded-lg bg-[var(--wa-input)] border-l-4 border-[var(--wa-green)]">
       <div class="min-w-0">
@@ -34,7 +34,7 @@
     </div>
 
     <!-- Recording: delete, red dot + time, send - in the same rounded bar, as on WhatsApp -->
-    <div v-if="recorder.isRecording.value" class="flex items-center gap-2 h-[46px] pl-2 pr-1.5 rounded-full bg-[var(--wa-input)]">
+    <div v-if="recorder.isRecording.value" class="flex items-center gap-2 h-[50px] pl-2 pr-1.5 rounded-full bg-[var(--wa-input)] shadow-[var(--wa-shadow)]">
       <button type="button" @click="recorder.cancel()" class="w-9 h-9 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5" title="Delete recording" aria-label="Delete recording">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
       </button>
@@ -48,7 +48,7 @@
 
     <!-- Normal row: one rounded bar with attach, emoji, the message box and mic / send. Kept
          (hidden) while recording, so a half-written message is still there afterwards. -->
-    <div v-show="!recorder.isRecording.value" class="flex items-end gap-1 min-h-[46px] pl-1.5 pr-1.5 py-[5px] rounded-[24px] bg-[var(--wa-input)]">
+    <div v-show="!recorder.isRecording.value" class="flex items-end gap-1 min-h-[50px] pl-2 pr-1.5 py-[7px] rounded-[26px] bg-[var(--wa-input)] shadow-[var(--wa-shadow)]">
       <div class="relative flex-shrink-0" ref="attachWrapperRef">
         <button type="button" @click="showAttachMenu = !showAttachMenu" class="w-9 h-9 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5 transition-transform" :class="showAttachMenu ? 'rotate-45 bg-black/5 dark:bg-white/10' : ''" title="Attach" aria-label="Attach">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14M5 12h14" /></svg>
