@@ -5,8 +5,9 @@
  * device for the signed-in account. The themes themselves are CSS in assets/whatsapp.css
  * (.wa[data-chat-theme=...]); this only says which one is on and loads the Script font when needed.
  */
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, watch, onBeforeUnmount } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useThemeStore } from '@/stores/theme'
 
 export const CHAT_THEMES = [
   { key: 'classic', label: 'Tusome', in: '#ffffff', out: '#dce4f8', outText: '#111b21', accent: '#1b3fa0', wall: '#faf5e8' },
@@ -31,6 +32,17 @@ export const CHAT_FONT_STYLES = [
 ] as const
 export type ChatFontStyle = (typeof CHAT_FONT_STYLES)[number]
 
+/**
+ * Light or dark for the chat only: 'app' follows Tusome's own light/dark setting. The chat pages are
+ * full screen, so while one is open the page's dark class follows this choice, and Tusome's own
+ * setting is put back on leaving the chat (it is never changed or saved by this).
+ */
+export const CHAT_MODES = [
+  { key: 'app', label: 'Same as Tusome' },
+  { key: 'light', label: 'Light' },
+  { key: 'dark', label: 'Dark' },
+] as const
+
 /** the chat's font and message size (Plus Jakarta Sans is loaded by index.html) */
 const CHAT_FONT = "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif"
 const MESSAGE_SIZE = '14.6px'
@@ -39,8 +51,9 @@ type Keys<T extends readonly { key: string }[]> = T[number]['key']
 export interface ChatLook {
   theme: Keys<typeof CHAT_THEMES>
   fontStyle: Keys<typeof CHAT_FONT_STYLES>
+  mode: Keys<typeof CHAT_MODES>
 }
-export const DEFAULT_LOOK: ChatLook = { theme: 'classic', fontStyle: 'normal' }
+export const DEFAULT_LOOK: ChatLook = { theme: 'classic', fontStyle: 'normal', mode: 'app' }
 
 const look = reactive<ChatLook>({ ...DEFAULT_LOOK })
 let loadedFor = ''
@@ -60,8 +73,10 @@ export function loadStyleFont(key: string) {
   document.head.appendChild(link)
 }
 
-export function useChatLook() {
+/** root: true on a chat page itself (not the look panel) - it applies the chat's light/dark while open */
+export function useChatLook(opts: { root?: boolean } = {}) {
   const auth = useAuthStore()
+  const appTheme = useThemeStore()
   const storageKey = computed(() => `tusome.chatLook.${auth.userRole || 'user'}.${(auth.user as any)?.id ?? ''}`)
 
   // read this account's choice once per sign-in (older saved fonts and sizes are simply ignored)
@@ -72,6 +87,7 @@ export function useChatLook() {
     Object.assign(look, {
       theme: valid(CHAT_THEMES, saved.theme, DEFAULT_LOOK.theme),
       fontStyle: valid(CHAT_FONT_STYLES, saved.fontStyle, DEFAULT_LOOK.fontStyle),
+      mode: valid(CHAT_MODES, saved.mode, DEFAULT_LOOK.mode),
     })
   }
   loadStyleFont(look.fontStyle)
@@ -87,6 +103,15 @@ export function useChatLook() {
     'data-chat-fontstyle': look.fontStyle,
     style: { '--wa-font': CHAT_FONT, '--wa-msg-size': MESSAGE_SIZE },
   }))
+
+  if (opts.root) {
+    const setDark = (dark: boolean) => document.documentElement.classList.toggle('dark', dark)
+    const applyMode = () => setDark(look.mode === 'dark' || (look.mode === 'app' && appTheme.isDarkMode))
+    applyMode() // at once, so the chat never flashes the other way
+    watch(() => look.mode, applyMode)
+    // leaving the chat: Tusome's own light/dark again
+    onBeforeUnmount(() => setDark(appTheme.isDarkMode))
+  }
 
   const reset = () => Object.assign(look, DEFAULT_LOOK)
 

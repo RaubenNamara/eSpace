@@ -5,17 +5,21 @@
  * Used by pages/{student,teacher}/Chat.vue and components/chat/*.
  */
 .wa {
+  /* WhatsApp's 2025 neutrals (warm greys, flat panels), with Tusome blue as the accent */
   --wa-panel: #ffffff;
-  --wa-panel-header: #f0f2f5;
-  --wa-rail: #f0f2f5;
-  --wa-border: #e9edef;
-  --wa-text: #111b21;
-  --wa-muted: #667781;
-  --wa-icon: #54656f;
-  --wa-hover: #f5f6f6;
-  --wa-active: #f0f2f5;
-  --wa-search: #f0f2f5;
+  --wa-panel-header: #ffffff;
+  --wa-rail: #f7f5f3;
+  --wa-border: #ebe9e6;
+  --wa-text: #0b0d0d;
+  --wa-muted: #636766;
+  --wa-icon: #4a4e4d;
+  --wa-hover: #f5f3f1;
+  --wa-active: #efedeb;
+  --wa-search: #f4f2f0;
   --wa-input: #ffffff;
+  --wa-menu: #ffffff;
+  --wa-welcome: #f7f5f3;
+  --wa-unread-band: rgba(255, 255, 255, 0.45);
   --wa-green: #1b3fa0;
   --wa-green-dark: #14307d;
   --wa-chip-on: #dce4f8;
@@ -26,8 +30,8 @@
   --wa-tick: #667781;
   --wa-tick-read: #53bdeb;
   --wa-date: #ffffff;
-  --wa-wallpaper: #faf5e8;
-  --wa-doodle: rgba(17, 27, 33, 0.12);
+  --wa-wallpaper: #f5f1eb;
+  --wa-doodle: rgba(17, 27, 33, 0.1);
   --wa-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
   --wa-played: #1b3fa0;
   --wa-unplayed: rgba(84, 101, 111, 0.35);
@@ -47,26 +51,31 @@
 }
 
 .dark .wa {
-  --wa-panel: #111b21;
-  --wa-panel-header: #202c33;
-  --wa-rail: #202c33;
-  --wa-border: #222d34;
-  --wa-text: #e9edef;
-  --wa-muted: #8696a0;
-  --wa-icon: #aebac1;
-  --wa-hover: #202c33;
-  --wa-active: #2a3942;
-  --wa-search: #202c33;
-  --wa-input: #2a3942;
-  --wa-chip-on: #0f2563;
-  --wa-chip-on-text: #1b3fa0;
-  --wa-bubble-out: #18398f;
-  --wa-bubble-in: #202c33;
-  --wa-quote: rgba(255, 255, 255, 0.06);
-  --wa-tick: #8696a0;
-  --wa-date: #182229;
-  --wa-wallpaper: #0b141a;
-  --wa-doodle: rgba(233, 237, 239, 0.11);
+  --wa-panel: #161717;
+  --wa-panel-header: #161717;
+  --wa-rail: #1d1f1f;
+  --wa-border: #272929;
+  --wa-text: #fafafa;
+  --wa-muted: #a5a7a7;
+  --wa-icon: #d0d2d2;
+  --wa-hover: #232525;
+  --wa-active: #2e2f2f;
+  --wa-search: #2e2f2f;
+  --wa-input: #2e2f2f;
+  --wa-menu: #232525;
+  --wa-welcome: #1d1f1f;
+  --wa-unread-band: rgba(255, 255, 255, 0.04);
+  --wa-green: #6f8fe8;
+  --wa-chip-on: #1b2c58;
+  --wa-chip-on-text: #d4defb;
+  --wa-bubble-out: #1d3a8a;
+  --wa-bubble-in: #242626;
+  --wa-quote: rgba(255, 255, 255, 0.07);
+  --wa-tick: #a5a7a7;
+  --wa-date: #1d1f1f;
+  --wa-wallpaper: #121313;
+  --wa-doodle: rgba(250, 250, 250, 0.06);
+  --wa-on-accent: #0b1430;
   --wa-unplayed: rgba(233, 237, 239, 0.3);
   --wa-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
   --wa-out-accent: var(--wa-green);
@@ -127,6 +136,10 @@
   background: var(--wa-bubble-in);
   clip-path: polygon(0 0, 100% 0, 100% 100%);
 }
+
+/* a group member's name over their message: their own colour, lifted in dark mode so it reads */
+.wa-sender { color: var(--wa-name); }
+.dark .wa-bubble-in .wa-sender { color: color-mix(in srgb, var(--wa-name) 55%, #ffffff); }
 
 .wa-scroll { scrollbar-width: thin; scrollbar-color: rgba(134, 150, 160, 0.4) transparent; }
 

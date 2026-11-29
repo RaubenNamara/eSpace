@@ -12,7 +12,7 @@
         class="wa-bubble px-2 pt-1.5 pb-1.5"
         :class="[message.is_mine ? 'wa-bubble-out' : 'wa-bubble-in', tail ? (message.is_mine ? 'wa-tail-out' : 'wa-tail-in') : '']"
       >
-        <p v-if="showSenderName && tail" class="text-[0.88em] font-semibold leading-5 -mt-0.5 mb-0.5" :style="{ color: nameColor }">
+        <p v-if="showSenderName && tail" class="wa-sender text-[0.88em] font-semibold leading-5 -mt-0.5 mb-0.5" :style="{ '--wa-name': nameColor }">
           {{ niceName(message.sender_name || '') }}
         </p>
 

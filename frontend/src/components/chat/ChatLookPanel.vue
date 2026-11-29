@@ -47,6 +47,29 @@
           </div>
         </div>
 
+        <!-- light or dark, for the chat only -->
+        <section>
+          <h3 :class="HEADING">Light or dark</h3>
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[var(--wa-search)]" role="radiogroup" aria-label="Light or dark">
+            <button
+              v-for="m in CHAT_MODES"
+              :key="m.key"
+              type="button"
+              role="radio"
+              class="flex items-center justify-center gap-1.5 h-10 px-1.5 rounded-xl text-[12.5px] sm:text-[13px] font-semibold transition-colors"
+              :class="look.mode === m.key ? 'bg-[var(--wa-panel)] text-[var(--wa-text)] shadow-sm' : 'text-[var(--wa-muted)] hover:text-[var(--wa-text)]'"
+              :aria-checked="look.mode === m.key"
+              @click="look.mode = m.key"
+            >
+              <template v-if="m.key === 'light'"><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg></template>
+              <template v-else-if="m.key === 'dark'"><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" /></svg></template>
+              <template v-else><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 010 18z" fill="currentColor" stroke="none" /></svg></template>
+              <span class="truncate">{{ m.key === 'app' ? 'Tusome' : m.label }}</span>
+            </button>
+          </div>
+          <p class="mt-1.5 text-[11.5px] text-[var(--wa-muted)]">For the chat only. "Tusome" follows the rest of Tusome.</p>
+        </section>
+
         <section>
           <h3 :class="HEADING">Colour theme</h3>
           <div class="grid grid-cols-4 gap-1.5 sm:gap-2">
@@ -107,7 +130,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { CHAT_THEMES, CHAT_FONT_STYLES, useChatLook, loadStyleFont } from '@/composables/useChatLook'
+import { CHAT_THEMES, CHAT_FONT_STYLES, CHAT_MODES, useChatLook, loadStyleFont } from '@/composables/useChatLook'
 
 const emit = defineEmits<{ close: [] }>()
 const { look, reset } = useChatLook()

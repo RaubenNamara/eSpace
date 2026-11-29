@@ -1,139 +1,208 @@
 <template>
-  <!-- The admin's read-only view of the school's chats. A class or group chat shows how many are in
-       it and how many are online - never a list of its learners' names; a direct chat names its two
-       people. Nothing can be sent from here. -->
-  <div class="wa h-[100dvh] flex bg-gray-100 dark:bg-gray-950" v-bind="chatLookAttrs">
-    <div class="flex-1 flex overflow-hidden bg-white dark:bg-[rgb(17_24_39)]">
-      <!-- The list of chats -->
-      <aside class="w-full md:w-80 lg:w-[23rem] flex-shrink-0 md:border-r border-gray-200 dark:border-white/5 bg-white dark:bg-[rgb(17_24_39)] flex flex-col" :class="activeConversation ? 'hidden md:flex' : 'flex'">
-        <div class="chat-bar px-4 pt-3.5 pb-3 bg-indigo-800">
-          <div class="flex items-center gap-1.5">
-            <AppMenuButton />
-            <div class="min-w-0 flex-1">
-              <h1 class="text-lg font-semibold text-white leading-tight">Chat monitoring</h1>
-              <p class="text-xs mt-0.5">Read only · {{ conversations.length }} {{ conversations.length === 1 ? 'chat' : 'chats' }} across the school</p>
-            </div>
-            <button type="button" class="w-9 h-9 rounded-full flex items-center justify-center text-white/90 hover:bg-white/10" title="Chat look: colours, font and text size" aria-label="Chat look" @click="showLook = true"><svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 110-18c4.97 0 9 3.58 9 8 0 2.76-2.24 4-5 4h-1.5a1.5 1.5 0 00-1.2 2.4c.43.57.2 1.6-.7 2.1-.2.1-.4.2-.6.2z" /><circle cx="7.5" cy="10.5" r="1.2" fill="currentColor" stroke="none" /><circle cx="11" cy="7" r="1.2" fill="currentColor" stroke="none" /><circle cx="15.5" cy="7.5" r="1.2" fill="currentColor" stroke="none" /></svg></button>
+  <!-- The admin's read-only view of the school's chats, in the same WhatsApp Web layout as the
+       teachers' and students' Chat (assets/whatsapp.css): an icon rail, the chat list, the chat on
+       its doodle wallpaper. A class or group chat shows how many are in it and how many are online -
+       never a list of its learners' names; a direct chat names its two people. Nothing can be sent
+       from here: where the message box would be, a note says so. -->
+  <div class="wa h-[100dvh] flex overflow-hidden bg-[var(--wa-panel)]" v-bind="chatLookAttrs">
+    <!-- Icon rail (tablet and up) -->
+    <nav class="hidden md:flex w-16 flex-shrink-0 flex-col items-center justify-between py-3 bg-[var(--wa-rail)] border-r border-[var(--wa-border)]" aria-label="Chat monitoring">
+      <div class="flex flex-col items-center gap-1.5">
+        <button type="button" :class="ICON_BTN" title="Tusome menu" aria-label="Open the Tusome menu" @click="openAppSidebar">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
+        <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-text)] bg-black/5 dark:bg-white/10" title="Chats" aria-current="page">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+        </button>
+      </div>
+      <div class="flex flex-col items-center gap-2">
+        <button type="button" :class="ICON_BTN" title="Chat look: colours and font" aria-label="Chat look" @click="showLook = true">
+          <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.33 4.32c.43-1.76 2.92-1.76 3.35 0a1.72 1.72 0 002.57 1.06c1.54-.94 3.3.83 2.37 2.37a1.72 1.72 0 001.06 2.57c1.76.43 1.76 2.92 0 3.35a1.72 1.72 0 00-1.06 2.57c.94 1.54-.83 3.3-2.37 2.37a1.72 1.72 0 00-2.57 1.06c-.43 1.76-2.92 1.76-3.35 0a1.72 1.72 0 00-2.57-1.06c-1.54.94-3.3-.83-2.37-2.37a1.72 1.72 0 00-1.06-2.57c-1.76-.43-1.76-2.92 0-3.35a1.72 1.72 0 001.06-2.57c-.94-1.54.83-3.3 2.37-2.37a1.72 1.72 0 002.57-1.06z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+        </button>
+        <span class="w-6 h-px bg-[var(--wa-border)]" aria-hidden="true"></span>
+        <router-link :to="homePath" :class="ICON_BTN" title="Tusome home">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+        </router-link>
+        <img v-if="myPhoto" :src="myPhoto" alt="" class="w-9 h-9 rounded-full object-cover" :title="myName">
+        <div v-else class="w-9 h-9 rounded-full bg-[var(--wa-green)] text-[var(--wa-on-accent)] text-xs font-semibold flex items-center justify-center" :title="myName">{{ myInitials }}</div>
+      </div>
+    </nav>
+
+    <!-- The list of chats -->
+    <section class="w-full md:w-[340px] lg:w-[400px] flex-shrink-0 flex flex-col bg-[var(--wa-panel)] md:border-r border-[var(--wa-border)]" :class="activeConversation ? 'hidden md:flex' : 'flex'">
+      <header class="h-16 flex-shrink-0 pl-4 pr-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <AppMenuButton class="md:hidden text-[var(--wa-icon)]" />
+          <div class="min-w-0">
+            <h1 class="text-[20px] leading-6 font-bold text-[var(--wa-text)] truncate">Chat monitoring</h1>
+            <p class="text-[12px] leading-4 text-[var(--wa-muted)] truncate">Read only · {{ conversations.length }} {{ conversations.length === 1 ? 'chat' : 'chats' }} across the school</p>
           </div>
-          <select v-model="departmentFilter" class="cm-select mt-3 w-full px-3 py-2 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-white/40" aria-label="Department" @change="loadConversations">
+        </div>
+        <button type="button" :class="ICON_BTN" class="md:hidden" title="Chat look" aria-label="Chat look" @click="showLook = true">
+          <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 110-18c4.97 0 9 3.58 9 8 0 2.76-2.24 4-5 4h-1.5a1.5 1.5 0 00-1.2 2.4c.43.57.2 1.6-.7 2.1-.2.1-.4.2-.6.2z" /><circle cx="7.5" cy="10.5" r="1.2" fill="currentColor" stroke="none" /><circle cx="11" cy="7" r="1.2" fill="currentColor" stroke="none" /><circle cx="15.5" cy="7.5" r="1.2" fill="currentColor" stroke="none" /></svg>
+        </button>
+      </header>
+
+      <div class="px-3 flex-shrink-0 space-y-2">
+        <label class="flex items-center gap-3 h-10 px-4 rounded-full bg-[var(--wa-search)] border border-transparent focus-within:border-[var(--wa-green)] focus-within:bg-[var(--wa-input)] transition-colors">
+          <svg class="w-4 h-4 flex-shrink-0 text-[var(--wa-icon)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+          <input v-model="conversationSearch" type="text" placeholder="Search chats" class="flex-1 min-w-0 bg-transparent border-0 p-0 text-[15px] text-[var(--wa-text)] placeholder-[var(--wa-muted)] focus:ring-0 focus:outline-none">
+        </label>
+        <!-- which department's chats -->
+        <label class="flex items-center gap-3 h-10 pl-4 pr-2 rounded-full bg-[var(--wa-search)] border border-transparent focus-within:border-[var(--wa-green)] transition-colors">
+          <svg class="w-4 h-4 flex-shrink-0 text-[var(--wa-icon)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></svg>
+          <select v-model="departmentFilter" class="cm-select flex-1 min-w-0 h-full bg-transparent border-0 p-0 pr-6 text-[14.5px] text-[var(--wa-text)] focus:ring-0 focus:outline-none cursor-pointer" aria-label="Department" @change="loadConversations">
             <option value="">All departments</option>
             <option v-for="dept in departments" :key="dept.id" :value="dept.id">{{ dept.name }}</option>
           </select>
-        </div>
-
-        <!-- search, then which kind of chat -->
-        <div class="px-3 pt-3 pb-2 space-y-2.5">
-          <div class="relative">
-            <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-            <input v-model="conversationSearch" type="search" placeholder="Search chats" class="w-full pl-9 pr-3 py-2 rounded-full text-sm bg-gray-100 dark:bg-[rgb(31_41_55)] text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 border-0 focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
-          </div>
-          <div class="gp-switch w-full" role="tablist" aria-label="Kind of chat">
-            <button v-for="k in KINDS" :key="k.key" type="button" role="tab" class="gp-switch-btn flex-1 justify-center" :class="{ 'gp-switch-on': kind === k.key }" :aria-selected="kind === k.key" @click="kind = k.key">
-              {{ k.label }}<span class="cm-count">{{ countOf(k.key) }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="flex-1 overflow-y-auto px-2 pb-2">
-          <div v-if="loading" class="space-y-1.5 px-1 pt-1">
-            <div v-for="i in 6" :key="i" class="h-14 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse"></div>
-          </div>
-          <p v-else-if="conversations.length === 0" class="text-center py-16 px-6 text-sm text-gray-500 dark:text-gray-400">No chats yet.</p>
-          <p v-else-if="filteredConversations.length === 0" class="text-center py-16 px-6 text-sm text-gray-500 dark:text-gray-400">{{ conversationSearch ? `No chats match "${conversationSearch}".` : 'No chats of this kind.' }}</p>
+          <svg class="w-4 h-4 -ml-7 mr-2 flex-shrink-0 pointer-events-none text-[var(--wa-icon)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+        </label>
+        <!-- which kind of chat -->
+        <div class="pt-1 pb-2 flex gap-2 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Kind of chat">
           <button
-            v-for="conv in filteredConversations"
-            :key="conv.id"
+            v-for="k in KINDS"
+            :key="k.key"
             type="button"
-            class="cm-row w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-left transition-colors"
-            :class="activeConversation?.id === conv.id ? 'cm-row-on' : 'hover:bg-gray-50 dark:hover:bg-white/5'"
-            @click="openConversation(conv)"
-          >
-            <span class="cm-avatar" :class="avatarClass(conv)" aria-hidden="true">
-              <svg v-if="conv.type !== 'direct'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6 0a4 4 0 10-4-4" /></svg>
+            role="tab"
+            class="flex-shrink-0 px-3 py-[5px] rounded-full text-[14px] transition-colors border"
+            :class="kind === k.key ? 'bg-[var(--wa-chip-on)] text-[var(--wa-chip-on-text)] border-transparent font-medium' : 'border-[var(--wa-border)] text-[var(--wa-muted)] hover:bg-[var(--wa-hover)]'"
+            :aria-selected="kind === k.key"
+            @click="kind = k.key"
+          >{{ k.label }}<span class="ml-1 tabular-nums opacity-80">{{ countOf(k.key) }}</span></button>
+        </div>
+      </div>
+
+      <div class="wa-scroll flex-1 overflow-y-auto px-2 pb-2">
+        <div v-if="loading" class="space-y-1 px-1">
+          <div v-for="i in 7" :key="i" class="h-[68px] rounded-xl bg-[var(--wa-hover)] animate-pulse"></div>
+        </div>
+        <p v-else-if="conversations.length === 0" class="text-center py-16 px-6 text-sm text-[var(--wa-muted)]">No chats yet.</p>
+        <p v-else-if="filteredConversations.length === 0" class="text-center py-16 px-6 text-sm text-[var(--wa-muted)]">{{ conversationSearch ? `No chats match "${conversationSearch}".` : 'No chats of this kind.' }}</p>
+        <button
+          v-for="conv in filteredConversations"
+          :key="conv.id"
+          type="button"
+          class="w-full flex items-center gap-3 pl-3 pr-3 text-left transition-colors rounded-xl"
+          :class="activeConversation?.id === conv.id ? 'bg-[var(--wa-active)]' : 'hover:bg-[var(--wa-hover)]'"
+          @click="openConversation(conv)"
+        >
+          <span class="py-2.5 flex-shrink-0">
+            <span class="w-[49px] h-[49px] rounded-full flex items-center justify-center text-white font-semibold" :style="{ background: avatarColor(conv) }" aria-hidden="true">
+              <svg v-if="conv.type !== 'direct'" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6 0a4 4 0 10-4-4" /></svg>
               <template v-else>{{ initials(conv.name) }}</template>
             </span>
-            <span class="min-w-0 flex-1">
-              <span class="flex items-center gap-2">
-                <span class="text-sm font-semibold text-gray-900 dark:text-white truncate">{{ titleOf(conv) }}</span>
-                <span class="cm-badge" :class="`cm-badge-${conv.type}`">{{ typeLabel(conv.type) }}</span>
-                <span v-if="conv.last_message" class="ml-auto text-[11px] text-gray-400 flex-shrink-0">{{ formatTime(conv.last_message.created_at) }}</span>
-              </span>
-              <span class="block text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
-                {{ conv.last_message ? `${niceName(conv.last_message.sender_name)}: ${conv.last_message.message || previewAttachment(conv.last_message.attachment_type)}` : 'No messages yet' }}
-              </span>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="flex items-baseline gap-2">
+              <span class="text-[16px] leading-[21px] text-[var(--wa-text)] truncate">{{ titleOf(conv) }}</span>
+              <span v-if="conv.last_message" class="ml-auto text-[12px] text-[var(--wa-muted)] flex-shrink-0">{{ formatTime(conv.last_message.created_at) }}</span>
             </span>
-          </button>
-        </div>
-      </aside>
+            <span class="mt-0.5 flex items-center gap-2 min-h-[20px]">
+              <span class="text-[14px] leading-5 text-[var(--wa-muted)] truncate flex-1 min-w-0">
+                <template v-if="conv.last_message">{{ firstName(conv.last_message.sender_name) }}: {{ chatText(conv.last_message.message) || previewAttachment(conv.last_message.attachment_type) }}</template>
+                <span v-else class="italic">No messages yet</span>
+              </span>
+              <span class="cm-badge flex-shrink-0" :class="`cm-badge-${conv.type}`">{{ typeLabel(conv.type) }}</span>
+            </span>
+          </span>
+        </button>
+      </div>
+    </section>
 
-      <!-- The chat being read -->
-      <section class="flex-1 flex flex-col min-w-0" :class="activeConversation ? 'flex' : 'hidden md:flex'">
-        <template v-if="activeConversation">
-          <div class="chat-bar px-4 py-3 bg-indigo-800">
-            <div class="flex items-center gap-3">
-              <button type="button" class="md:hidden p-1 -ml-1 rounded-lg" aria-label="Back to the chats" @click="activeConversation = null">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
-              </button>
-              <span class="cm-avatar cm-avatar-sm ring-2 ring-white/20" :class="avatarClass(activeConversation)" aria-hidden="true">
-                <svg v-if="activeConversation.type !== 'direct'" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6 0a4 4 0 10-4-4" /></svg>
-                <template v-else>{{ initials(activeConversation.name) }}</template>
+    <!-- The chat being read -->
+    <section class="flex-1 flex flex-col min-w-0" :class="activeConversation ? 'flex' : 'hidden md:flex'">
+      <template v-if="activeConversation">
+        <header class="h-16 flex-shrink-0 px-2 sm:px-4 flex items-center gap-3 bg-[var(--wa-panel)] border-b border-[var(--wa-border)] z-10">
+          <button type="button" class="md:hidden p-1 text-[var(--wa-icon)]" aria-label="Back to the chats" @click="activeConversation = null">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <span class="w-10 h-10 flex-shrink-0 rounded-full flex items-center justify-center text-white text-sm font-semibold" :style="{ background: avatarColor(activeConversation) }" aria-hidden="true">
+            <svg v-if="activeConversation.type !== 'direct'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6 0a4 4 0 10-4-4" /></svg>
+            <template v-else>{{ initials(activeConversation.name) }}</template>
+          </span>
+          <div class="min-w-0 flex-1">
+            <h2 class="text-[16px] leading-[21px] text-[var(--wa-text)] truncate">{{ titleOf(activeConversation) }}</h2>
+            <!-- who is in it: the two people of a direct chat; only the numbers for a class or group -->
+            <p v-if="activeConversation.type === 'direct'" class="text-[13px] leading-5 text-[var(--wa-muted)] truncate flex items-center gap-3">
+              <span v-for="pp in (activeConversation.participants || [])" :key="`${pp.role}-${pp.id}`" class="inline-flex items-center gap-1.5 min-w-0">
+                <span class="w-2 h-2 rounded-full flex-shrink-0" :class="pp.is_online ? 'bg-emerald-500' : 'bg-[var(--wa-border)]'" :title="pp.is_online ? 'Online' : 'Offline'"></span>
+                <span class="truncate">{{ niceName(pp.name) }}<span class="opacity-70 hidden sm:inline"> · {{ roleLabel(pp.role) }}</span></span>
               </span>
-              <div class="min-w-0 flex-1">
-                <h2 class="text-sm font-semibold truncate">{{ titleOf(activeConversation) }}</h2>
-                <!-- who is in it: the two people of a direct chat; only the numbers for a class or group -->
-                <p v-if="activeConversation.type === 'direct'" class="text-xs truncate flex items-center gap-2">
-                  <span v-for="pp in (activeConversation.participants || [])" :key="`${pp.role}-${pp.id}`" class="inline-flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full flex-shrink-0" :class="pp.is_online ? 'bg-emerald-400' : 'bg-white/30'" :title="pp.is_online ? 'Online' : 'Offline'"></span>{{ niceName(pp.name) }}
-                  </span>
-                </p>
-                <p v-else class="text-xs truncate">{{ membersLine(activeConversation) }}</p>
+            </p>
+            <p v-else class="text-[13px] leading-5 text-[var(--wa-muted)] truncate">{{ membersLine(activeConversation) }}</p>
+          </div>
+          <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--wa-chip-on)] text-[12px] font-medium text-[var(--wa-chip-on-text)] flex-shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>
+            Read only
+          </span>
+          <button type="button" :class="[ICON_BTN, threadSearchOpen ? 'bg-black/5 dark:bg-white/10' : '']" title="Search in this chat" aria-label="Search in this chat" @click="toggleThreadSearch">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+          </button>
+        </header>
+
+        <div v-if="threadSearchOpen" class="flex-shrink-0 px-4 py-2 bg-[var(--wa-panel)] border-b border-[var(--wa-border)]">
+          <label class="flex items-center gap-3 h-10 px-4 rounded-full bg-[var(--wa-search)]">
+            <svg class="w-4 h-4 text-[var(--wa-icon)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            <input ref="threadSearchInput" v-model="threadSearch" type="text" placeholder="Search messages" class="flex-1 min-w-0 bg-transparent border-0 p-0 text-[15px] text-[var(--wa-text)] placeholder-[var(--wa-muted)] focus:ring-0 focus:outline-none">
+            <span v-if="threadSearch" class="text-xs text-[var(--wa-muted)]">{{ messageRows.length }} found</span>
+          </label>
+        </div>
+
+        <div class="wa-wallpaper relative flex-1 min-h-0 flex flex-col">
+          <div class="relative flex-1 min-h-0">
+            <div ref="messagesContainer" class="wa-scroll absolute inset-0 overflow-y-auto" @scroll="onMessagesScroll">
+              <div class="min-h-full flex flex-col py-3">
+                <div v-if="loadingMessages" class="text-center py-8 text-[var(--wa-muted)] text-sm">Loading messages…</div>
+                <template v-else>
+                  <!-- who sent each message: a name and a small avatar on the first of each sender's run -->
+                  <template v-for="row in messageRows" :key="row.msg.id">
+                    <div v-if="row.day" class="flex justify-center my-3">
+                      <span class="px-3 py-1.5 rounded-lg text-[12.5px] bg-[var(--wa-date)] text-[var(--wa-muted)] shadow-sm">{{ row.day }}</span>
+                    </div>
+                    <MessageBubble
+                      :message="row.msg"
+                      :tail="row.tail"
+                      :show-avatar="row.tail"
+                      :show-sender-name="true"
+                      :read-only="true"
+                      @preview-image="previewImage = $event"
+                    />
+                  </template>
+                  <div v-if="messages.length === 0" class="flex justify-center mt-6">
+                    <span class="px-3 py-1.5 rounded-lg text-[12.5px] bg-[var(--wa-date)] text-[var(--wa-muted)] shadow-sm">No messages in this chat yet.</span>
+                  </div>
+                  <div v-else-if="threadSearch && messageRows.length === 0" class="flex justify-center mt-6">
+                    <span class="px-3 py-1.5 rounded-lg text-[12.5px] bg-[var(--wa-date)] text-[var(--wa-muted)] shadow-sm">No messages match "{{ threadSearch }}"</span>
+                  </div>
+                </template>
               </div>
-              <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-medium text-white/90">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>
-                Read only
-              </span>
+            </div>
+            <button v-if="showJump" type="button" class="absolute right-5 bottom-4 w-10 h-10 rounded-full bg-[var(--wa-panel)] shadow-lg flex items-center justify-center text-[var(--wa-icon)]" title="Scroll to bottom" @click="scrollToBottom">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+            </button>
+          </div>
+          <!-- where the message box would be: monitoring only -->
+          <div class="relative px-2 sm:px-4 pt-1 pb-2.5 sm:pb-3">
+            <div class="flex items-center justify-center gap-2 min-h-[50px] px-4 rounded-[26px] bg-[var(--wa-input)] shadow-[var(--wa-shadow)] text-[13.5px] text-[var(--wa-muted)] text-center">
+              <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3" /></svg>
+              You are monitoring this chat. Nothing can be sent from here.
             </div>
           </div>
-
-          <div class="wa-chat-bg flex-1 overflow-y-auto px-4 py-4 space-y-0.5">
-            <div v-if="loadingMessages" class="text-center py-8 text-gray-400 text-sm">Loading messages...</div>
-            <template v-else>
-              <!-- who sent each message: a name and a small avatar on the first of each sender's run,
-                   as the members see it (the bubble only names a sender on that first message) -->
-              <template v-for="row in messageRows" :key="row.msg.id">
-                <div v-if="row.day" class="flex justify-center my-3">
-                  <span class="px-3 py-1.5 rounded-lg text-[12.5px] bg-[var(--wa-date)] text-[var(--wa-muted)] shadow-sm">{{ row.day }}</span>
-                </div>
-                <MessageBubble
-                  :message="row.msg"
-                  :tail="row.tail"
-                  :show-avatar="row.tail"
-                  :show-sender-name="true"
-                  :read-only="true"
-                  @preview-image="previewImage = $event"
-                />
-              </template>
-              <p v-if="messages.length === 0" class="text-center text-sm text-gray-400 py-8">No messages in this chat yet.</p>
-            </template>
-          </div>
-
-          <div class="px-4 py-2.5 border-t border-gray-200 dark:border-white/5 bg-white dark:bg-[rgb(17_24_39)] flex items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3" /></svg>
-            You are reading this chat. Nothing can be sent from here.
-          </div>
-        </template>
-
-        <div v-else class="wa-chat-bg flex-1 flex items-center justify-center p-6">
-          <div class="max-w-xs text-center px-6 py-7 rounded-2xl bg-white/80 dark:bg-[rgb(31_41_55)]/80 backdrop-blur-sm border border-white/60 dark:border-white/5 shadow-sm">
-            <span class="mx-auto mb-3 w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6l2.5-3H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v14z" /></svg>
-            </span>
-            <p class="text-sm font-semibold text-gray-900 dark:text-white">Pick a chat to read it</p>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">You can read every chat in the school, but you are not part of them and cannot send messages.</p>
-          </div>
         </div>
-      </section>
-    </div>
+      </template>
+
+      <!-- nothing open -->
+      <div v-else class="flex-1 flex flex-col items-center justify-center text-center px-8 bg-[var(--wa-welcome)]">
+        <div class="w-24 h-24 rounded-full bg-[var(--wa-chip-on)] flex items-center justify-center mb-6">
+          <svg class="w-12 h-12 text-[var(--wa-green)]" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>
+        </div>
+        <h2 class="text-[28px] font-light text-[var(--wa-text)]">Chat monitoring</h2>
+        <p class="mt-8 text-[13px] text-[var(--wa-muted)] flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+          Class and group chats show member counts, not names.
+        </p>
+      </div>
+    </section>
 
     <div v-if="previewImage" class="fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-4 cursor-zoom-out" @click="previewImage = null">
       <img :src="previewImage" alt="" class="max-w-full max-h-full rounded-lg">
@@ -144,18 +213,23 @@
 
 <script setup lang="ts">
 import { niceName } from '@/components/dashboard/teacher/time'
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import axios from 'axios'
 import MessageBubble from '@/components/chat/MessageBubble.vue'
 import ChatLookPanel from '@/components/chat/ChatLookPanel.vue'
 import { useChatLook } from '@/composables/useChatLook'
 import AppMenuButton from '@/components/chat/AppMenuButton.vue'
+import { useAuthStore } from '@/stores/auth'
+import { openAppSidebar } from '@/utils/appSidebar'
+import { resolveAssetUrl } from '@/utils/url'
+import { chatText } from '@/utils/chatText'
+import '@/assets/whatsapp.css'
 import type { Conversation, ChatMessage } from '@/types/chat'
 
 const API_BASE = '/api/admin/chat'
 
 // Chat look: colour theme, font, text size, bubbles, wallpaper (ChatLookPanel)
-const { rootAttrs: chatLookAttrs } = useChatLook()
+const { rootAttrs: chatLookAttrs } = useChatLook({ root: true })
 const showLook = ref(false)
 
 const conversations = ref<Conversation[]>([])
@@ -180,12 +254,16 @@ const dayLabel = (s: string) => {
   if (today.getTime() - d.getTime() < 6 * 86400000) return d.toLocaleDateString('en-US', { weekday: 'long' })
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
-const messageRows = computed(() => messages.value.map((msg, i) => {
-  const prev = messages.value[i - 1]
-  const newDay = !prev || dayKey(prev.created_at) !== dayKey(msg.created_at)
-  const sameSender = !!prev && prev.sender_id === msg.sender_id && prev.sender_role === msg.sender_role
-  return { msg, day: newDay ? dayLabel(msg.created_at) : '', tail: newDay || !sameSender }
-}))
+const messageRows = computed(() => {
+  const q = threadSearch.value.trim().toLowerCase()
+  const list = q ? messages.value.filter(m => (m.message || '').toLowerCase().includes(q)) : messages.value
+  return list.map((msg, i) => {
+    const prev = list[i - 1]
+    const newDay = !prev || dayKey(prev.created_at) !== dayKey(msg.created_at)
+    const sameSender = !!prev && prev.sender_id === msg.sender_id && prev.sender_role === msg.sender_role
+    return { msg, day: newDay ? dayLabel(msg.created_at) : '', tail: newDay || !sameSender }
+  })
+})
 
 // which kind of chat the list shows
 type Kind = 'all' | 'class' | 'group' | 'direct'
@@ -212,9 +290,38 @@ const membersLine = (c: Conversation) => {
   const who = m.students && m.teachers ? `${m.total} members: ${learners}, ${teachers}` : m.teachers ? teachers : m.students ? learners : `${m.total} ${m.total === 1 ? 'member' : 'members'}`
   return `${who} · ${m.online} online`
 }
-// avatars coloured by kind; a direct chat by its name, so each pair keeps its colour
-const AVATAR_TONES = ['cm-tone-1', 'cm-tone-2', 'cm-tone-3', 'cm-tone-4', 'cm-tone-5']
-const avatarClass = (c: Conversation) => (c.type === 'class' ? 'cm-avatar-class' : c.type !== 'direct' ? 'cm-avatar-group' : AVATAR_TONES[[...c.name].reduce((h, ch) => h + ch.charCodeAt(0), 0) % AVATAR_TONES.length])
+// a steady colour per chat, from the same tones as the teachers' and students' chat list
+const AVATAR_COLORS = ['#1b3fa0', '#3a5fc4', '#5f80d8', '#34b7f1', '#7f66ff', '#e542a3', '#fa6533', '#54656f', '#14307d']
+const avatarColor = (c: Conversation) => AVATAR_COLORS[Math.abs(c.id) % AVATAR_COLORS.length]
+const firstName = (name: string) => niceName(name || '').split(' ')[0]
+const roleLabel = (r: string) => ({ student: 'Student', teacher: 'Teacher', hod: 'HOD', admin: 'Admin' } as Record<string, string>)[r] || r
+
+const ICON_BTN = 'w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10'
+const auth = useAuthStore()
+const myName = computed(() => auth.userName)
+const myInitials = computed(() => String(auth.userName || '?').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase())
+const myPhoto = computed(() => ((auth.user as any)?.profile_photo ? resolveAssetUrl((auth.user as any).profile_photo) : ''))
+const homePath = computed(() => `/${auth.userRole || 'admin'}/dashboard`)
+
+// search inside the open chat
+const threadSearchOpen = ref(false)
+const threadSearch = ref('')
+const threadSearchInput = ref<HTMLInputElement | null>(null)
+const toggleThreadSearch = () => {
+  threadSearchOpen.value = !threadSearchOpen.value
+  if (!threadSearchOpen.value) threadSearch.value = ''
+  else nextTick(() => threadSearchInput.value?.focus())
+}
+
+// keep to the newest message, with a button back down after scrolling up
+const messagesContainer = ref<HTMLElement | null>(null)
+const scrollToBottom = () => nextTick(() => { if (messagesContainer.value) messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight })
+const showJump = ref(false)
+const onMessagesScroll = () => {
+  const el = messagesContainer.value
+  if (el) showJump.value = el.scrollHeight - el.scrollTop - el.clientHeight > 300
+}
+watch(() => activeConversation.value?.id, () => { threadSearchOpen.value = false; threadSearch.value = ''; showJump.value = false })
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?'
 
@@ -228,7 +335,9 @@ const formatTime = (dateString: string) => {
   const now = new Date()
   const isToday = date.toDateString() === now.toDateString()
   if (isToday) return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const yesterday = new Date(); yesterday.setDate(now.getDate() - 1)
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  return date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
 const loadDepartments = async () => {
@@ -260,7 +369,10 @@ const loadMessages = async (conversationId: number, showLoading = true) => {
   try {
     const response = await axios.get(`${API_BASE}/conversations/${conversationId}`)
     if (response.data.success) {
+      const el = messagesContainer.value
+      const wasAtBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 100
       messages.value = response.data.data.messages || []
+      if (wasAtBottom || showLoading) scrollToBottom()
     }
   } catch (error) {
     console.error('Failed to load messages:', error)
@@ -291,43 +403,15 @@ onBeforeUnmount(() => {
 </script>
 
 <style>
-.cm-select { background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.18); }
-.cm-select option { color: #111827; }
-.cm-count { margin-left: 0.3rem; font-size: 0.68rem; font-weight: 500; opacity: 0.65; font-variant-numeric: tabular-nums; }
-.cm-row { position: relative; }
-.cm-row-on { background: #eef3ff; box-shadow: inset 3px 0 0 #0b5fe0; }
-.dark .cm-row-on { background: rgba(59, 130, 246, 0.14); box-shadow: inset 3px 0 0 #60a5fa; }
-.cm-avatar { flex-shrink: 0; width: 2.75rem; height: 2.75rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.85rem; font-weight: 600; }
-.cm-avatar-sm { width: 2.25rem; height: 2.25rem; font-size: 0.75rem; }
-.cm-avatar-class { background: linear-gradient(135deg, #2a8bf5, #0f4fc4); }
-.cm-avatar-group { background: linear-gradient(135deg, #8b6cf2, #5b3bd6); }
-.cm-tone-1 { background: #0e9f6e; } .cm-tone-2 { background: #e0760b; } .cm-tone-3 { background: #d02a7c; } .cm-tone-4 { background: #0d8177; } .cm-tone-5 { background: #6d3fe0; }
-.cm-badge { flex-shrink: 0; padding: 0.05rem 0.4rem; border-radius: 9999px; font-size: 0.62rem; font-weight: 600; letter-spacing: 0.01em; }
+/* the department picker: its own small arrow, on the theme's colours */
+.cm-select { appearance: none; -webkit-appearance: none; background-image: none; }
+.cm-select option { color: #111827; background: #fff; }
+/* what kind of chat a row is (Class / Group / Direct) */
+.cm-badge { padding: 0.05rem 0.45rem; border-radius: 9999px; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.01em; }
 .cm-badge-class { background: #e4efff; color: #1a5fd0; }
 .cm-badge-group, .cm-badge-announcement { background: #ede7ff; color: #5b3bd6; }
 .cm-badge-direct { background: #e6f6ef; color: #0b7a52; }
 .dark .cm-badge-class { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
 .dark .cm-badge-group, .dark .cm-badge-announcement { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; }
 .dark .cm-badge-direct { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
-
-.wa-chat-bg {
-  background-color: #eef5f0;
-  background-image:
-    radial-gradient(circle at 12% 18%, rgba(27, 63, 160, 0.10) 1.5px, transparent 1.5px),
-    radial-gradient(circle at 62% 42%, rgba(27, 63, 160, 0.08) 1.5px, transparent 1.5px),
-    radial-gradient(circle at 38% 78%, rgba(27, 63, 160, 0.09) 1.5px, transparent 1.5px),
-    radial-gradient(circle at 88% 88%, rgba(27, 63, 160, 0.07) 1.5px, transparent 1.5px);
-  background-size: 120px 120px;
-}
-
-.dark .wa-chat-bg {
-  background-color: rgb(13 21 18);
-  background-image:
-    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px),
-    radial-gradient(circle at 62% 42%, rgba(255, 255, 255, 0.028) 1.5px, transparent 1.5px),
-    radial-gradient(circle at 38% 78%, rgba(255, 255, 255, 0.032) 1.5px, transparent 1.5px),
-    radial-gradient(circle at 88% 88%, rgba(255, 255, 255, 0.024) 1.5px, transparent 1.5px);
-  background-size: 120px 120px;
-}
 </style>
-
