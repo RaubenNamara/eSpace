@@ -31,6 +31,16 @@ class ChatService
     /** chat_participants.last_delivered_at / activity / activity_at exist (migration 140) */
     private static ?bool $liveColumns = null;
 
+    /**
+     * Names and online status already looked up in this request, by "role:id". A chat list or a
+     * page of messages names the same few people over and over; without this every mention was its
+     * own query (thousands per poll for the admin's monitor). preloadPeople() fills these in bulk.
+     * @var array<string, string>
+     */
+    private array $nameCache = [];
+    /** @var array<string, array{is_online: bool, last_active_at: ?string, seen_seconds_ago: ?int}> */
+    private array $presenceCache = [];
+
     /** MIME type => attachment category */
     private const ALLOWED_MIME = [
         'image/jpeg' => 'image',
@@ -60,6 +70,10 @@ class ChatService
      */
     public function getUserName(int $id, string $role): string
     {
+        $key = "{$role}:{$id}";
+        if (isset($this->nameCache[$key])) {
+            return $this->nameCache[$key];
+        }
         $db = $this->getDb();
 
         if ($role === 'student') {
@@ -79,30 +93,21 @@ class ChatService
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch();
 
+        return $this->nameCache[$key] = self::nameOf($row ?: null, $role);
+    }
+
+    private static function nameOf(?array $row, string $role): string
+    {
         if (!$row || empty($row['first_name'])) {
             return ucfirst($role);
         }
-
         return trim($row['first_name'] . ' ' . ($row['last_name'] ?? ''));
     }
 
-    /**
-     * Online status for a participant by (id, role) - "online" means a presence heartbeat
-     * (POST /presence/ping, sent periodically by the frontend while the app is open) landed
-     * within the last ONLINE_THRESHOLD_SECONDS.
-     */
-    public function getUserPresence(int $id, string $role): array
+    /** online = a heartbeat within ONLINE_THRESHOLD_SECONDS and no sign-out since */
+    private static function presenceOf(?array $row): array
     {
-        $db = $this->getDb();
-
-        $table = match ($role) { 'student' => 'students', 'teacher' => 'teachers', 'hod' => 'hods', default => 'users' };
-        $signedOut = \eSpace\App\Support\SignOut::column($table, 'p');
-        $stmt = $db->prepare("SELECT p.last_active_at, TIMESTAMPDIFF(SECOND, p.last_active_at, NOW()) AS seen_ago, {$signedOut} AS signed_out_at FROM {$table} p WHERE p.id = :id");
-
-        $stmt->execute(['id' => $id]);
-        $row = $stmt->fetch();
         $lastActiveAt = $row['last_active_at'] ?? null;
-
         // Measured against MySQL's own clock - the same one that wrote last_active_at (NOW()). PHP's
         // clock is UTC while MySQL's can be local time, which used to keep people "online" for hours.
         $seenAgo = isset($row['seen_ago']) && $row['seen_ago'] !== null ? max(0, (int) $row['seen_ago']) : null;
@@ -114,12 +119,82 @@ class ChatService
     }
 
     /**
+     * Look up the names and online status of many people at once - one query per role instead of
+     * two per person - so getUserName() / getUserPresence() answer them from the cache.
+     * @param array<int, array{0: int, 1: string}> $people [id, role] pairs
+     */
+    public function preloadPeople(array $people): void
+    {
+        $byRole = [];
+        foreach ($people as [$id, $role]) {
+            if (!isset($this->nameCache["{$role}:{$id}"]) || !isset($this->presenceCache["{$role}:{$id}"])) {
+                $byRole[$role][(int) $id] = true;
+            }
+        }
+        $db = $this->getDb();
+        foreach ($byRole as $role => $ids) {
+            $table = match ($role) { 'student' => 'students', 'teacher' => 'teachers', 'hod' => 'hods', default => 'users' };
+            $signedOut = \eSpace\App\Support\SignOut::column($table, 'p');
+            $names = match ($role) {
+                'student', 'teacher' => 'p.first_name, p.last_name',
+                'hod' => 't.first_name, t.last_name',
+                default => "p.username AS first_name, '' AS last_name",
+            };
+            $join = $role === 'hod' ? 'LEFT JOIN teachers t ON p.teacher_id = t.id' : '';
+            foreach (array_chunk(array_keys($ids), 500) as $chunk) {
+                $in = implode(',', array_map('intval', $chunk));
+                $rows = $db->query(
+                    "SELECT p.id, {$names}, p.last_active_at, TIMESTAMPDIFF(SECOND, p.last_active_at, NOW()) AS seen_ago, {$signedOut} AS signed_out_at
+                     FROM {$table} p {$join} WHERE p.id IN ({$in})"
+                )->fetchAll();
+                $found = [];
+                foreach ($rows as $row) {
+                    $key = "{$role}:" . (int) $row['id'];
+                    $found[(int) $row['id']] = true;
+                    $this->nameCache[$key] = self::nameOf($row, $role);
+                    $this->presenceCache[$key] = self::presenceOf($row);
+                }
+                foreach ($chunk as $id) {
+                    if (!isset($found[$id])) {
+                        $this->nameCache["{$role}:{$id}"] = ucfirst($role);
+                        $this->presenceCache["{$role}:{$id}"] = self::presenceOf(null);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Online status for a participant by (id, role) - "online" means a presence heartbeat
+     * (POST /presence/ping, sent periodically by the frontend while the app is open) landed
+     * within the last ONLINE_THRESHOLD_SECONDS.
+     */
+    public function getUserPresence(int $id, string $role): array
+    {
+        $key = "{$role}:{$id}";
+        if (isset($this->presenceCache[$key])) {
+            return $this->presenceCache[$key];
+        }
+        $db = $this->getDb();
+
+        $table = match ($role) { 'student' => 'students', 'teacher' => 'teachers', 'hod' => 'hods', default => 'users' };
+        $signedOut = \eSpace\App\Support\SignOut::column($table, 'p');
+        $stmt = $db->prepare("SELECT p.last_active_at, TIMESTAMPDIFF(SECOND, p.last_active_at, NOW()) AS seen_ago, {$signedOut} AS signed_out_at FROM {$table} p WHERE p.id = :id");
+
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+
+        return $this->presenceCache[$key] = self::presenceOf($row ?: null);
+    }
+
+    /**
      * Attach is_online/last_active_at to a list of rows that each already have 'id' and 'role'
      * keys (e.g. a contacts list) - used wherever a list of people, rather than a single
      * participant, needs a presence dot.
      */
     public function attachPresence(array $rows): array
     {
+        $this->preloadPeople(array_map(fn ($r) => [(int) $r['id'], (string) $r['role']], $rows));
         foreach ($rows as &$row) {
             $presence = $this->getUserPresence((int) $row['id'], $row['role']);
             $row['is_online'] = $presence['is_online'];
@@ -557,6 +632,7 @@ class ChatService
         $stmt->bindValue('limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         $rows = array_reverse($stmt->fetchAll());
+        $this->preloadSenders($rows);
 
         $messages = array_map(function ($row) use ($userId, $userRole, $readUpTo, $deliveredUpTo) {
             $isMine = (int) $row['sender_id'] === $userId && $row['sender_role'] === $userRole;
@@ -708,25 +784,44 @@ class ChatService
         $stmt = $db->prepare($sql);
         $stmt->execute($params);
         $conversations = $stmt->fetchAll();
+        if (!$conversations) {
+            return [];
+        }
+
+        // Everything the list needs, in a handful of queries for all the chats together (this list is
+        // polled every few seconds and can hold hundreds of chats with a whole class in each):
+        // every chat's members, their names and online status, and every chat's last message.
+        $membersOf = [];
+        $lastOf = [];
+        $people = [];
+        foreach (array_chunk(array_map(fn ($c) => (int) $c['id'], $conversations), 500) as $chunk) {
+            $in = implode(',', $chunk);
+            foreach ($db->query("SELECT conversation_id, user_id, user_role FROM chat_participants WHERE conversation_id IN ({$in})")->fetchAll() as $p) {
+                $membersOf[(int) $p['conversation_id']][] = $p;
+                $people[] = [(int) $p['user_id'], $p['user_role']];
+            }
+            $last = $db->query(
+                "SELECT m.conversation_id, m.message, m.attachment_type, m.sender_id, m.sender_role, m.created_at
+                 FROM chat_messages m
+                 INNER JOIN (SELECT conversation_id, MAX(id) AS id FROM chat_messages WHERE conversation_id IN ({$in}) GROUP BY conversation_id) x ON x.id = m.id"
+            )->fetchAll();
+            foreach ($last as $m) {
+                $lastOf[(int) $m['conversation_id']] = $m;
+                $people[] = [(int) $m['sender_id'], $m['sender_role']];
+            }
+        }
+        $this->preloadPeople($people);
 
         $result = [];
         foreach ($conversations as $conv) {
-            $stmt = $db->prepare("SELECT user_id, user_role FROM chat_participants WHERE conversation_id = :cid");
-            $stmt->execute(['cid' => $conv['id']]);
             $participants = array_map(
                 fn($p) => array_merge(
                     ['id' => (int) $p['user_id'], 'role' => $p['user_role'], 'name' => $this->getUserName((int) $p['user_id'], $p['user_role'])],
                     $this->getUserPresence((int) $p['user_id'], $p['user_role'])
                 ),
-                $stmt->fetchAll()
+                $membersOf[(int) $conv['id']] ?? []
             );
-
-            $stmt = $db->prepare(
-                "SELECT message, attachment_type, sender_id, sender_role, created_at
-                 FROM chat_messages WHERE conversation_id = :cid ORDER BY created_at DESC LIMIT 1"
-            );
-            $stmt->execute(['cid' => $conv['id']]);
-            $last = $stmt->fetch();
+            $last = $lastOf[(int) $conv['id']] ?? null;
 
             $displayName = $conv['name'] ?: implode(' & ', array_column($participants, 'name'));
 
@@ -765,16 +860,22 @@ class ChatService
      * Get messages in a conversation for the admin's read-only monitor - same shape as
      * getMessages() but never marks anything read since the monitor isn't a real participant.
      */
-    public function getMessagesReadOnly(int $conversationId): array
+    public function getMessagesReadOnly(int $conversationId, int $limit = 300): array
     {
+        // the latest messages (re-read every few seconds while the admin watches), oldest first
         $stmt = $this->getDb()->prepare(
             "SELECT m.*, r.message as reply_message, r.sender_id as reply_sender_id, r.sender_role as reply_sender_role
              FROM chat_messages m
              LEFT JOIN chat_messages r ON m.reply_to_id = r.id
              WHERE m.conversation_id = :cid
-             ORDER BY m.created_at ASC"
+             ORDER BY m.created_at DESC, m.id DESC
+             LIMIT :limit"
         );
-        $stmt->execute(['cid' => $conversationId]);
+        $stmt->bindValue('cid', $conversationId, PDO::PARAM_INT);
+        $stmt->bindValue('limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = array_reverse($stmt->fetchAll());
+        $this->preloadSenders($rows);
 
         return array_map(function ($row) {
             return [
@@ -796,7 +897,20 @@ class ChatService
                 ] : null,
                 'created_at' => $row['created_at'],
             ];
-        }, $stmt->fetchAll());
+        }, $rows);
+    }
+
+    /** the names of everyone who wrote (or is quoted in) these messages, in one go */
+    private function preloadSenders(array $rows): void
+    {
+        $people = [];
+        foreach ($rows as $row) {
+            $people[] = [(int) $row['sender_id'], (string) $row['sender_role']];
+            if (($row['reply_sender_id'] ?? null) !== null) {
+                $people[] = [(int) $row['reply_sender_id'], (string) $row['reply_sender_role']];
+            }
+        }
+        $this->preloadPeople($people);
     }
 
     /**
