@@ -2103,7 +2103,7 @@ const goBack = () => {
     return
   }
   if (isPreviewMode.value) {
-    router.push(`/${previewRole.value}/enotes`)
+    router.push(previewRole.value === 'admin' ? '/admin/notes' : `/${previewRole.value}/enotes`)
     return
   }
   router.push('/teacher/enotes')
