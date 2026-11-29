@@ -246,6 +246,90 @@
       </div>
     </div>
 
+    <!-- ===================== WHERE PUBLISHED ===================== -->
+    <div v-else-if="activeTab === 'published'">
+      <div class="flex flex-wrap items-center gap-2 mb-4">
+        <div class="relative flex-1 min-w-[12rem]">
+          <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+          <input v-model="pubSearch" type="text" placeholder="Search an experiment or a class..." class="input-field w-full pl-9 text-sm">
+        </div>
+        <select v-if="!isHod" v-model.number="pubDept" class="input-field text-sm w-auto">
+          <option :value="0">All departments</option>
+          <option v-for="d in pubDeptOptions" :key="d.id" :value="d.id">{{ d.name }}</option>
+        </select>
+        <select v-model.number="pubTerm" class="input-field text-sm w-auto">
+          <option :value="0">All terms</option>
+          <option v-for="t in pubTermOptions" :key="t.id" :value="t.id">{{ t.name }}</option>
+        </select>
+      </div>
+
+      <div v-if="loadingAll && !allLoaded" class="space-y-3">
+        <div v-for="i in 3" :key="i" class="h-32 rounded-2xl bg-gray-200 dark:bg-gray-700 animate-pulse"></div>
+      </div>
+      <div v-else-if="!placementGroups.length" class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-12 text-center">
+        <AppIcon name="map" class="w-10 h-10 mx-auto text-gray-300 dark:text-gray-600 mb-2" />
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ placementCount ? 'Nothing published matches these filters.' : 'No experiment is published to a class yet.' }}</p>
+        <p class="text-xs text-gray-400 mt-1">Use "Publish to class" on a library experiment in the Experiments tab.</p>
+      </div>
+
+      <div v-else class="space-y-5">
+        <section v-for="d in placementGroups" :key="d.key" class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+          <header class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-gray-100 dark:border-gray-700">
+            <span class="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center flex-shrink-0"><AppIcon name="users" class="w-4 h-4" /></span>
+            <div class="min-w-0 flex-1">
+              <h2 class="font-bold text-gray-900 dark:text-white leading-tight">{{ d.name }}</h2>
+              <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ d.classCount }} {{ d.classCount === 1 ? 'class' : 'classes' }} &middot; {{ d.experimentCount }} {{ d.experimentCount === 1 ? 'experiment' : 'experiments' }}</p>
+            </div>
+            <button
+              v-if="d.id"
+              type="button"
+              @click="openPick({ department_id: d.id, department_name: d.name, label: d.name })"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700"
+              title="Publish more experiments to classes of this department"
+            ><AppIcon name="send" class="w-3.5 h-3.5" /> Publish more here</button>
+          </header>
+
+          <div class="divide-y divide-gray-100 dark:divide-gray-700">
+            <div v-for="lv in d.levels" :key="lv.level" class="px-4 py-3">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">{{ lv.level }}</p>
+              <div class="space-y-2.5">
+                <div v-for="row in lv.rows" :key="row.key" class="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
+                  <div class="flex flex-wrap items-center gap-2 mb-2">
+                    <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ row.label }}</span>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ row.items.length }} {{ row.items.length === 1 ? 'experiment' : 'experiments' }}</span>
+                    <button
+                      v-if="d.id"
+                      type="button"
+                      @click="openPick({ department_id: d.id, department_name: d.name, label: row.label, level: row.level, class_id: row.classId })"
+                      class="ml-auto inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg border border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-900/20"
+                    >+ Add experiments</button>
+                  </div>
+                  <ul class="space-y-1.5">
+                    <li v-for="it in row.items" :key="it.p.assignment_id" class="flex items-start gap-2.5">
+                      <span class="w-7 h-7 rounded-lg flex items-center justify-center text-white flex-shrink-0" :class="CATEGORY_COLORS[it.e.category]"><AppIcon :name="CATEGORY_ICONS[it.e.category]" class="w-3.5 h-3.5" /></span>
+                      <div class="min-w-0 flex-1">
+                        <button type="button" class="text-sm font-medium text-gray-800 dark:text-gray-100 hover:text-indigo-600 dark:hover:text-indigo-300 text-left leading-snug" @click="openExperiment(it.e)">{{ it.e.title }}</button>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">
+                          {{ it.p.published_by }}<template v-if="it.p.term_name"> &middot; {{ it.p.term_name }}</template><template v-if="it.p.due_date"> &middot; due {{ formatDate(it.p.due_date) }}</template> &middot; {{ it.p.submitted_count }} submitted
+                        </p>
+                      </div>
+                      <button
+                        v-if="it.p.by_admin || it.p.by_hod"
+                        type="button"
+                        @click="withdraw(it.e, it.p)"
+                        class="flex-shrink-0 px-2 py-1 text-[11px] font-semibold rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
+                        :aria-label="`Withdraw ${it.e.title} from ${it.p.class_label}`"
+                      >Withdraw</button>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
     <!-- ===================== APPARATUS ===================== -->
     <div v-else>
       <div class="flex flex-wrap items-center gap-2 mb-4">
@@ -362,6 +446,39 @@
       </div>
     </div>
 
+    <!-- Add experiments to a class (from Where published), then on to the publish step -->
+    <div v-if="pickFor" class="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" @click.self="pickFor = null">
+      <div class="bg-white dark:bg-gray-800 w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[90dvh] flex flex-col">
+        <div class="px-5 pt-4 pb-3 border-b border-gray-100 dark:border-gray-700 flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h3 class="font-bold text-gray-900 dark:text-white">Add experiments</h3>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ pickFor.label === pickFor.department_name ? pickFor.department_name : `${pickFor.label}, ${pickFor.department_name}` }}</p>
+          </div>
+          <button @click="pickFor = null" aria-label="Close" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">✕</button>
+        </div>
+        <div class="px-5 pt-3">
+          <input v-model="pickSearch" type="text" placeholder="Search library experiments..." class="input-field w-full text-sm">
+        </div>
+        <div class="px-5 py-3 overflow-y-auto flex-1 space-y-1.5">
+          <p v-if="!pickable.length" class="py-6 text-center text-xs text-gray-400">No library experiment matches.</p>
+          <label v-for="e in pickable" :key="e.id" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50" :class="pickSelection.has(e.id) ? 'border-violet-300 dark:border-violet-700 bg-violet-50/60 dark:bg-violet-900/20' : 'border-gray-200 dark:border-gray-700'">
+            <input type="checkbox" :checked="pickSelection.has(e.id)" @change="pickSelection.has(e.id) ? pickSelection.delete(e.id) : pickSelection.add(e.id)" class="w-4 h-4 rounded border-gray-300 text-violet-600 focus:ring-violet-500">
+            <span class="w-7 h-7 rounded-lg flex items-center justify-center text-white flex-shrink-0" :class="CATEGORY_COLORS[e.category]"><AppIcon :name="CATEGORY_ICONS[e.category]" class="w-3.5 h-3.5" /></span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm text-gray-800 dark:text-gray-100 leading-snug">{{ e.title }}</span>
+              <span class="block text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ [e.subject_name || CATEGORY_LABELS[e.category], e.topic].filter(Boolean).join(', ') }}</span>
+            </span>
+            <span v-if="pickHas(e)" class="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 whitespace-nowrap">Already here</span>
+          </label>
+        </div>
+        <div class="px-5 py-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-end gap-2">
+          <span v-if="pickSelection.size" class="mr-auto text-xs font-semibold text-violet-600 dark:text-violet-400">{{ pickSelection.size }} selected</span>
+          <button @click="pickFor = null" class="px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300">Cancel</button>
+          <button @click="pickNext" :disabled="!pickSelection.size" class="px-4 py-2 text-sm font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50">Next</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Publish to a class -->
     <div v-if="publishTarget" class="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" @click.self="publishTarget = null">
       <div class="bg-white dark:bg-gray-800 w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[90dvh] flex flex-col">
@@ -375,39 +492,50 @@
         <div class="px-5 py-3 overflow-y-auto flex-1 space-y-3">
           <p class="text-xs text-gray-500 dark:text-gray-400">Students of the department in the chosen class will see it straight away. The experiment is also shared with the department, so its teachers can follow and mark the class's work.</p>
           <p v-if="isHod" class="text-sm text-gray-700 dark:text-gray-200"><span class="text-xs font-semibold text-gray-600 dark:text-gray-300">Department:</span> {{ hodDepartment?.name }}</p>
-          <label v-else class="block">
-            <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">Department</span>
-            <select v-model.number="publishForm.department_id" class="input-field w-full text-sm mt-1">
-              <option :value="0" disabled>Choose a department</option>
-              <option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option>
-            </select>
-          </label>
-          <div v-if="publishForm.department_id">
+          <div v-else>
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">Classes</span>
-              <span v-if="selectedTargetCount" class="text-[11px] font-semibold text-violet-600 dark:text-violet-400">{{ selectedTargetCount }} selected</span>
+              <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">Departments <span class="font-normal text-gray-400">(tick one or more)</span></span>
+              <span v-if="publishDepts.size" class="text-[11px] font-semibold text-violet-600 dark:text-violet-400">{{ publishDepts.size }} chosen</span>
             </div>
-            <div v-if="loadingClasses" class="py-3 text-xs text-gray-400">Loading classes...</div>
-            <p v-else-if="!deptClasses.length" class="py-3 text-xs text-amber-600 dark:text-amber-400">No students are enrolled in this department yet.</p>
+            <div v-if="loadingDepartments" class="py-2 text-xs text-gray-400">Loading departments...</div>
+            <div v-else class="flex flex-wrap gap-1.5 mt-1.5">
+              <button
+                v-for="d in departments"
+                :key="d.id"
+                type="button"
+                @click="toggleDept(d.id)"
+                class="px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors"
+                :class="publishDepts.has(d.id) ? 'bg-violet-600 border-violet-600 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'"
+                :aria-pressed="publishDepts.has(d.id)"
+              >{{ d.name }}</button>
+            </div>
+          </div>
+          <div v-for="d in chosenDepts" :key="d.id">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">Classes{{ isHod ? '' : ` in ${d.name}` }}</span>
+              <span v-if="deptSelectedCount(d.id)" class="text-[11px] font-semibold text-violet-600 dark:text-violet-400">{{ deptSelectedCount(d.id) }} selected</span>
+            </div>
+            <div v-if="loadingClassesFor.has(d.id)" class="py-3 text-xs text-gray-400">Loading classes...</div>
+            <p v-else-if="!(deptClassesBy[d.id] || []).length" class="py-3 text-xs text-amber-600 dark:text-amber-400">No students are enrolled in this department yet.</p>
             <div v-else class="mt-1 space-y-2">
-              <div v-for="g in classLevels" :key="g.level" class="rounded-xl border p-2.5" :class="selectedLevels.has(g.level) ? 'border-violet-300 dark:border-violet-700 bg-violet-50/60 dark:bg-violet-900/20' : 'border-gray-200 dark:border-gray-700'">
-                <label class="flex items-center gap-2" :class="levelHave(g.level) === publishTargets.length ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'">
-                  <input type="checkbox" :checked="levelHave(g.level) === publishTargets.length || selectedLevels.has(g.level)" :disabled="levelHave(g.level) === publishTargets.length" @change="toggleLevel(g.level)" class="w-4 h-4 rounded border-gray-300 text-violet-600 focus:ring-violet-500">
+              <div v-for="g in classLevelsFor(d.id)" :key="g.level" class="rounded-xl border p-2.5" :class="selectedLevels.has(lk(d.id, g.level)) ? 'border-violet-300 dark:border-violet-700 bg-violet-50/60 dark:bg-violet-900/20' : 'border-gray-200 dark:border-gray-700'">
+                <label class="flex items-center gap-2" :class="levelHave(d.id, g.level) === publishTargets.length ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'">
+                  <input type="checkbox" :checked="levelHave(d.id, g.level) === publishTargets.length || selectedLevels.has(lk(d.id, g.level))" :disabled="levelHave(d.id, g.level) === publishTargets.length" @change="toggleLevel(d.id, g.level)" class="w-4 h-4 rounded border-gray-300 text-violet-600 focus:ring-violet-500">
                   <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ g.level }} - all streams</span>
                   <span class="text-[11px] text-gray-400">({{ g.classes.length }})</span>
-                  <span v-if="levelHave(g.level) === publishTargets.length" class="ml-auto text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Already published</span>
-                  <span v-else-if="levelHave(g.level)" class="ml-auto text-[11px] text-gray-500 dark:text-gray-400">{{ levelHave(g.level) }} of {{ publishTargets.length }} already have it</span>
+                  <span v-if="levelHave(d.id, g.level) === publishTargets.length" class="ml-auto text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Already published</span>
+                  <span v-else-if="levelHave(d.id, g.level)" class="ml-auto text-[11px] text-gray-500 dark:text-gray-400">{{ levelHave(d.id, g.level) }} of {{ publishTargets.length }} already have it</span>
                 </label>
                 <div class="flex flex-wrap gap-x-4 gap-y-1.5 mt-2 pl-6">
-                  <label v-for="c in g.classes" :key="c.id" :title="classHave(c) === publishTargets.length ? 'Already published here this term' : classHave(c) ? `${classHave(c)} of ${publishTargets.length} already have it` : undefined" class="flex items-center gap-1.5 text-sm" :class="selectedLevels.has(g.level) || classHave(c) === publishTargets.length ? 'text-gray-400 cursor-not-allowed' : 'text-gray-700 dark:text-gray-200 cursor-pointer'">
-                    <input type="checkbox" :checked="selectedLevels.has(g.level) || selectedClassIds.has(c.id) || classHave(c) === publishTargets.length" :disabled="selectedLevels.has(g.level) || classHave(c) === publishTargets.length" @change="toggleClass(c.id)" class="w-4 h-4 rounded border-gray-300 text-violet-600 focus:ring-violet-500 disabled:opacity-60">
+                  <label v-for="c in g.classes" :key="c.id" :title="classHave(d.id, c) === publishTargets.length ? 'Already published here this term' : classHave(d.id, c) ? `${classHave(d.id, c)} of ${publishTargets.length} already have it` : undefined" class="flex items-center gap-1.5 text-sm" :class="selectedLevels.has(lk(d.id, g.level)) || classHave(d.id, c) === publishTargets.length ? 'text-gray-400 cursor-not-allowed' : 'text-gray-700 dark:text-gray-200 cursor-pointer'">
+                    <input type="checkbox" :checked="selectedLevels.has(lk(d.id, g.level)) || selectedClassIds.has(lk(d.id, c.id)) || classHave(d.id, c) === publishTargets.length" :disabled="selectedLevels.has(lk(d.id, g.level)) || classHave(d.id, c) === publishTargets.length" @change="toggleClass(d.id, c.id)" class="w-4 h-4 rounded border-gray-300 text-violet-600 focus:ring-violet-500 disabled:opacity-60">
                     {{ c.label }}
                   </label>
                 </div>
               </div>
-              <p class="text-[11px] text-gray-400">"All streams" publishes to the whole class level as one assignment, including any stream added to it later. A class that already has an experiment this term is not given it again.</p>
             </div>
           </div>
+          <p v-if="chosenDepts.length" class="text-[11px] text-gray-400">"All streams" publishes to the whole class level as one assignment, including any stream added to it later. A class that already has an experiment this term is not given it again.</p>
           <label class="block">
             <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">Term</span>
             <select v-model.number="publishForm.term_id" class="input-field w-full text-sm mt-1">
@@ -469,7 +597,7 @@ interface Analytics {
   by_category: { category: LabCategory; experiment_count: number; attempt_count: number; average_percentage: number | null }[]
 }
 
-type TabKey = 'overview' | 'experiments' | 'apparatus'
+type TabKey = 'overview' | 'experiments' | 'published' | 'apparatus'
 const activeTab = ref<TabKey>(isHod ? 'experiments' : 'overview')
 
 const analytics = ref<Analytics | null>(null)
@@ -485,6 +613,8 @@ const allTabs = computed<{ key: TabKey; label: string; icon: string; count: numb
   { key: 'overview', label: 'Overview', icon: 'chart', count: null },
   // One per card once loaded (teachers' copies are folded into their library card)
   { key: 'experiments', label: 'Experiments', icon: 'beaker', count: experiments.value.length || (analytics.value?.total_experiments ?? null) },
+  // every class each experiment is published to, by department and class
+  { key: 'published', label: 'Where published', icon: 'map', count: allLoaded.value ? placementCount.value : null },
   { key: 'apparatus', label: 'Apparatus', icon: 'kit', count: objects.value.length || null },
 ])
 
@@ -635,53 +765,92 @@ const saveShareMany = async () => {
   else if (!failed.length) toast.success('Every selected experiment already had those departments - nothing was shared again')
   if (failed.length) toast.error(failed.join(' | '))
   if (!failed.length) shareMany.value = []
-  if (shared) await loadExperiments()
+  if (shared) await refreshLists()
 }
 
-// --- Admin publishing straight to a department's class ---
+// --- Publishing straight to classes, in one or more departments ---
 interface DeptClass { id: number; name: string; label: string }
 interface TermOption { id: number; label: string; is_current: boolean }
 const publishTarget = ref<ExperimentSummary | null>(null)
 // the experiments being published: the one opened, or every ticked library experiment
 const publishTargets = ref<ExperimentSummary[]>([])
-const publishForm = reactive({ department_id: 0, term_id: 0, due_date: '', marks: '' as string | number })
-const deptClasses = ref<DeptClass[]>([])
-const loadingClasses = ref(false)
+const publishForm = reactive({ term_id: 0, due_date: '', marks: '' as string | number })
+// the departments ticked (a HOD: just theirs), and each one's classes once loaded
+const publishDepts = reactive(new Set<number>())
+const deptClassesBy = reactive<Record<number, DeptClass[]>>({})
+const loadingClassesFor = reactive(new Set<number>())
 const terms = ref<TermOption[]>([])
 const publishing = ref(false)
 
-// Ticked class levels ("S.1 - all streams") and ticked single streams. A ticked level covers all
-// its streams, so their own ticks are dropped and they show as ticked-and-locked.
+const chosenDepts = computed<Department[]>(() => {
+  if (isHod) return hodDepartment.value && publishDepts.size ? [hodDepartment.value] : []
+  return departments.value.filter(d => publishDepts.has(d.id))
+})
+const deptName = (id: number) => (isHod ? hodDepartment.value?.name : departments.value.find(d => d.id === id)?.name) ?? 'Department'
+
+// Ticked class levels ("S.1 - all streams") and ticked single streams, per department: keys are
+// "<department>|<level>" and "<department>|<class id>". A ticked level covers all its streams, so
+// their own ticks are dropped and they show as ticked-and-locked.
+const lk = (deptId: number, x: string | number) => `${deptId}|${x}`
 const selectedLevels = reactive(new Set<string>())
-const selectedClassIds = reactive(new Set<number>())
-const classLevels = computed(() => {
+const selectedClassIds = reactive(new Set<string>())
+const classLevelsFor = (deptId: number) => {
   const groups = new Map<string, DeptClass[]>()
-  for (const c of deptClasses.value) {
+  for (const c of deptClassesBy[deptId] || []) {
     if (!groups.has(c.name)) groups.set(c.name, [])
     groups.get(c.name)!.push(c)
   }
   return [...groups.entries()].map(([level, classes]) => ({ level, classes }))
-})
-const toggleLevel = (level: string) => {
-  if (selectedLevels.has(level)) {
-    selectedLevels.delete(level)
+}
+const toggleLevel = (deptId: number, level: string) => {
+  const key = lk(deptId, level)
+  if (selectedLevels.has(key)) {
+    selectedLevels.delete(key)
     return
   }
-  selectedLevels.add(level)
-  deptClasses.value.filter(c => c.name === level).forEach(c => selectedClassIds.delete(c.id))
+  selectedLevels.add(key)
+  ;(deptClassesBy[deptId] || []).filter(c => c.name === level).forEach(c => selectedClassIds.delete(lk(deptId, c.id)))
 }
-const toggleClass = (id: number) => (selectedClassIds.has(id) ? selectedClassIds.delete(id) : selectedClassIds.add(id))
+const toggleClass = (deptId: number, id: number) => {
+  const key = lk(deptId, id)
+  if (selectedClassIds.has(key)) selectedClassIds.delete(key)
+  else selectedClassIds.add(key)
+}
+const deptSelectedCount = (deptId: number) =>
+  [...selectedLevels, ...selectedClassIds].filter(k => k.startsWith(`${deptId}|`)).length
 const selectedTargetCount = computed(() => selectedLevels.size + selectedClassIds.size)
 
-const canPublish = computed(() => !!publishForm.department_id && !!publishForm.term_id && selectedTargetCount.value > 0)
+const canPublish = computed(() => publishDepts.size > 0 && !!publishForm.term_id && selectedTargetCount.value > 0)
+
+const loadDeptClasses = async (deptId: number) => {
+  if (deptClassesBy[deptId] || loadingClassesFor.has(deptId)) return
+  loadingClassesFor.add(deptId)
+  try {
+    const res = await axios.get(isHod ? `${API_BASE}/classes` : `${API_BASE}/departments/${deptId}/classes`)
+    deptClassesBy[deptId] = res.data.data.classes
+  } catch {
+    toast.error(`Could not load the classes of ${deptName(deptId)}`)
+  } finally {
+    loadingClassesFor.delete(deptId)
+  }
+}
+const toggleDept = (deptId: number) => {
+  if (publishDepts.has(deptId)) {
+    publishDepts.delete(deptId)
+    for (const set of [selectedLevels, selectedClassIds]) for (const k of [...set]) if (k.startsWith(`${deptId}|`)) set.delete(k)
+    return
+  }
+  publishDepts.add(deptId)
+  void loadDeptClasses(deptId)
+}
 
 // Already there this term: a class level published "all streams", or a stream (itself, or its whole
 // level). How many of the experiments being published already have it - those are not sent again.
-const pubsThisTerm = (e: ExperimentSummary) => (e.publications || []).filter(p => p.term_id === publishForm.term_id && p.department_id === publishForm.department_id)
-const hasLevel = (e: ExperimentSummary, level: string) => pubsThisTerm(e).some(p => p.class_group_name === level)
-const hasClass = (e: ExperimentSummary, c: DeptClass) => pubsThisTerm(e).some(p => p.class_id === c.id || p.class_group_name === c.name)
-const levelHave = (level: string) => publishTargets.value.filter(e => hasLevel(e, level)).length
-const classHave = (c: DeptClass) => publishTargets.value.filter(e => hasClass(e, c)).length
+const pubsThisTerm = (e: ExperimentSummary, deptId: number) => (e.publications || []).filter(p => p.term_id === publishForm.term_id && p.department_id === deptId)
+const hasLevel = (e: ExperimentSummary, deptId: number, level: string) => pubsThisTerm(e, deptId).some(p => p.class_group_name === level)
+const hasClass = (e: ExperimentSummary, deptId: number, c: DeptClass) => pubsThisTerm(e, deptId).some(p => p.class_id === c.id || p.class_group_name === c.name)
+const levelHave = (deptId: number, level: string) => publishTargets.value.filter(e => hasLevel(e, deptId, level)).length
+const classHave = (deptId: number, c: DeptClass) => publishTargets.value.filter(e => hasClass(e, deptId, c)).length
 
 const loadTerms = async () => {
   if (terms.value.length) return
@@ -703,60 +872,63 @@ const openPublishMany = () => {
   if (!list.length) return
   openPublish(list[0], list)
 }
-const openPublish = async (e: ExperimentSummary, many?: ExperimentSummary[]) => {
+/** `where`: open with a department (and a class level or one stream) already ticked */
+const openPublish = async (e: ExperimentSummary, many?: ExperimentSummary[], where?: { department_id: number; level?: string | null; class_id?: number | null }) => {
   publishTarget.value = e
   publishTargets.value = many && many.length ? many : [e]
-  Object.assign(publishForm, { department_id: 0, term_id: 0, due_date: '', marks: '' })
+  Object.assign(publishForm, { term_id: 0, due_date: '', marks: '' })
+  publishDepts.clear()
   selectedLevels.clear()
   selectedClassIds.clear()
   await Promise.all([isHod ? Promise.resolve() : loadDepartments(), loadTerms()])
   publishForm.term_id = terms.value.find(t => t.is_current)?.id ?? 0
-  if (isHod) {
-    publishForm.department_id = hodDepartment.value?.id ?? 0
-    return
+  let start: number[] = []
+  if (isHod) start = hodDepartment.value ? [hodDepartment.value.id] : []
+  else if (where) start = [where.department_id]
+  else {
+    // Start from the department it is already shared with, when there is just one (one experiment)
+    const shared = e.shared_departments || []
+    if (publishTargets.value.length === 1 && shared.length === 1) start = [shared[0].id]
   }
-  // Start from the department it is already shared with, when there is just one (one experiment)
-  const shared = e.shared_departments || []
-  if (publishTargets.value.length === 1 && shared.length === 1) publishForm.department_id = shared[0].id
+  start.forEach(id => publishDepts.add(id))
+  await Promise.all(start.map(loadDeptClasses))
+  if (where && start.length) {
+    const d = start[0]
+    if (where.class_id) selectedClassIds.add(lk(d, where.class_id))
+    else if (where.level) toggleLevel(d, where.level)
+  }
 }
-
-watch(() => publishForm.department_id, async (id) => {
-  selectedLevels.clear()
-  selectedClassIds.clear()
-  deptClasses.value = []
-  if (!id) return
-  loadingClasses.value = true
-  try {
-    const res = await axios.get(isHod ? `${API_BASE}/classes` : `${API_BASE}/departments/${id}/classes`)
-    deptClasses.value = res.data.data.classes
-  } catch {
-    toast.error('Could not load the classes')
-  } finally {
-    loadingClasses.value = false
-  }
-})
 
 const savePublish = async () => {
   if (!publishTargets.value.length || !canPublish.value) return
   publishing.value = true
-  // One assignment per ticked level (all streams) and per ticked single stream, for each experiment
-  // that does not have it there this term yet
+  // One assignment per ticked level (all streams) and per ticked single stream, in each department,
+  // for each experiment that does not have it there this term yet
   const targets = [
-    ...[...selectedLevels].map(level => ({ label: `${level} (All Streams)`, level, cls: null as DeptClass | null, body: { scope: 'all_streams', class_group_name: level, class_id: null } })),
-    ...[...selectedClassIds].map(id => {
-      const cls = deptClasses.value.find(c => c.id === id) ?? null
-      return { label: cls?.label ?? 'class', level: null as string | null, cls, body: { scope: 'stream', class_id: id, class_group_name: null } }
+    ...[...selectedLevels].map(key => {
+      const d = Number(key.split('|')[0])
+      const level = key.slice(key.indexOf('|') + 1)
+      return { deptId: d, label: `${level} (All Streams)`, level: level as string | null, cls: null as DeptClass | null, body: { scope: 'all_streams', class_group_name: level, class_id: null as number | null } }
+    }),
+    ...[...selectedClassIds].map(key => {
+      const [d, id] = key.split('|').map(Number)
+      const cls = (deptClassesBy[d] || []).find(c => c.id === id) ?? null
+      return { deptId: d, label: cls?.label ?? 'class', level: null as string | null, cls, body: { scope: 'stream', class_id: id as number | null, class_group_name: null as string | null } }
     }),
   ]
+  type Target = typeof targets[number]
+  const already = (e: ExperimentSummary, t: Target) => (t.level ? hasLevel(e, t.deptId, t.level) : !!t.cls && hasClass(e, t.deptId, t.cls))
+  const manyDepts = publishDepts.size > 1
+  const where = (t: Target) => (manyDepts ? `${t.label} (${deptName(t.deptId)})` : t.label)
   let done = 0
   let skipped = 0
   const failed: string[] = []
   for (const e of publishTargets.value) {
     for (const t of targets) {
-      if (t.level ? hasLevel(e, t.level) : t.cls && hasClass(e, t.cls)) { skipped++; continue }
+      if (already(e, t)) { skipped++; continue }
       try {
         await axios.post(`${API_BASE}/experiments/${e.id}/publish`, {
-          department_id: publishForm.department_id,
+          department_id: t.deptId,
           ...t.body,
           term_id: publishForm.term_id,
           due_date: publishForm.due_date || null,
@@ -765,17 +937,17 @@ const savePublish = async () => {
         done++
       } catch (err: any) {
         const errors = err.response?.data?.errors
-        failed.push(`${e.title} - ${t.label}: ${(errors && Object.values(errors)[0]) || err.response?.data?.message || 'could not publish'}`)
+        failed.push(`${e.title} - ${where(t)}: ${(errors && Object.values(errors)[0]) || err.response?.data?.message || 'could not publish'}`)
       }
     }
   }
   publishing.value = false
   const many = publishTargets.value.length > 1
-  if (done) toast.success(many ? `Published ${done} ${done === 1 ? 'time' : 'times'} across ${publishTargets.value.length} experiments${skipped ? ` (${skipped} skipped - already there)` : ''}` : `"${publishTargets.value[0].title}" published to ${targets.filter(t => !(t.level ? hasLevel(publishTargets.value[0], t.level) : t.cls && hasClass(publishTargets.value[0], t.cls))).map(t => t.label).join(', ')}`)
+  if (done) toast.success(many ? `Published ${done} ${done === 1 ? 'time' : 'times'} across ${publishTargets.value.length} experiments${skipped ? ` (${skipped} skipped - already there)` : ''}` : `"${publishTargets.value[0].title}" published to ${targets.filter(t => !already(publishTargets.value[0], t)).map(where).join(', ')}`)
   else if (!failed.length) toast.success('Already published there - nothing was published again')
   if (failed.length) toast.error(failed.join(' | '))
   if (!failed.length) { publishTarget.value = null; publishTargets.value = [] }
-  if (done) await Promise.all([loadExperiments(), loadAnalytics()])
+  if (done) await Promise.all([refreshLists(), loadAnalytics()])
 }
 
 const withdraw = async (e: ExperimentSummary, p: ExperimentPublication) => {
@@ -789,7 +961,7 @@ const withdraw = async (e: ExperimentSummary, p: ExperimentPublication) => {
   try {
     await axios.delete(`${API_BASE}/assignments/${p.assignment_id}`)
     toast.success(`Withdrawn from ${p.class_label}`)
-    await Promise.all([loadExperiments(), loadAnalytics()])
+    await Promise.all([refreshLists(), loadAnalytics()])
   } catch (err: any) {
     toast.error(err.response?.data?.message || 'Could not withdraw it')
   }
@@ -808,7 +980,7 @@ const saveShare = async () => {
     const n = shareSelection.size
     toast.success(n ? `"${shareTarget.value.title}" shared with ${n} department${n === 1 ? '' : 's'}` : `"${shareTarget.value.title}" is no longer shared`)
     shareTarget.value = null
-    await loadExperiments()
+    await refreshLists()
   } catch (err: any) {
     toast.error(err.response?.data?.message || 'Could not save departments')
   } finally {
@@ -859,12 +1031,123 @@ const loadExperiments = async () => {
   }
 }
 
+// Every experiment, whatever the Experiments tab's filters, for "Where published"
+const allExperiments = ref<ExperimentSummary[]>([])
+const allLoaded = ref(false)
+const loadingAll = ref(false)
+const loadAllExperiments = async () => {
+  loadingAll.value = true
+  try {
+    const res = await axios.get(`${API_BASE}/experiments`)
+    allExperiments.value = res.data.data.experiments
+    if (res.data.data.department) hodDepartment.value = res.data.data.department
+    allLoaded.value = true
+  } catch {
+    toast.error('Could not load where the experiments are published')
+  } finally {
+    loadingAll.value = false
+  }
+}
+/** reload what is on screen after publishing, withdrawing, sharing, hiding or deleting */
+const refreshLists = () => Promise.all([loadExperiments(), allLoaded.value ? loadAllExperiments() : Promise.resolve()])
+
+// --- Where published: department -> class level -> class (or "all streams") -> its experiments ---
+interface PlacementItem { e: ExperimentSummary; p: ExperimentPublication }
+interface PlacementRow { key: string; label: string; level: string; allStreams: boolean; classId: number | null; items: PlacementItem[] }
+interface PlacementLevel { level: string; rows: PlacementRow[] }
+interface PlacementDept { key: string; id: number | null; name: string; levels: PlacementLevel[]; classCount: number; experimentCount: number }
+const pubDept = ref(0)
+const pubTerm = ref(0)
+const pubSearch = ref('')
+const placementCount = computed(() => allExperiments.value.reduce((n, e) => n + (e.publications || []).length, 0))
+const pubTermOptions = computed(() => {
+  const seen = new Map<number, string>()
+  for (const e of allExperiments.value) for (const p of e.publications || []) if (p.term_id && p.term_name) seen.set(p.term_id, p.term_name)
+  return [...seen.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => b.id - a.id)
+})
+const pubDeptOptions = computed(() => {
+  const seen = new Map<number, string>()
+  for (const e of allExperiments.value) for (const p of e.publications || []) if (p.department_id) seen.set(p.department_id, p.department_name || 'Department')
+  return [...seen.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+})
+const byNumber = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
+const placementGroups = computed<PlacementDept[]>(() => {
+  const q = pubSearch.value.trim().toLowerCase()
+  const depts = new Map<string, { id: number | null; name: string; rows: Map<string, PlacementRow> }>()
+  for (const e of allExperiments.value) {
+    for (const p of e.publications || []) {
+      if (pubDept.value && p.department_id !== pubDept.value) continue
+      if (pubTerm.value && p.term_id !== pubTerm.value) continue
+      if (q && !e.title.toLowerCase().includes(q) && !p.class_label.toLowerCase().includes(q) && !(e.topic || '').toLowerCase().includes(q)) continue
+      const dKey = String(p.department_id ?? 'none')
+      if (!depts.has(dKey)) depts.set(dKey, { id: p.department_id, name: p.department_name || 'No department', rows: new Map() })
+      const allStreams = !!p.class_group_name
+      const level = p.class_level || p.class_group_name || p.class_label
+      const rKey = allStreams ? `all|${p.class_group_name}` : `class|${p.class_id ?? p.class_label}`
+      const rows = depts.get(dKey)!.rows
+      if (!rows.has(rKey)) rows.set(rKey, { key: `${dKey}|${rKey}`, label: p.class_label, level, allStreams, classId: allStreams ? null : (p.class_id ?? null), items: [] })
+      rows.get(rKey)!.items.push({ e, p })
+    }
+  }
+  return [...depts.entries()].map(([key, d]) => {
+    const levels = new Map<string, PlacementRow[]>()
+    for (const r of d.rows.values()) {
+      r.items.sort((a, b) => a.e.title.localeCompare(b.e.title))
+      if (!levels.has(r.level)) levels.set(r.level, [])
+      levels.get(r.level)!.push(r)
+    }
+    return {
+      key,
+      id: d.id,
+      name: d.name,
+      levels: [...levels.entries()].sort((a, b) => byNumber(a[0], b[0])).map(([level, rows]) => ({
+        level,
+        rows: rows.sort((a, b) => Number(b.allStreams) - Number(a.allStreams) || byNumber(a.label, b.label)),
+      })),
+      classCount: d.rows.size,
+      experimentCount: new Set([...d.rows.values()].flatMap(r => r.items.map(i => i.e.id))).size,
+    }
+  }).sort((a, b) => a.name.localeCompare(b.name))
+})
+
+// --- "Add experiments" to a class (or a whole department) from Where published ---
+interface PickWhere { department_id: number; department_name: string; label: string; level?: string | null; class_id?: number | null }
+const pickFor = ref<PickWhere | null>(null)
+const pickSearch = ref('')
+const pickSelection = reactive(new Set<number>())
+const openPick = (where: PickWhere) => {
+  pickFor.value = where
+  pickSearch.value = ''
+  pickSelection.clear()
+}
+const pickable = computed(() => {
+  const q = pickSearch.value.trim().toLowerCase()
+  return allExperiments.value
+    .filter(e => e.is_template && e.status !== 'disabled')
+    .filter(e => !q || e.title.toLowerCase().includes(q) || (e.topic || '').toLowerCase().includes(q) || (e.subject_name || '').toLowerCase().includes(q))
+    .sort((a, b) => (a.subject_name || '').localeCompare(b.subject_name || '') || a.title.localeCompare(b.title))
+})
+/** already published to this class (or level) - in any term; the publish step skips this term's */
+const pickHas = (e: ExperimentSummary) => {
+  const w = pickFor.value
+  if (!w || (!w.level && !w.class_id)) return false
+  return (e.publications || []).some(p => p.department_id === w.department_id
+    && (w.class_id ? p.class_id === w.class_id || p.class_group_name === w.level : p.class_group_name === w.level))
+}
+const pickNext = () => {
+  const w = pickFor.value
+  const list = pickable.value.filter(e => pickSelection.has(e.id))
+  if (!w || !list.length) return
+  pickFor.value = null
+  openPublish(list[0], list, { department_id: w.department_id, level: w.level, class_id: w.class_id })
+}
+
 // --- Actions ---
 const setStatus = async (e: ExperimentSummary, status: 'disabled' | 'published') => {
   try {
     await axios.put(`${API_BASE}/experiments/${e.id}/status`, { status })
     toast.success(status === 'disabled' ? `"${e.title}" is now hidden from students` : `"${e.title}" restored`)
-    await loadExperiments()
+    await refreshLists()
   } catch (err: any) {
     toast.error(err.response?.data?.message || 'Could not update the experiment')
   }
@@ -876,7 +1159,7 @@ const setStatusMany = async (status: 'disabled') => {
     await Promise.all(ids.map(id => axios.put(`${API_BASE}/experiments/${id}/status`, { status })))
     toast.success(`${ids.length} experiment(s) hidden from students`)
     selected.clear()
-    await loadExperiments()
+    await refreshLists()
   } catch (err: any) {
     toast.error(err.response?.data?.message || 'Could not update the experiments')
   }
@@ -904,7 +1187,7 @@ const deleteOne = async (e: ExperimentSummary) => {
     await axios.delete(`${API_BASE}/experiments/${e.id}`)
     selected.delete(e.id)
     toast.success(`"${e.title}" deleted`)
-    await Promise.all([loadExperiments(), loadAnalytics()])
+    await Promise.all([refreshLists(), loadAnalytics()])
   } catch (err: any) {
     toast.error(err.response?.data?.message || 'Could not delete the experiment')
   }
@@ -924,7 +1207,7 @@ const deleteMany = async () => {
     const res = await axios.post(`${API_BASE}/experiments/bulk-delete`, { ids })
     toast.success(res.data.message || `${ids.length} experiment(s) deleted`)
     selected.clear()
-    await Promise.all([loadExperiments(), loadAnalytics()])
+    await Promise.all([refreshLists(), loadAnalytics()])
   } catch (err: any) {
     toast.error(err.response?.data?.message || 'Could not delete the experiments')
   }
@@ -948,6 +1231,7 @@ watch(search, (v) => {
 watch(() => [expFilters.value.category, expFilters.value.status, expFilters.value.search], loadExperiments)
 watch(activeTab, (tab) => {
   if (tab === 'experiments' && experiments.value.length === 0) loadExperiments()
+  if (tab === 'published' && !allLoaded.value) loadAllExperiments()
   if (tab === 'apparatus' && objects.value.length === 0) loadObjects()
 })
 
