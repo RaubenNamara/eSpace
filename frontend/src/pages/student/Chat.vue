@@ -45,6 +45,7 @@
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showNewGroup = true">New study group</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; chatFilter = 'unread'">Unread chats</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showLook = true">Chat look</button>
+              <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; chatLook.sound = !chatLook.sound">{{ chatLook.sound ? 'Mute message sounds' : 'Turn on message sounds' }}</button>
               <router-link :to="homePath" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false">Tusome home</router-link>
             </div>
           </div>
@@ -245,7 +246,8 @@ import axios from 'axios'
 import ConversationListItem from '@/components/chat/ConversationListItem.vue'
 import MessageBubble from '@/components/chat/MessageBubble.vue'
 import ChatLookPanel from '@/components/chat/ChatLookPanel.vue'
-import { useChatLook } from '@/composables/useChatLook'
+import { useChatLook, chatSoundOn } from '@/composables/useChatLook'
+import { playChatSound, type ChatSound } from '@/utils/chatSound'
 import AppMenuButton from '@/components/chat/AppMenuButton.vue'
 import MessageComposer from '@/components/chat/MessageComposer.vue'
 import NewChatModal from '@/components/chat/NewChatModal.vue'
@@ -294,7 +296,7 @@ const showListMenu = ref(false)
 const listMenuRef = ref<HTMLElement | null>(null)
 
 // Chat look: colour theme, font, text size, bubbles, wallpaper (ChatLookPanel)
-const { rootAttrs: chatLookAttrs } = useChatLook({ root: true })
+const { rootAttrs: chatLookAttrs, look: chatLook } = useChatLook({ root: true })
 const showLook = ref(false)
 const threadMenuRef = ref<HTMLElement | null>(null)
 
@@ -344,6 +346,7 @@ const loadConversations = async () => {
     const response = await axios.get(`${API_BASE}/conversations`)
     if (response.data.success) {
       conversations.value = response.data.data.conversations || []
+      chimeForOtherChats()
     }
   } catch (error) {
     console.error('Failed to load conversations:', error)
@@ -356,7 +359,9 @@ const loadMessages = async (conversationId: number, showLoading = true) => {
     const response = await axios.get(`${API_BASE}/conversations/${conversationId}`)
     if (response.data.success) {
       const wasAtBottom = !messagesContainer.value || messagesContainer.value.scrollHeight - messagesContainer.value.scrollTop - messagesContainer.value.clientHeight < 100
-      messages.value = response.data.data.messages || []
+      const list: ChatMessage[] = response.data.data.messages || []
+      tickForOpenChat(conversationId, list)
+      messages.value = list
       if (activeConversation.value?.id === conversationId) live.status.value = response.data.data.status ?? null
       if (wasAtBottom || showLoading) scrollToBottom()
     }
@@ -549,6 +554,7 @@ let messagePollTimer: number | null = null
 let conversationPollTimer: number | null = null
 
 onMounted(() => {
+  chatBadge.pageHandlesSound = true
   loadingConversations.value = true
   Promise.all([loadConversations(), loadContacts(), loadClassGroups()]).finally(() => {
     loadingConversations.value = false
@@ -567,6 +573,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  chatBadge.pageHandlesSound = false
   live.stopActivity()
   if (messagePollTimer) window.clearInterval(messagePollTimer)
   if (conversationPollTimer) window.clearInterval(conversationPollTimer)
@@ -620,6 +627,23 @@ const messageRows = computed(() => {
     return { msg, day: newDay ? dayLabel(msg.created_at) : '', tail: newDay || !sameSender || i === unreadIdx, unread: i === unreadIdx ? unreadFrom.value : 0 }
   })
 })
+
+// --- New-message sounds (utils/chatSound; switched off in Chat look) ---
+const chime = (kind: ChatSound) => { if (chatSoundOn()) playChatSound(kind) }
+// a new message in another chat: the unread count of the chats not open went up
+let otherUnread = -1
+const chimeForOtherChats = () => {
+  const total = conversations.value.filter(c => c.id !== activeConversation.value?.id).reduce((n, c) => n + (c.unread_count || 0), 0)
+  if (otherUnread >= 0 && total > otherUnread) chime('notify')
+  otherUnread = total
+}
+// a new message from someone else in the chat that is open: a softer tick
+let seen = { conversation: 0, lastId: 0 }
+const tickForOpenChat = (conversationId: number, list: ChatMessage[]) => {
+  const lastId = list.reduce((m, x) => Math.max(m, x.id), 0)
+  if (seen.conversation === conversationId && list.some(m => !m.is_mine && m.id > seen.lastId)) chime('inchat')
+  seen = { conversation: conversationId, lastId }
+}
 
 const showJump = ref(false)
 // how many messages were unread when this chat was opened (the "unread messages" marker)

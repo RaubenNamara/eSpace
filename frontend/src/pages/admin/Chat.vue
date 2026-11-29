@@ -38,7 +38,11 @@
             <p class="text-[12px] leading-4 text-[var(--wa-muted)] truncate">Read only · {{ conversations.length }} {{ conversations.length === 1 ? 'chat' : 'chats' }} across the school</p>
           </div>
         </div>
-        <button type="button" :class="ICON_BTN" class="md:hidden" title="Chat look" aria-label="Chat look" @click="showLook = true">
+        <button type="button" :class="ICON_BTN" class="ml-auto flex-shrink-0" :title="chatLook.sound ? 'Mute message sounds' : 'Turn on message sounds'" :aria-label="chatLook.sound ? 'Mute message sounds' : 'Turn on message sounds'" :aria-pressed="!chatLook.sound" @click="chatLook.sound = !chatLook.sound">
+          <svg v-if="chatLook.sound" class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" /></svg>
+          <svg v-else class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5zM16 9l5 6M21 9l-5 6" /></svg>
+        </button>
+        <button type="button" :class="ICON_BTN" class="md:hidden flex-shrink-0" title="Chat look" aria-label="Chat look" @click="showLook = true">
           <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 110-18c4.97 0 9 3.58 9 8 0 2.76-2.24 4-5 4h-1.5a1.5 1.5 0 00-1.2 2.4c.43.57.2 1.6-.7 2.1-.2.1-.4.2-.6.2z" /><circle cx="7.5" cy="10.5" r="1.2" fill="currentColor" stroke="none" /><circle cx="11" cy="7" r="1.2" fill="currentColor" stroke="none" /><circle cx="15.5" cy="7.5" r="1.2" fill="currentColor" stroke="none" /></svg>
         </button>
       </header>
@@ -51,7 +55,7 @@
         <!-- which department's chats -->
         <label class="flex items-center gap-3 h-10 pl-4 pr-2 rounded-full bg-[var(--wa-search)] border border-transparent focus-within:border-[var(--wa-green)] transition-colors">
           <svg class="w-4 h-4 flex-shrink-0 text-[var(--wa-icon)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></svg>
-          <select v-model="departmentFilter" class="cm-select flex-1 min-w-0 h-full bg-transparent border-0 p-0 pr-6 text-[14.5px] text-[var(--wa-text)] focus:ring-0 focus:outline-none cursor-pointer" aria-label="Department" @change="loadConversations">
+          <select v-model="departmentFilter" class="cm-select flex-1 min-w-0 h-full bg-transparent border-0 p-0 pr-6 text-[14.5px] text-[var(--wa-text)] focus:ring-0 focus:outline-none cursor-pointer" aria-label="Department" @change="onDepartmentChange">
             <option value="">All departments</option>
             <option v-for="dept in departments" :key="dept.id" :value="dept.id">{{ dept.name }}</option>
           </select>
@@ -217,7 +221,8 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import axios from 'axios'
 import MessageBubble from '@/components/chat/MessageBubble.vue'
 import ChatLookPanel from '@/components/chat/ChatLookPanel.vue'
-import { useChatLook } from '@/composables/useChatLook'
+import { useChatLook, chatSoundOn } from '@/composables/useChatLook'
+import { playChatSound, type ChatSound } from '@/utils/chatSound'
 import AppMenuButton from '@/components/chat/AppMenuButton.vue'
 import { useAuthStore } from '@/stores/auth'
 import { openAppSidebar } from '@/utils/appSidebar'
@@ -229,7 +234,7 @@ import type { Conversation, ChatMessage } from '@/types/chat'
 const API_BASE = '/api/admin/chat'
 
 // Chat look: colour theme, font, text size, bubbles, wallpaper (ChatLookPanel)
-const { rootAttrs: chatLookAttrs } = useChatLook({ root: true })
+const { rootAttrs: chatLookAttrs, look: chatLook } = useChatLook({ root: true })
 const showLook = ref(false)
 
 const conversations = ref<Conversation[]>([])
@@ -358,6 +363,7 @@ const loadConversations = async () => {
     const response = await axios.get(`${API_BASE}/conversations`, { params })
     if (response.data.success) {
       conversations.value = response.data.data.conversations || []
+      chimeForNewMessages()
     }
   } catch (error) {
     console.error('Failed to load conversations:', error)
@@ -371,7 +377,9 @@ const loadMessages = async (conversationId: number, showLoading = true) => {
     if (response.data.success) {
       const el = messagesContainer.value
       const wasAtBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 100
-      messages.value = response.data.data.messages || []
+      const list: ChatMessage[] = response.data.data.messages || []
+      tickForOpenChat(conversationId, list)
+      messages.value = list
       if (wasAtBottom || showLoading) scrollToBottom()
     }
   } catch (error) {
@@ -379,6 +387,34 @@ const loadMessages = async (conversationId: number, showLoading = true) => {
   } finally {
     loadingMessages.value = false
   }
+}
+
+// --- New-message sounds while monitoring (utils/chatSound; muted from the header or Chat look) ---
+const chime = (kind: ChatSound) => { if (chatSoundOn()) playChatSound(kind) }
+// the newest message across the chats listed: newer than last time (and not in the chat being
+// read, which ticks instead) means a new message somewhere in the school
+let newestSeen = ''
+const chimeForNewMessages = () => {
+  let newest = ''
+  let newestConv = 0
+  for (const c of conversations.value) {
+    const at = c.last_message?.created_at || ''
+    if (at > newest) { newest = at; newestConv = c.id }
+  }
+  if (newestSeen && newest > newestSeen && newestConv !== activeConversation.value?.id) chime('notify')
+  if (newest > newestSeen) newestSeen = newest
+}
+// the chat being read: a message newer than the last one seen ticks
+let seen = { conversation: 0, lastId: 0 }
+const tickForOpenChat = (conversationId: number, list: ChatMessage[]) => {
+  const lastId = list.reduce((m, x) => Math.max(m, x.id), 0)
+  if (seen.conversation === conversationId && lastId > seen.lastId) chime('inchat')
+  seen = { conversation: conversationId, lastId }
+}
+// another department: its chats are a fresh start, not new messages
+const onDepartmentChange = () => {
+  newestSeen = ''
+  loadConversations()
 }
 
 const openConversation = (conv: Conversation) => {

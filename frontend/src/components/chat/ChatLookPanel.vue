@@ -70,6 +70,33 @@
           <p class="mt-1.5 text-[11.5px] text-[var(--wa-muted)]">For the chat only. "Tusome" follows the rest of Tusome.</p>
         </section>
 
+        <!-- the new-message sounds -->
+        <section>
+          <h3 :class="HEADING">Message sounds</h3>
+          <div class="flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-[var(--wa-search)]">
+            <span class="w-9 h-9 flex-shrink-0 rounded-full flex items-center justify-center bg-[var(--wa-chip-on)] text-[var(--wa-chip-on-text)]">
+              <svg v-if="look.sound" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" /></svg>
+              <svg v-else class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5zM16 9l5 6M21 9l-5 6" /></svg>
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-[14px] font-semibold leading-tight">New message sound</span>
+              <span class="block text-[11.5px] text-[var(--wa-muted)] leading-tight mt-0.5">{{ look.sound ? 'On: a sound for new messages' : 'Off: messages arrive silently' }}</span>
+            </span>
+            <button v-if="look.sound" type="button" class="h-8 px-2.5 rounded-full text-[12px] font-semibold text-[var(--wa-chip-on-text)] hover:bg-[var(--wa-hover)]" title="Hear it" @click="playChatSound('notify', true)">Play</button>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="look.sound"
+              aria-label="New message sound"
+              class="relative w-11 h-6 flex-shrink-0 rounded-full transition-colors"
+              :class="look.sound ? 'bg-[var(--wa-green)]' : 'bg-[var(--wa-border)]'"
+              @click="toggleSound"
+            >
+              <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform" :class="look.sound ? 'translate-x-5' : ''"></span>
+            </button>
+          </div>
+        </section>
+
         <section>
           <h3 :class="HEADING">Colour theme</h3>
           <div class="grid grid-cols-4 gap-1.5 sm:gap-2">
@@ -131,9 +158,14 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { CHAT_THEMES, CHAT_FONT_STYLES, CHAT_MODES, useChatLook, loadStyleFont } from '@/composables/useChatLook'
+import { playChatSound } from '@/utils/chatSound'
 
 const emit = defineEmits<{ close: [] }>()
 const { look, reset } = useChatLook()
+const toggleSound = () => {
+  look.sound = !look.sound
+  if (look.sound) playChatSound('notify', true) // let them hear what they turned on
+}
 const HEADING = 'mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--wa-muted)]'
 // labels that fit a small card (the full name is the button's text for screen readers too)
 const SHORT: Record<string, string> = { serif: 'Serif', script: 'Script' }
