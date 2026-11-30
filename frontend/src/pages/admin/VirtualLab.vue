@@ -165,9 +165,14 @@
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
                       <AppIcon name="users" class="w-3 h-3" /> {{ e.assignment_count }} {{ e.assignment_count === 1 ? 'class' : 'classes' }}
                     </span>
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                      <AppIcon name="clipboard" class="w-3 h-3" /> {{ e.attempt_count }} {{ e.attempt_count === 1 ? 'attempt' : 'attempts' }}
-                    </span>
+                    <button
+                      type="button"
+                      @click.stop="openStudentWork(e)"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300 dark:hover:bg-indigo-900/50"
+                      title="See each student's answers, mark and the teacher's feedback"
+                    >
+                      <AppIcon name="clipboard" class="w-3 h-3" /> {{ e.attempt_count }} {{ e.attempt_count === 1 ? 'attempt' : 'attempts' }} &middot; Student work
+                    </button>
                     <span v-if="e.copy_ids?.length" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300" title="Teachers' own copies of this experiment - their classes are listed on this card">
                       <AppIcon name="document" class="w-3 h-3" /> {{ e.copy_ids.length }} teacher {{ e.copy_ids.length === 1 ? 'copy' : 'copies' }}
                     </span>
@@ -690,6 +695,8 @@ const goToExperiments = (category?: string) => {
 // Opens the experiment exactly like a student would see it (3D diagram + guided procedure) -
 // read-only, nothing is saved, same sandboxed route the teacher's "Try it like a student" uses.
 const openExperiment = (e: ExperimentSummary) => router.push(`/${roleBase}/virtual-lab/practice/${e.id}`)
+// Each student's work on it: answers, mark, the teacher's feedback and pen marking (view only)
+const openStudentWork = (e: ExperimentSummary) => router.push(`/${roleBase}/virtual-lab/experiments/${e.id}/student-work`)
 
 // --- Sharing library experiments with departments ---
 interface Department { id: number; name: string }

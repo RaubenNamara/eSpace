@@ -686,6 +686,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/virtual-lab/objects', 'eSpace\App\Controllers\HOD\VirtualLabController@objects');
         Router::post('/virtual-lab/experiments/{id}/publish', 'eSpace\App\Controllers\HOD\VirtualLabController@publish');
         Router::delete('/virtual-lab/assignments/{id}', 'eSpace\App\Controllers\HOD\VirtualLabController@withdrawAssignment');
+        Router::get('/virtual-lab/experiments/{id}/attempts', 'eSpace\App\Controllers\HOD\VirtualLabController@experimentAttempts');
+        Router::get('/virtual-lab/attempts/{id}', 'eSpace\App\Controllers\HOD\VirtualLabController@attemptDetail');
         Router::get('/virtual-lab/experiments/{id}', 'eSpace\App\Controllers\HOD\VirtualLabController@experimentDetail');
         Router::post('/virtual-lab/experiments/{id}/practice/action', 'eSpace\App\Controllers\HOD\VirtualLabController@practiceAction');
         
@@ -1177,6 +1179,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::delete('/virtual-lab/assignments/{id}', 'eSpace\App\Controllers\Admin\VirtualLabController@withdrawAssignment');
         Router::get('/virtual-lab/departments/{id}/classes', 'eSpace\App\Controllers\Admin\VirtualLabController@departmentClasses');
         Router::delete('/virtual-lab/experiments/{id}', 'eSpace\App\Controllers\Admin\VirtualLabController@destroy');
+        Router::get('/virtual-lab/experiments/{id}/attempts', 'eSpace\App\Controllers\Admin\VirtualLabController@experimentAttempts');
+        Router::get('/virtual-lab/attempts/{id}', 'eSpace\App\Controllers\Admin\VirtualLabController@attemptDetail');
         Router::get('/virtual-lab/experiments/{id}', 'eSpace\App\Controllers\Admin\VirtualLabController@experimentDetail');
         Router::post('/virtual-lab/experiments/{id}/practice/action', 'eSpace\App\Controllers\Admin\VirtualLabController@practiceAction');
         Router::get('/virtual-lab/analytics', 'eSpace\App\Controllers\Admin\VirtualLabController@analytics');

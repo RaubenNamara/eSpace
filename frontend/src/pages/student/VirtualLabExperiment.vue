@@ -34,6 +34,7 @@
           <div v-if="isPractice" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-3 py-2 text-xs sm:text-sm text-amber-800 dark:text-amber-200">
             <span class="font-semibold inline-flex items-center gap-1"><AppIcon name="teacher" class="w-4 h-4" /> {{ practiceRole === 'admin' ? 'Admin review' : practiceRole === 'hod' ? 'HOD review' : 'Teacher practice' }}</span>
             <span class="flex-1 min-w-[12rem]">You are viewing this experiment's diagram and procedure the way a student does it. Nothing is saved and it can't be submitted.</span>
+            <RouterLink v-if="practiceRole !== 'teacher'" :to="`/${practiceRole}/virtual-lab/experiments/${route.params.experimentId}/student-work`" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Student work</RouterLink>
             <button type="button" @click="restartPractice" class="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-amber-300 dark:border-amber-700 font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40">↺ Start again</button>
           </div>
           <div v-if="attempt.status === 'in_progress'" class="mt-3 flex items-center gap-3">

@@ -1801,6 +1801,108 @@ class VirtualLabService
         return $v === false || $v === null ? null : (int) $v;
     }
 
+    /**
+     * The experiment, and for a library experiment every teacher's copy of it too - copies keep no
+     * link to their source, so they are matched the way the admin's list folds them in (same title
+     * and scene). Students may have done the practical on any of them.
+     * @return int[]
+     */
+    public function experimentFamilyIds(int $experimentId): array
+    {
+        $stmt = $this->getDb()->prepare('SELECT id, title, render_component, is_template FROM virtual_lab_experiments WHERE id = :id AND deleted_at IS NULL');
+        $stmt->execute(['id' => $experimentId]);
+        $e = $stmt->fetch();
+        if (!$e) {
+            return [];
+        }
+        if (!(int) $e['is_template']) {
+            return [$experimentId];
+        }
+        $copies = $this->getDb()->prepare(
+            'SELECT id FROM virtual_lab_experiments
+             WHERE deleted_at IS NULL AND is_template = 0
+               AND LOWER(TRIM(title)) = LOWER(TRIM(:title)) AND render_component <=> :rc'
+        );
+        $copies->execute(['title' => $e['title'], 'rc' => $e['render_component']]);
+        return array_merge([$experimentId], array_map('intval', $copies->fetchAll(\PDO::FETCH_COLUMN)));
+    }
+
+    /**
+     * Every student's attempt at these experiments, for the admin's and a HOD's oversight (read
+     * only): who, which class and department, who published it, how far they got, the mark and
+     * whether the teacher has marked on the work. A HOD passes their department.
+     */
+    public function listAttemptsForOversight(array $experimentIds, ?int $departmentId = null): array
+    {
+        if (empty($experimentIds)) {
+            return [];
+        }
+        $in = implode(',', array_map('intval', $experimentIds));
+        $deptWhere = $departmentId !== null ? ' AND d.id = ' . (int) $departmentId : '';
+        $rows = $this->getDb()->query(
+            "SELECT att.id, att.student_id, att.status, att.started_at, att.submitted_at, att.time_spent_seconds,
+                    att.steps_completed, att.score, att.teacher_feedback, att.graded_at,
+                    s.first_name, s.last_name, s.admission_number,
+                    a.id AS assignment_id, a.marks, a.class_group_name, c.name AS class_name, c.stream_name,
+                    d.id AS department_id, d.name AS department_name, tm.name AS term_name,
+                    a.teacher_id, a.published_by_hod, CONCAT(t.first_name, ' ', t.last_name) AS teacher_name,
+                    (SELECT COUNT(*) FROM virtual_lab_marking_annotations m WHERE m.attempt_id = att.id) AS marked_sheets,
+                    (SELECT COUNT(*) FROM virtual_lab_steps st WHERE st.experiment_id = a.experiment_id) AS total_steps
+             FROM virtual_lab_attempts att
+             INNER JOIN virtual_lab_assignments a ON a.id = att.assignment_id AND a.deleted_at IS NULL
+             INNER JOIN students s ON s.id = att.student_id
+             LEFT JOIN classes c ON c.id = a.class_id
+             LEFT JOIN subjects sj ON sj.id = a.subject_id
+             LEFT JOIN departments d ON d.id = COALESCE(a.department_id, sj.department_id)
+             LEFT JOIN teachers t ON t.id = a.teacher_id
+             LEFT JOIN terms tm ON tm.id = a.term_id
+             WHERE a.experiment_id IN ($in){$deptWhere}
+             ORDER BY FIELD(att.status, 'submitted', 'graded', 'in_progress'), att.submitted_at DESC, s.first_name ASC"
+        )->fetchAll();
+
+        return array_map(fn ($r) => [
+            'id' => (int) $r['id'],
+            'student_id' => (int) $r['student_id'],
+            'student_name' => trim($r['first_name'] . ' ' . $r['last_name']),
+            'admission_number' => $r['admission_number'],
+            'status' => $r['status'],
+            'started_at' => $r['started_at'],
+            'submitted_at' => $r['submitted_at'],
+            'time_spent_seconds' => (int) $r['time_spent_seconds'],
+            'steps_completed' => (int) $r['steps_completed'],
+            'total_steps' => (int) $r['total_steps'],
+            'score' => $r['score'] !== null ? (float) $r['score'] : null,
+            'max_marks' => (float) $r['marks'],
+            'teacher_feedback' => $r['teacher_feedback'],
+            'graded_at' => $r['graded_at'],
+            'marked_sheets' => (int) $r['marked_sheets'],
+            'assignment_id' => (int) $r['assignment_id'],
+            'class_label' => $r['class_group_name']
+                ? $r['class_group_name'] . ' (All Streams)'
+                : trim(($r['class_name'] ?? 'Class') . ($r['stream_name'] ? ' - ' . $r['stream_name'] : '')),
+            'department_id' => $r['department_id'] !== null ? (int) $r['department_id'] : null,
+            'department_name' => $r['department_name'],
+            'term_name' => $r['term_name'],
+            'published_by' => $r['teacher_id'] !== null
+                ? trim((string) $r['teacher_name'])
+                : ($r['published_by_hod'] !== null ? 'HOD' : 'Admin'),
+        ], $rows);
+    }
+
+    /** The department an attempt's class assignment belongs to (its own, or its subject's) */
+    public function attemptDepartmentId(int $attemptId): ?int
+    {
+        $stmt = $this->getDb()->prepare(
+            'SELECT COALESCE(a.department_id, sj.department_id) FROM virtual_lab_attempts att
+             INNER JOIN virtual_lab_assignments a ON a.id = att.assignment_id
+             LEFT JOIN subjects sj ON sj.id = a.subject_id
+             WHERE att.id = :id'
+        );
+        $stmt->execute(['id' => $attemptId]);
+        $d = $stmt->fetchColumn();
+        return $d !== false && $d !== null ? (int) $d : null;
+    }
+
     public function getAttemptDetail(int $attemptId): ?array
     {
         $db = $this->getDb();
