@@ -163,13 +163,10 @@ export const HUBS: Record<string, Hub[]> = {
         { path: '/hod/cases', label: 'Record a case', icon: 'ClipboardListIcon' }
       ]
     },
-    {
-      key: 'community', label: 'Chats & notices', icon: 'ChatIcon', divider: true,
-      tabs: [
-        { path: '/hod/chat', label: 'Chats', icon: 'ChatIcon' },
-        { path: '/hod/notices', label: 'Noticeboard', icon: 'MegaphoneIcon' }
-      ]
-    }
+    // Chats and the Noticeboard each have their own item: as one "Chats & notices" item it always
+    // opened Chats, and the full-screen chat page hides the tabs, so Notices could not be reached
+    { key: 'chats', label: 'Chats', icon: 'ChatIcon', divider: true, tabs: [{ path: '/hod/chat', label: 'Chats', icon: 'ChatIcon' }] },
+    { key: 'notices', label: 'Notices', icon: 'MegaphoneIcon', tabs: [{ path: '/hod/notices', label: 'Noticeboard', icon: 'MegaphoneIcon' }] }
   ],
 
   admin: [
@@ -232,13 +229,10 @@ export const HUBS: Record<string, Hub[]> = {
         { path: '/admin/rewards', label: 'Rewards & Badges', icon: 'TrophyIcon' }
       ]
     },
-    {
-      key: 'community', label: 'Chats & notices', icon: 'ChatIcon', divider: true,
-      tabs: [
-        { path: '/admin/chat', label: 'Chats', icon: 'ChatIcon' },
-        { path: '/admin/notices', label: 'Noticeboard', icon: 'MegaphoneIcon' }
-      ]
-    },
+    // Chats and the Noticeboard each have their own item: as one "Chats & notices" item it always
+    // opened Chats, and the full-screen chat page hides the tabs, so Notices could not be reached
+    { key: 'chats', label: 'Chats', icon: 'ChatIcon', divider: true, tabs: [{ path: '/admin/chat', label: 'Chats', icon: 'ChatIcon' }] },
+    { key: 'notices', label: 'Notices', icon: 'MegaphoneIcon', tabs: [{ path: '/admin/notices', label: 'Noticeboard', icon: 'MegaphoneIcon' }] },
     {
       key: 'system', label: 'System', icon: 'CogIcon',
       tabs: [

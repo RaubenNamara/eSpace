@@ -61,7 +61,19 @@ class SupervisionService
     {
         $stmt = $this->db()->prepare("SELECT id, name, start_date, end_date FROM terms WHERE id = ? AND deleted_at IS NULL");
         $stmt->execute([$termId]);
-        return $stmt->fetch() ?: null;
+        $term = $stmt->fetch() ?: null;
+        if (!$term) return null;
+        // Work a teacher sets in the holiday after a term (holiday work, revision papers, work set a
+        // few days late) counts in that term: the term's work runs up to the day before the next
+        // term starts, or up to today while no next term has been set up. Without this, anything
+        // published after the last day of term belonged to no term and supervision never saw it.
+        $next = $this->db()->prepare("SELECT MIN(start_date) FROM terms WHERE start_date > ? AND deleted_at IS NULL");
+        $next->execute([$term['start_date']]);
+        $nextStart = $next->fetchColumn();
+        $term['work_until'] = $nextStart
+            ? max($term['end_date'], date('Y-m-d', strtotime($nextStart . ' -1 day')))
+            : max($term['end_date'], date('Y-m-d'));
+        return $term;
     }
 
     /** Learners an assessment `a` (subject `s`) goes to - a correlated count, see the class note. */
@@ -121,7 +133,7 @@ class SupervisionService
                     GROUP BY assignment_id
                 ) x ON x.assignment_id = a.id
                 WHERE a.deleted_at IS NULL AND a.status = 'published' AND " . self::termSql();
-        $params = ['t_start' => $term['start_date'], 't_end' => $term['end_date']];
+        $params = ['t_start' => $term['start_date'], 't_end' => $term['work_until'] ?? $term['end_date']];
         if ($teacherId !== null) {
             $sql .= " AND a.teacher_id = :teacher_id";
             $params['teacher_id'] = $teacherId;
@@ -174,7 +186,7 @@ class SupervisionService
     /** Scripts handed in but not yet marked, with how long each has waited - per teacher. */
     private function overdueScripts(array $term, ?int $departmentId = null): array
     {
-        $params = ['t_start' => $term['start_date'], 't_end' => $term['end_date']];
+        $params = ['t_start' => $term['start_date'], 't_end' => $term['work_until'] ?? $term['end_date']];
         if ($departmentId !== null) $params['department_id'] = $departmentId;
         $stmt = $this->db()->prepare(
             "SELECT a.teacher_id, COUNT(*) AS n
@@ -256,7 +268,7 @@ class SupervisionService
         }
 
         // eNotes published and assessments still in draft, this term
-        $range = ['t_start' => $term['start_date'], 't_end' => $term['end_date']];
+        $range = ['t_start' => $term['start_date'], 't_end' => $term['work_until'] ?? $term['end_date']];
         $inDept = '';
         if ($departmentId !== null) {
             $range['department_id'] = $departmentId;
@@ -375,7 +387,7 @@ class SupervisionService
     public function classActivity(array $term): array
     {
         $db = $this->db();
-        $range = ['t_start' => $term['start_date'], 't_end' => $term['end_date']];
+        $range = ['t_start' => $term['start_date'], 't_end' => $term['work_until'] ?? $term['end_date']];
 
         // class streams with learners enrolled in a department during the term
         $stmt = $db->prepare(
