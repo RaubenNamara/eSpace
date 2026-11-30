@@ -8,10 +8,17 @@
   >
     <div v-if="supported" ref="host" class="absolute inset-0 cursor-grab active:cursor-grabbing"></div>
     <AnatomyErrorState
-      v-else
+      v-else-if="!startFailed"
       class="absolute inset-0"
       title="3D is not available on this device"
       message="This browser or device cannot show WebGL 3D graphics. You can still browse every structure in the list and read about it."
+    />
+    <!-- WebGL is there but the viewer still could not start: not the device's fault, so say so -->
+    <AnatomyErrorState
+      v-else
+      class="absolute inset-0"
+      title="The 3D model could not start"
+      message="Reload the page to try again. If it keeps happening, close other tabs that show 3D (like the Virtual Lab) or restart the browser. You can still browse every structure in the list and read about it."
     />
 
     <!-- labels follow the model -->
@@ -73,6 +80,8 @@ const emit = defineEmits<{
 const wrap = ref<HTMLElement | null>(null)
 const host = ref<HTMLElement | null>(null)
 const supported = ref(typeof window !== 'undefined' && webglAvailable())
+// WebGL exists, but creating the viewer threw (no free graphics context, a GPU reset, a bug)
+const startFailed = ref(false)
 const engine = shallowRef<AnatomyEngine | null>(null)
 const hoverId = ref<string | null>(null)
 const hoverName = computed(() => {
@@ -129,8 +138,11 @@ onMounted(() => {
     e.setClip(props.clip ?? null)
     void e.setSystems(props.systems)
     offFrame = e.view.onFrame(updateLabels)
-  } catch {
-    // WebGL context creation can still fail (blocked GPU, too many contexts)
+  } catch (err) {
+    // WebGL context creation can still fail (blocked GPU, too many contexts), or something else
+    // can go wrong while starting - keep the real reason in the console for whoever looks
+    console.error('Anatomy viewer failed to start', err)
+    startFailed.value = true
     supported.value = false
   }
 })

@@ -195,7 +195,22 @@ export function createLabRoom(host: HTMLElement, opts: LabRoomOptions = {}): Lab
   const onWheelCapture = (ev: WheelEvent) => {
     const pageLocked = document.body.style.overflow === 'hidden' || document.documentElement.scrollHeight <= window.innerHeight
     // defaultPrevented: the scene has its own wheel handling (e.g. the projectile's zoom slider)
-    if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || pageLocked) return
+    if (ev.defaultPrevented) return
+    if (ev.ctrlKey || ev.metaKey || pageLocked) {
+      // This wheel zooms. In: towards the pointer, to read a label at the side. Out: straight back,
+      // and each step slides the camera's centre part of the way back to the view's own centre
+      // (the bench in the Bench view), so pulling away ends with the table in the middle of the
+      // screen instead of off to one side wherever the pointer happened to be.
+      controls.zoomToCursor = ev.deltaY < 0
+      if (ev.deltaY > 0) {
+        const back = initialTarget.clone().sub(controls.target).multiplyScalar(0.3)
+        if (back.lengthSq() > 1e-10) {
+          controls.target.add(back)
+          camera.position.add(back)
+        }
+      }
+      return
+    }
     // Skip OrbitControls' zoom for this one event only (it bails out before preventDefault, so the
     // page scrolls); restored after the event has finished dispatching, so pinch/touch keep working.
     controls.enableZoom = false

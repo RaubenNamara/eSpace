@@ -23,13 +23,36 @@ export interface AnatomyScene {
   dispose(): void
 }
 
-/** Is WebGL available at all on this device/browser? */
+let webglChecked: boolean | null = null
+/**
+ * Is WebGL available at all on this device/browser? Checked once per page load, and the test
+ * context is handed straight back: browsers allow only a few WebGL contexts at a time (fewer on
+ * phones), and a test context left lying around until garbage collection could stop the real
+ * viewer from getting one.
+ */
 export function webglAvailable(): boolean {
+  if (webglChecked !== null) return webglChecked
   try {
     const c = document.createElement('canvas')
-    return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')))
+    const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null
+    webglChecked = !!(window.WebGLRenderingContext && gl)
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
   } catch {
-    return false
+    webglChecked = false
+  }
+  return webglChecked
+}
+
+/**
+ * The renderer, asking for the best first (antialiasing, the faster GPU) and, if the device says
+ * no, once more with plain settings - weak or older graphics chips often manage that.
+ */
+function createRenderer(): THREE.WebGLRenderer {
+  try {
+    return new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+  } catch (first) {
+    console.warn('Anatomy: WebGL with antialiasing failed, trying plain settings', first)
+    return new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'default' })
   }
 }
 
@@ -39,7 +62,7 @@ export function webglAvailable(): boolean {
  * GPU time. There is exactly one requestAnimationFrame chain, never more.
  */
 export function createAnatomyScene(host: HTMLElement): AnatomyScene {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+  const renderer = createRenderer()
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   // lets one organ be cut open (a clipping plane on its material only)
