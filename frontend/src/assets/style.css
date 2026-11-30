@@ -898,3 +898,9 @@ html body #app :is(h1, h2, .font-heading, .sd-card-title, .dash-bar):not(:is(.pr
 html body #app :is(.dash-bar, .sd-card-head) :is(a, button, span:not(.sd-card-title)) {
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important;
 }
+
+/* Notes saved with a paragraph indented to the left of the page (a negative indent pasted from
+   Word) show it on the page instead of hiding its first letters behind the margin - in the
+   editor and wherever a note is read. The editor also removes such indents (CKEditor.vue). */
+:is(.ck-content, .prose, .notebook-paper) :is([style*="margin-left:-"], [style*="margin-left: -"]) { margin-left: 0 !important; }
+:is(.ck-content, .prose, .notebook-paper) :is([style*="text-indent:-"], [style*="text-indent: -"]) { text-indent: 0 !important; }
