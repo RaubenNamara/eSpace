@@ -44,6 +44,16 @@ class AuthService extends Service
 
         // Find user
         $user = $this->userRepository->findByUsernameOrEmail($identifier);
+        // an admission number typed another way: "25_17888", "25 17888", "2517888" for "25-17888"
+        // (the sign-in page puts the dash in itself), and the other way round for the few learners
+        // whose username is the number with no dash
+        if (!$user && preg_match('/^(\d{2})[\s_\-\/.]*(\d{3,})$/', trim($identifier), $m)) {
+            foreach (array_unique([$m[1] . '-' . $m[2], $m[1] . $m[2]]) as $alt) {
+                if ($alt !== $identifier && ($user = $this->userRepository->findByUsernameOrEmail($alt))) {
+                    break;
+                }
+            }
+        }
 
         if (!$user) {
             // the same slow password check as a real account, so the time taken doesn't tell
