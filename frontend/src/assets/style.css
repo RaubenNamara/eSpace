@@ -858,6 +858,7 @@ html { font-size: 14.5px; }
 body { font-optical-sizing: auto; font-feature-settings: 'kern' 1, 'calt' 1; }
 
 /* ---------------------------------------------------------------------------------------------
+<<<<<<< Updated upstream
    Placed media from the rich text editor (components/teacher/CKEditor.vue): pictures set to wrap
    or sit left/centre/right (CKEditor image styles), resized pictures, and videos / online media
    positioned with Insert > Position (media-left ...). Wherever that content is shown.
@@ -882,4 +883,18 @@ video.media-left, video.media-right { width: 50%; }
 figure.media.media-left, figure.media.media-right { width: 50%; }
 @media (max-width: 640px) {
   .image-style-align-left, .image-style-align-right, .image-style-side, .media-left, .media-right { float: none; max-width: 100%; width: auto; margin: 0.6em auto !important; }
+=======
+   Titles in the book serif Source Serif 4 (the team's pick, 2026-11-30): page titles, the dashboard
+   greetings, section headings and card titles. Only the typeface changes - colours, sizes and
+   layouts stay as they are, Inter stays for everything else (and for links and buttons inside the
+   title bars), the Tusome word logo keeps its face and teachers' notes keep their own type.
+   Kept last, with #app, so it settles the "Inter everywhere" rule above.
+   --------------------------------------------------------------------------------------------- */
+html body #app :is(h1, h2, .font-heading, .sd-card-title, .dash-bar):not(:is(.prose, .notebook-paper, .ck-content, .hub-tabs, button, nav) *):not([aria-label="Tusome"]) {
+  font-family: 'Source Serif 4', Georgia, Cambria, 'Times New Roman', serif !important;
+  letter-spacing: 0;
+}
+html body #app :is(.dash-bar, .sd-card-head) :is(a, button, span:not(.sd-card-title)) {
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important;
+>>>>>>> Stashed changes
 }
