@@ -498,6 +498,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'logs', name: 'AdminLogs', component: AdminLogs },
       { path: 'logs/report', name: 'AdminUsageReport', component: () => import('../pages/admin/UsageReport.vue') },
       { path: 'impact', name: 'AdminImpactReport', component: () => import('../pages/admin/ImpactReport.vue') },
+      // what each teacher did on a day or over days, ranked, as a PDF (from the dashboard)
+      { path: 'teacher-activity-report', name: 'AdminTeacherActivityReport', component: () => import('../pages/admin/TeacherActivityReport.vue') },
       { path: 'library', name: 'AdminLibrary', component: AdminLibrary },
       { path: 'videos', name: 'AdminVideos', component: AdminVideos },
       { path: 'itembank', name: 'AdminItemBank', component: AdminItemBank },

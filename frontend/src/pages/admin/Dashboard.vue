@@ -117,7 +117,14 @@
 
     <!-- 3. Who is active: teachers, HODs and students -->
     <div id="dash-people" class="scroll-mt-20 mb-3">
-      <h2 class="text-lg font-extrabold text-gray-900 dark:text-white">Who is active</h2>
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="text-lg font-extrabold text-gray-900 dark:text-white">Who is active</h2>
+        <!-- what each teacher did, ranked, to print or download as a PDF -->
+        <RouterLink to="/admin/teacher-activity-report" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">
+          <AppIcon name="document" class="w-3 h-3" />
+          Daily teacher report
+        </RouterLink>
+      </div>
       <p class="text-xs text-gray-500 dark:text-gray-400">Teachers and HODs with what they did, and the students who signed in.</p>
     </div>
     <StaffActivity class="mb-10" :days="activityDays" />
@@ -1257,6 +1264,7 @@ const allShortcuts = ref(false)
 const shortcuts: { label: string; icon: string; to?: string; onClick?: () => void }[] = [
   { label: 'Enrol students', icon: 'users', onClick: () => openEnrollModal() },
   { label: 'Enrolled', icon: 'clipboard', onClick: () => openViewEnrolledModal() },
+  { to: '/admin/teacher-activity-report', label: 'Teacher report', icon: 'document' },
   { to: '/admin/supervision', label: 'Supervision', icon: 'target' },
   { to: '/admin/notices', label: 'Post a notice', icon: 'speaker' },
   { to: '/admin/teachers', label: 'Teachers', icon: 'teacher' },

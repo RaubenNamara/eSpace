@@ -1191,6 +1191,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/logs/report', 'eSpace\App\Controllers\Admin\LogController@report');
         // Tusome at your school: the monthly impact report for the head teacher and board
         Router::get('/impact-report', 'eSpace\App\Controllers\Admin\ImpactReportController@index');
+        // what each teacher did on a day (or a range), ranked - printed as a PDF from the dashboard
+        Router::get('/teacher-activity-report', 'eSpace\App\Controllers\Admin\TeacherActivityReportController@index');
 
         // Global search (shared eSpace\App\Controllers\SearchController - see notes there)
         Router::get('/search', 'eSpace\App\Controllers\SearchController@index');
