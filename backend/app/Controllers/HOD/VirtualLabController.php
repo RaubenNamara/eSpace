@@ -220,6 +220,43 @@ class VirtualLabController extends Controller
     /**
      * GET /hod/virtual-lab/experiments/{id}
      */
+    /**
+     * GET /hod/virtual-lab/experiments/{id}/attempts
+     * The department's students' attempts at this experiment (and teachers' copies of it), read only.
+     */
+    public function experimentAttempts($id): void
+    {
+        $departmentId = $this->requireDepartment();
+        if (!$departmentId || !$this->requireExperimentInDepartment((int) $id, $departmentId)) {
+            return;
+        }
+        $service = $this->service();
+        $this->success(['attempts' => $service->listAttemptsForOversight($service->experimentFamilyIds((int) $id), $departmentId)]);
+    }
+
+    /**
+     * GET /hod/virtual-lab/attempts/{id}
+     * One attempt in the department, with the teacher's marks, feedback and canvas marking - read only.
+     */
+    public function attemptDetail($id): void
+    {
+        $departmentId = $this->requireDepartment();
+        if (!$departmentId) {
+            return;
+        }
+        $service = $this->service();
+        if ($service->attemptDepartmentId((int) $id) !== $departmentId) {
+            $this->notFound('Attempt not found');
+            return;
+        }
+        $attempt = $service->getAttemptDetail((int) $id);
+        if (!$attempt) {
+            $this->notFound('Attempt not found');
+            return;
+        }
+        $this->success($attempt);
+    }
+
     public function experimentDetail($id): void
     {
         $departmentId = $this->requireDepartment();

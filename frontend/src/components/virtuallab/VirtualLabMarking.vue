@@ -60,7 +60,7 @@
     </Teleport>
 
     <p v-if="sheets.length === 0" class="text-sm text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-950/40 rounded-xl p-6 text-center">
-      {{ readonly ? 'Your teacher has not marked on your work.' : 'This practical has nothing written or recorded to mark yet.' }}
+      {{ readonly && !attempt ? 'Your teacher has not marked on your work.' : readonly ? 'Nothing was written or recorded in this practical.' : 'This practical has nothing written or recorded to mark yet.' }}
     </p>
 
     <section v-for="s in sheets" :key="s.key" class="space-y-2">
@@ -116,9 +116,11 @@ const props = defineProps<{
 }>()
 
 
-// Teacher marks the attempt as it is now; a student sees exactly the sheets their teacher marked.
+// Teacher marks the attempt as it is now, and the admin or a HOD (readonly with the attempt) sees
+// all of that work with the teacher's marks on it; given only the saved marks, exactly the sheets
+// the teacher marked.
 const sections = computed<MarkingSection[]>(() => {
-  if (props.attempt && !props.readonly) return markingSectionsFor(props.attempt)
+  if (props.attempt) return markingSectionsFor(props.attempt)
   // in reading order (the order the teacher happened to mark them in doesn't matter)
   const rank = (key: string) => (key === 'results' ? 0 : key === 'graph' ? 1 : key === 'observations' ? 3 : key === 'conclusion' ? 5 : 4)
   return (props.saved || [])

@@ -441,6 +441,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'ict-lab/results', name: 'HODIctLabResults', component: () => import('../pages/common/IctLabResults.vue') },
       { path: 'ict-lab/:activity', name: 'HODIctLabActivity', component: IctLabActivity },
       { path: 'virtual-lab/practice/:experimentId', name: 'HODVirtualLabPractice', component: StudentVirtualLabExperiment, meta: { practice: true, practiceRole: 'hod' } },
+      // the department's students' work on one experiment, view only
+      { path: 'virtual-lab/experiments/:experimentId/student-work', name: 'HODVirtualLabStudentWork', component: () => import('../pages/admin/VirtualLabStudentWork.vue'), meta: { labRole: 'hod' } },
       { path: 'assessments', name: 'HODAssessments', component: HODAssessments },
       { path: 'marking', name: 'HODMarking', component: () => import('../pages/hod/Marking.vue') },
       { path: 'assessments/:id/preview', name: 'HODAssignmentPreview', component: StudentAssignmentAnswer, meta: { previewRole: 'hod' } },
@@ -533,6 +535,8 @@ const routes: RouteRecordRaw[] = [
       // An admin opening an experiment to view its diagram/procedure - same page as the teacher
       // practice route, nothing saved, no submit.
       { path: 'virtual-lab/practice/:experimentId', name: 'AdminVirtualLabPractice', component: StudentVirtualLabExperiment, meta: { practice: true, practiceRole: 'admin' } },
+      // every student's work on one experiment, view only
+      { path: 'virtual-lab/experiments/:experimentId/student-work', name: 'AdminVirtualLabStudentWork', component: () => import('../pages/admin/VirtualLabStudentWork.vue') },
       { path: 'search', name: 'AdminSearch', component: AdminSearch }
     ]
   },

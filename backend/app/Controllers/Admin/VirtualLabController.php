@@ -181,6 +181,39 @@ class VirtualLabController extends Controller
     /**
      * GET /admin/virtual-lab/experiments/{id}
      */
+    /**
+     * GET /admin/virtual-lab/experiments/{id}/attempts
+     * Every student's attempt at this experiment (and teachers' copies of it), read only.
+     */
+    public function experimentAttempts($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $service = $this->service();
+        $this->success(['attempts' => $service->listAttemptsForOversight($service->experimentFamilyIds((int) $id))]);
+    }
+
+    /**
+     * GET /admin/virtual-lab/attempts/{id}
+     * One attempt with the student's answers, recordings, the teacher's marks, feedback and
+     * canvas marking - read only.
+     */
+    public function attemptDetail($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $attempt = $this->service()->getAttemptDetail((int) $id);
+        if (!$attempt) {
+            $this->notFound('Attempt not found');
+            return;
+        }
+        $this->success($attempt);
+    }
+
     public function experimentDetail($id): void
     {
         if (!$this->isAuthenticated()) {
