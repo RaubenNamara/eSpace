@@ -228,13 +228,14 @@
             class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-6"
           >
             <div class="mb-5">
-              <div class="mb-2 flex items-center justify-between gap-3">
-                <span class="inline-flex h-7 min-w-[2rem] items-center justify-center rounded-lg bg-indigo-50 px-2 text-xs font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">{{ question._label || `Q${index + 1}` }}</span>
-                <span class="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-bold tabular-nums text-gray-700 dark:bg-gray-700 dark:text-gray-200 whitespace-nowrap">{{ fmtMarks(question.marks) }} {{ Number(question.marks) === 1 ? 'mark' : 'marks' }}</span>
-              </div>
-              <div class="min-w-0 overflow-x-auto">
-                <p v-if="question.question_text" class="text-[15px] font-medium leading-relaxed text-gray-900 dark:text-white mb-1 break-words [&_img]:max-w-full [&_img]:h-auto [&_table]:max-w-full" v-html="safeHtml(question.question_text)"></p>
-                <p v-else-if="question.scenario_text" class="text-[15px] leading-relaxed text-gray-700 dark:text-gray-300 mb-1 break-words [&_img]:max-w-full [&_img]:h-auto [&_table]:max-w-full" v-html="safeHtml(question.scenario_text)"></p>
+              <!-- the number, the question and its marks on one line -->
+              <div class="flex items-start gap-3">
+                <span class="mt-0.5 inline-flex h-7 min-w-[2rem] flex-shrink-0 items-center justify-center rounded-lg bg-indigo-50 px-2 text-xs font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">{{ question._label || `Q${index + 1}` }}</span>
+                <div class="min-w-0 flex-1 overflow-x-auto pt-0.5">
+                  <div v-if="question.question_text" class="text-[15px] font-medium leading-relaxed text-gray-900 dark:text-white break-words [&_p]:m-0 [&_p+p]:mt-2 [&_img]:max-w-full [&_img]:h-auto [&_table]:max-w-full" v-html="safeHtml(question.question_text)"></div>
+                  <div v-else-if="question.scenario_text" class="text-[15px] leading-relaxed text-gray-700 dark:text-gray-300 break-words [&_p]:m-0 [&_p+p]:mt-2 [&_img]:max-w-full [&_img]:h-auto [&_table]:max-w-full" v-html="safeHtml(question.scenario_text)"></div>
+                </div>
+                <span class="mt-0.5 inline-flex flex-shrink-0 items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-bold tabular-nums text-gray-700 dark:bg-gray-700 dark:text-gray-200 whitespace-nowrap">{{ fmtMarks(question.marks) }} {{ Number(question.marks) === 1 ? 'mark' : 'marks' }}</span>
               </div>
             </div>
 
@@ -247,7 +248,10 @@
             <!-- Free-response question: typed answer (annotatable), drawing layer, and PDF/image
                  evidence, all rendered inside TeacherMarkingCanvas -->
             <template v-else-if="!question._context">
+              <!-- keyed by the script too: the next student's questions have the same ids, and a
+                   reused canvas would keep (and save) the last student's ticks -->
               <TeacherMarkingCanvas
+                :key="`${markingData.submission.id}-${question.id}`"
                 :question="question"
                 :assignment-id="assignmentId"
                 :submission-id="markingData.submission.id"
@@ -295,6 +299,7 @@
               </dl>
             </div>
             <MarkingPanel
+              :key="markingData.submission.id"
               :questions="markingData.questions"
               :assignment-id="assignmentId"
               :submission-id="markingData.submission.id"

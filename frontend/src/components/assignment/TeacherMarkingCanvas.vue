@@ -143,6 +143,7 @@ import PdfAnnotationViewer from './PdfAnnotationViewer.vue'
 import OfficeViewer from './OfficeViewer.vue'
 import { createTypedAnswerLayer, htmlToPlainText, handwritingFontReady, answerLook, sheetWidth } from '@/composables/useAnnotationCanvas'
 import { resolveAssetUrl } from '@/utils/url'
+import { lastMarkingTool, rememberMarkingTool } from '@/composables/markingToolMemory'
 import { isPlaceholderAttachmentName } from '@/utils/answerAttachment'
 
 const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp']
@@ -194,9 +195,12 @@ const typedAnswerReadonlyLayers = computed(() => (typedAnswerLayerInfo.value ? [
 const API_BASE = '/api'
 
 const typedRef = ref<any>(null)
-const typedTool = ref<AnnotationTool>('pen')
-const typedColor = ref('#dc2626')
-const typedStrokeWidth = ref(2)
+// opens with the tool used last (on the previous script too), not always the Pen
+const startTool = lastMarkingTool()
+const typedTool = ref<AnnotationTool>(startTool.tool)
+const typedColor = ref(startTool.color)
+const typedStrokeWidth = ref(startTool.strokeWidth)
+watch([typedTool, typedColor, typedStrokeWidth], ([tool, color, strokeWidth]) => rememberMarkingTool({ tool, color, strokeWidth }))
 
 const markingLayer = ref<Record<number, AnnotationLayerJSON>>({ ...(props.question.marking_annotations || {}) })
 
@@ -352,9 +356,10 @@ const selectedKey = ref<string | null>(orderedParts.value.find(p => p.file)?.key
 const selectedFile = computed(() => allFiles.value.find(f => f.key === selectedKey.value) || null)
 
 const evidenceRef = ref<any>(null)
-const evidenceTool = ref<AnnotationTool>('pen')
-const evidenceColor = ref('#dc2626')
-const evidenceStrokeWidth = ref(2)
+const evidenceTool = ref<AnnotationTool>(startTool.tool)
+const evidenceColor = ref(startTool.color)
+const evidenceStrokeWidth = ref(startTool.strokeWidth)
+watch([evidenceTool, evidenceColor, evidenceStrokeWidth], ([tool, color, strokeWidth]) => rememberMarkingTool({ tool, color, strokeWidth }))
 const evidenceImageDims = ref({ width: 800, height: 1000 })
 
 // Keyed the same way as `allFiles` above - 'primary' holds the legacy page-numbered layer

@@ -271,7 +271,8 @@ const tools = computed(() => {
 // preset width) - pencilActive is purely local UI state so the two buttons highlight separately.
 const PEN_DEFAULT_WIDTH = 3
 const PENCIL_WIDTH = 1
-const pencilActive = ref(false)
+// a remembered Pencil (the pen at its thin width) shows as the Pencil when the toolbar opens
+const pencilActive = ref(props.tool === 'pen' && props.strokeWidth === PENCIL_WIDTH)
 
 watch(() => props.tool, t => {
   if (t !== 'pen') pencilActive.value = false
