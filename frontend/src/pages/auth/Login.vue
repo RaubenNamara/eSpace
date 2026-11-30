@@ -484,18 +484,21 @@ const form = reactive({
  * "25_17888", "25 17888" and "2517888" all become "25-17888". Only when the box starts with a
  * digit - names and emails are left as typed - and only before an "@school" part.
  */
-function formatAdmission(value: string): string {
+function formatAdmission(value: string, deleting = false): string {
   const at = value.indexOf('@')
   const head = at === -1 ? value : value.slice(0, at)
   const tail = at === -1 ? '' : value.slice(at)
   if (!/^\d[\d\s_\-/.]*$/.test(head)) return value
   const digits = head.replace(/\D/g, '')
-  return (digits.length > 2 ? `${digits.slice(0, 2)}-${digits.slice(2)}` : digits) + tail
+  if (digits.length > 2) return `${digits.slice(0, 2)}-${digits.slice(2)}` + tail
+  // the dash drops in as soon as the first two digits are typed - but not while deleting, or
+  // backspace could never get past it
+  return digits.length === 2 && !tail && !deleting ? `${digits}-` : digits + tail
 }
 function onIdentifierInput(e: Event) {
   const el = e.target as HTMLInputElement
   const raw = el.value
-  const next = formatAdmission(raw)
+  const next = formatAdmission(raw, (e as InputEvent).inputType?.startsWith('delete'))
   form.identifier = next
   if (next === raw) return
   // keep the cursor after the same digit it was after
@@ -503,6 +506,8 @@ function onIdentifierInput(e: Event) {
   const digitsBefore = raw.slice(0, caret).replace(/\D/g, '').length
   let pos = 0
   for (let seen = 0; pos < next.length && seen < digitsBefore; pos++) if (/\d/.test(next[pos])) seen++
+  // a dash that has just dropped in: the cursor goes after it
+  if (next[pos] === '-' && !(e as InputEvent).inputType?.startsWith('delete')) pos++
   if (raw.includes('@') && caret > raw.indexOf('@')) pos = next.length - (raw.length - caret)
   el.value = next
   el.setSelectionRange(pos, pos)
