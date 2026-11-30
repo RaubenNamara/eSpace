@@ -452,6 +452,32 @@ const changeCaseText = (text: string, how: string): string => {
   // sentence: lower, then a capital at the start and after . ! ? or a new paragraph (a line break)
   return text.toLowerCase().replace(/(^\s*|[.!?]\s+|\n\s*)(\p{L})/gu, (_m, a, l) => a + l.toUpperCase())
 }
+/**
+ * No paragraph indented to the left of the page. Text pasted from Word often carries a negative
+ * left indent (Word's hanging indents for list-like paragraphs, "margin-left:-0.25in"), and the
+ * indent feature keeps it - so the whole paragraph sat past the left edge and its first letters
+ * were hidden behind the margin. A negative indent is removed as it comes in, and from notes
+ * saved with one the moment they are opened.
+ */
+class NoNegativeIndentPlugin {
+  constructor(editor: any) {
+    editor.model.document.registerPostFixer((writer: any) => {
+      let changed = false
+      const root = editor.model.document.getRoot()
+      if (!root) return false
+      for (const { item } of editor.model.createRangeIn(root)) {
+        if (!item.is('element')) continue
+        const indent = item.getAttribute('blockIndent')
+        if (typeof indent === 'string' && indent.trim().startsWith('-')) {
+          writer.removeAttribute('blockIndent', item)
+          changed = true
+        }
+      }
+      return changed
+    })
+  }
+}
+
 class CaseChangePlugin {
   constructor(editor: any) {
     const apply = (how: string) => {
@@ -926,6 +952,7 @@ const configureEditor = () => {
       WordCount,
       SimpleUploadAdapterPlugin,
       InsertVideoPlugin,
+      NoNegativeIndentPlugin,
       CaseChangePlugin,
       ClipboardButtonsPlugin,
       ObjectPositionPlugin,
