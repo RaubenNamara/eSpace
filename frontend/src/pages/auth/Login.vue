@@ -179,7 +179,8 @@
                   <input
                     id="identifier"
                     ref="identifierInput"
-                    v-model.trim="form.identifier"
+                    :value="form.identifier"
+                    @input="onIdentifierInput"
                     type="text"
                     name="identifier"
                     autocomplete="username"
@@ -476,6 +477,36 @@ const form = reactive({
   password: '',
   remember: false
 })
+
+/**
+ * Learners sign in with their admission number, "25-17888": the dash is put in for them after the
+ * first two digits, and a dash, space, underscore, slash or dot they type is left out, so
+ * "25_17888", "25 17888" and "2517888" all become "25-17888". Only when the box starts with a
+ * digit - names and emails are left as typed - and only before an "@school" part.
+ */
+function formatAdmission(value: string): string {
+  const at = value.indexOf('@')
+  const head = at === -1 ? value : value.slice(0, at)
+  const tail = at === -1 ? '' : value.slice(at)
+  if (!/^\d[\d\s_\-/.]*$/.test(head)) return value
+  const digits = head.replace(/\D/g, '')
+  return (digits.length > 2 ? `${digits.slice(0, 2)}-${digits.slice(2)}` : digits) + tail
+}
+function onIdentifierInput(e: Event) {
+  const el = e.target as HTMLInputElement
+  const raw = el.value
+  const next = formatAdmission(raw)
+  form.identifier = next
+  if (next === raw) return
+  // keep the cursor after the same digit it was after
+  const caret = el.selectionStart ?? raw.length
+  const digitsBefore = raw.slice(0, caret).replace(/\D/g, '').length
+  let pos = 0
+  for (let seen = 0; pos < next.length && seen < digitsBefore; pos++) if (/\d/.test(next[pos])) seen++
+  if (raw.includes('@') && caret > raw.indexOf('@')) pos = next.length - (raw.length - caret)
+  el.value = next
+  el.setSelectionRange(pos, pos)
+}
 
 const currentYear = computed(() => new Date().getFullYear())
 
