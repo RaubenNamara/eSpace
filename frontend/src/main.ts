@@ -9,6 +9,7 @@ import { installFriendlyErrors } from './utils/friendlyErrors'
 import api from './services/api'
 import { captureInstallPrompt } from './utils/install'
 import { installMotion } from './utils/motion'
+import { installAppUpdate, setUpdateActivator, updateReady } from './utils/appUpdate'
 import './assets/style.css'
 // the handwriting a learner can choose for their mark sheet (bundled, so it works offline)
 import '@fontsource/patrick-hand/latin-400.css'
@@ -17,10 +18,10 @@ import '@fontsource/patrick-hand/latin-400.css'
 captureInstallPrompt()
 
 // Actively checks for a new deployment every 60s (rather than only whenever the browser
-// happens to check on its own, which can be as rarely as once per navigation per day) and
-// reloads as soon as one's found - registerType: 'autoUpdate' in vite.config.ts handles the
-// new service worker taking over, but a tab already open still needs this to actually pick it
-// up. See vite.config.ts's injectRegister: false for why this replaces the default script.
+// happens to check on its own, which can be as rarely as once per navigation per day). When one
+// has downloaded, onNeedRefresh below marks it ready and utils/appUpdate.ts switches to it on the
+// next page change or from the update bar (registerType: 'prompt' in vite.config.ts). See
+// vite.config.ts's injectRegister: false for why this replaces the default script.
 const { updateServiceWorker } = useRegisterSW({
   immediate: true,
   onRegisteredSW(_swScriptUrl, registration) {
@@ -39,10 +40,14 @@ const { updateServiceWorker } = useRegisterSW({
     })
     window.addEventListener('online', check)
   },
+  // A new version has downloaded: it is used from the next page change, or at once from the
+  // "Tusome has been updated" bar - never by reloading under someone mid-test (utils/appUpdate.ts)
   onNeedRefresh() {
-    updateServiceWorker(true)
+    updateReady.value = true
   }
 })
+setUpdateActivator(updateServiceWorker)
+installAppUpdate(router)
 
 // Every page in this app calls the default `axios` import directly with paths hardcoded like
 // `/api/...`. import.meta.env.BASE_URL is '/' in both dev and production (see vite.config.ts's

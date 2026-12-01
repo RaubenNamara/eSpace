@@ -197,12 +197,16 @@
             <div v-if="hasDualRoles" class="relative">
               <button 
                 @click="showRoleSwitcher = !showRoleSwitcher"
-                class="flex items-center space-x-2 px-3 py-2 rounded-lg bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 hover:shadow-md transition-colors duration-150"
+                class="flex items-center space-x-1 sm:space-x-2 px-2 sm:px-3 py-2 rounded-lg bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 hover:shadow-md transition-colors duration-150"
+                :title="`Switch mode (now ${activeRole})`"
+                :aria-label="`Switch mode, now ${activeRole}`"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4-4m-4 4l4 4"></path>
                 </svg>
-                <span class="text-sm font-medium capitalize">{{ activeRole }}</span>
+                <!-- the word only where there's room: on a small phone it pushed the bell and the
+                     profile picture off the edge of the screen -->
+                <span class="hidden sm:inline text-sm font-medium capitalize">{{ activeRole }}</span>
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                 </svg>
@@ -249,9 +253,10 @@
               </svg>
             </button>
 
-            <!-- Messages (Tusome's own chat) -->
+            <!-- Messages (Tusome's own chat). menuRole, not userRole: a super admin's pages are under
+                 /admin, and "/super_admin/chat" doesn't exist (the button did nothing for them) -->
             <router-link
-              :to="`/${userRole}/chat`"
+              :to="`/${menuRole}/chat`"
               class="relative p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               :class="showStudentTabs ? 'hidden lg:block' : ''"
               title="Messages"
