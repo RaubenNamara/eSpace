@@ -31,8 +31,8 @@ const label = computed(() => {
   const w = weather.value
   if (!w) return ''
   const t = w.temp_c !== null ? `${w.temp_c}°` : ''
-  const words = w.rain_soon ? 'Rain likely soon' : w.description
-  return [t, words].filter(Boolean).join(' · ')
+  // the sky now first (what people see out of the window), then the outlook
+  return [t, w.description, w.rain_soon ? 'Rain likely soon' : ''].filter(Boolean).join(' · ')
 })
 let lastFetch = 0
 let inFlight: Promise<void> | null = null
