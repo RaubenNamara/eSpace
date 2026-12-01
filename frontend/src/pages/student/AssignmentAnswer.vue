@@ -242,6 +242,17 @@
           </div>
         </div>
 
+        <!-- Own work: learners know typed answers are checked (composables/answerIntegrity) -->
+        <div v-if="!isLocked && !isPreview && hasWrittenQuestions" class="mx-4 sm:mx-6 mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-900/15 px-3.5 py-3">
+          <AppIcon name="pencil" class="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+          <p class="text-xs sm:text-sm text-amber-900 dark:text-amber-100">
+            <b class="font-semibold">Write your own answers.</b>
+            Your teacher can see how much of each answer was typed and how much was pasted, and answers are compared with your classmates'.
+            Work copied from friends, the internet or AI can be sent back for you to do again.
+            <template v-if="Number(assignment.no_paste)"> <b class="font-semibold">Pasting is turned off for this assessment.</b></template>
+          </p>
+        </div>
+
         <!-- Open -->
         <footer class="flex flex-col sm:flex-row sm:items-center gap-3 px-4 sm:px-6 py-4 border-t border-gray-100 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/30">
           <p class="flex-1 flex items-start gap-2 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
@@ -574,7 +585,8 @@ import FlowerShower from '@/components/common/FlowerShower.vue'
 import { fmtMarks } from '@/utils/marks'
 import AppIcon from '@/components/common/AppIcon.vue'
 import QuestionSupportFiles, { type QuestionFile } from '@/components/assignment/QuestionSupportFiles.vue'
-import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, provide } from 'vue'
+import { ANSWER_INTEGRITY, parseTypingStats, type TypingStats } from '@/composables/answerIntegrity'
 import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
 import type { AssignmentQuestion, AnnotationLayerJSON } from '@/types'
@@ -719,6 +731,8 @@ const OBJECTIVE_TYPES = ['multiple_choice_single', 'multiple_choice_multiple', '
 function isObjectiveQuestion(question: any): boolean {
   return OBJECTIVE_TYPES.includes(question.question_type)
 }
+/** Any question answered by writing (not picking an option, not an ICT practical) */
+const hasWrittenQuestions = computed(() => questions.value.some((q: any) => !isObjectiveQuestion(q) && !q.practical_app))
 
 // "Answered" is a best-effort completion signal for the progress dots / submit-confirmation
 // wording, not a hard gate (matches canSubmit's existing loose philosophy - the spec's own
@@ -802,6 +816,27 @@ const saveState = computed(() => {
 const submissionTiming = ref<'early' | 'on_time' | 'late' | null>(null)
 
 const answers = ref<Record<number, string>>({})
+
+// ---- Own-work checks (composables/answerIntegrity): each typed answer box counts what is typed
+// and what is pasted; the totals ride along with every save. "No pasting" is the teacher's switch.
+const typingStats: Record<number, TypingStats> = {}
+function mergeTypingStats(questionId: number, saved: TypingStats) {
+  const mine = typingStats[questionId] ?? {}
+  for (const k of ['typed', 'pasted', 'largest', 'pastes', 'seconds', 'away'] as const) {
+    const v = Math.max(Number(mine[k] ?? 0), Number(saved[k] ?? 0))
+    if (v > 0) mine[k] = v
+  }
+  typingStats[questionId] = mine
+}
+provide(ANSWER_INTEGRITY, {
+  noPaste: computed(() => !!Number(assignment.value?.no_paste)),
+  add: (questionId: number, part: TypingStats) => {
+    const s = (typingStats[questionId] ??= {})
+    for (const [k, v] of Object.entries(part) as [keyof TypingStats, number][]) {
+      s[k] = k === 'largest' ? Math.max(s[k] ?? 0, v) : (s[k] ?? 0) + v
+    }
+  }
+})
 const multipleChoiceAnswers = ref<Record<number, number[]>>({})
 const answerAnnotationsByQuestion = ref<Record<number, Record<number, AnnotationLayerJSON>>>({})
 const answerAttachmentByQuestion = ref<Record<number, { path: string; originalName?: string } | null>>({})
@@ -968,6 +1003,8 @@ const loadAssignment = async () => {
             }
           }
           if (answer.answer_style) answerStyleByQuestion.value[answer.question_id] = answer.answer_style
+          const savedStats = parseTypingStats(answer.typing_stats)
+          if (savedStats) mergeTypingStats(Number(answer.question_id), savedStats)
           if (answer.parts_order) {
             try {
               const order = JSON.parse(answer.parts_order)
@@ -1195,6 +1232,14 @@ const prepareAnswers = () => {
     const entry = prepared.find(a => a.question_id === qId)
     if (entry) entry.answer_style = style || null
     else prepared.push({ question_id: qId, answer_style: style || null })
+  })
+
+  // how each typed answer got there (typed, pasted, time spent) - running totals
+  Object.entries(typingStats).forEach(([questionId, stats]) => {
+    const qId = Number(questionId)
+    const entry = prepared.find(a => a.question_id === qId)
+    if (entry) entry.typing_stats = { ...stats }
+    else prepared.push({ question_id: qId, typing_stats: { ...stats } })
   })
 
   return prepared

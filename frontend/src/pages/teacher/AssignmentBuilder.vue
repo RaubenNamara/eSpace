@@ -630,6 +630,10 @@
                     <input v-model="form.show_answers_after_submission" type="checkbox" class="w-4 h-4 sm:w-3.5 sm:h-3.5 flex-shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 focus:ring-offset-0">
                     <span class="text-sm sm:text-xs text-gray-700 dark:text-gray-300 leading-tight">Show answers after</span>
                   </label>
+                  <label class="flex items-center gap-2 px-3 py-2.5 sm:px-2.5 sm:py-1.5 bg-gray-50 dark:bg-gray-700/50 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" title="Students can't paste into typed answers - they must type them">
+                    <input v-model="form.no_paste" type="checkbox" class="w-4 h-4 sm:w-3.5 sm:h-3.5 flex-shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 focus:ring-offset-0">
+                    <span class="text-sm sm:text-xs text-gray-700 dark:text-gray-300 leading-tight">No pasting</span>
+                  </label>
                 </div>
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Link to an eNote Topic (optional)</label>
@@ -1549,6 +1553,7 @@ const form = ref({
   shuffle_options: false,
   show_marks_immediately: false,
   show_answers_after_submission: false,
+  no_paste: false,
   allow_save_resume: true,
   academic_year: '',
   subject_id: null as number | null,
@@ -2181,6 +2186,7 @@ const loadAssignment = async () => {
         shuffle_options: assignment.shuffle_options || false,
         show_marks_immediately: assignment.show_marks_immediately || false,
         show_answers_after_submission: assignment.show_answers_after_submission || false,
+        no_paste: !!Number(assignment.no_paste),
         allow_save_resume: assignment.allow_save_resume ?? true,
         academic_year: assignment.academic_year || '',
         subject_id: assignment.subject_id || null,
@@ -3275,6 +3281,7 @@ const persistAssignment = async (): Promise<number | string | null> => {
     shuffle_options: form.value.shuffle_options,
     show_marks_immediately: form.value.show_marks_immediately,
     show_answers_after_submission: form.value.show_answers_after_submission,
+    no_paste: form.value.no_paste ? 1 : 0,
     allow_save_resume: form.value.allow_save_resume,
     academic_year: form.value.academic_year,
     subject_id: form.value.subject_id || null,
@@ -3358,6 +3365,7 @@ const optionsSummary = computed(() => {
   if (f.shuffle_questions || f.shuffle_options) parts.push('shuffled')
   if (f.show_marks_immediately) parts.push('marks shown at once')
   if (f.show_answers_after_submission) parts.push('answers shown after')
+  if (f.no_paste) parts.push('no pasting')
   if (f.enote_topic_id) parts.push('linked to an eNote')
   const text = parts.join(' · ')
   return text.charAt(0).toUpperCase() + text.slice(1)
@@ -3501,6 +3509,7 @@ const publishAssignment = async () => {
       shuffle_options: form.value.shuffle_options,
       show_marks_immediately: form.value.show_marks_immediately,
       show_answers_after_submission: form.value.show_answers_after_submission,
+      no_paste: form.value.no_paste ? 1 : 0,
       allow_save_resume: form.value.allow_save_resume,
       academic_year: form.value.academic_year,
       subject_id: form.value.subject_id,

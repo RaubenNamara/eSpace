@@ -570,6 +570,8 @@ class AssignmentController extends Controller
         //  PUT  /assignments/submissions/{submission_id} -> {submission_id} identifies an existing submission
         $routeSubmissionId = $this->routeParam('submission_id');
         $assignmentId = $this->routeParam('id');
+        // before the transaction: adding a column commits whatever transaction is open
+        $integrity = \eSpace\App\Utils\AnswerIntegrity::ensureSchema($this->pdo);
 
         try {
             $this->pdo->beginTransaction();
@@ -739,6 +741,17 @@ class AssignmentController extends Controller
                         // typed text saved without a choice: print, in the app's font
                         $this->pdo->prepare("UPDATE assignment_answers SET answer_style = 'print_wide' WHERE submission_id = :submission_id AND question_id = :question_id AND answer_style IS NULL")
                             ->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
+                    }
+
+                    // how the typed answer got there (typed, pasted, time spent) - running totals
+                    // from the page; each count only goes up
+                    if ($integrity && isset($answer['typing_stats']) && is_array($answer['typing_stats'])) {
+                        $saved = $this->pdo->prepare('SELECT id, typing_stats FROM assignment_answers WHERE submission_id = ? AND question_id = ?');
+                        $saved->execute([$submissionId, $questionId]);
+                        if ($row = $saved->fetch()) {
+                            $this->pdo->prepare('UPDATE assignment_answers SET typing_stats = ? WHERE id = ?')
+                                ->execute([\eSpace\App\Utils\AnswerIntegrity::merge($row['typing_stats'] ?? null, $answer['typing_stats']), $row['id']]);
+                        }
                     }
 
                     if (array_key_exists('parts_order', $answer) && $this->hasPartsOrder()) {

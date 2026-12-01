@@ -990,6 +990,112 @@ class MarkingController extends Controller
      * per-question marks endpoint as the script-by-script view (saveQuestionMarks).
      * GET /teacher/assignments/{id}/marking-by-question?question_id=
      */
+    /**
+     * Own-work checks across an assessment's handed-in scripts (Utils\AnswerIntegrity), for the
+     * teacher to judge - nothing is decided here. For each script: the questions whose typed answer
+     * came in mostly by pasting, and classmates whose typed answer to the same question is nearly
+     * the same. A colleague sharing the marking sees only their questions.
+     * GET /teacher/assignments/{id}/integrity
+     */
+    public function integrity(): void
+    {
+        $this->requireAuth();
+        $this->requireRole('teacher');
+
+        $teacherId = (int) $this->getTeacherId();
+        $assignmentId = (int) $this->routeParam('id');
+        $db = $this->getDb();
+
+        $stmt = $db->prepare("SELECT id, teacher_id FROM assignments WHERE id = ? AND deleted_at IS NULL");
+        $stmt->execute([$assignmentId]);
+        $assignment = $stmt->fetch(PDO::FETCH_ASSOC);
+        $isOwner = $assignment && (int) $assignment['teacher_id'] === $teacherId;
+        $mine = $assignment && !$isOwner ? $this->markerQuestions($assignmentId, $teacherId) : null;
+        if (!$assignment || (!$isOwner && $mine === null)) {
+            $this->notFound('Assessment not found');
+            return;
+        }
+        $hasStats = \eSpace\App\Utils\AnswerIntegrity::ensureSchema($db);
+
+        // Question labels as the script shows them: Q1, Q2, and Q2(a) for a scenario's parts
+        $stmt = $db->prepare(
+            "SELECT id, parent_question_id, question_type, question_text FROM assignment_questions
+              WHERE assignment_id = ? AND deleted_at IS NULL ORDER BY display_order, id"
+        );
+        $stmt->execute([$assignmentId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $labels = [];
+        $texts = [];
+        $top = 0;
+        $subCount = [];
+        foreach ($rows as $r) {
+            if (!$r['parent_question_id']) {
+                $labels[(int) $r['id']] = 'Q' . (++$top);
+            }
+        }
+        foreach ($rows as $r) {
+            $id = (int) $r['id'];
+            $texts[$id] = (string) $r['question_text'];
+            if ($r['parent_question_id']) {
+                $parent = (int) $r['parent_question_id'];
+                $n = $subCount[$parent] = ($subCount[$parent] ?? 0) + 1;
+                $labels[$id] = ($labels[$parent] ?? 'Q') . '(' . chr(96 + min(26, $n)) . ')';
+                if ($mine !== null && in_array($parent, $mine, true)) {
+                    $mine[] = $id;
+                }
+            }
+        }
+        $objective = array_flip(array_map(static fn ($r) => (int) $r['id'], array_filter($rows, static fn ($r) => in_array($r['question_type'], ['multiple_choice_single', 'multiple_choice_multiple', 'true_false'], true))));
+
+        $stmt = $db->prepare(
+            "SELECT ans.submission_id, ans.question_id, ans.answer_text" . ($hasStats ? ', ans.typing_stats' : ', NULL AS typing_stats') . ",
+                    CONCAT(s.first_name, ' ', s.last_name) AS student_name
+               FROM assignment_answers ans
+               JOIN assignment_submissions sub ON sub.id = ans.submission_id
+               JOIN students s ON s.id = sub.student_id
+              WHERE sub.assignment_id = ? AND sub.submitted_at IS NOT NULL"
+        );
+        $stmt->execute([$assignmentId]);
+
+        $names = [];
+        $byQuestion = [];
+        $out = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $a) {
+            $qid = (int) $a['question_id'];
+            $sid = (int) $a['submission_id'];
+            if (isset($objective[$qid]) || ($mine !== null && !in_array($qid, $mine, true))) {
+                continue;
+            }
+            $names[$sid] = $a['student_name'];
+            if (trim((string) $a['answer_text']) !== '') {
+                $byQuestion[$qid][$sid] = (string) $a['answer_text'];
+            }
+            if (\eSpace\App\Utils\AnswerIntegrity::mostlyPasted($a['typing_stats'])) {
+                $out[$sid]['pasted'][] = $labels[$qid] ?? 'Q';
+            }
+        }
+
+        foreach (\eSpace\App\Utils\AnswerIntegrity::similarPairs($byQuestion, $texts) as $p) {
+            $label = $labels[$p['question_id']] ?? 'Q';
+            foreach ([[$p['a'], $p['b']], [$p['b'], $p['a']]] as [$one, $other]) {
+                $out[$one]['similar'][] = [
+                    'submission_id' => $other,
+                    'student_name' => $names[$other] ?? '',
+                    'question' => $label,
+                    'percent' => $p['percent'],
+                ];
+            }
+        }
+        foreach ($out as &$o) {
+            if (!empty($o['similar'])) {
+                usort($o['similar'], static fn ($x, $y) => $y['percent'] <=> $x['percent']);
+            }
+        }
+        unset($o);
+
+        $this->success(['scripts' => (object) $out]);
+    }
+
     public function markingByQuestion(): void
     {
         $this->requireAuth();

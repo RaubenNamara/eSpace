@@ -43,11 +43,6 @@ class DevPortalController extends Controller
             $this->unauthorized();
             return false;
         }
-        // nothing in the portal opens until the two-step sign-in is set up (see setupTwoStep)
-        if (empty($admin['totp_secret'])) {
-            $this->json(['success' => false, 'message' => 'Set up the sign-in code first.', 'needs_2fa_setup' => true], 403);
-            return false;
-        }
         return true;
     }
 
@@ -56,8 +51,7 @@ class DevPortalController extends Controller
     {
         $id = $this->adminId();
         if ($id && $this->platform) {
-            $this->ensureTwoStepColumns();
-            $stmt = $this->platform->prepare('SELECT id, name, email, totp_secret FROM platform_admins WHERE id = ? AND is_active = 1');
+            $stmt = $this->platform->prepare('SELECT id, name, email FROM platform_admins WHERE id = ? AND is_active = 1');
             $stmt->execute([$id]);
             if ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
                 return $row;
@@ -65,17 +59,6 @@ class DevPortalController extends Controller
         }
         unset($_SESSION['dev_admin_id']);
         return null;
-    }
-
-    /** The authenticator-app secret and the last code step used (so a code can't be used twice) */
-    private function ensureTwoStepColumns(): void
-    {
-        static $done = false;
-        if ($done) {
-            return;
-        }
-        $this->platform->exec('ALTER TABLE platform_admins ADD COLUMN IF NOT EXISTS totp_secret VARCHAR(64) NULL, ADD COLUMN IF NOT EXISTS totp_last_step BIGINT NULL');
-        $done = true;
     }
 
     private function audit(string $action, ?string $target = null, ?string $details = null): void
@@ -97,29 +80,13 @@ class DevPortalController extends Controller
             $this->error(\eSpace\App\Support\LoginThrottle::message($wait), 429);
             return;
         }
-        $this->ensureTwoStepColumns();
-        $stmt = $this->platform->prepare('SELECT id, name, email, password, totp_secret, totp_last_step FROM platform_admins WHERE email = ? AND is_active = 1');
+        $stmt = $this->platform->prepare('SELECT id, name, email, password FROM platform_admins WHERE email = ? AND is_active = 1');
         $stmt->execute([$email]);
         $admin = $stmt->fetch(\PDO::FETCH_ASSOC);
         if (!$admin || !password_verify((string) $this->input('password', ''), $admin['password'])) {
             \eSpace\App\Support\LoginThrottle::failed('dev', $email);
             $this->error('Wrong email or password', 401);
             return;
-        }
-        // Second step: the 6-digit code from the authenticator app
-        if (!empty($admin['totp_secret'])) {
-            $code = trim((string) $this->input('code', ''));
-            if ($code === '') {
-                $this->json(['success' => false, 'message' => 'Enter the 6-digit code from your authenticator app.', 'needs_code' => true], 401);
-                return;
-            }
-            $step = \eSpace\App\Support\Totp::verify($admin['totp_secret'], $code, $admin['totp_last_step'] !== null ? (int) $admin['totp_last_step'] : null);
-            if ($step === null) {
-                \eSpace\App\Support\LoginThrottle::failed('dev', $email);
-                $this->json(['success' => false, 'message' => 'That code is wrong or has expired. Enter the newest one.', 'needs_code' => true], 401);
-                return;
-            }
-            $this->platform->prepare('UPDATE platform_admins SET totp_last_step = ? WHERE id = ?')->execute([$step, $admin['id']]);
         }
         \eSpace\App\Support\LoginThrottle::succeeded('dev', $email);
         session_regenerate_id(true);
@@ -131,52 +98,7 @@ class DevPortalController extends Controller
 
     private function adminOut(array $admin): array
     {
-        return ['id' => (int) $admin['id'], 'name' => $admin['name'], 'email' => $admin['email'], 'two_step' => !empty($admin['totp_secret'])];
-    }
-
-    /**
-     * POST /api/devportal/two-step/setup - a new secret for the authenticator app (kept in the
-     * session until a code from it is confirmed). Only for a team member who has none yet: a lost
-     * phone is reset on the server (backend/scripts/reset_dev_two_step.php).
-     */
-    public function setupTwoStep(): void
-    {
-        $admin = $this->platform ? $this->signedInAdmin() : null;
-        if (!$admin) {
-            $this->unauthorized();
-            return;
-        }
-        if (!empty($admin['totp_secret'])) {
-            $this->error('The sign-in code is already set up.', 409);
-            return;
-        }
-        $secret = $_SESSION['dev_totp_pending'] ??= \eSpace\App\Support\Totp::newSecret();
-        $this->success(['secret' => $secret, 'uri' => \eSpace\App\Support\Totp::uri($secret, (string) $admin['email'])]);
-    }
-
-    /** POST /api/devportal/two-step/confirm  { code } - turns the two-step sign-in on */
-    public function confirmTwoStep(): void
-    {
-        $admin = $this->platform ? $this->signedInAdmin() : null;
-        if (!$admin) {
-            $this->unauthorized();
-            return;
-        }
-        $secret = (string) ($_SESSION['dev_totp_pending'] ?? '');
-        if (!empty($admin['totp_secret']) || $secret === '') {
-            $this->error('Start the set-up again.', 409);
-            return;
-        }
-        $step = \eSpace\App\Support\Totp::verify($secret, (string) $this->input('code', ''));
-        if ($step === null) {
-            $this->error('That code is wrong or has expired. Enter the newest one from the app.', 422);
-            return;
-        }
-        $this->platform->prepare('UPDATE platform_admins SET totp_secret = ?, totp_last_step = ? WHERE id = ?')->execute([$secret, $step, $admin['id']]);
-        unset($_SESSION['dev_totp_pending']);
-        $this->audit('two-step sign-in set up');
-        $admin['totp_secret'] = $secret;
-        $this->success(['admin' => $this->adminOut($admin)], 'The sign-in code is on.');
+        return ['id' => (int) $admin['id'], 'name' => $admin['name'], 'email' => $admin['email']];
     }
 
     /** GET /api/devportal/me */
@@ -193,7 +115,7 @@ class DevPortalController extends Controller
     /** POST /api/devportal/logout - ends the portal sign-in only (a school sign-in in the same browser stays) */
     public function logout(): void
     {
-        unset($_SESSION['dev_admin_id'], $_SESSION['dev_totp_pending']);
+        unset($_SESSION['dev_admin_id']);
         $this->success([], 'Signed out');
     }
 
@@ -422,8 +344,99 @@ class DevPortalController extends Controller
             "SELECT id, first_name, last_name, email, phone, level, gender, message, status, note, school_code, username, activated_at, created_at
              FROM learner_requests ORDER BY (status = 'new') DESC, (status = 'contacted') DESC, created_at DESC LIMIT 500"
         )->fetchAll(\PDO::FETCH_ASSOC);
+        // the emails already sent to each, oldest first
+        $this->ensureRepliesTable();
+        $replies = [];
+        if ($rows) {
+            $in = implode(',', array_map(static fn ($r) => (int) $r['id'], $rows));
+            foreach ($this->platform->query(
+                "SELECT r.id, r.request_id, r.subject, r.message, r.created_at, a.name AS admin_name
+                   FROM learner_request_replies r LEFT JOIN platform_admins a ON a.id = r.admin_id
+                  WHERE r.request_id IN ({$in}) ORDER BY r.created_at, r.id"
+            )->fetchAll(\PDO::FETCH_ASSOC) as $reply) {
+                $replies[(int) $reply['request_id']][] = $reply;
+            }
+        }
+        foreach ($rows as &$row) {
+            $row['replies'] = $replies[(int) $row['id']] ?? [];
+        }
+        unset($row);
         $spaces = $this->platform->query("SELECT code, name FROM schools WHERE kind = 'independent' AND status = 'active' ORDER BY name")->fetchAll(\PDO::FETCH_ASSOC);
         $this->success(['requests' => $rows, 'spaces' => $spaces]);
+    }
+
+    /** learner_request_replies (database/platform/004), made here if that file hasn't been run */
+    private function ensureRepliesTable(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $this->platform->exec(
+            "CREATE TABLE IF NOT EXISTS learner_request_replies (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                request_id INT UNSIGNED NOT NULL,
+                admin_id INT UNSIGNED NULL,
+                subject VARCHAR(150) NOT NULL,
+                message TEXT NOT NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                KEY idx_lrr_request (request_id, created_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+        $done = true;
+    }
+
+    /**
+     * Answer a learner's request by email, from the portal: sent to the address they gave on the
+     * join form, with the team member's own address to reply to. Kept under the request; a new
+     * request becomes "contacted".
+     * POST /api/devportal/learner-requests/{id}/reply   { subject?, message }
+     */
+    public function replyToLearner($id): void
+    {
+        if (!$this->guard()) {
+            return;
+        }
+        $stmt = $this->platform->prepare('SELECT id, first_name, email, status FROM learner_requests WHERE id = ?');
+        $stmt->execute([(int) $id]);
+        $req = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$req) {
+            $this->notFound('Request not found');
+            return;
+        }
+        if (empty($req['email']) || !filter_var($req['email'], FILTER_VALIDATE_EMAIL)) {
+            $this->validationError(['email' => 'This learner gave no email address - call or WhatsApp them instead']);
+            return;
+        }
+        $message = trim(strip_tags((string) $this->input('message', '')));
+        if (mb_strlen($message) < 5) {
+            $this->validationError(['message' => 'Write the message first']);
+            return;
+        }
+        $message = mb_substr($message, 0, 5000);
+        $subject = mb_substr(trim(strip_tags((string) $this->input('subject', ''))), 0, 150) ?: 'Your request to join Tusome';
+
+        $admin = $this->signedInAdmin();
+        $sent = \eSpace\App\Support\BrandedMail::send(
+            (string) $req['email'],
+            $subject,
+            $message,
+            $admin['email'] ?? null,
+            'You get this because you asked to join Tusome on tusome.ug/join.'
+        );
+        if (!$sent) {
+            $this->error('The email could not be sent from the server. Try again, or call or WhatsApp them.', 502);
+            return;
+        }
+
+        $this->ensureRepliesTable();
+        $this->platform->prepare('INSERT INTO learner_request_replies (request_id, admin_id, subject, message) VALUES (?, ?, ?, ?)')
+            ->execute([(int) $req['id'], $this->adminId(), $subject, $message]);
+        if ($req['status'] === 'new') {
+            $this->platform->prepare("UPDATE learner_requests SET status = 'contacted' WHERE id = ?")->execute([(int) $req['id']]);
+        }
+        $this->audit('learner_request_emailed', '#' . (int) $req['id'], $subject);
+        $this->success(['id' => (int) $req['id']], 'Email sent to ' . $req['email']);
     }
 
     /** PUT /api/devportal/learner-requests/{id}   { status, note? } - contacted / declined / back to new */

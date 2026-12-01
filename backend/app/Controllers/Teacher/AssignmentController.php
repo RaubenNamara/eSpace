@@ -897,6 +897,9 @@ class AssignmentController extends Controller
             return;
         }
 
+        // before the transaction: adding a column commits whatever transaction is open
+        $noPasteReady = \eSpace\App\Utils\AnswerIntegrity::ensureSchema($db);
+
         try {
             Database::beginTransaction();
 
@@ -955,6 +958,11 @@ class AssignmentController extends Controller
 
             $assignmentId = Database::lastInsertId();
 
+            // "No pasting": typed answer boxes refuse pastes
+            if ($noPasteReady && !empty($data['no_paste'])) {
+                $db->prepare('UPDATE assignments SET no_paste = 1 WHERE id = ?')->execute([$assignmentId]);
+            }
+
             Database::commit();
 
             // An LOA/AOI set on a duplicated topic reaches every stream the topic's copies are in
@@ -999,6 +1007,11 @@ class AssignmentController extends Controller
         $data = $this->input();
 
         $db = $this->getDb();
+        // before the transaction: adding a column commits whatever transaction is open
+        $noPasteReady = \eSpace\App\Utils\AnswerIntegrity::ensureSchema($db);
+        if (array_key_exists('no_paste', $data)) {
+            $data['no_paste'] = !empty($data['no_paste']) ? 1 : 0;
+        }
 
         try {
             Database::beginTransaction();
@@ -1014,6 +1027,9 @@ class AssignmentController extends Controller
                 'allow_save_resume', 'status', 'is_published', 'subject_id', 'academic_year',
                 'academic_year_id', 'term_id', 'weight'
             ];
+            if ($noPasteReady) {
+                $allowedFields[] = 'no_paste';
+            }
 
             if (array_key_exists('assessment_category', $data)) {
                 $assessmentCategory = $this->normalizeAssessmentCategory($data['assessment_category']);
