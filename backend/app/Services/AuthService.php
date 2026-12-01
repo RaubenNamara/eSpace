@@ -35,13 +35,6 @@ class AuthService extends Service
      */
     public function login(string $identifier, string $password): array
     {
-        if ($this->isLockedOut($identifier)) {
-            return [
-                'success' => false,
-                'message' => 'Too many failed attempts. Please try again in 15 minutes.'
-            ];
-        }
-
         // Find user
         $user = $this->userRepository->findByUsernameOrEmail($identifier);
         // an admission number typed another way: "25_17888", "25 17888", "2517888" for "25-17888"
@@ -55,12 +48,21 @@ class AuthService extends Service
             }
         }
 
+        // (after finding the account: failures against a password that has since been reset or
+        // changed no longer count - an admin's reset lets the person straight back in)
+        if ($this->isLockedOut($identifier, $user)) {
+            return [
+                'success' => false,
+                'message' => 'Too many failed attempts. Please try again in 15 minutes.'
+            ];
+        }
+
         if (!$user) {
             // the same slow password check as a real account, so the time taken doesn't tell
             // whether an account exists (nothing typed is written to the log: people sometimes
             // type their password into the username box)
             password_verify($password, self::DUMMY_HASH);
-            $this->recordFailedAttempt($identifier);
+            $this->recordFailedAttempt($identifier, null);
             return [
                 'success' => false,
                 'message' => 'Invalid credentials'
@@ -72,7 +74,7 @@ class AuthService extends Service
         $passwordMatch = $this->verifyPassword($password, $user['password']);
 
         if (!$passwordMatch) {
-            $this->recordFailedAttempt($identifier);
+            $this->recordFailedAttempt($identifier, $user);
             return [
                 'success' => false,
                 'message' => 'Invalid credentials'
@@ -477,24 +479,51 @@ class AuthService extends Service
     private function throttleDb(): \PDO
     {
         $db = \eSpace\Config\Database::getInstance();
-        $db->exec(
-            'CREATE TABLE IF NOT EXISTS login_throttle (
-                throttle_key CHAR(64) NOT NULL PRIMARY KEY,
-                attempts INT UNSIGNED NOT NULL DEFAULT 0,
-                last_at DATETIME NOT NULL
-            ) ENGINE=InnoDB'
-        );
+        static $ready = false;
+        if (!$ready) {
+            $db->exec(
+                'CREATE TABLE IF NOT EXISTS login_throttle (
+                    throttle_key CHAR(64) NOT NULL PRIMARY KEY,
+                    attempts INT UNSIGNED NOT NULL DEFAULT 0,
+                    last_at DATETIME NOT NULL,
+                    pw CHAR(16) NULL
+                ) ENGINE=InnoDB'
+            );
+            // pw: which password the failures were against (added later)
+            if (!$db->query("SHOW COLUMNS FROM login_throttle LIKE 'pw'")->fetch()) {
+                $db->exec('ALTER TABLE login_throttle ADD COLUMN pw CHAR(16) NULL');
+            }
+            $ready = true;
+        }
         return $db;
     }
 
-    private function isLockedOut(string $identifier): bool
+    /**
+     * A short fingerprint of the account's current password hash (never the hash itself), so the
+     * failure counts can tell when the password has been reset or changed since. '' = no account.
+     */
+    private function passwordPrint(?array $user): string
+    {
+        return $user && !empty($user['password']) ? substr(hash('sha256', (string) $user['password']), 0, 16) : '';
+    }
+
+    private function isLockedOut(string $identifier, ?array $user): bool
     {
         try {
             $db = $this->throttleDb();
-            $stmt = $db->prepare('SELECT attempts FROM login_throttle WHERE throttle_key = ? AND last_at > NOW() - INTERVAL ' . $this->lockoutTime . ' SECOND');
-            foreach ($this->throttleKeys($identifier) as [$limit, $key]) {
+            $stmt = $db->prepare('SELECT attempts, pw FROM login_throttle WHERE throttle_key = ? AND last_at > NOW() - INTERVAL ' . $this->lockoutTime . ' SECOND');
+            $print = $this->passwordPrint($user);
+            foreach ($this->throttleKeys($identifier) as $i => [$limit, $key]) {
                 $stmt->execute([$key]);
-                if ((int) $stmt->fetchColumn() >= $limit) {
+                $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+                if (!$row) {
+                    continue;
+                }
+                // the account's counts were against an older password: it has been reset since
+                if ($i < 2 && $row['pw'] !== null && $row['pw'] !== $print) {
+                    continue;
+                }
+                if ((int) $row['attempts'] >= $limit) {
                     return true;
                 }
             }
@@ -505,15 +534,20 @@ class AuthService extends Service
         return false;
     }
 
-    private function recordFailedAttempt(string $identifier): void
+    private function recordFailedAttempt(string $identifier, ?array $user): void
     {
         try {
+            // a count against an older password starts again from 1 (attempts is worked out
+            // before pw is overwritten: MySQL applies the assignments in order)
             $stmt = $this->throttleDb()->prepare(
-                'INSERT INTO login_throttle (throttle_key, attempts, last_at) VALUES (?, 1, NOW())
-                 ON DUPLICATE KEY UPDATE attempts = IF(last_at < NOW() - INTERVAL ' . $this->lockoutTime . ' SECOND, 1, attempts + 1), last_at = NOW()'
+                'INSERT INTO login_throttle (throttle_key, attempts, last_at, pw) VALUES (?, 1, NOW(), ?)
+                 ON DUPLICATE KEY UPDATE attempts = IF(last_at < NOW() - INTERVAL ' . $this->lockoutTime . ' SECOND OR NOT (pw <=> VALUES(pw)), 1, attempts + 1),
+                                         last_at = NOW(), pw = VALUES(pw)'
             );
-            foreach ($this->throttleKeys($identifier) as [, $key]) {
-                $stmt->execute([$key]);
+            $print = $this->passwordPrint($user);
+            foreach ($this->throttleKeys($identifier) as $i => [, $key]) {
+                // the address's count is for every account, so no password on it
+                $stmt->execute([$key, $i < 2 ? $print : null]);
             }
         } catch (\Throwable $e) {
             error_log('Login throttle: ' . $e->getMessage());
