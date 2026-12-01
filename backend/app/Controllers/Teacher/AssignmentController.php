@@ -2199,7 +2199,7 @@ class AssignmentController extends Controller
         // can_still_work: the learner's time and deadline allow them to carry on.
         $sql = "SELECT sub.*,
                 CONCAT(s.first_name, ' ', s.last_name) as student_name,
-                s.email as student_email,
+                s.email as student_email, s.admission_number," . \eSpace\App\Utils\LearnerClass::columns() . ",
                 (EXISTS (SELECT 1 FROM assignment_answers x WHERE x.submission_id = sub.id
                          AND (COALESCE(x.answer_text, '') <> '' OR x.student_attachment_path IS NOT NULL OR x.drawing_path IS NOT NULL OR x.answer_mode = 'practical'))
                  OR EXISTS (SELECT 1 FROM assignment_answer_attachments y WHERE y.submission_id = sub.id)
@@ -2208,7 +2208,7 @@ class AssignmentController extends Controller
                      OR (a.due_date IS NOT NULL AND a.due_date < NOW() AND NOT a.allow_late_submission)) as can_still_work
                 FROM assignment_submissions sub
                 JOIN students s ON sub.student_id = s.id
-                JOIN assignments a ON a.id = sub.assignment_id
+                JOIN assignments a ON a.id = sub.assignment_id" . \eSpace\App\Utils\LearnerClass::joinSql() . "
                 WHERE sub.assignment_id = :assignment_id AND sub.deleted_at IS NULL
                 ORDER BY sub.submitted_at DESC";
         

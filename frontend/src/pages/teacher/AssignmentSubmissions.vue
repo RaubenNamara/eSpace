@@ -75,6 +75,7 @@
               <span class="h-9 w-9 flex-shrink-0 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ submission.student_name?.charAt(0) || '?' }}</span>
               <span class="min-w-0 flex-1">
                 <span class="block text-sm font-semibold text-gray-900 dark:text-white truncate">{{ submission.student_name }}</span>
+                <span v-if="learnerLine(submission)" class="block text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ learnerLine(submission) }}</span>
                 <span v-if="hasFlags(submission.id)" class="block text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate">
                   {{ [flagsFor(submission.id)?.pasted?.length ? 'Mostly pasted' : '', similarShort(submission.id)].filter(Boolean).join(' · ') }}
                 </span>
@@ -115,7 +116,7 @@
                     </div>
                     <div class="ml-4">
                       <p class="text-sm font-medium text-gray-900 dark:text-white">{{ submission.student_name }}</p>
-                      <p class="text-xs text-gray-500 dark:text-gray-400">{{ submission.student_email }}</p>
+                      <p class="text-xs text-gray-500 dark:text-gray-400">{{ learnerLine(submission) || submission.student_email }}</p>
                       <p v-if="flagsFor(submission.id)?.pasted?.length" class="mt-1 inline-flex items-center gap-1 mr-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/25 text-[11px] font-semibold text-amber-800 dark:text-amber-300" :title="`Typed answers that came in mostly by pasting: ${flagsFor(submission.id)!.pasted!.join(', ')}`">
                         Mostly pasted: {{ flagsFor(submission.id)!.pasted!.join(', ') }}
                       </p>
@@ -189,7 +190,7 @@
             <div class="min-w-0 flex-1">
               <h3 class="text-base sm:text-lg font-semibold text-gray-900 dark:text-white mb-1 break-words">{{ markingData.submission.student_name }}</h3>
               <p class="text-sm text-gray-500 dark:text-gray-400">
-                Submitted {{ formatDate(markingData.submission.submitted_at) }} • {{ markingData.submission.admission_number }}
+                <span v-if="markingData.submission.class_name" class="font-semibold text-gray-700 dark:text-gray-200">{{ classLabel(markingData.submission.class_name, markingData.submission.stream_name) }} • </span>Submitted {{ formatDate(markingData.submission.submitted_at) }} • {{ markingData.submission.admission_number }}
               </p>
             </div>
             <button v-if="nextToMark && !justMarked" type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700" :title="`Next waiting: ${nextToMark.student_name}`" @click="openNext">
@@ -379,6 +380,10 @@ import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
 import { objectiveAnswerText } from '@/utils/objectiveAnswer'
 import { mostlyPasted, parseTypingStats } from '@/composables/answerIntegrity'
+import { classLabel } from '@/utils/classLabel'
+
+/** "S.3 A · 25-12345" - the learner's class, stream and admission number under their name */
+const learnerLine = (sub: any) => [classLabel(sub.class_name, sub.stream_name), sub.admission_number].filter(Boolean).join(' · ')
 
 const toast = useToastStore()
 const confirmDialog = useConfirmStore()
@@ -421,7 +426,7 @@ const shownSubmissions = computed(() => {
   if (listTab.value === 'marked') rows = rows.slice().sort(byName)
   const term = listSearch.value.trim().toLowerCase()
   if (!term) return rows
-  return rows.filter(sub => [sub.student_name, sub.admission_number, sub.student_email].some(v => String(v || '').toLowerCase().includes(term)))
+  return rows.filter(sub => [sub.student_name, sub.admission_number, sub.student_email, classLabel(sub.class_name, sub.stream_name)].some(v => String(v || '').toLowerCase().includes(term)))
 })
 const emptyText = computed(() => listSearch.value.trim()
   ? { title: 'No one by that name', message: `No student in this list matches "${listSearch.value.trim()}".` }
