@@ -624,31 +624,36 @@ class ClipboardButtonsPlugin {
   }
 }
 
-// "Position" (Insert > Arrange): where the selected picture, video or online media sits - in line
-// with the text, on the left or right with the text wrapping round it, or centred on its own line.
-// A picture uses CKEditor's image styles; a video or online media gets a class (media-left ...)
-// through the General HTML Support plugin. The page that shows the content draws the classes
-// (assets/style.css "Placed media").
+// "Position" (Insert > Arrange): where the selected picture, video, online media or table sits - in
+// line with the text, on the left or right with the text wrapping round it, centred on its own line,
+// or side by side with the next one (two or more set "Side by side" one after another share a row).
+// A picture uses CKEditor's image styles; a video, online media or table gets a class (media-left,
+// media-row ...) through the General HTML Support plugin. The page that shows the content draws the
+// classes (assets/style.css "Placed media"), so learners see them placed as the teacher did.
 const POSITIONS = [
   { key: 'inline', label: 'In line with text', image: 'inline' },
   { key: 'left', label: 'Left, text wraps around', image: 'alignLeft' },
   { key: 'center', label: 'Centre, on its own line', image: 'alignCenter' },
-  { key: 'right', label: 'Right, text wraps around', image: 'alignRight' }
+  { key: 'right', label: 'Right, text wraps around', image: 'alignRight' },
+  { key: 'row', label: 'Side by side (in a row)', image: 'sideBySide' }
 ]
-const MEDIA_CLASSES = ['media-left', 'media-center', 'media-right']
+const MEDIA_CLASSES = ['media-left', 'media-center', 'media-right', 'media-row']
+const SIDE_BY_SIDE_ICON = '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M2 4h7.25v12H2V4zm1.5 1.5v9h4.25v-9H3.5zM10.75 4H18v12h-7.25V4zm1.5 1.5v9h4.25v-9h-4.25z"/></svg>'
 class ObjectPositionPlugin {
   constructor(editor: any) {
     // General HTML Support writes an online media's position class into the saved HTML only; show
     // it in the editor too, so the teacher sees the media move as it will for learners
     editor.conversion.for('editingDowncast').add((dispatcher: any) => {
-      dispatcher.on('attribute:htmlFigureAttributes:media', (_evt: any, data: any, api: any) => {
+      const showPosition = (_evt: any, data: any, api: any) => {
         const view = api.mapper.toViewElement(data.item)
         if (!view) return
         const old: string[] = (data.attributeOldValue?.classes || []).filter((c: string) => MEDIA_CLASSES.includes(c))
         const now: string[] = (data.attributeNewValue?.classes || []).filter((c: string) => MEDIA_CLASSES.includes(c))
         old.forEach(c => api.writer.removeClass(c, view))
         now.forEach(c => api.writer.addClass(c, view))
-      }, { priority: 'low' })
+      }
+      dispatcher.on('attribute:htmlFigureAttributes:media', showPosition, { priority: 'low' })
+      dispatcher.on('attribute:htmlFigureAttributes:table', showPosition, { priority: 'low' })
     })
     const place = (key: string) => {
       const model = editor.model
@@ -656,15 +661,15 @@ class ObjectPositionPlugin {
       const pos = POSITIONS.find(p => p.key === key)!
       if (el && (el.name === 'imageBlock' || el.name === 'imageInline')) {
         editor.execute('imageStyle', { value: pos.image })
-      } else if (el && (el.name === 'htmlVideo' || el.name === 'media')) {
+      } else if (el && (el.name === 'htmlVideo' || el.name === 'media' || el.name === 'table')) {
         const ghs = editor.plugins.get('GeneralHtmlSupport')
-        const viewName = el.name === 'media' ? 'figure' : 'video'
+        const viewName = el.name === 'htmlVideo' ? 'video' : 'figure'
         model.change(() => {
           ghs.removeModelHtmlClass(viewName, MEDIA_CLASSES, el)
           if (key !== 'inline') ghs.addModelHtmlClass(viewName, `media-${key}`, el)
         })
       } else {
-        toast.info('Click a picture, video or online media first, then choose its position.')
+        toast.info('Click a picture, video, online media or table first, then choose its position.')
         return
       }
       editor.editing.view.focus()
@@ -673,7 +678,7 @@ class ObjectPositionPlugin {
       const dropdown = createDropdown(locale)
       dropdown.buttonView.set({
         label: 'Position',
-        tooltip: 'Position the selected picture, video or media',
+        tooltip: 'Position the selected picture, video, media or table',
         withText: false,
         icon: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M2 3h16v1.5H2V3zm0 12.5h16V17H2v-1.5zM2 6.5h7v7H2v-7zm1.5 1.5v4h4V8h-4zM11 7h7v1.5h-7V7zm0 2.75h7v1.5h-7v-1.5zm0 2.75h7V14h-7v-1.5z"/></svg>'
       })
@@ -1010,6 +1015,7 @@ const configureEditor = () => {
         'imageStyle:inline',
         'imageStyle:wrapText',
         'imageStyle:breakText',
+        'imageStyle:sideBySide',
         '|',
         'resizeImage',
         '|',
@@ -1017,6 +1023,13 @@ const configureEditor = () => {
         'imageTextAlternative',
         'linkImage'
       ],
+      // CKEditor's own styles, and "Side by side": pictures set to it one after another share a row
+      styles: {
+        options: [
+          'inline', 'alignLeft', 'alignRight', 'alignCenter', 'alignBlockLeft', 'alignBlockRight', 'block', 'side',
+          { name: 'sideBySide', title: 'Side by side (in a row)', icon: SIDE_BY_SIDE_ICON, modelElements: ['imageBlock'], className: 'image-style-row' }
+        ]
+      },
       resizeOptions: [
         {
           name: 'resizeImage:original',
@@ -1111,7 +1124,7 @@ const configureEditor = () => {
         },
         {
           name: 'figure',
-          classes: ['media', 'media-left', 'media-center', 'media-right']
+          classes: ['media', 'media-left', 'media-center', 'media-right', 'media-row']
         },
         {
           // Without this, a <video> inserted by the custom "Insert Video" toolbar button (see
@@ -1123,7 +1136,7 @@ const configureEditor = () => {
             controls: true,
             preload: true
           },
-          classes: ['enote-video', 'media-left', 'media-center', 'media-right']
+          classes: ['enote-video', 'media-left', 'media-center', 'media-right', 'media-row']
         }
       ]
     },

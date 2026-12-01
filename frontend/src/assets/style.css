@@ -880,8 +880,21 @@ img.image-style-align-left, img.image-style-align-right { max-width: 50%; }
 .media-center { display: block; margin-left: auto !important; margin-right: auto !important; clear: both; }
 video.media-left, video.media-right { width: 50%; }
 figure.media.media-left, figure.media.media-right { width: 50%; }
+figure.table.media-left, figure.table.media-right { width: 50%; }
+/* Side by side: pictures, videos, online media and tables set "Side by side" one after another sit
+   in one row, each half the width (a resized picture keeps its own width), tops lined up */
+figure.image.image-style-row, :is(figure, video).media-row {
+  display: inline-block !important; vertical-align: top; float: none; clear: none;
+  width: calc(50% - 0.8em); max-width: calc(50% - 0.8em); margin: 0.5em 0.4em !important; box-sizing: border-box;
+}
+figure.image.image-style-row.image_resized { max-width: calc(100% - 0.8em); }
+figure.image.image-style-row img { width: 100%; min-width: 0; }
+video.media-row { height: auto; }
+figure.table.media-row table { width: 100%; }
 @media (max-width: 640px) {
   .image-style-align-left, .image-style-align-right, .image-style-side, .media-left, .media-right { float: none; max-width: 100%; width: auto; margin: 0.6em auto !important; }
+  /* a table is too wide to share a phone's width: it goes under the other */
+  figure.table.media-row { display: block !important; width: auto; max-width: 100%; margin: 0.6em 0 !important; }
 }
 
 /* ---------------------------------------------------------------------------------------------
