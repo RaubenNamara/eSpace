@@ -1177,7 +1177,9 @@ const updateDynamicAspect = () => {
 // stays readable: a page that still doesn't fit at that size keeps its scrollbar. Pages the book
 // isn't showing (page-flip hides them with display:none) are laid out off-screen at the shown
 // page's size to be measured, so a page is already fitted when it turns into view.
-const FIT_MIN = 0.55
+// Only a small shrink: a long page fitted down to half size had tiny writing next to pages at full
+// size, which tired readers. A page that needs more than this stays at full size and scrolls.
+const FIT_MIN = 0.9
 // Pages are fitted together, in lockstep: each round sets every page's trial size, then reads every
 // page - one layout of the book per round, instead of one per page per trial (a 36-page book took
 // ~300 layouts and froze for over a second going into Read Mode). The first trial is an estimate
@@ -1219,6 +1221,8 @@ function fitTogether(pageEls: HTMLElement[], sizeKey: string, keepIfFits = false
   work.forEach((x, i) => {
     const [content, room] = heights[i]
     if (content <= room + 1) { remember(x, 1); return }
+    // far too long to fit at a readable size: full size, and the page scrolls
+    if (Math.sqrt(room / content) < FIT_MIN * 0.95) { remember(x, 1); return }
     const guess = Math.max(FIT_MIN, Math.min(1, Math.sqrt(room / content)))
     over.push({ ...x, lo: FIT_MIN, hi: 1, mid: guess })
   })
@@ -1238,6 +1242,9 @@ function fitTogether(pageEls: HTMLElement[], sizeKey: string, keepIfFits = false
     over.forEach(x => { if (fitsPage(x.el)) x.lo = x.mid; else x.hi = x.mid })
   }
   over.forEach(x => { const z = Math.floor(x.lo * 1000) / 1000; setZoom(x.content, z); remember(x, z) })
+  // still too long at the smallest size: no shrinking at all, it scrolls at full size
+  const tooLong = over.filter(x => x.lo <= FIT_MIN && !fitsPage(x.el))
+  tooLong.forEach(x => { setZoom(x.content, null); remember(x, 1) })
 }
 
 const whenIdle = (fn: () => void) => {
