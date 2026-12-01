@@ -113,10 +113,10 @@ class MarkingController extends Controller
 
             $stmt = $db->prepare(
                 "SELECT sub.*, CONCAT(s.first_name, ' ', s.last_name) as student_name, s.admission_number,
-                        a.title as assignment_title, a.total_marks, a.pass_mark
+                        a.title as assignment_title, a.total_marks, a.pass_mark," . \eSpace\App\Utils\LearnerClass::columns() . "
                  FROM assignment_submissions sub
                  INNER JOIN students s ON sub.student_id = s.id
-                 INNER JOIN assignments a ON sub.assignment_id = a.id
+                 INNER JOIN assignments a ON sub.assignment_id = a.id" . \eSpace\App\Utils\LearnerClass::joinSql() . "
                  WHERE sub.id = :submission_id"
             );
             $stmt->execute(['submission_id' => $submissionId]);
@@ -1118,9 +1118,10 @@ class MarkingController extends Controller
 
         // Handed-in scripts only - an answer still being written isn't ready to mark
         $stmt = $db->prepare(
-            "SELECT sub.id, sub.status, sub.submitted_at, s.first_name, s.last_name, s.admission_number
+            "SELECT sub.id, sub.status, sub.submitted_at, s.first_name, s.last_name, s.admission_number," . \eSpace\App\Utils\LearnerClass::columns() . "
                FROM assignment_submissions sub
                JOIN students s ON s.id = sub.student_id
+               JOIN assignments a ON a.id = sub.assignment_id" . \eSpace\App\Utils\LearnerClass::joinSql() . "
               WHERE sub.assignment_id = ? AND sub.submitted_at IS NOT NULL
               ORDER BY s.first_name, s.last_name"
         );
@@ -1261,6 +1262,8 @@ class MarkingController extends Controller
                     'submission_id' => $sid,
                     'student' => trim($s['first_name'] . ' ' . $s['last_name']),
                     'admission_number' => $s['admission_number'],
+                    'class_name' => $s['class_name'] ?? null,
+                    'stream_name' => $s['stream_name'] ?? null,
                     'status' => $s['status'],
                     'answer_text' => $options || $question['question_type'] === 'true_false' ? null : html_entity_decode(strip_tags(str_replace(['</p>', '<br>', '<br/>', '<br />'], "\n", $text)), ENT_QUOTES, 'UTF-8'),
                     'chosen' => $chosen,

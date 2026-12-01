@@ -115,7 +115,7 @@
               <div class="min-w-0 flex-1">
                 <h3 class="text-base sm:text-lg font-semibold text-gray-900 dark:text-white mb-1 break-words">{{ niceName(row.student) }}</h3>
                 <p class="text-sm text-gray-500 dark:text-gray-400">
-                  Student {{ pos + 1 }} of {{ ordered.length }}<template v-if="row.admission_number"> • {{ row.admission_number }}</template>
+                  <span v-if="row.class_name" class="font-semibold text-gray-700 dark:text-gray-200">{{ classLabel(row.class_name, row.stream_name) }} • </span>Student {{ pos + 1 }} of {{ ordered.length }}<template v-if="row.admission_number"> • {{ row.admission_number }}</template>
                 </p>
               </div>
               <span class="px-2.5 py-1 rounded-full text-xs font-semibold" :class="row.locked ? 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' : row.marks_awarded !== null ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'">
@@ -260,11 +260,13 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import CommentChips from '@/components/assignment/CommentChips.vue'
 import TeacherMarkingCanvas from '@/components/assignment/TeacherMarkingCanvas.vue'
 import { niceName } from '@/components/dashboard/teacher/time'
+import { classLabel } from '@/utils/classLabel'
 import { useToastStore } from '@/stores/toast'
 
 interface QuestionItem { id: number; number: number; type: string; objective: boolean; text: string; marks: number; marked: number; answered: number; markers?: string[] }
 interface Row {
   submission_id: number; student: string; admission_number: string | null; status: string
+  class_name?: string | null; stream_name?: string | null
   answer_text: string | null; chosen: string | null; has_file: boolean; has_drawing: boolean
   auto_mark: number | null; marks_awarded: number | null; feedback: string | null; locked: boolean
   files?: { path: string; name: string }[]; drawing?: string | null
