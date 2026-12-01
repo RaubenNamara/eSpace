@@ -58,7 +58,17 @@ final class WeatherService
         if (trim((string) Config::get('GOOGLE_WEATHER_API_KEY', '')) !== '') {
             $data = self::fromGoogle($lat, $lon);
         }
-        $data ??= self::fromOpenMeteo($lat, $lon);
+        if (!$data) {
+            $data = self::fromOpenMeteo($lat, $lon);
+            // what a nearby weather station actually saw beats the model's guess (the model often
+            // has "drizzle" or thick cloud over Kampala while the sun is out)
+            $seen = self::observedNear($lat, $lon);
+            if ($seen) {
+                $isDay = $data['is_day'] ?? self::isDaytime($lon);
+                $text = $seen['condition'] === 'clear' ? ($isDay ? $seen['day'] : $seen['night']) : $seen['text'];
+                $data = self::shape($seen['condition'], $isDay, $seen['temp'] ?? ($data['temp_c'] ?? null), (int) ($data['rain_chance'] ?? 0), $text, 'metar:' . $seen['station']);
+            }
+        }
         // a service that failed now keeps the last good reading a little longer, if there is one
         if (!$data && is_array($cached) && !empty($cached['data'])) {
             $data = $cached['data'];
@@ -118,7 +128,7 @@ final class WeatherService
     {
         $r = self::getJson('https://api.open-meteo.com/v1/forecast?' . http_build_query([
             'latitude' => $lat, 'longitude' => $lon,
-            'current' => 'temperature_2m,weather_code,is_day',
+            'current' => 'temperature_2m,weather_code,is_day,precipitation,cloud_cover',
             'hourly' => 'precipitation_probability',
             'forecast_hours' => 4, 'timezone' => 'auto',
         ]));
@@ -131,6 +141,12 @@ final class WeatherService
             $chance = max($chance, (int) $p);
         }
         [$condition, $text] = self::wmo($code);
+        // The model's drizzle / light rain with next to no water falling (a trace like 0.03 mm) is
+        // its noise, not rain anyone sees: show the sky by its cloud cover instead
+        if ($condition === 'drizzle' && (float) ($r['current']['precipitation'] ?? 0) < 0.1) {
+            $cloud = (int) ($r['current']['cloud_cover'] ?? 100);
+            [$condition, $text] = $cloud < 25 ? ['clear', 'Clear'] : ($cloud < 70 ? ['partly_cloudy', 'Partly cloudy'] : ['cloudy', 'Cloudy']);
+        }
         return self::shape($condition, (int) ($r['current']['is_day'] ?? 1) === 1, isset($r['current']['temperature_2m']) ? (float) $r['current']['temperature_2m'] : null, $chance, $text, 'open-meteo');
     }
 
@@ -151,6 +167,76 @@ final class WeatherService
             $c >= 95 => ['thunderstorm', 'Thunderstorm'],
             default => ['partly_cloudy', 'Cloudy spells'],
         };
+    }
+
+    // --- Airport weather reports (METAR, aviationweather.gov: free, no key) ------------------------
+
+    /** how far a station may be, and how old its report, to count as the weather here */
+    private const STATION_KM = 50;
+    private const REPORT_MINUTES = 90;
+
+    /**
+     * What the nearest weather station within STATION_KM reported in the last REPORT_MINUTES
+     * (Entebbe for Kampala): ['condition', 'text', 'day', 'night', 'temp', 'station'], or null.
+     */
+    private static function observedNear(float $lat, float $lon): ?array
+    {
+        $bbox = implode(',', [$lat - 0.5, $lon - 0.5, $lat + 0.5, $lon + 0.5]);
+        $reports = self::getJson('https://aviationweather.gov/api/data/metar?' . http_build_query(['bbox' => $bbox, 'format' => 'json', 'hours' => 2]));
+        $best = null;
+        $bestKm = INF;
+        foreach ($reports ?? [] as $m) {
+            if (!isset($m['lat'], $m['lon'], $m['obsTime']) || time() - (int) $m['obsTime'] > self::REPORT_MINUTES * 60) {
+                continue;
+            }
+            $km = self::km($lat, $lon, (float) $m['lat'], (float) $m['lon']);
+            // the nearest station, and its newest report
+            if ($km <= self::STATION_KM && ($km < $bestKm - 0.01 || ($best && abs($km - $bestKm) < 0.01 && $m['obsTime'] > $best['obsTime']))) {
+                $best = $m;
+                $bestKm = $km;
+            }
+        }
+        if (!$best) {
+            return null;
+        }
+        $wx = ' ' . strtoupper((string) ($best['wxString'] ?? '')) . ' ';
+        $cover = strtoupper((string) ($best['cover'] ?? ''));
+        // weather happening at the station ("VC" = in the vicinity, not here)
+        $here = preg_replace('/\sVC\S*/', ' ', $wx);
+        $sky = match (true) {
+            str_contains($here, 'TS') => ['thunderstorm', 'Thunderstorm'],
+            (bool) preg_match('/\+\S*(RA|SH)/', $here) => ['heavy_rain', 'Heavy rain'],
+            (bool) preg_match('/(-\S*(RA|SH))|DZ/', $here) => ['drizzle', 'Light rain'],
+            (bool) preg_match('/RA|SH|GR|SN/', $here) => ['rain', 'Rain'],
+            (bool) preg_match('/FG/', $here) => ['fog', 'Fog'],
+            $cover === 'OVC' || $cover === 'OVX' => ['cloudy', 'Cloudy'],
+            $cover === 'BKN' => ['cloudy', 'Mostly cloudy'],
+            $cover === 'SCT' => ['partly_cloudy', 'Partly cloudy'],
+            default => ['clear', ''], // SKC, CLR, NSC, CAVOK, FEW
+        };
+        $few = $cover === 'FEW';
+        return [
+            'condition' => $sky[0],
+            'text' => $sky[1],
+            'day' => $few ? 'Mostly sunny' : 'Sunny',
+            'night' => $few ? 'Mostly clear' : 'Clear',
+            'temp' => isset($best['temp']) ? (float) $best['temp'] : null,
+            'station' => (string) ($best['icaoId'] ?? ''),
+        ];
+    }
+
+    private static function km(float $lat1, float $lon1, float $lat2, float $lon2): float
+    {
+        $p = M_PI / 180;
+        $a = sin(($lat2 - $lat1) * $p / 2) ** 2 + cos($lat1 * $p) * cos($lat2 * $p) * sin(($lon2 - $lon1) * $p / 2) ** 2;
+        return 12742 * asin(min(1, sqrt($a)));
+    }
+
+    /** a rough day/night when no service said: 06:30-18:30 local sun time */
+    private static function isDaytime(float $lon): bool
+    {
+        $hour = fmod(gmdate('G') + gmdate('i') / 60 + $lon / 15 + 24, 24);
+        return $hour >= 6.5 && $hour < 18.5;
     }
 
     // --- helpers -------------------------------------------------------------------------------

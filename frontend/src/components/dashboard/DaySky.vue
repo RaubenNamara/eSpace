@@ -145,6 +145,10 @@ const sky = computed<SkyLook>(() => {
   const s = skyFor(w?.condition ?? null, look.value.x, look.value.y, night)
   // dry now, but rain is likely in the next few hours: the clouds gather and darken
   if (w?.rain_soon) {
+    // still sunny now (a station saw it): one cloud building on the horizon, the sun stays bright
+    if (w.condition === 'clear') {
+      return { ...s, clouds: [...s.clouds, [look.value.x - 380, 120, 1.7, night ? '#3a4570' : '#c4cbd6', 0.8] as Cloud] }
+    }
     const gather: Cloud[] = [[look.value.x - 140, 132, 2, night ? '#3a4570' : '#bcc4d1', 0.95], [look.value.x - 380, 120, 1.7, night ? '#2e3863' : '#aeb7c6', 0.9], [look.value.x + 60, 114, 1.5, night ? '#3a4570' : '#c4cbd6', 0.85]]
     return { ...s, clouds: [...s.clouds, ...gather], stars: false, sunDim: Math.min(s.sunDim, 0.55), grey: s.grey ?? 'dull' }
   }
