@@ -1475,14 +1475,40 @@ class AssignmentController extends Controller
                 return;
             }
 
+            // Where the copy goes: the class-streams the teacher picked (a whole class arrives as
+            // every one of its streams). A stream that already has this assessment can't get it
+            // again. Without a pick (older callers) the copy keeps the original's streams.
+            $data = $this->input();
+            $targetIds = is_array($data['class_ids'] ?? null)
+                ? array_values(array_unique(array_filter(array_map('intval', $data['class_ids']))))
+                : [];
+            if ($targetIds) {
+                $departmentId = $this->getActiveDepartmentId();
+                foreach ($targetIds as $classId) {
+                    if (!$departmentId || !$this->classBelongsToDepartment($classId, $departmentId)) {
+                        Database::rollback();
+                        $this->validationError(['class_ids' => 'One or more selected classes are not in your department']);
+                        return;
+                    }
+                }
+                $covered = $this->streamsWithAssessment($db, $original, $teacherId);
+                $clash = array_values(array_intersect_key($covered, array_flip($targetIds)));
+                if ($clash) {
+                    Database::rollback();
+                    $this->error('This assessment already exists in ' . implode(', ', $clash), 409);
+                    return;
+                }
+            }
+
             // Every column comes across - the category (LOA/AOI/EOC), its construct, eNote link,
             // marks and settings - so the copy is ready to publish once it has a class and dates.
             // A copy is a new run of the work: a draft, counting in the current term, with no
-            // dates yet (the teacher sets them, or leaves the deadline empty).
+            // dates yet (the teacher sets them, or leaves the deadline empty). It keeps the
+            // original's title (not "... (Copy)"), so learners see the same assessment.
             $term = $db->query('SELECT id, academic_year_id FROM terms WHERE is_current = 1 AND deleted_at IS NULL ORDER BY id DESC LIMIT 1')->fetch();
-            $copy = array_merge($original, [
+            $copy = array_merge($original, $targetIds ? ['class_id' => $targetIds[0], 'class_group_name' => null] : [], [
                 'teacher_id' => $teacherId,
-                'title' => $original['title'] . ' (Copy)',
+                'title' => self::baseTitle($original['title']),
                 'status' => 'draft',
                 'is_published' => 0,
                 'published_at' => null,
@@ -1499,6 +1525,13 @@ class AssignmentController extends Controller
             // (the copy points at the same stored files)
             // (support files are copied after the questions: a file can belong to one question)
             $tables = ['assignment_classes', 'assignment_curriculum_topics', 'assignment_learning_outcomes'];
+            if ($targetIds) {
+                $tables = array_slice($tables, 1);
+                $insert = $db->prepare('INSERT INTO assignment_classes (assignment_id, class_id, created_at) VALUES (?, ?, NOW())');
+                foreach ($targetIds as $classId) {
+                    $insert->execute([$newAssignmentId, $classId]);
+                }
+            }
             foreach ($tables as $table) {
                 $stmt = $db->prepare("SELECT * FROM {$table} WHERE assignment_id = ?");
                 $stmt->execute([$assignmentId]);
@@ -1560,6 +1593,97 @@ class AssignmentController extends Controller
             error_log('Assignment duplication failed: ' . $e->getMessage());
             $this->serverError('Failed to duplicate assignment: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Where an assessment can be duplicated to: the class level it is for, and the streams that
+     * already have it (this one, or another of the teacher's with the same title and subject).
+     * GET /teacher/assignments/{id}/duplicate-targets
+     */
+    public function duplicateTargets(): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $teacherId = $this->getTeacherId();
+        $assignmentId = (int) $this->routeParam('id');
+        if (!$teacherId || !$this->verifyAssignmentOwnership($assignmentId, $teacherId)) {
+            $this->forbidden('You do not have permission to duplicate this assignment');
+            return;
+        }
+        $db = $this->getDb();
+        $stmt = $db->prepare('SELECT * FROM assignments WHERE id = ? AND deleted_at IS NULL');
+        $stmt->execute([$assignmentId]);
+        $original = $stmt->fetch();
+        if (!$original) {
+            $this->error('Assignment not found', 404);
+            return;
+        }
+        $level = null;
+        if (!empty($original['class_id'])) {
+            $stmt = $db->prepare('SELECT level FROM classes WHERE id = ?');
+            $stmt->execute([$original['class_id']]);
+            $level = $stmt->fetchColumn() ?: null;
+        } elseif (!empty($original['class_group_name'])) {
+            $stmt = $db->prepare('SELECT level FROM classes WHERE name = ? AND deleted_at IS NULL LIMIT 1');
+            $stmt->execute([$original['class_group_name']]);
+            $level = $stmt->fetchColumn() ?: null;
+        }
+        $covered = $this->streamsWithAssessment($db, $original, $teacherId);
+        $this->success([
+            'title' => self::baseTitle($original['title']),
+            'level' => $level,
+            'covered_class_ids' => array_keys($covered),
+        ]);
+    }
+
+    /** A title without the " (Copy)" earlier duplicates were given */
+    private static function baseTitle(string $title): string
+    {
+        return trim(preg_replace('/(\s*\(Copy\))+\s*$/i', '', $title));
+    }
+
+    /**
+     * The class-streams that already have this assessment: every stream of each of the
+     * teacher's assessments with the same title (ignoring "(Copy)" and case) and subject -
+     * through its own class, "all streams" of a class, or its extra streams. class_id => "S.1-A".
+     */
+    private function streamsWithAssessment(\PDO $db, array $original, int $teacherId): array
+    {
+        $stmt = $db->prepare('SELECT id, title, class_id, class_group_name FROM assignments
+                              WHERE teacher_id = ? AND deleted_at IS NULL AND subject_id <=> ?');
+        $stmt->execute([$teacherId, $original['subject_id']]);
+        $want = mb_strtolower(self::baseTitle($original['title']));
+        $ids = [];
+        $groups = [];
+        foreach ($stmt->fetchAll() as $a) {
+            if (mb_strtolower(self::baseTitle((string) $a['title'])) !== $want) {
+                continue;
+            }
+            $ids[] = (int) $a['id'];
+            if (!empty($a['class_group_name'])) {
+                $groups[] = $a['class_group_name'];
+            }
+        }
+        if (!$ids) {
+            return [];
+        }
+        $in = implode(',', $ids);
+        $sql = "SELECT c.id, CONCAT(c.name, IF(c.stream_name IS NULL OR c.stream_name = '', '', CONCAT('-', c.stream_name))) AS label
+                FROM classes c
+                WHERE c.deleted_at IS NULL AND (
+                    c.id IN (SELECT class_id FROM assignments WHERE id IN ($in) AND class_id IS NOT NULL)
+                    OR c.id IN (SELECT class_id FROM assignment_classes WHERE assignment_id IN ($in))"
+             . ($groups ? ' OR c.name IN (' . implode(',', array_fill(0, count($groups), '?')) . ')' : '')
+             . ') ORDER BY c.name, c.stream_name';
+        $stmt = $db->prepare($sql);
+        $stmt->execute(array_values(array_unique($groups)));
+        $out = [];
+        foreach ($stmt->fetchAll() as $r) {
+            $out[(int) $r['id']] = $r['label'];
+        }
+        return $out;
     }
 
     /**

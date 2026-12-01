@@ -378,6 +378,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::delete('/assignments/{id}', 'eSpace\App\Controllers\Teacher\AssignmentController@delete');
         Router::post('/assignments/{id}/publish', 'eSpace\App\Controllers\Teacher\AssignmentController@publish');
         Router::post('/assignments/{id}/duplicate', 'eSpace\App\Controllers\Teacher\AssignmentController@duplicate');
+        Router::get('/assignments/{id}/duplicate-targets', 'eSpace\App\Controllers\Teacher\AssignmentController@duplicateTargets');
         Router::get('/assignments/{id}/curriculum', 'eSpace\App\Controllers\Teacher\AssignmentController@getCurriculum');
         Router::put('/assignments/{id}/curriculum', 'eSpace\App\Controllers\Teacher\AssignmentController@updateCurriculum');
         Router::get('/assignments/{id}/classes', 'eSpace\App\Controllers\Teacher\AssignmentController@getClasses');

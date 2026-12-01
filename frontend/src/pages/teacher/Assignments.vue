@@ -138,11 +138,53 @@
         </section>
       </template>
     </template>
+
+    <!-- Duplicate to other classes / streams -->
+    <div v-if="dup.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" @click.self="dup.open = false">
+      <div class="w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-gray-800 shadow-xl">
+        <div class="px-5 pt-5 pb-3 border-b border-gray-100 dark:border-gray-700">
+          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Duplicate to another class</h3>
+          <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400 truncate">{{ dup.title }}</p>
+        </div>
+        <div class="px-5 py-4 overflow-y-auto flex-1">
+          <p v-if="dup.loading" class="py-6 text-center text-sm text-gray-500">Loading classes...</p>
+          <p v-else-if="!dupGroups.length" class="py-6 text-center text-sm text-gray-500">No classes to choose from.</p>
+          <div v-else class="space-y-3">
+            <div v-for="g in dupGroups" :key="g.name" class="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
+              <label class="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white" :class="g.free.length ? 'cursor-pointer' : 'opacity-60'">
+                <input type="checkbox" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" :checked="g.free.length > 0 && g.free.every(s => dup.checked[s.id])" :disabled="!g.free.length" @change="toggleDupGroup(g, ($event.target as HTMLInputElement).checked)">
+                {{ g.name }} <span class="font-normal text-gray-500 dark:text-gray-400">(all streams)</span>
+                <span v-if="!g.free.length" class="ml-auto text-[11px] font-medium text-amber-700 dark:text-amber-300">already has it</span>
+              </label>
+              <div class="mt-2 flex flex-wrap gap-2 pl-6">
+                <label
+                  v-for="s in g.streams"
+                  :key="s.id"
+                  class="inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs"
+                  :class="dup.covered.has(s.id) ? 'border-gray-200 dark:border-gray-700 text-gray-400 line-through' : dup.checked[s.id] ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-200 cursor-pointer' : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 cursor-pointer'"
+                  :title="dup.covered.has(s.id) ? 'This stream already has this assessment' : ''"
+                >
+                  <input v-model="dup.checked[s.id]" type="checkbox" class="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" :disabled="dup.covered.has(s.id)">
+                  {{ s.stream_name || g.name }}
+                </label>
+              </div>
+            </div>
+            <p v-if="dup.covered.size" class="text-[11px] text-gray-500 dark:text-gray-400">Crossed-out streams already have this assessment.</p>
+          </div>
+        </div>
+        <div class="px-5 py-3 border-t border-gray-100 dark:border-gray-700 flex justify-end gap-2">
+          <button type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700" @click="dup.open = false">Cancel</button>
+          <button type="button" class="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="dup.saving || !dupSelected.length" @click="confirmDuplicate">
+            {{ dup.saving ? 'Duplicating...' : 'Duplicate' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import type { Assignment } from '@/types'
@@ -317,7 +359,7 @@ const actionsFor = (a: Row, key: GroupKey): ActionItem[] => [
   { label: 'View', icon: 'document', divider: true, run: () => viewAssignment(a.id) },
   { label: 'Preview as a student', icon: 'teacher', run: () => previewAsStudent(a.id) },
   { label: 'Edit', icon: 'pencil', run: () => editAssignment(a.id) },
-  { label: 'Duplicate', icon: 'clipboard', run: () => duplicateAssignment(a.id) },
+  { label: 'Duplicate to another class', icon: 'clipboard', run: () => duplicateAssignment(a.id) },
   ...(a.status === 'published' ? [{ label: 'Unpublish (back to draft)', icon: 'clock', run: () => togglePublish(a) }] : []),
   { label: 'Delete', icon: 'trash', danger: true, divider: true, run: () => deleteAssignment(a) }
 ]
@@ -364,17 +406,73 @@ const previewAsStudent = (id: number) => router.push(`/teacher/assignments/${id}
 const editAssignment = (id: number) => router.push(`/teacher/assignments/${id}/edit`)
 const viewSubmissions = (id: number) => router.push(`/teacher/assignments/${id}/submissions`)
 
+// Duplicate: pick the classes / streams the copy goes to. Streams that already have this
+// assessment (same title and subject) are crossed out, and the copy keeps the original's title.
+interface DupStream { id: number; name: string; level: string; stream_name?: string | null }
+const dup = reactive({
+  open: false, loading: false, saving: false, id: 0, title: '', level: null as string | null,
+  classes: [] as DupStream[], covered: new Set<number>(), checked: {} as Record<number, boolean>
+})
+const dupGroups = computed(() => {
+  const map = new Map<string, { name: string; streams: DupStream[]; free: DupStream[] }>()
+  for (const c of dup.classes) {
+    if (dup.level && c.level !== dup.level) continue
+    if (!map.has(c.name)) map.set(c.name, { name: c.name, streams: [], free: [] })
+    const g = map.get(c.name)!
+    g.streams.push(c)
+    if (!dup.covered.has(c.id)) g.free.push(c)
+  }
+  for (const g of map.values()) g.streams.sort((a, b) => String(a.stream_name ?? '').localeCompare(String(b.stream_name ?? '')))
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+})
+const toggleDupGroup = (g: { free: DupStream[] }, on: boolean) => {
+  for (const s of g.free) dup.checked[s.id] = on
+}
+const dupSelected = computed(() => dup.classes.filter(c => dup.checked[c.id] && !dup.covered.has(c.id)).map(c => c.id))
+
 const duplicateAssignment = async (id: number) => {
+  Object.assign(dup, { open: true, loading: true, saving: false, id, title: '', level: null, covered: new Set<number>(), checked: {} })
   try {
-    const response = await axios.post(`${API_BASE}/teacher/assignments/${id}/duplicate`)
+    const [targets, classes] = await Promise.all([
+      axios.get(`${API_BASE}/teacher/assignments/${id}/duplicate-targets`),
+      dup.classes.length ? Promise.resolve(null) : axios.get(`${API_BASE}/teacher/classes`)
+    ])
+    if (classes?.data?.success) dup.classes = (classes.data.data || []).map((c: any) => ({ ...c, id: Number(c.id) }))
+    const t = targets.data.data
+    dup.title = t.title
+    dup.level = t.level
+    dup.covered = new Set<number>((t.covered_class_ids || []).map(Number))
+  } catch (err: any) {
+    dup.open = false
+    toast.error(err.response?.data?.message || 'Could not load classes')
+  } finally {
+    dup.loading = false
+  }
+}
+
+const confirmDuplicate = async () => {
+  const ids = dupSelected.value
+  if (!ids.length) return
+  dup.saving = true
+  try {
+    const response = await axios.post(`${API_BASE}/teacher/assignments/${dup.id}/duplicate`, { class_ids: ids })
     if (response.data.success) {
-      // straight into the copy: it keeps the questions, category and topics - only its class
-      // and dates are left to choose
-      toast.success('Copy made - check its class and deadline, then publish')
-      router.push(`/teacher/assignments/${response.data.data.id}/edit`)
+      // name what was picked: a whole class as "S.1 (all streams)", otherwise its streams
+      const where = dupGroups.value.flatMap(g => {
+        const picked = g.streams.filter(s => ids.includes(s.id))
+        if (!picked.length) return []
+        return picked.length === g.streams.length ? [`${g.name} (all streams)`] : picked.map(s => `${g.name}${s.stream_name ? `-${s.stream_name}` : ''}`)
+      }).join(', ')
+      toast.success(`Added to ${where} as a draft - set its deadline and publish`)
+      dup.open = false
+      await loadAssignments()
     }
   } catch (err: any) {
-    toast.error(err.response?.data?.message || 'Failed to duplicate assessment')
+    toast.error(err.response?.data?.message || 'Failed to duplicate assessment', 8000)
+    // someone else's copy may have just appeared: refresh which streams are taken
+    if (err.response?.status === 409) duplicateAssignment(dup.id)
+  } finally {
+    dup.saving = false
   }
 }
 
