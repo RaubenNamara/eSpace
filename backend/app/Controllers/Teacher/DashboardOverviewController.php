@@ -286,7 +286,8 @@ class DashboardOverviewController extends Controller
 
         if ($byAssignment) {
             $ids = array_column($byAssignment, 'assignment_id');
-            // Handed in, and the students it was set for (the stream, or every stream of the level)
+            // Handed in, and the students it was set for (the stream, every stream of the level, or the
+            // other streams it was also set for - assignment_classes)
             $stmt = $db->prepare(
                 "SELECT a.id, a.class_group_name, c.name AS level,
                         (SELECT COUNT(DISTINCT s.student_id) FROM assignment_submissions s
@@ -294,7 +295,8 @@ class DashboardOverviewController extends Controller
                         (SELECT COUNT(DISTINCT sde.student_id) FROM student_department_enrollments sde
                            INNER JOIN classes ec ON ec.id = sde.class_id
                           WHERE sde.status = 'active' AND sde.deleted_at IS NULL AND sde.department_id = sj.department_id
-                            AND (sde.class_id = a.class_id OR (a.class_group_name IS NOT NULL AND ec.name = a.class_group_name))) AS expected
+                            AND (sde.class_id = a.class_id OR (a.class_group_name IS NOT NULL AND ec.name = a.class_group_name)
+                                 OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = sde.class_id))) AS expected
                  FROM assignments a
                  LEFT JOIN classes c ON c.id = a.class_id
                  LEFT JOIN subjects sj ON sj.id = a.subject_id

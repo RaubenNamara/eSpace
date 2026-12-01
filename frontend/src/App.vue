@@ -3,6 +3,7 @@
     <router-view />
     <ToastContainer />
     <ConfirmDialog />
+    <UpdateBanner />
   </div>
 </template>
 
@@ -12,6 +13,7 @@ import { useThemeStore } from './stores/theme'
 import { useAuthStore } from './stores/auth'
 import ToastContainer from './components/common/ToastContainer.vue'
 import ConfirmDialog from './components/common/ConfirmDialog.vue'
+import UpdateBanner from './components/common/UpdateBanner.vue'
 
 const themeStore = useThemeStore()
 const authStore = useAuthStore()

@@ -644,7 +644,8 @@ class AssignmentController extends Controller
                  WHERE sde.department_id = s.department_id AND sde.deleted_at IS NULL AND sde.status = 'active'
                    AND ((a.class_id IS NULL AND a.class_group_name IS NULL)
                         OR sde.class_id = a.class_id
-                        OR (a.class_group_name IS NOT NULL AND sde_c.name = a.class_group_name))) as audience
+                        OR (a.class_group_name IS NOT NULL AND sde_c.name = a.class_group_name)
+                        OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = sde.class_id))) as audience
                 FROM assignments a
                 LEFT JOIN subjects s ON a.subject_id = s.id
                 LEFT JOIN classes c ON a.class_id = c.id

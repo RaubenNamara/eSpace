@@ -39,18 +39,17 @@ class SubmissionScriptService
         $stmt->execute(['assignment_id' => $assignmentId]);
         $submissions = $stmt->fetchAll();
 
-        // the roster "handed in" is measured against: active enrollments in its class / class level
+        // the roster "handed in" is measured against: active enrollments in its class / class level,
+        // and the other streams it was also set for (assignment_classes) - the same rule students see
+        // it by (Student\AssignmentController). Without those, an assessment set for every S.1 stream
+        // counted only its first stream (73 of ~580).
         $totalStudents = 0;
         if ($assignment && (!empty($assignment['class_id']) || !empty($assignment['class_group_name']))) {
             $where = ["sde.status = 'active'", 'sde.deleted_at IS NULL'];
             $params = [];
-            if (!empty($assignment['class_id'])) {
-                $where[] = 'sde.class_id = ?';
-                $params[] = (int) $assignment['class_id'];
-            } else {
-                $where[] = 'sde_c.name = ?';
-                $params[] = $assignment['class_group_name'];
-            }
+            $where[] = '(sde.class_id = ? OR (? IS NOT NULL AND sde_c.name = ?)
+                         OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = ? AND ac.class_id = sde.class_id))';
+            array_push($params, (int) ($assignment['class_id'] ?? 0), $assignment['class_group_name'], $assignment['class_group_name'], $assignmentId);
             if ($departmentId !== null) {
                 $where[] = 'sde.department_id = ?';
                 $params[] = $departmentId;

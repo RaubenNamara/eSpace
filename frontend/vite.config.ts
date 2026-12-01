@@ -16,7 +16,11 @@ export default defineConfig(({ command }) => ({
   plugins: [
     vue(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': a new deployment waits until the page says when to switch (main.ts onNeedRefresh ->
+      // utils/appUpdate.ts: on the next page change, or the "Tusome has been updated" bar). With
+      // 'autoUpdate' that call never came, so the new version waited until every Tusome tab was
+      // closed and people only saw changes after a hard refresh.
+      registerType: 'prompt',
       // Registered explicitly in main.ts instead (with a periodic update check + forced
       // reload on update) - the default auto-injected script only ever calls
       // navigator.serviceWorker.register() once on load, with no logic to actively check for
