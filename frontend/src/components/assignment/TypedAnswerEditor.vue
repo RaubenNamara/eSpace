@@ -110,15 +110,20 @@
       <EditorContent :editor="editor" class="typed-answer-editor__content" />
     </div>
 
+    <p v-if="pasteRefused" class="typed-answer-editor__refused" role="alert">
+      Pasting is turned off for this assessment. Type your answer in your own words.
+    </p>
     <div class="typed-answer-editor__footer">
+      <span v-if="integrity?.noPaste.value && !readonly" class="typed-answer-editor__nopaste">Pasting is off</span>
       <span>Words: {{ wordCount }}</span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
+import { ANSWER_INTEGRITY } from '@/composables/answerIntegrity'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
 import { FontSize } from '@/composables/tiptapFontSize'
@@ -132,18 +137,51 @@ interface Props {
   placeholder?: string
   /** written in handwriting instead of print */
   handwriting?: boolean
+  /** the question this answers - for the typed/pasted counts (only on an assessment's answer page) */
+  questionId?: number | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
   readonly: false,
   placeholder: 'Type your answer here...',
-  handwriting: false
+  handwriting: false,
+  questionId: null
 })
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
   (e: 'update:handwriting', value: boolean): void
 }>()
+
+// ---- Own-work checks (composables/answerIntegrity): counts what is typed and what is pasted,
+// time spent writing and times the learner leaves the page; refuses pastes when the teacher
+// turned pasting off. Only on an assessment's answer page (it provides the context).
+const integrity = inject(ANSWER_INTEGRITY, null)
+const tracking = () => !!integrity && !!props.questionId && !props.readonly
+const record = (part: Record<string, number>) => { if (tracking()) integrity!.add(props.questionId!, part) }
+const pasteRefused = ref(false)
+let refusedTimer: number | undefined
+let lastCopied = '' // text copied or cut from this answer: pasting it back is moving own words
+let pasting = false
+let textLength = 0
+let lastActivity = 0
+let lastBlur = 0
+
+/** A paste or a drop from outside: refused when pasting is off, else counted */
+function takeOutsideText(text: string): boolean {
+  if (!tracking()) return false
+  const own = text.trim() !== '' && text.trim() === lastCopied.trim()
+  if (integrity!.noPaste.value && !own) {
+    pasteRefused.value = true
+    window.clearTimeout(refusedTimer)
+    refusedTimer = window.setTimeout(() => { pasteRefused.value = false }, 5000)
+    return true
+  }
+  pasting = true
+  window.setTimeout(() => { pasting = false }, 0)
+  if (!own && text.length) record({ pasted: text.length, largest: text.length, pastes: 1 })
+  return false
+}
 
 const editor = useEditor({
   content: props.modelValue || '',
@@ -162,11 +200,57 @@ const editor = useEditor({
   editorProps: {
     attributes: {
       class: 'typed-answer-editor__prosemirror'
+    },
+    handlePaste: (_view, event) => takeOutsideText(event.clipboardData?.getData('text/plain') ?? ''),
+    // moving words within the answer is fine; text dropped in from elsewhere is a paste
+    handleDrop: (_view, event, _slice, moved) => (moved ? false : takeOutsideText((event as DragEvent).dataTransfer?.getData('text/plain') ?? '')),
+    handleDOMEvents: {
+      copy: (view) => { const { from, to } = view.state.selection; lastCopied = view.state.doc.textBetween(from, to, '\n'); return false },
+      cut: (view) => { const { from, to } = view.state.selection; lastCopied = view.state.doc.textBetween(from, to, '\n'); return false },
+      focus: () => { lastActivity = Date.now(); return false },
+      blur: () => { lastBlur = Date.now(); return false }
     }
   },
+  onCreate: ({ editor: e }) => {
+    textLength = e.getText().length
+  },
   onUpdate: ({ editor: e }) => {
+    const length = e.getText().length
+    const grew = length - textLength
+    textLength = length
+    lastActivity = Date.now()
+    if (grew >= 40 && !pasting && tracking()) {
+      // 40+ characters in one go without a paste event: a phone keyboard's clipboard button
+      // (Gboard's puts text in as if typed) - a paste all the same
+      if (integrity!.noPaste.value) {
+        e.commands.undo()
+        pasteRefused.value = true
+        window.clearTimeout(refusedTimer)
+        refusedTimer = window.setTimeout(() => { pasteRefused.value = false }, 5000)
+        return
+      }
+      record({ pasted: grew, largest: grew, pastes: 1 })
+    } else if (grew > 0 && !pasting) {
+      // growth that didn't come from a paste was typed (net: corrections count once)
+      record({ typed: grew })
+    }
+    lastActivity = Date.now()
     emit('update:modelValue', e.getHTML())
   }
+})
+
+// Time spent writing: every 5 seconds the box has the cursor, the page is on screen and the
+// learner did something in the last minute
+let clock: number | undefined
+const onVisibility = () => {
+  // left the page (another app or tab) while writing in this box
+  if (document.visibilityState === 'hidden' && (editor.value?.view.hasFocus() || Date.now() - lastBlur < 1500)) record({ away: 1 })
+}
+onMounted(() => {
+  clock = window.setInterval(() => {
+    if (editor.value?.view.hasFocus() && document.visibilityState === 'visible' && Date.now() - lastActivity < 60_000) record({ seconds: 5 })
+  }, 5000)
+  document.addEventListener('visibilitychange', onVisibility)
 })
 
 const currentFontSize = computed(() => {
@@ -193,6 +277,7 @@ watch(() => props.modelValue, (value) => {
   if (!editor.value) return
   if (value === editor.value.getHTML()) return
   editor.value.commands.setContent(value || '', false)
+  textLength = editor.value.getText().length // a saved answer loaded: not typed now
 })
 
 watch(() => props.readonly, (value) => {
@@ -200,6 +285,9 @@ watch(() => props.readonly, (value) => {
 })
 
 onBeforeUnmount(() => {
+  window.clearInterval(clock)
+  window.clearTimeout(refusedTimer)
+  document.removeEventListener('visibilitychange', onVisibility)
   editor.value?.destroy()
 })
 </script>
@@ -336,6 +424,32 @@ onBeforeUnmount(() => {
   border-color: #4b5563;
   background: #1f2937;
   color: #6b7280;
+}
+
+.typed-answer-editor__nopaste {
+  float: left;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.dark .typed-answer-editor__nopaste {
+  color: #fbbf24;
+}
+
+.typed-answer-editor__refused {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #92400e;
+  background: #fef3c7;
+  border-top: 1px solid #fde68a;
+}
+
+.dark .typed-answer-editor__refused {
+  color: #fde68a;
+  background: rgba(120, 53, 15, 0.35);
+  border-color: #78350f;
 }
 
 .typed-answer-editor__hand {

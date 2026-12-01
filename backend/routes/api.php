@@ -38,9 +38,6 @@ Router::post('/api/learner-requests', 'eSpace\App\Controllers\LearnerRequestCont
 Router::post('/api/devportal/login', 'eSpace\App\Controllers\DevPortalController@login');
 Router::post('/api/devportal/logout', 'eSpace\App\Controllers\DevPortalController@logout');
 Router::get('/api/devportal/me', 'eSpace\App\Controllers\DevPortalController@me');
-// The portal's two-step sign-in (a code from an authenticator app), set up once per team member
-Router::post('/api/devportal/two-step/setup', 'eSpace\App\Controllers\DevPortalController@setupTwoStep');
-Router::post('/api/devportal/two-step/confirm', 'eSpace\App\Controllers\DevPortalController@confirmTwoStep');
 Router::get('/api/devportal/schools', 'eSpace\App\Controllers\DevPortalController@schools');
 Router::post('/api/devportal/schools', 'eSpace\App\Controllers\DevPortalController@createSchool');
 Router::put('/api/devportal/schools/{id}', 'eSpace\App\Controllers\DevPortalController@updateSchool');
@@ -48,6 +45,7 @@ Router::post('/api/devportal/schools/{id}/content', 'eSpace\App\Controllers\DevP
 Router::get('/api/devportal/learner-requests', 'eSpace\App\Controllers\DevPortalController@learnerRequests');
 Router::put('/api/devportal/learner-requests/{id}', 'eSpace\App\Controllers\DevPortalController@updateLearnerRequest');
 Router::post('/api/devportal/learner-requests/{id}/activate', 'eSpace\App\Controllers\DevPortalController@activateLearner');
+Router::post('/api/devportal/learner-requests/{id}/reply', 'eSpace\App\Controllers\DevPortalController@replyToLearner');
 Router::get('/api/devportal/audit', 'eSpace\App\Controllers\DevPortalController@audit_log');
 Router::get('/api/devportal/updates', 'eSpace\App\Controllers\DevPortalController@updates');
 Router::post('/api/devportal/updates/run', 'eSpace\App\Controllers\DevPortalController@runUpdates');
@@ -396,7 +394,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/assignments/{id}/submissions/{submissionId}/feedback', 'eSpace\App\Controllers\Teacher\AssignmentController@feedback');
 
         // Marking workspace (canvas/PDF marking layer, per-question marks, status workflow)
-        Router::get('/assignments/{id}/marking-by-question', 'eSpace\App\Controllers\Teacher\MarkingController@markingByQuestion');
+        Router::get('/assignments/{id}/integrity', 'eSpace\App\Controllers\Teacher\MarkingController@integrity');
+        Router::get('/assignments/{id}/marking-by-question','eSpace\App\Controllers\Teacher\MarkingController@markingByQuestion');
         Router::get('/assignments/{id}/markers', 'eSpace\App\Controllers\Teacher\MarkingController@markers');
         Router::put('/assignments/{id}/markers', 'eSpace\App\Controllers\Teacher\MarkingController@saveMarker');
         Router::post('/assignments/{id}/finish-marked', 'eSpace\App\Controllers\Teacher\MarkingController@finishMarked');

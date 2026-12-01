@@ -27,6 +27,7 @@
           :readonly="readonly"
           :placeholder="placeholder"
           :handwriting="(answerStyle || '').startsWith('handwriting')"
+          :question-id="question?.id ?? null"
           @update:model-value="$emit('update:modelValue', $event)"
           @update:handwriting="$emit('update:answer-style', $event ? 'handwriting_wide' : 'print_wide')"
         />

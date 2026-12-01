@@ -1,0 +1,1 @@
+const e=Symbol("answerIntegrity");function n(t){return!!t&&(t.pasted??0)>=150&&(t.pasted??0)>(t.typed??0)}function r(t){if(!t)return null;if(typeof t=="object")return t;try{return JSON.parse(String(t))}catch{return null}}export{e as A,n as m,r as p};

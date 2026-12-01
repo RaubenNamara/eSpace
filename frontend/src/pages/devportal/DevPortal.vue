@@ -14,35 +14,8 @@
         </div>
         <label class="block"><span :class="LABEL">Email</span><input v-model="creds.email" type="email" autocomplete="username" :class="INPUT"></label>
         <label class="block"><span :class="LABEL">Password</span><input v-model="creds.password" type="password" autocomplete="current-password" :class="INPUT"></label>
-        <label v-if="needsCode" class="block">
-          <span :class="LABEL">Code from your authenticator app</span>
-          <input ref="codeInput" v-model="creds.code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digits" :class="[INPUT, 'tracking-[0.3em] font-mono']">
-        </label>
         <p v-if="loginError" class="text-sm text-rose-600">{{ loginError }}</p>
         <button type="submit" :disabled="busy" class="w-full py-2.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-50">{{ busy ? 'Checking...' : 'Login' }}</button>
-      </form>
-    </div>
-
-    <!-- Two-step sign-in: set up once, before anything else in the portal opens -->
-    <div v-else-if="!admin.two_step" class="min-h-screen flex items-center justify-center px-4 py-8">
-      <form class="w-full max-w-sm rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 space-y-4" @submit.prevent="confirmTwoStep">
-        <div>
-          <p class="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">One-time set-up</p>
-          <h1 class="text-xl font-bold">Turn on the sign-in code</h1>
-          <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">From now on the portal asks for a password <b>and</b> a code from your phone. Open an authenticator app (Google Authenticator, Microsoft Authenticator or Authy), add an account and scan this.</p>
-        </div>
-        <div class="flex justify-center">
-          <img v-if="twoStep.qr" :src="twoStep.qr" alt="QR code for your authenticator app" class="w-48 h-48 rounded-lg bg-white p-2 ring-1 ring-gray-200">
-          <div v-else class="w-48 h-48 rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse"></div>
-        </div>
-        <p v-if="twoStep.secret" class="text-xs text-gray-500 dark:text-gray-400">Can't scan? Type this key into the app: <span class="font-mono text-gray-800 dark:text-gray-100 break-all">{{ twoStep.secret }}</span></p>
-        <label class="block">
-          <span :class="LABEL">The 6-digit code the app now shows</span>
-          <input v-model="twoStep.code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digits" :class="[INPUT, 'tracking-[0.3em] font-mono']">
-        </label>
-        <p v-if="twoStep.error" class="text-sm text-rose-600">{{ twoStep.error }}</p>
-        <button type="submit" :disabled="busy || !twoStep.secret" class="w-full py-2.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-50">{{ busy ? 'Checking...' : 'Turn it on' }}</button>
-        <button type="button" class="w-full text-sm text-gray-500 hover:underline" @click="logout">Sign out</button>
       </form>
     </div>
 
@@ -69,6 +42,7 @@
           <p class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">{{ shown.note }} The password is shown only now - copy it before closing.</p>
           <div class="mt-2 flex gap-2">
             <button type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-emerald-600 text-white" @click="copyShown">{{ copied ? 'Copied' : 'Copy' }}</button>
+            <button v-if="shown.request?.email" type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-emerald-600 text-emerald-800 dark:text-emerald-200" @click="emailLogin">Email the login to {{ shown.request.email }}</button>
             <button type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-emerald-900 dark:text-emerald-100" @click="shown = null">Close</button>
           </div>
         </div>
@@ -150,8 +124,29 @@
           <h2 class="text-lg font-bold">Independent learners <span class="text-gray-400 font-normal">requests from tusome.ug/join</span></h2>
           <p v-if="!spaces.length" class="rounded-xl bg-amber-50 dark:bg-amber-900/20 p-3 text-sm text-amber-900 dark:text-amber-100">Enrol an "Independent learners" space first (Schools → Enrol a school → Kind: Independent learners) - activated learners get their logins there.</p>
           <p v-if="!requests.length" class="text-sm text-gray-500">No requests yet.</p>
+          <!-- by class: all of them (grouped under each class), or one class -->
+          <nav v-if="requests.length" class="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" aria-label="Class">
+            <button
+              v-for="c in classTabs"
+              :key="c.key"
+              type="button"
+              class="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold border"
+              :class="classFilter === c.key ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-200 hover:border-gray-300'"
+              :aria-pressed="classFilter === c.key"
+              @click="classFilter = c.key"
+            >
+              {{ c.label }}
+              <span class="text-xs tabular-nums" :class="classFilter === c.key ? 'text-white/80' : 'text-gray-400'">{{ c.count }}</span>
+              <span v-if="c.fresh" class="px-1.5 rounded-full bg-rose-500 text-white text-[11px]" :title="`${c.fresh} new`">{{ c.fresh }}</span>
+            </button>
+          </nav>
+          <p v-if="requests.length && !requestGroups.length" class="text-sm text-gray-500">No requests from {{ classFilter }} yet.</p>
+          <section v-for="g in requestGroups" :key="g.level" class="space-y-3">
+          <h3 v-if="classFilter === 'all'" class="pt-2 text-sm font-bold text-gray-700 dark:text-gray-200">
+            {{ g.level }} <span class="font-normal text-gray-400">· {{ g.items.length }} {{ g.items.length === 1 ? 'request' : 'requests' }}<template v-if="g.fresh">, {{ g.fresh }} new</template></span>
+          </h3>
           <ul class="space-y-3">
-            <li v-for="r in requests" :key="r.id" class="rounded-2xl border bg-white dark:bg-gray-900 p-4" :class="r.status === 'new' ? 'border-indigo-300 dark:border-indigo-700' : 'border-gray-200 dark:border-gray-800'">
+            <li v-for="r in g.items" :key="r.id"class="rounded-2xl border bg-white dark:bg-gray-900 p-4" :class="r.status === 'new' ? 'border-indigo-300 dark:border-indigo-700' : 'border-gray-200 dark:border-gray-800'">
               <div class="flex flex-col sm:flex-row sm:items-start gap-3">
                 <div class="min-w-0 flex-1">
                   <p class="font-semibold">{{ r.first_name }} {{ r.last_name }} <span class="ml-1 text-xs font-normal text-gray-500">{{ r.level }}<template v-if="r.gender"> · {{ r.gender }}</template></span>
@@ -174,8 +169,35 @@
                   <button v-if="r.status !== 'declined'" type="button" :disabled="busy" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-500" @click="setRequest(r, 'declined')">Decline</button>
                 </div>
               </div>
+
+              <!-- Answered by email from here: what was sent, and a box to write the next one -->
+              <div class="mt-3 border-t border-gray-100 dark:border-gray-800 pt-3">
+                <ul v-if="r.replies?.length" class="mb-2 space-y-1.5">
+                  <li v-for="m in r.replies" :key="m.id" class="rounded-lg bg-gray-50 dark:bg-gray-800/60 px-3 py-2 text-sm">
+                    <p class="text-[11px] text-gray-500 dark:text-gray-400">Emailed {{ when(m.created_at) }}<template v-if="m.admin_name"> by {{ m.admin_name }}</template> · {{ m.subject }}</p>
+                    <p class="mt-0.5 whitespace-pre-line text-gray-700 dark:text-gray-200">{{ m.message }}</p>
+                  </li>
+                </ul>
+                <template v-if="r.email">
+                  <button v-if="replyFor !== r.id" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20" @click="openReply(r)">
+                    {{ r.replies?.length ? 'Email again' : 'Reply by email' }}
+                  </button>
+                  <form v-else class="space-y-2" @submit.prevent="sendReply(r)">
+                    <p class="text-xs text-gray-500 dark:text-gray-400">To <b class="text-gray-700 dark:text-gray-200">{{ r.email }}</b>. If they answer, it comes to your email ({{ admin?.email }}).</p>
+                    <input v-model="replySubject" maxlength="150" :class="INPUT" aria-label="Subject">
+                    <textarea v-model="replyText" rows="7" maxlength="5000" :class="INPUT" aria-label="Message"></textarea>
+                    <p v-if="replyError" class="text-sm text-rose-600">{{ replyError }}</p>
+                    <div class="flex gap-2">
+                      <button type="submit" :disabled="replyBusy || replyText.trim().length < 5" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">{{ replyBusy ? 'Sending…' : 'Send email' }}</button>
+                      <button type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-gray-600 dark:text-gray-300" @click="replyFor = null">Cancel</button>
+                    </div>
+                  </form>
+                </template>
+                <p v-else class="text-xs text-gray-500 dark:text-gray-400">No email given<template v-if="r.phone"> - call or WhatsApp {{ r.phone }}</template>.</p>
+              </div>
             </li>
           </ul>
+          </section>
         </template>
 
         <!-- Database updates: every school's own database gets each new migration -->
@@ -246,11 +268,11 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import axios from 'axios'
-import QRCode from 'qrcode'
 
 interface School { id: number; code: string; name: string; kind: string; status: string; is_master: number | string; database: string; students: number | null; teachers: number | null; last_login: string | null; reachable: boolean; content: Record<string, number> | null }
 type ReqStatus = 'new' | 'contacted' | 'activated' | 'declined'
-interface LearnerRequest { id: number; first_name: string; last_name: string; email: string | null; phone: string | null; level: string; gender: string | null; message: string | null; status: ReqStatus; note: string | null; username: string | null; activated_at: string | null; created_at: string }
+interface LearnerRequest { id: number; first_name: string; last_name: string; email: string | null; phone: string | null; level: string; gender: string | null; message: string | null; status: ReqStatus; note: string | null; username: string | null; activated_at: string | null; created_at: string; replies?: LearnerReply[] }
+interface LearnerReply { id: number; subject: string; message: string; created_at: string; admin_name: string | null }
 
 const API = '/api/devportal'
 const LABEL = 'block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1'
@@ -264,13 +286,9 @@ const REQ_STATUS: Record<ReqStatus, { label: string; chip: string }> = {
   declined: { label: 'Declined', chip: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' }
 }
 
-const admin = ref<{ id: number; name: string; email: string; two_step: boolean } | null>(null)
-const creds = ref({ email: '', password: '', code: '' })
+const admin = ref<{ id: number; name: string; email: string } | null>(null)
+const creds = ref({ email: '', password: '' })
 const loginError = ref('')
-// the second step: a code from the authenticator app (asked for once the password is right)
-const needsCode = ref(false)
-const codeInput = ref<HTMLInputElement | null>(null)
-const twoStep = ref({ secret: '', qr: '', code: '', error: '' })
 const busy = ref(false)
 const tab = ref<'schools' | 'learners' | 'updates' | 'activity'>('schools')
 const schools = ref<School[]>([])
@@ -280,7 +298,7 @@ const spaces = ref<{ code: string; name: string }[]>([])
 const audit = ref<any[]>([])
 const notes = ref<Record<number, string>>({})
 const spaceFor = ref<Record<number, string>>({})
-const shown = ref<{ title: string; login: string; password: string; note: string; howTo?: string } | null>(null)
+const shown = ref<{ title: string; login: string; password: string; note: string; howTo?: string; request?: LearnerRequest } | null>(null)
 const copied = ref(false)
 const enrolOpen = ref(false)
 const enrolError = ref('')
@@ -294,6 +312,81 @@ const copyingId = ref<number | null>(null)
 const plain = (added: Record<string, number>) => Object.keys(added).length ? Object.entries(added).map(([k, n]) => `${n} ${k}`).join(', ') : 'nothing new - it already has everything'
 
 const newRequests = computed(() => requests.value.filter(r => r.status === 'new').length)
+
+// ---- Requests by class (the class they chose on tusome.ug/join)
+const CLASSES = ['S.1', 'S.2', 'S.3', 'S.4', 'S.5', 'S.6']
+const classFilter = ref('all')
+const classesInUse = computed(() => {
+  const extra = [...new Set(requests.value.map(r => r.level).filter(l => !CLASSES.includes(l)))].sort()
+  return [...CLASSES, ...extra]
+})
+const classTabs = computed(() => [
+  { key: 'all', label: 'All classes', count: requests.value.length, fresh: newRequests.value },
+  ...classesInUse.value.map(level => {
+    const items = requests.value.filter(r => r.level === level)
+    return { key: level, label: level, count: items.length, fresh: items.filter(r => r.status === 'new').length }
+  }).filter(c => c.count > 0)
+])
+const requestGroups = computed(() => classesInUse.value
+  .filter(level => classFilter.value === 'all' || classFilter.value === level)
+  .map(level => {
+    const items = requests.value.filter(r => r.level === level)
+    return { level, items, fresh: items.filter(r => r.status === 'new').length }
+  })
+  .filter(g => g.items.length))
+
+// ---- Answering a request by email, from the portal (DevPortalController::replyToLearner)
+const replyFor = ref<number | null>(null)
+const replySubject = ref('')
+const replyText = ref('')
+const replyBusy = ref(false)
+const replyError = ref('')
+const openReply = (r: LearnerRequest, text?: string, subject?: string) => {
+  replyFor.value = r.id
+  replyError.value = ''
+  replySubject.value = subject ?? 'Your request to join Tusome'
+  replyText.value = text ?? `Hello ${r.first_name},
+
+Thank you for asking to join Tusome for ${r.level}.
+
+
+
+The Tusome team`
+}
+const sendReply = async (r: LearnerRequest) => {
+  replyBusy.value = true
+  replyError.value = ''
+  try {
+    const res = await axios.post(`${API}/learner-requests/${r.id}/reply`, { subject: replySubject.value, message: replyText.value })
+    replyFor.value = null
+    window.alert(res.data?.message || 'Email sent')
+    await loadRequests()
+  } catch (err: any) {
+    replyError.value = message(err, 'The email could not be sent')
+  } finally {
+    replyBusy.value = false
+  }
+}
+/** After activating: the reply box opens with the login written in, to send by email */
+const emailLogin = () => {
+  const s = shown.value
+  if (!s?.request) return
+  tab.value = 'learners'
+  classFilter.value = 'all'
+  openReply(s.request,
+    `Hello ${s.request.first_name},
+
+Welcome to Tusome! Your account is ready.
+
+Username: ${s.login}
+Password: ${s.password}
+
+${s.howTo ?? 'Log in at tusome.ug/login.'} You can change the password after logging in.
+
+The Tusome team`,
+    'Your Tusome login')
+  setTimeout(() => document.querySelector('textarea[aria-label="Message"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+}
 const when = (v: string | null) => (v ? new Date(v.replace(' ', 'T')).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 const message = (err: any, fallback: string) => {
   const e = err.response?.data?.errors
@@ -373,7 +466,7 @@ onBeforeUnmount(() => robots?.remove())
 onMounted(async () => {
   try {
     admin.value = (await axios.get(`${API}/me`)).data.data.admin
-    await afterSignIn()
+    await loadAll()
   } catch { /* not signed in */ }
 })
 
@@ -383,46 +476,9 @@ const login = async () => {
   try {
     admin.value = (await axios.post(`${API}/login`, creds.value)).data.data.admin
     creds.value.password = ''
-    creds.value.code = ''
-    needsCode.value = false
-    await afterSignIn()
-  } catch (err: any) {
-    const data = err.response?.data
-    if (data?.needs_code) {
-      // the password was right: now the code (the first time, that's a prompt, not an error)
-      loginError.value = needsCode.value ? data.message : ''
-      needsCode.value = true
-      creds.value.code = ''
-      setTimeout(() => codeInput.value?.focus())
-    } else {
-      loginError.value = data?.message || 'Could not sign in'
-    }
-  } finally {
-    busy.value = false
-  }
-}
-/** Into the portal, or first to the two-step set-up for someone who hasn't turned it on */
-async function afterSignIn() {
-  if (admin.value?.two_step) {
-    await loadAll()
-    return
-  }
-  try {
-    const d = (await axios.post(`${API}/two-step/setup`)).data.data
-    twoStep.value = { secret: d.secret, qr: await QRCode.toDataURL(d.uri, { margin: 1, width: 384 }), code: '', error: '' }
-  } catch (err: any) {
-    twoStep.value.error = err.response?.data?.message || 'Could not start the set-up'
-  }
-}
-async function confirmTwoStep() {
-  busy.value = true
-  twoStep.value.error = ''
-  try {
-    admin.value = (await axios.post(`${API}/two-step/confirm`, { code: twoStep.value.code })).data.data.admin
-    twoStep.value = { secret: '', qr: '', code: '', error: '' }
     await loadAll()
   } catch (err: any) {
-    twoStep.value.error = err.response?.data?.message || 'Could not turn it on'
+    loginError.value = err.response?.data?.message || 'Could not sign in'
   } finally {
     busy.value = false
   }
@@ -500,6 +556,7 @@ const activate = async (r: LearnerRequest) => {
       login: d.is_default_space ? d.username : d.login,
       password: d.password,
       howTo: 'Log in at tusome.ug/login.',
+      request: r,
       note: 'Send these to the learner - they log in at tusome.ug/login.'
         + (d.class_found ? '' : ` Their space has no ${r.level} class yet - use Copy content on it first.`)
     }

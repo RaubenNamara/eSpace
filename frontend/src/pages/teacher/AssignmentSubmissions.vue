@@ -75,6 +75,9 @@
               <span class="h-9 w-9 flex-shrink-0 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ submission.student_name?.charAt(0) || '?' }}</span>
               <span class="min-w-0 flex-1">
                 <span class="block text-sm font-semibold text-gray-900 dark:text-white truncate">{{ submission.student_name }}</span>
+                <span v-if="hasFlags(submission.id)" class="block text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate">
+                  {{ [flagsFor(submission.id)?.pasted?.length ? 'Mostly pasted' : '', similarShort(submission.id)].filter(Boolean).join(' · ') }}
+                </span>
                 <span class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 min-w-0">
                   <span :class="getStatusClasses(submission.status)" class="px-1.5 py-0.5 text-[10px] font-semibold rounded-full flex-shrink-0">{{ statusWord(submission) }}</span>
                   <span v-if="isOut(submission)" class="truncate">{{ stoppedAt(submission) }}</span>
@@ -113,6 +116,12 @@
                     <div class="ml-4">
                       <p class="text-sm font-medium text-gray-900 dark:text-white">{{ submission.student_name }}</p>
                       <p class="text-xs text-gray-500 dark:text-gray-400">{{ submission.student_email }}</p>
+                      <p v-if="flagsFor(submission.id)?.pasted?.length" class="mt-1 inline-flex items-center gap-1 mr-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/25 text-[11px] font-semibold text-amber-800 dark:text-amber-300" :title="`Typed answers that came in mostly by pasting: ${flagsFor(submission.id)!.pasted!.join(', ')}`">
+                        Mostly pasted: {{ flagsFor(submission.id)!.pasted!.join(', ') }}
+                      </p>
+                      <p v-if="flagsFor(submission.id)?.similar?.length" class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/25 text-[11px] font-semibold text-amber-800 dark:text-amber-300" title="A classmate's typed answer to the same question is nearly the same">
+                        {{ similarShort(submission.id) }}
+                      </p>
                     </div>
                   </div>
                 </td>
@@ -188,6 +197,25 @@
             </button>
           </div>
 
+          <!-- Own-work signs on this script, to look at before marking (never a verdict) -->
+          <div v-if="currentFlags && (currentFlags.pasted?.length || currentFlags.similar?.length)" class="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/15 p-4 sm:p-5">
+            <p class="text-sm font-semibold text-amber-900 dark:text-amber-100">Check this is {{ markingData.submission.student_name }}'s own work</p>
+            <ul class="mt-2 space-y-1.5 text-sm text-amber-900 dark:text-amber-100">
+              <li v-if="currentFlags.pasted?.length">
+                <b class="font-semibold">Mostly pasted:</b> {{ currentFlags.pasted.join(', ') }}.
+                <span class="text-amber-800/80 dark:text-amber-200/80">More than half of the answer was pasted in, not typed. The details are under each answer.</span>
+              </li>
+              <li v-for="s in currentFlags.similar || []" :key="`${s.submission_id}-${s.question}`">
+                <b class="font-semibold">{{ s.question }}</b> is {{ s.percent }}% the same as
+                <button type="button" class="font-semibold underline underline-offset-2 hover:no-underline" @click="openClassmate(s.submission_id)">{{ s.student_name }}'s</button>.
+              </li>
+            </ul>
+            <p class="mt-2 text-xs text-amber-800/80 dark:text-amber-200/80">These are signs, not proof: read the answers and judge. Copying a fact from the notes word for word is not cheating.</p>
+            <button v-if="assignment" type="button" class="mt-3 px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 bg-white dark:bg-gray-900 hover:bg-rose-50 dark:hover:bg-rose-900/20" @click="openRedo('own')">
+              Not their own work: send back to redo…
+            </button>
+          </div>
+
           <!-- Deleting the work, so the learner can do it again -->
           <Teleport to="body">
             <div v-if="redoOpen" class="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" @click.self="redoOpen = false">
@@ -204,6 +232,21 @@
                   </select>
                 </label>
                 <p v-else class="mt-3 text-xs text-gray-500 dark:text-gray-400">They have until the assessment's deadline to do it again.</p>
+                <div class="mt-4">
+                  <span class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Why</span>
+                  <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Why the work is sent back">
+                    <button
+                      v-for="k in ([['wrong', 'Wrong work handed in'], ['own', 'Not their own work']] as const)"
+                      :key="k[0]"
+                      type="button"
+                      role="radio"
+                      :aria-checked="redoKind === k[0]"
+                      class="px-3 py-2 rounded-lg border text-sm font-semibold text-left"
+                      :class="redoKind === k[0] ? 'border-indigo-500 bg-indigo-50 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-200' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'"
+                      @click="setRedoKind(k[0])"
+                    >{{ k[1] }}</button>
+                  </div>
+                </div>
                 <label class="mt-4 block">
                   <span class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Message to the student (optional)</span>
                   <input v-model="redoReason" type="text" maxlength="200" placeholder="e.g. You uploaded the wrong file. Please do it again." class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white">
@@ -239,6 +282,15 @@
               </div>
             </div>
 
+            <!-- How the typed answer got there (typed or pasted, time spent): the answer page's counts -->
+            <p
+              v-if="!isObjective(question) && typingFor(question)"
+              class="-mt-2 mb-4 inline-flex flex-wrap items-center gap-x-1.5 px-2.5 py-1 rounded-lg text-xs font-medium"
+              :class="typingFor(question)!.warn ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200 dark:bg-amber-900/20 dark:text-amber-100 dark:ring-amber-800' : 'bg-gray-50 text-gray-600 dark:bg-gray-700/50 dark:text-gray-300'"
+            >
+              <b class="font-semibold">Typed answer:</b> {{ typingFor(question)!.text }}
+            </p>
+
             <!-- Objective (MCQ/true-false) questions: the answer in words -->
             <div v-if="isObjective(question)" class="ml-3 sm:ml-6 p-3 sm:p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
               <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Student's answer</p>
@@ -266,10 +318,10 @@
                assessment, and the server refuses them too). -->
           <div v-if="assignment" class="rounded-2xl border border-dashed border-gray-300 dark:border-gray-600 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
             <div class="min-w-0 flex-1">
-              <p class="text-sm font-semibold text-gray-800 dark:text-gray-100">Handed in the wrong work?</p>
+              <p class="text-sm font-semibold text-gray-800 dark:text-gray-100">Handed in the wrong work, or work that isn't their own?</p>
               <p class="text-xs text-gray-500 dark:text-gray-400">You can delete {{ markingData.submission.student_name }}'s script so they can do this assessment again from the start.</p>
             </div>
-            <button type="button" class="flex-shrink-0 px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/20" @click="openRedo">
+            <button type="button" class="flex-shrink-0 px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/20" @click="openRedo('wrong')">
               Delete script for a redo…
             </button>
           </div>
@@ -326,6 +378,7 @@ import MarkingPanel from '@/components/assignment/MarkingPanel.vue'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
 import { objectiveAnswerText } from '@/utils/objectiveAnswer'
+import { mostlyPasted, parseTypingStats } from '@/composables/answerIntegrity'
 
 const toast = useToastStore()
 const confirmDialog = useConfirmStore()
@@ -435,12 +488,56 @@ const loadSubmissions = async () => {
       submissions.value = response.data.data
       // open on what needs marking; once all are marked, on the marked ones
       if (!listGroups.value.tomark.length && listGroups.value.marked.length) listTab.value = 'marked'
+      loadIntegrity()
     }
   } catch (err: any) {
     error.value = err.response?.data?.message || 'Failed to load submissions'
   } finally {
     loading.value = false
   }
+}
+
+// ---- Own-work checks (Teacher\MarkingController::integrity): per handed-in script, the questions
+// answered mostly by pasting and classmates with nearly the same typed answer. Signs for the
+// teacher to look at, never a verdict.
+type SimilarTo = { submission_id: number; student_name: string; question: string; percent: number }
+const integrity = ref<Record<number, { pasted?: string[]; similar?: SimilarTo[] }>>({})
+const loadIntegrity = async () => {
+  try {
+    const res = await axios.get(`${API_BASE}/teacher/assignments/${assignmentId.value}/integrity`)
+    integrity.value = res.data?.data?.scripts || {}
+  } catch {
+    integrity.value = {} // the checks are extra: marking works without them
+  }
+}
+const flagsFor = (submissionId: number) => integrity.value[submissionId] || null
+const hasFlags = (submissionId: number) => !!(flagsFor(submissionId)?.pasted?.length || flagsFor(submissionId)?.similar?.length)
+/** "Like Joel Okello's (88%)" - the closest classmate, with how many more */
+const similarShort = (submissionId: number) => {
+  const list = flagsFor(submissionId)?.similar || []
+  if (!list.length) return ''
+  const others = new Set(list.map(s => s.submission_id)).size - 1
+  return `Like ${list[0].student_name}'s (${list[0].percent}%)${others > 0 ? ` +${others} more` : ''}`
+}
+const currentFlags = computed(() => (markingData.value ? flagsFor(markingData.value.submission.id) : null))
+const openClassmate = (submissionId: number) => {
+  const sub = submissions.value.find(s => s.id === submissionId)
+  if (sub) { selectSubmission(sub); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+}
+
+/** How a typed answer got there, from the counts the answer page kept */
+const typingFor = (question: any) => {
+  const s = parseTypingStats(question.answer?.typing_stats)
+  if (!s || !((s.typed ?? 0) + (s.pasted ?? 0))) return null
+  const typed = s.typed ?? 0
+  const pasted = s.pasted ?? 0
+  const parts: string[] = []
+  parts.push(pasted ? `${Math.round((100 * pasted) / (typed + pasted))}% pasted` : 'All typed')
+  if (pasted) parts.push(`${(s.pastes ?? 1)} paste${(s.pastes ?? 1) === 1 ? '' : 's'}, largest ${(s.largest ?? pasted).toLocaleString()} characters`)
+  const mins = Math.round((s.seconds ?? 0) / 60)
+  parts.push((s.seconds ?? 0) < 60 ? 'under 1 min writing' : `${mins} min writing`)
+  if (s.away) parts.push(`left the page ${s.away} time${s.away === 1 ? '' : 's'}`)
+  return { text: parts.join(' · '), warn: mostlyPasted(s) }
 }
 
 // ---- Mark next: the scripts still waiting (handed in, not marked yet), oldest first
@@ -501,9 +598,17 @@ const redoBusy = ref(false)
 // ticked by hand each time: the delete button stays off until then
 const redoSure = ref(false)
 const deadlinePassed = computed(() => submissions.value.some(s => s.deadline_passed))
-const openRedo = () => {
+const OWN_WORK_MESSAGE = 'This work looks copied or written by AI, not by you. Do it again in your own words.'
+const redoKind = ref<'wrong' | 'own'>('wrong')
+const setRedoKind = (kind: 'wrong' | 'own') => {
+  // the ready message follows the reason, unless the teacher wrote their own
+  if (!redoReason.value.trim() || redoReason.value === OWN_WORK_MESSAGE) redoReason.value = kind === 'own' ? OWN_WORK_MESSAGE : ''
+  redoKind.value = kind
+}
+const openRedo = (kind: 'wrong' | 'own' = 'wrong') => {
   redoDays.value = 3
   redoReason.value = ''
+  setRedoKind(kind)
   redoSure.value = false
   redoOpen.value = true
 }
