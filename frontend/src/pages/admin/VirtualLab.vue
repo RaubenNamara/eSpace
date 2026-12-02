@@ -179,7 +179,16 @@
                   </div>
                   <div v-if="e.is_template" class="flex flex-wrap items-center gap-1.5 mt-2">
                     <span class="text-[11px] font-semibold text-gray-500 dark:text-gray-400">Departments:</span>
-                    <span v-for="d in e.shared_departments || []" :key="d.id" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">{{ d.name }}</span>
+                    <span v-for="d in e.shared_departments || []" :key="d.id" class="inline-flex items-center gap-1 pl-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300" :class="isHod ? 'pr-2' : 'pr-0.5'">
+                      {{ d.name }}
+                      <button
+                        v-if="!isHod"
+                        @click.stop="withdrawFromDepartment(e, d.id, d.name)"
+                        class="w-4 h-4 rounded-full flex items-center justify-center hover:bg-sky-200 dark:hover:bg-sky-800"
+                        :aria-label="`Withdraw from the ${d.name} department`"
+                        title="Withdraw from this department (its classes and its teachers' library)"
+                      >&times;</button>
+                    </span>
                     <span v-if="!(e.shared_departments || []).length" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">Not shared - no teacher can use it yet</span>
                   </div>
                   <div v-if="(e.publications || []).length" class="mt-2 space-y-1">
@@ -189,19 +198,25 @@
                         v-for="p in g.items"
                         :key="p.assignment_id"
                         class="inline-flex items-center gap-1 pl-2 py-0.5 rounded-full text-[11px] font-medium"
-                        :class="[p.by_admin || p.by_hod ? 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300', p.by_admin || p.by_hod ? 'pr-0.5' : 'pr-2']"
+                        :class="[p.by_admin || p.by_hod ? 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300', canWithdraw(p) ? 'pr-0.5' : 'pr-2']"
                         :title="`${p.class_label} - published by ${p.published_by}${p.term_name ? ', ' + p.term_name : ''}${p.due_date ? ', due ' + formatDate(p.due_date) : ''} - ${p.submitted_count} submitted`"
                       >
                         {{ p.class_label }}
                         <span class="opacity-70">&middot; {{ p.published_by }}</span>
                         <button
-                          v-if="p.by_admin || p.by_hod"
+                          v-if="canWithdraw(p)"
                           @click.stop="withdraw(e, p)"
                           class="w-4 h-4 rounded-full flex items-center justify-center hover:bg-violet-200 dark:hover:bg-violet-800"
                           :aria-label="`Withdraw from ${p.class_label}`"
                           title="Withdraw from this class"
                         >&times;</button>
                       </span>
+                      <button
+                        v-if="!isHod && g.id"
+                        @click.stop="withdrawFromDepartment(e, g.id, g.name)"
+                        class="px-2 py-0.5 rounded-full text-[11px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
+                        :title="`Withdraw from every class of ${g.name} and stop sharing it there`"
+                      >Withdraw from department</button>
                     </div>
                   </div>
                   <p v-else class="mt-2 text-[11px] text-gray-400">Not published to any class yet.</p>
@@ -319,7 +334,7 @@
                         </p>
                       </div>
                       <button
-                        v-if="it.p.by_admin || it.p.by_hod"
+                        v-if="canWithdraw(it.p)"
                         type="button"
                         @click="withdraw(it.e, it.p)"
                         class="flex-shrink-0 px-2 py-1 text-[11px] font-semibold rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
@@ -738,7 +753,7 @@ const publicationsByDepartment = (e: ExperimentSummary) => {
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key)!.push(p)
   }
-  return [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, items]) => ({ name, items }))
+  return [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, items]) => ({ name, items, id: items.find(p => p.department_id)?.department_id ?? null }))
 }
 
 // --- Sharing many experiments with departments at once (adds only) ---
@@ -957,10 +972,14 @@ const savePublish = async () => {
   if (done) await Promise.all([refreshLists(), loadAnalytics()])
 }
 
+/** The admin may withdraw any class; a HOD only what the HOD or admin published. */
+const canWithdraw = (p: ExperimentPublication) => !isHod || p.by_admin || !!p.by_hod
+
 const withdraw = async (e: ExperimentSummary, p: ExperimentPublication) => {
+  const byTeacher = !p.by_admin && !p.by_hod
   const ok = await confirmDialog.open({
     title: 'Withdraw from class',
-    message: `Withdraw "${e.title}" from ${p.class_label} (${p.department_name})? Its students will no longer see it.${p.submitted_count ? ` ${p.submitted_count} submitted ${p.submitted_count === 1 ? 'attempt is' : 'attempts are'} kept, and marks already given stay on report cards.` : ''}`,
+    message: `Withdraw "${e.title}" from ${p.class_label} (${p.department_name})?${byTeacher ? ` It was published by ${p.published_by}.` : ''} Its students will no longer see it.${p.submitted_count ? ` ${p.submitted_count} submitted ${p.submitted_count === 1 ? 'attempt is' : 'attempts are'} kept, and marks already given stay on report cards.` : ''}`,
     confirmLabel: 'Withdraw',
     danger: true,
   })
@@ -968,6 +987,30 @@ const withdraw = async (e: ExperimentSummary, p: ExperimentPublication) => {
   try {
     await axios.delete(`${API_BASE}/assignments/${p.assignment_id}`)
     toast.success(`Withdrawn from ${p.class_label}`)
+    await Promise.all([refreshLists(), loadAnalytics()])
+  } catch (err: any) {
+    toast.error(err.response?.data?.message || 'Could not withdraw it')
+  }
+}
+
+/** Admin only: out of every class of one department, and no longer shared with it. */
+const withdrawFromDepartment = async (e: ExperimentSummary, deptId: number, deptName: string) => {
+  const inDept = (e.publications || []).filter(p => p.department_id === deptId)
+  const submitted = inDept.reduce((n, p) => n + (p.submitted_count || 0), 0)
+  const classes = inDept.length
+    ? `It is taken out of ${inDept.length === 1 ? 'its class' : `all ${inDept.length} of its classes`} (${inDept.map(p => p.class_label).join(', ')}), whoever published it, so their students will no longer see it.`
+    : 'It is not published to any class there.'
+  const ok = await confirmDialog.open({
+    title: 'Withdraw from department',
+    message: `Withdraw "${e.title}" from ${deptName}? ${classes}${e.is_template && (e.shared_departments || []).some(d => d.id === deptId) ? ` ${deptName} teachers will also stop seeing it in their Department Library.` : ''}${submitted ? ` ${submitted} submitted ${submitted === 1 ? 'attempt is' : 'attempts are'} kept, and marks already given stay on report cards.` : ''}`,
+    confirmLabel: 'Withdraw',
+    danger: true,
+  })
+  if (!ok) return
+  try {
+    const res = await axios.delete(`${API_BASE}/experiments/${e.id}/departments/${deptId}`)
+    const n = res.data?.data?.withdrawn ?? 0
+    toast.success(`Withdrawn from ${deptName}${n ? ` (${n} ${n === 1 ? 'class' : 'classes'})` : ''}`)
     await Promise.all([refreshLists(), loadAnalytics()])
   } catch (err: any) {
     toast.error(err.response?.data?.message || 'Could not withdraw it')

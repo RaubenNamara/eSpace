@@ -358,6 +358,50 @@ class VirtualLabService
     }
 
     /**
+     * The admin withdraws any class assignment, whoever published it (admin, HOD or teacher).
+     * Submitted attempts and marks stay; only the class stops seeing it.
+     */
+    public function withdrawAnyAssignment(int $assignmentId): bool
+    {
+        $stmt = $this->getDb()->prepare('UPDATE virtual_lab_assignments SET deleted_at = NOW(), updated_at = NOW() WHERE id = :id AND deleted_at IS NULL');
+        $stmt->execute(['id' => $assignmentId]);
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Takes an experiment out of a whole department: every class it was published to there
+     * (by the admin, the HOD or a teacher, including teachers' copies of a library experiment) is
+     * withdrawn, and a library experiment stops being shared with the department, so its teachers
+     * can no longer publish it. Returns how many classes were withdrawn.
+     */
+    public function withdrawFromDepartment(int $experimentId, int $departmentId): int
+    {
+        $ids = $this->experimentFamilyIds($experimentId);
+        if (empty($ids) || $departmentId <= 0) {
+            return 0;
+        }
+        $db = $this->getDb();
+        $in = implode(',', array_map('intval', $ids));
+        $db->beginTransaction();
+        try {
+            $stmt = $db->prepare(
+                "UPDATE virtual_lab_assignments a SET a.deleted_at = NOW(), a.updated_at = NOW()
+                 WHERE a.experiment_id IN ($in) AND a.deleted_at IS NULL
+                   AND COALESCE(a.department_id, (SELECT s.department_id FROM subjects s WHERE s.id = a.subject_id)) = :d"
+            );
+            $stmt->execute(['d' => $departmentId]);
+            $withdrawn = $stmt->rowCount();
+            $db->prepare('DELETE FROM virtual_lab_experiment_departments WHERE experiment_id = :e AND department_id = :d')
+                ->execute(['e' => $experimentId, 'd' => $departmentId]);
+            $db->commit();
+            return $withdrawn;
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
      * Departments each library experiment is shared with, keyed by experiment id:
      * [ ['id' => 3, 'name' => 'Sciences'], ... ].
      */

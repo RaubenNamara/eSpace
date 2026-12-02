@@ -1177,6 +1177,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::put('/virtual-lab/experiments/{id}/status', 'eSpace\App\Controllers\Admin\VirtualLabController@setStatus');
         Router::post('/virtual-lab/experiments/bulk-delete', 'eSpace\App\Controllers\Admin\VirtualLabController@bulkDestroy');
         Router::put('/virtual-lab/experiments/{id}/departments', 'eSpace\App\Controllers\Admin\VirtualLabController@setDepartments');
+        Router::delete('/virtual-lab/experiments/{id}/departments/{departmentId}', 'eSpace\App\Controllers\Admin\VirtualLabController@withdrawFromDepartment');
         Router::post('/virtual-lab/experiments/{id}/publish', 'eSpace\App\Controllers\Admin\VirtualLabController@publish');
         Router::delete('/virtual-lab/assignments/{id}', 'eSpace\App\Controllers\Admin\VirtualLabController@withdrawAssignment');
         Router::get('/virtual-lab/departments/{id}/classes', 'eSpace\App\Controllers\Admin\VirtualLabController@departmentClasses');
