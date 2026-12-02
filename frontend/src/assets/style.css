@@ -917,3 +917,10 @@ html body #app :is(.dash-bar, .sd-card-head) :is(a, button, span:not(.sd-card-ti
    editor and wherever a note is read. The editor also removes such indents (CKEditor.vue). */
 :is(.ck-content, .prose, .notebook-paper) :is([style*="margin-left:-"], [style*="margin-left: -"]) { margin-left: 0 !important; }
 :is(.ck-content, .prose, .notebook-paper) :is([style*="text-indent:-"], [style*="text-indent: -"]) { text-indent: 0 !important; }
+
+/* Fast eNote pictures (utils/fastPictures.ts): a tiny blurred preview sits in a picture's place
+   until it has come in, then goes (a transparent picture would show it through). A GIF shown as a
+   looping video keeps the picture's size rules. */
+.enote-ph { image-rendering: auto; }
+.enote-ph.enote-ph-done { background-image: none !important; }
+video.enote-gif { max-width: 100%; height: auto; display: inline-block; vertical-align: middle; object-fit: contain; }

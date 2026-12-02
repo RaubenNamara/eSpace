@@ -67,6 +67,19 @@ if ($root === false || $file === false || !str_starts_with($file, $root . DIRECT
     refuse(404, 'File not found.');
 }
 
+// An eNote picture's fast copy (?v=w960, mp4, poster - see App\Support\ENoteImages), made if
+// missing. The access check above was on the picture itself. Every eNote picture has a name of its
+// own that never gets new content, so the browser keeps it for a year.
+$isENotePicture = str_starts_with($rel, 'enotes/');
+if ($isENotePicture && isset($_GET['v']) && is_string($_GET['v'])) {
+    $variant = \eSpace\App\Support\ENoteImages::variantFile(substr($rel, strlen('enotes/')), $_GET['v']);
+    if ($variant === null || ($variant = realpath($variant)) === false) {
+        refuse(404, 'File not found.');
+    }
+    $file = $variant;
+    $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+}
+
 $types = [
     'pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif',
     'webp' => 'image/webp', 'svg' => 'image/svg+xml', 'ico' => 'image/x-icon', 'bmp' => 'image/bmp',
@@ -84,7 +97,7 @@ $size = (int) filesize($file);
 $etag = '"' . dechex($size) . '-' . dechex((int) filemtime($file)) . '"';
 
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: private, max-age=86400');
+header($isENotePicture ? 'Cache-Control: private, max-age=31536000, immutable' : 'Cache-Control: private, max-age=86400');
 header('ETag: ' . $etag);
 header('Accept-Ranges: bytes');
 header('Content-Type: ' . ($types[$ext] ?? 'application/octet-stream'));

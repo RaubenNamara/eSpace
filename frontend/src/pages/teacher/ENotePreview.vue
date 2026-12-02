@@ -1053,6 +1053,7 @@ import axios from 'axios'
 import type { ENoteTopic, ENotePage } from '@/types/enotes'
 import { AI_VOICES } from '@/types/enotes'
 import { autoEmbedYoutube, resolveContentAssetUrls, narratedElements } from '@/utils/richContent'
+import { fastPictures, loadPictureFacts, pictureSrcs, onPictureLoaded, onPictureError, warmNearPictures, watchPictureVideos, pictureVideoObserver, type PictureMap } from '@/utils/fastPictures'
 import { resolveAssetUrl } from '@/utils/url'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { useReadModeStore } from '@/stores/readMode'
@@ -1603,6 +1604,10 @@ const loadTopic = async () => {
       ? await prefetched.catch(() => axios.get(url, config))
       : await axios.get(url, config)
     if (response.data.success) {
+      // the fast copies of the pages' pictures, before the pages are drawn - not waiting long:
+      // anything later re-draws the pages with them
+      const facts = preparePictures(response.data.data.pages || [])
+      await Promise.race([facts, new Promise(resolve => setTimeout(resolve, 2500))])
       topic.value = response.data.data
       pages.value = response.data.data.pages || []
       pagesReached.value = Math.max(pagesReached.value, Number(response.data.data.pages_reached || 0))
@@ -1912,7 +1917,22 @@ const openPageAssessment = (a: PageAssignment, page: ENotePage | null) => {
 // a page - so each page's cleaned-up HTML is made once and kept (sanitising all 36 pages on every
 // turn was most of the work of a page turn)
 const formattedCache = new Map<string, string>()
+// Fast eNote pictures (utils/fastPictures.ts): their facts arrive with the topic; a later arrival
+// draws the pages again with them
+const pictureFacts = ref<PictureMap>({})
+const preparePictures = async (list: Array<{ content?: string | null }>) => {
+  try {
+    const facts = await loadPictureFacts(pictureSrcs(list.map(p => p.content || '')))
+    if (Object.keys(facts).length) {
+      formattedCache.clear()
+      pictureFacts.value = facts
+    }
+  } catch {
+    // no fast copies: the pictures are shown as they are
+  }
+}
 const formatContent = (content: string): string => {
+  void pictureFacts.value // the pages are drawn again when the pictures' facts arrive
   if (!content) return ''
   const cached = formattedCache.get(content)
   if (cached !== undefined) return cached
@@ -1936,6 +1956,7 @@ const formatContentUncached = (content: string): string => {
   // Safety net for images/GIFs saved before the upload adapter baked the /eSpace/ base path into
   // the src itself - see resolveContentAssetUrls().
   formatted = resolveContentAssetUrls(formatted)
+  formatted = fastPictures(formatted, pictureFacts.value)
 
   // BookFlipbook's html mode mounts every page's content into the DOM at once (so the reader can
   // flip between pages instantly), not just the current one - without this, the browser eagerly
@@ -2169,6 +2190,8 @@ const createQuickAssessment = async () => {
 // showing the browser's broken-image icon. 'error' doesn't bubble, so this must be a
 // capture-phase listener.
 const hideBrokenImages = (e: Event) => {
+  // a fast copy that failed goes back to the picture itself
+  if (onPictureError(e)) return
   if (e.target instanceof HTMLImageElement) {
     e.target.style.display = 'none'
   }
@@ -2214,11 +2237,26 @@ watch(bookWrapRef, (el, old) => {
 
 const handleAspectMqChange = (e: MediaQueryListEvent) => { isMobileForAspect.value = e.matches }
 
+// Pictures: the pages around the open one fetch theirs ahead, and GIF videos play only while seen
+const pictureIO = typeof IntersectionObserver !== 'undefined' ? pictureVideoObserver() : null
+let pictureTimer: ReturnType<typeof setTimeout> | null = null
+watch([currentPage, pages, pictureFacts, bookWrapRef], () => {
+  if (pictureTimer) clearTimeout(pictureTimer)
+  // after the turn has drawn the new pages
+  pictureTimer = setTimeout(() => {
+    const wrap = bookWrapRef.value
+    if (!wrap) return
+    warmNearPictures(Array.from(wrap.querySelectorAll<HTMLElement>('.enote-flip-page')))
+    if (pictureIO) watchPictureVideos(wrap, pictureIO)
+  }, 400)
+})
+
 onMounted(() => {
   loadTopic()
   // All pages render into the book at once now (not just the current one), so this listens
   // document-wide rather than watching a single "current page" content element.
   document.addEventListener('error', hideBrokenImages, true)
+  document.addEventListener('load', onPictureLoaded, true)
   document.addEventListener('fullscreenchange', onFullscreenChange)
   document.addEventListener('keydown', onReadModeKeydown)
   document.addEventListener('scroll', handlePageScroll, true)
@@ -2228,6 +2266,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (completionTimer) clearTimeout(completionTimer)
   document.removeEventListener('error', hideBrokenImages, true)
+  document.removeEventListener('load', onPictureLoaded, true)
+  if (pictureTimer) clearTimeout(pictureTimer)
+  pictureIO?.disconnect()
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   document.removeEventListener('keydown', onReadModeKeydown)
   document.removeEventListener('scroll', handlePageScroll, true)

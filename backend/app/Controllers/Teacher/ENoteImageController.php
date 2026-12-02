@@ -181,6 +181,16 @@ class ENoteImageController extends Controller
                 'url' => $url,
                 'default' => $url
             ]);
+            // the reader's fast copies (WebP sizes, blurred preview, a GIF's video) - made after
+            // the answer has gone, so the teacher isn't kept waiting for them
+            if (function_exists('fastcgi_finish_request')) {
+                fastcgi_finish_request();
+            }
+            try {
+                \eSpace\App\Support\ENoteImages::meta($filename, microtime(true) + 60);
+            } catch (\Throwable $e) {
+                error_log('ENoteImageController: fast copies skipped - ' . $e->getMessage());
+            }
             exit;
 
         } catch (\Exception $e) {
