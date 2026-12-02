@@ -164,6 +164,13 @@ export function buildPdfFromCanvases(canvases: HTMLCanvasElement[]): jsPDF {
   return pdf
 }
 
+/** The element as the PDF it downloads as, to show in the page or save later */
+export async function elementToPdf(el: HTMLElement): Promise<jsPDF> {
+  // its pictures (badge, photo, QR code) in first, or they come out blank
+  await Promise.all([...el.querySelectorAll('img')].map(img => (img.complete ? Promise.resolve() : img.decode().catch(() => {}))))
+  return withLightMode(async () => buildPdfFromCanvases([await captureElement(el)]))
+}
+
 export async function downloadElementAsPdf(el: HTMLElement, filename: string): Promise<void> {
   await withLightMode(async () => {
     const canvas = await captureElement(el)

@@ -331,6 +331,84 @@ class ReportCardController extends Controller
     }
 
     /**
+     * GET /admin/reports/find-learners?q= - learners across the whole school by name or admission
+     * number (up to 20), so one learner's reports can be opened without picking their class first
+     */
+    public function findLearners(): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $q = trim((string) $this->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            $this->success(['learners' => []]);
+            return;
+        }
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+        $stmt = $this->getDb()->prepare(
+            "SELECT s.id, s.first_name, s.last_name, s.admission_number, s.class_id, c.name AS class_name, c.stream_name
+             FROM students s LEFT JOIN classes c ON c.id = s.class_id
+             WHERE s.deleted_at IS NULL
+               AND (s.admission_number LIKE ? OR CONCAT(s.first_name, ' ', s.last_name) LIKE ? OR CONCAT(s.last_name, ' ', s.first_name) LIKE ?)
+             ORDER BY (s.admission_number = ?) DESC, s.first_name, s.last_name
+             LIMIT 20"
+        );
+        $stmt->execute([$like, $like, $like, $q]);
+        $this->success(['learners' => array_map(fn($r) => [
+            'id' => (int) $r['id'],
+            'first_name' => $r['first_name'],
+            'last_name' => $r['last_name'],
+            'admission_number' => $r['admission_number'],
+            'class_id' => $r['class_id'] !== null ? (int) $r['class_id'] : null,
+            'class_name' => $r['class_name'],
+            'stream_name' => $r['stream_name'],
+        ], $stmt->fetchAll())]);
+    }
+
+    /**
+     * GET /admin/reports/students/{studentId}/marks?term_id= | ?year_id=
+     * One learner's marks for a term, or for every term of an academic year that has begun
+     */
+    public function marks($studentId): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $db = $this->getDb();
+        $termId = (int) $this->query('term_id', 0);
+        $yearId = (int) $this->query('year_id', 0);
+        try {
+            if ($yearId) {
+                $stmt = $db->prepare('SELECT name FROM academic_years WHERE id = ?');
+                $stmt->execute([$yearId]);
+                $year = $stmt->fetchColumn();
+                if ($year === false) {
+                    $this->notFound('Academic year not found');
+                    return;
+                }
+                $report = \eSpace\App\Services\MarksReportService::build((int) $studentId, \eSpace\App\Services\MarksReportService::termsOfYear($yearId), 'year', "Academic year {$year}");
+            } elseif ($termId) {
+                $stmt = $db->prepare('SELECT t.name, ay.name AS year FROM terms t LEFT JOIN academic_years ay ON ay.id = t.academic_year_id WHERE t.id = ? AND t.deleted_at IS NULL');
+                $stmt->execute([$termId]);
+                $term = $stmt->fetch();
+                if (!$term) {
+                    $this->notFound('Term not found');
+                    return;
+                }
+                $report = \eSpace\App\Services\MarksReportService::build((int) $studentId, [$termId], 'term', trim($term['name'] . ($term['year'] ? ' · ' . $term['year'] : '')));
+            } else {
+                $this->validationError(['term_id' => 'Choose a term or a year']);
+                return;
+            }
+            $this->success($report);
+        } catch (RuntimeException $e) {
+            $this->error($e->getMessage(), 404);
+        }
+    }
+
+    /**
      * GET /admin/reports/students?class_id=&term_id=&search=
      * Every student in a class with a LOA/AOI/EOC availability flag per category - the "Reports"
      * column on the admin student-listing table. academic_year_id isn't filtered on here (term_id
@@ -462,7 +540,7 @@ class ReportCardController extends Controller
 
         $db = $this->getDb();
         $stmt = $db->prepare(
-            "SELECT s.id, s.first_name, s.last_name, s.admission_number, s.class_id,
+            "SELECT s.id, s.first_name, s.last_name, s.admission_number, s.class_id, s.profile_photo, s.gender, s.lin,
                     c.name AS class_name, c.stream_name, c.level AS class_level,
                     t.name AS term_name, ay.name AS academic_year_name
              FROM students s
@@ -482,26 +560,8 @@ class ReportCardController extends Controller
         $classLevel = $student['class_level'];
         $service = new CompetencyReportService();
 
-        $rows = $category === 'EOC'
-            ? $service->calculateStudentEOCBreakdown($studentId, $termId)
-            : $service->calculateStudentTopicBreakdown($studentId, $termId, $category);
-
-        // One descriptor sentence per row, name-first, per the reporting spec: LOA/AOI reuse the
-        // exact generators the individual report card already uses (Name is able to <LO> at an
-        // <level> level. / Name demonstrates <level> competence in <competence).); EOC gets a
-        // single-topic sentence (Name demonstrates <level clause> <topic>.) rather than the
-        // whole-subject multi-topic synthesis, since here each row already IS one topic.
-        $studentName = $student['first_name'];
-        foreach ($rows as &$row) {
-            if ($category === 'LOA') {
-                $row['descriptor_text'] = $service->generateLOADescriptor($studentName, $row['learning_outcomes'] ?: [$row['detail_text']], $row['percentage']);
-            } elseif ($category === 'AOI') {
-                $row['descriptor_text'] = $service->generateAOIDescriptor($studentName, $row['detail_text'], $row['percentage']);
-            } else {
-                $row['descriptor_text'] = $service->generateEOCTopicDescriptor($studentName, $row['topic_name'], $row['percentage']);
-            }
-        }
-        unset($row);
+        // one row per topic with its descriptor sentence (name-first, per the reporting spec)
+        $rows = $service->detailRowsWithDescriptors($studentId, $termId, $category, $student['first_name']);
 
         $summary = $service->calculateStudentCategoryAverage($studentId, $termId, $category);
         $overallLevel = $summary['percentage'] !== null ? ReportCardGradingService::getPerformanceLevel($summary['percentage']) : null;
@@ -516,6 +576,9 @@ class ReportCardController extends Controller
                 'admission_number' => $student['admission_number'],
                 'class_name' => $student['class_name'],
                 'stream_name' => $student['stream_name'],
+                'profile_photo' => $student['profile_photo'],
+                'gender' => $student['gender'],
+                'lin' => $student['lin'],
             ],
             'term' => ['id' => $termId, 'name' => $student['term_name'], 'academic_year' => $student['academic_year_name']],
             'category' => $category,

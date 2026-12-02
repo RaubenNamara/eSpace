@@ -323,8 +323,15 @@ class ENoteCurriculumController extends Controller
             $stmt->execute(array_merge($params, ['id' => $id]));
             $topicId = $id;
 
-            $db->prepare("DELETE FROM enote_learning_outcomes WHERE curriculum_topic_id = :id")->execute(['id' => $topicId]);
-            $this->insertLearningOutcomes($topicId, $cleanedOutcomes);
+            // Outcomes are updated in place, not deleted and made again: assessments are tagged
+            // with them, and the database refuses to delete a tagged one (that made every save of
+            // a topic with tagged assessments fail)
+            $blocked = $this->syncLearningOutcomes($topicId, $cleanedOutcomes);
+            if ($blocked !== null) {
+                $db->rollBack();
+                $this->error($blocked, 422);
+                return;
+            }
 
             $db->commit();
 
@@ -357,6 +364,76 @@ class ENoteCurriculumController extends Controller
     /**
      * @param string[] $outcomes
      */
+    /**
+     * Makes a topic's learning outcomes the list given, in its order, keeping each outcome's row
+     * (and so the assessments tagged with it) wherever it can: an outcome with the same words keeps
+     * its row; an edited one takes over a changed row in order; new ones are added; ones taken out
+     * are removed - unless assessments are tagged with them, which is reported back instead.
+     *
+     * @return string|null why the change can't be saved, or null when it was
+     */
+    private function syncLearningOutcomes(int $topicId, array $outcomes): ?string
+    {
+        $db = $this->getDb();
+        $stmt = $db->prepare('SELECT id, learning_outcome FROM enote_learning_outcomes WHERE curriculum_topic_id = ? ORDER BY order_number, id');
+        $stmt->execute([$topicId]);
+        $existing = $stmt->fetchAll();
+        $norm = fn(string $t) => mb_strtolower(preg_replace('/\s+/', ' ', trim($t)));
+
+        // 1. the same words: keep that row
+        $rowFor = array_fill(0, count($outcomes), null);
+        $used = [];
+        foreach ($outcomes as $i => $text) {
+            foreach ($existing as $k => $row) {
+                if (!isset($used[$k]) && $norm((string) $row['learning_outcome']) === $norm($text)) {
+                    $rowFor[$i] = (int) $row['id'];
+                    $used[$k] = true;
+                    break;
+                }
+            }
+        }
+        // 2. edited words: take over the rows left, in order
+        $spare = array_values(array_filter($existing, fn($row, $k) => !isset($used[$k]), ARRAY_FILTER_USE_BOTH));
+        foreach ($outcomes as $i => $text) {
+            if ($rowFor[$i] === null && $spare) {
+                $rowFor[$i] = (int) array_shift($spare)['id'];
+            }
+        }
+
+        // 3. rows no longer wanted: removed, unless assessments are tagged with them
+        if ($spare) {
+            $ids = array_map(fn($row) => (int) $row['id'], $spare);
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $tagged = $db->prepare("SELECT learning_outcome_id, COUNT(DISTINCT assignment_id) AS n FROM assignment_learning_outcomes WHERE learning_outcome_id IN ({$in}) GROUP BY learning_outcome_id");
+            $tagged->execute($ids);
+            $inUse = [];
+            foreach ($tagged->fetchAll() as $r) {
+                $inUse[(int) $r['learning_outcome_id']] = (int) $r['n'];
+            }
+            if ($inUse) {
+                $first = array_values(array_filter($spare, fn($row) => isset($inUse[(int) $row['id']])))[0];
+                $n = $inUse[(int) $first['id']];
+                $words = mb_strimwidth((string) $first['learning_outcome'], 0, 90, '...');
+                return "This learning outcome is used by {$n} assessment" . ($n === 1 ? '' : 's') . " and can't be removed: \"{$words}\". Change its words instead, or take it off those assessments first.";
+            }
+            $db->prepare("DELETE FROM enote_learning_outcomes WHERE id IN ({$in})")->execute($ids);
+        }
+
+        // 4. write the list: updated rows in place, new ones added
+        $update = $db->prepare('UPDATE enote_learning_outcomes SET learning_outcome = ?, order_number = ?, updated_at = NOW() WHERE id = ?');
+        $insert = $db->prepare(
+            'INSERT INTO enote_learning_outcomes (curriculum_topic_id, learning_outcome, order_number, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())'
+        );
+        foreach ($outcomes as $i => $text) {
+            if ($rowFor[$i] !== null) {
+                $update->execute([$text, $i + 1, $rowFor[$i]]);
+            } else {
+                $insert->execute([$topicId, $text, $i + 1]);
+            }
+        }
+        return null;
+    }
+
     private function insertLearningOutcomes(int $topicId, array $outcomes): void
     {
         if (empty($outcomes)) {

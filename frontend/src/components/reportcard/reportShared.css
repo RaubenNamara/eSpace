@@ -1,0 +1,93 @@
+/* The report card's look (ReportCard.vue) for the other school reports - the LOA / AOI / EOC
+   report and the marks report. Used as `<style scoped src="./reportShared.css">`. */
+
+/* html2canvas can't reliably read the app's Google Fonts @font-face rules, so it silently
+   substitutes a fallback whose metrics clip glyphs in the exported PDF. Pin to a font stack
+   that's synchronously available on screen and in capture. */
+.report-card {
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.print-color-exact {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.totals-bar {
+  background-color: #1b3fa0;
+}
+
+/* each table under its heading band: the band joined to the table's frame, every cell ruled in a
+   light blue-grey, every other row shaded */
+.rc-band {
+  text-align: center;
+  margin-top: 1.5rem;
+  padding: 7px 12px;
+  background: #eef2fc;
+  color: #14307d;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border: 1px solid #c9d5f2;
+  border-bottom: 2px solid #d9a520;
+  border-radius: 10px 10px 0 0;
+}
+.dark .rc-band { background: rgb(27 63 160 / 0.25); color: #dce4f8; border-color: #374151; }
+.rc-frame {
+  border: 1px solid #c9d5f2;
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  overflow: hidden;
+}
+.dark .rc-frame { border-color: #374151; }
+.rc-cell { border: 1px solid #d5ddef; }
+.dark .rc-cell { border-color: #374151; }
+.rc-frame tbody tr:nth-child(even) > td { background-color: #f6f8fd; }
+.dark .rc-frame tbody tr:nth-child(even) > td { background-color: rgb(17 24 39 / 0.35); }
+/* a subject cell spanning several rows: one plain background, not the shading of the row it starts on */
+.rc-frame tbody tr > td.rc-subject { background-color: #ffffff; }
+.dark .rc-frame tbody tr > td.rc-subject { background-color: rgb(31 41 55); }
+/* a subject's own heading row inside a long table */
+.rc-frame tbody tr > td.rc-group { background-color: #eef2fc; color: #14307d; font-weight: 700; }
+.dark .rc-frame tbody tr > td.rc-group { background-color: rgb(27 63 160 / 0.25); color: #dce4f8; }
+/* on paper (captured at A4 width) a table must fit the page: its wide text column gives way
+   instead of pushing the last column (Tr) off the edge */
+.is-capturing-pdf .rc-frame th,
+.is-capturing-pdf .rc-frame td {
+  min-width: 0 !important;
+}
+.rc-frame thead th { padding-top: 9px; padding-bottom: 9px; letter-spacing: 0.02em; }
+.rc-frame tbody td { padding-top: 8px; padding-bottom: 8px; }
+
+.grade-badge {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  line-height: 24px;
+  text-align: center;
+  border-radius: 9999px;
+}
+/* html2canvas draws the letter low in the circle; nudged only while capturing (see captureElement) */
+.is-capturing-pdf .grade-badge {
+  line-height: 17px;
+}
+
+.tusome-sign b {
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #1b3fa0;
+  font-size: 12px;
+}
+.tusome-dot {
+  color: #d9a520;
+}
+.dark .tusome-sign b {
+  color: #c7d2fe;
+}
+
+@media print {
+  .report-card {
+    box-shadow: none !important;
+    border: none !important;
+  }
+}

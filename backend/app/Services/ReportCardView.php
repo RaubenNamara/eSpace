@@ -136,7 +136,16 @@ final class ReportCardView
             ];
         }
         $deptOf = self::departmentsOf(array_map(fn($s) => (int) $s['subject_id'], $card['subjects']));
+        // Tr: whoever set the work the learner was assessed on in the subject this term (their
+        // teacher account); with nothing assessed yet, the teacher they are enrolled with
+        $assessors = self::assessorsBySubject($studentId, $termId, $from, $to);
         foreach ($card['subjects'] as &$s) {
+            $by = $assessors[(int) $s['subject_id']] ?? null;
+            if ($by) {
+                $s['teacher_initials'] = $by['initials'];
+                $s['teacher_name'] = $by['name'];
+                continue;
+            }
             $t = $teachers[$deptOf[(int) $s['subject_id']] ?? 0] ?? null;
             $s['teacher_name'] = $t['name'] ?? null;
             if (empty($s['teacher_initials']) && $t) {
@@ -171,6 +180,33 @@ final class ReportCardView
         usort($card['activity']['record'], fn($x, $y) => strcmp((string) $x['date'], (string) $y['date']));
         $card['activity']['missed_count'] = array_sum(array_map('count', $missed));
         self::overall($card);
+
+        // The learning outcomes assessed this term, topic by topic, each with its descriptor
+        // sentence (as on the LOA report)
+        try {
+            $card['topic_descriptors'] = array_map(fn($r) => [
+                'subject_id' => $r['subject_id'],
+                'subject_name' => $r['subject_name'],
+                'topic_name' => $r['topic_name'],
+                'descriptor_text' => $r['descriptor_text'],
+                'percentage' => $r['percentage'],
+                'status' => $r['status'],
+            ], (new CompetencyReportService())->detailRowsWithDescriptors($studentId, $termId, 'LOA', (string) $card['student']['first_name']));
+        } catch (\Throwable $e) {
+            $card['topic_descriptors'] = [];
+        }
+
+        // Comments written from the results wherever the card has none of its own yet (a
+        // provisional card, or a made one whose AI comment failed); a saved comment always wins
+        $auto = ReportComments::forCard($card);
+        $card['class_teacher_comment_auto'] = trim((string) ($card['class_teacher_comment'] ?? '')) === '';
+        $card['head_teacher_comment_auto'] = trim((string) ($card['head_teacher_comment'] ?? '')) === '';
+        if ($card['class_teacher_comment_auto']) {
+            $card['class_teacher_comment'] = $auto['class_teacher'];
+        }
+        if ($card['head_teacher_comment_auto']) {
+            $card['head_teacher_comment'] = $auto['head_teacher'];
+        }
 
         return $card;
     }
@@ -387,6 +423,70 @@ final class ReportCardView
         $card['performance_level'] = ReportCardGradingService::weightToPerformanceLevel($overall, $maxWeight);
         $card['total_points'] = array_sum(array_map(fn($s) => ReportCardGradingService::gradeToPrinciplePoints($s['grade'], $maxWeight), $subjects));
         $card['result_category'] = ReportCardGradingService::resultCategory($overall, $maxWeight);
+    }
+
+    /**
+     * The teachers (and HODs) whose assessments the learner was marked on in each subject this term
+     * - online work returned to them, paper exams with their mark - most assessments first, at most
+     * two: ['initials' => 'N.R / A.B', 'name' => 'Namara Rauben, Akello Brenda']
+     *
+     * @return array<int, array{initials: string, name: string}>
+     */
+    private static function assessorsBySubject(int $studentId, int $termId, string $from, string $to): array
+    {
+        $db = self::db();
+        $people = []; // subject => key => [first, last, count]
+        $add = function (array $r) use (&$people) {
+            $key = $r['who'];
+            $sid = (int) $r['subject_id'];
+            $people[$sid][$key] ??= ['first' => (string) $r['first_name'], 'last' => (string) $r['last_name'], 'n' => 0];
+            $people[$sid][$key]['n'] += (int) $r['n'];
+        };
+
+        $stmt = $db->prepare(
+            "SELECT a.subject_id, CONCAT('t', t.id) AS who, t.first_name, t.last_name, COUNT(*) AS n
+             FROM assignment_submissions sb
+             INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
+             INNER JOIN teachers t ON t.id = a.teacher_id
+             WHERE sb.student_id = ? AND sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.percentage IS NOT NULL
+               AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?
+             GROUP BY a.subject_id, t.id, t.first_name, t.last_name"
+        );
+        $stmt->execute([$studentId, $from, $to]);
+        foreach ($stmt->fetchAll() as $r) {
+            $add($r);
+        }
+
+        try {
+            $stmt = $db->prepare(
+                "SELECT pa.subject_id, CONCAT(LEFT(pa.created_by_role, 1), pa.created_by) AS who,
+                        COALESCE(t.first_name, h.first_name) AS first_name, COALESCE(t.last_name, h.last_name) AS last_name, COUNT(*) AS n
+                 FROM physical_assessment_scores pas
+                 INNER JOIN physical_assessments pa ON pa.id = pas.physical_assessment_id AND pa.deleted_at IS NULL
+                 LEFT JOIN teachers t ON pa.created_by_role = 'teacher' AND t.id = pa.created_by
+                 LEFT JOIN hods h ON pa.created_by_role = 'hod' AND h.id = pa.created_by
+                 WHERE pas.student_id = ? AND pa.term_id = ? AND pas.score IS NOT NULL AND pa.subject_id IS NOT NULL
+                   AND (t.id IS NOT NULL OR h.id IS NOT NULL)
+                 GROUP BY pa.subject_id, who, first_name, last_name"
+            );
+            $stmt->execute([$studentId, $termId]);
+            foreach ($stmt->fetchAll() as $r) {
+                $add($r);
+            }
+        } catch (\PDOException $e) {
+            // no paper exams table here
+        }
+
+        $out = [];
+        foreach ($people as $sid => $list) {
+            usort($list, fn($x, $y) => $y['n'] <=> $x['n']);
+            $list = array_slice($list, 0, 2);
+            $out[$sid] = [
+                'initials' => implode(' / ', array_map(fn($p) => strtoupper(mb_substr(trim($p['first']), 0, 1) . '.' . mb_substr(trim($p['last']), 0, 1)), $list)),
+                'name' => implode(', ', array_map(fn($p) => ucwords(strtolower(trim("{$p['first']} {$p['last']}"))), $list)),
+            ];
+        }
+        return $out;
     }
 
     /** Subjects in the departments the learner was enrolled in at some point in the term */
