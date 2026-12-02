@@ -249,7 +249,7 @@
                   :scene-objects="attempt.experiment.scene_objects"
                   :object-catalog="objectCatalog"
                   :read-only="sceneReadOnly"
-                  v-bind="isBulbExperiment || isGravityExperiment || isEmfExperiment || isRuleMassExperiment || isPlaneMirrorExperiment || isProjectileRangeExperiment || isFrogDissectionExperiment || isFoodTestsExperiment ? { currentStep } : {}"
+                  v-bind="isBulbExperiment || isGravityExperiment || isEmfExperiment || isRuleMassExperiment || isPlaneMirrorExperiment || isProjectileRangeExperiment || isFrogDissectionExperiment || isFoodTestsExperiment || isDecolouriseTitration ? { currentStep } : {}"
                   cupboard
                   wall-shelves
                   :bench-length="3"
@@ -543,7 +543,12 @@
             <button @click="addSpringResultRow" class="flex-shrink-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Add to Results Table</button>
           </div>
 
-          <div v-if="lastBuretteInitialMl !== null && lastBuretteFinalMl !== null && attempt.status === 'in_progress'" class="bg-indigo-50 dark:bg-indigo-900/20 rounded-xl p-3 space-y-1.5">
+          <div v-if="titreNote && isDecolouriseTitration && attempt.status === 'in_progress'" class="bg-indigo-50 dark:bg-indigo-900/20 rounded-xl p-3 space-y-1">
+            <p class="text-xs text-indigo-800 dark:text-indigo-200">{{ titreNote.text }} Added to the Results Table.</p>
+            <p v-if="titreNote.hint" class="text-[11px] text-amber-700 dark:text-amber-400">{{ titreNote.hint }}</p>
+          </div>
+
+          <div v-if="!isDecolouriseTitration && lastBuretteInitialMl !== null && lastBuretteFinalMl !== null && attempt.status === 'in_progress'" class="bg-indigo-50 dark:bg-indigo-900/20 rounded-xl p-3 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <p class="text-xs text-indigo-800 dark:text-indigo-200">Initial={{ lastBuretteInitialMl }}ml, Final={{ lastBuretteFinalMl }}ml &rarr; Titre={{ titreMl }}ml</p>
               <button @click="addTitreResultRow" class="flex-shrink-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Add to Results Table</button>
@@ -604,7 +609,7 @@
               <!-- Not for practicals whose own section below the lab has the student plot the graph
                    by hand - an automatically drawn copy here would do it for them -->
               <VirtualLabGraph
-                v-else-if="!studentPlotsOwnGraph"
+                v-else-if="!studentPlotsOwnGraph && !isDecolouriseTitration"
                 ref="graphRef"
                 :rows="resultRows"
                 :config="attempt.experiment.graph"
@@ -798,6 +803,9 @@ const lastSpringLengthCm = ref<number | null>(null)
 const lastSpringNaturalCm = ref<number>(15)
 const lastBuretteInitialMl = ref<number | null>(null)
 const lastBuretteFinalMl = ref<number | null>(null)
+/** Decolourising titrations (detergents A and B): the solution now in the burette, e.g. 'A' */
+const lastTitrantKey = ref<string | null>(null)
+const titreNote = ref<{ text: string; hint: string | null } | null>(null)
 const lastIncidenceAngle = ref<number | null>(null)
 const lastOutgoingAngle = ref<number | null>(null)
 const lastOutgoingLabel = ref<'Angle of Reflection' | 'Angle of Refraction'>('Angle of Reflection')
@@ -1091,8 +1099,10 @@ const handleSceneAction = async (payload: { objectKey: string | null; action: st
     if (payload.label === 'Initial Burette Reading') {
       lastBuretteInitialMl.value = num
       lastBuretteFinalMl.value = null // a fresh initial reading starts a new trial
+      titreNote.value = null
     } else if (payload.label === 'Final Burette Reading') {
       lastBuretteFinalMl.value = num
+      if (isDecolouriseTitration.value && lastBuretteInitialMl.value !== null) queueBulbSave(() => addTitreResultRow())
     }
     if (payload.unit === '°' && payload.label === 'Angle of Incidence') {
       lastIncidenceAngle.value = num
@@ -1113,6 +1123,11 @@ const handleSceneAction = async (payload: { objectKey: string | null; action: st
       lastPendulumTimeS.value = num
     }
     pendingNotebookEntry.value = { label: payload.label || 'Reading', value: payload.value, unit: payload.unit || '' }
+  }
+  if (payload.action === 'pour' && payload.objectKey === 'burette1' && isDecolouriseTitration.value && !String(payload.value ?? '').startsWith('rinse_')) {
+    lastTitrantKey.value = payload.value // the burette was (re)filled for a new trial
+    lastBuretteInitialMl.value = null
+    lastBuretteFinalMl.value = null
   }
   if (payload.action === 'move' && payload.springLoadG !== undefined) {
     lastSpringMassG.value = payload.springLoadG
@@ -1529,6 +1544,16 @@ const addSpringResultRow = async () => {
 }
 
 const titrationTrials = computed(() => resultRows.value.filter(r => r.extra && 'titre_ml' in r.extra))
+/** A titration where a purple solution is decolourised by one of several burette solutions
+ *  (flask1 reaction 'decolourise'): each row says which solution it was, numbered within it, and
+ *  is added by itself once the final reading is taken. */
+const isDecolouriseTitration = computed(() => attempt.value?.experiment.render_component === 'titration'
+  && attempt.value.experiment.scene_objects.some(o => o.key === 'flask1' && o.props?.reaction === 'decolourise'))
+const titrantLabel = (key: string | null) => {
+  const burette = attempt.value?.experiment.scene_objects.find(o => o.object_type === 'burette')
+  const sols = (burette?.props?.solutions ?? []) as { key: string; label: string }[]
+  return sols.find(s => s.key === key)?.label ?? (key ?? '')
+}
 // Configurable per experiment rather than hard-coded globally - reads from the burette's own
 // props (mirrors how spring/optics tolerances already live on their own objects), falling back to
 // a sensible default if the template doesn't set one.
@@ -1549,10 +1574,33 @@ const concordantTitreHint = computed(() => {
 
 const addTitreResultRow = async () => {
   if (!attempt.value || lastBuretteInitialMl.value === null || lastBuretteFinalMl.value === null) return
-  const trialNumber = titrationTrials.value.length + 1
   const initial = lastBuretteInitialMl.value
   const final = lastBuretteFinalMl.value
   const titre = titreMl.value
+  if (isDecolouriseTitration.value) {
+    const key = lastTitrantKey.value
+    const label = titrantLabel(key)
+    const same = titrationTrials.value.filter(r => r.extra?.solution === label).map(r => Number(r.extra?.titre_ml))
+    const trial = same.length + 1
+    const unit = 'cm³'
+    let hint: string | null = null
+    if (same.length) {
+      const diff = Math.round(Math.abs(titre - same[same.length - 1]) * 100) / 100
+      hint = diff <= concordanceToleranceMl.value
+        ? `Close to your last ${label} titre (within ${concordanceToleranceMl.value} ${unit}): good, consistent results.`
+        : `Differs from your last ${label} titre by ${diff} ${unit}. Go slower near the end point next time.`
+    }
+    lastBuretteInitialMl.value = null
+    lastBuretteFinalMl.value = null
+    titreNote.value = { text: `${label}, trial ${trial}: ${final} - ${initial} = ${titre} ${unit} used.`, hint }
+    await postNotebook({
+      entry_type: 'result_row', label: `${label} trial ${trial}`, value: String(titre), unit,
+      extra: { solution: label, trial, initial_reading_ml: initial, final_reading_ml: final, titre_ml: titre },
+    })
+    await refreshAttempt()
+    return
+  }
+  const trialNumber = titrationTrials.value.length + 1
   await postNotebook({
     entry_type: 'result_row', label: `Trial ${trialNumber}`, value: String(titre), unit: 'ml',
     extra: { trial: trialNumber, initial_reading_ml: initial, final_reading_ml: final, titre_ml: titre },

@@ -40,6 +40,11 @@ export const RESULT_COLUMN_LABELS: Record<string, string> = {
   r_deg: 'Angle r (°)',
   angle_deg: 'Angle θ (°)',
   range_m: 'Range R (m)',
+  solution: 'Solution in burette',
+  trial: 'Trial',
+  initial_reading_ml: 'Initial reading (cm³)',
+  final_reading_ml: 'Final reading (cm³)',
+  titre_ml: 'Volume used, titre (cm³)',
 }
 
 export const resultColumnLabel = (col: string) => RESULT_COLUMN_LABELS[col] ?? col.replace(/_/g, ' ')
