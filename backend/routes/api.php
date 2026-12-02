@@ -1218,6 +1218,11 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
     Router::group(['middleware' => 'auth'], function () {
         Router::get('/weather', 'eSpace\App\Controllers\WeatherController@current');
     });
+
+    // Fast eNote pictures: where each picture's quick copies are - every role reads eNotes
+    Router::group(['middleware' => 'auth'], function () {
+        Router::post('/enote-images/meta', 'eSpace\App\Controllers\ENoteImagesController@meta');
+    });
 }); // End of auth group
 
 // Dispatch the request
