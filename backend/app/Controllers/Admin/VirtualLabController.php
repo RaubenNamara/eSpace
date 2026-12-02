@@ -148,8 +148,7 @@ class VirtualLabController extends Controller
 
     /**
      * DELETE /admin/virtual-lab/assignments/{id}
-     * Withdraws a class assignment the admin published. A teacher's own publications are theirs
-     * to withdraw.
+     * Withdraws a class assignment, whoever published it (admin, HOD or teacher).
      */
     public function withdrawAssignment($id): void
     {
@@ -157,11 +156,29 @@ class VirtualLabController extends Controller
             $this->unauthorized();
             return;
         }
-        if (!$this->service()->withdrawAdminAssignment((int) $id)) {
-            $this->notFound('Only classes the admin published can be withdrawn here');
+        if (!$this->service()->withdrawAnyAssignment((int) $id)) {
+            $this->notFound('That class assignment was not found or is already withdrawn');
             return;
         }
         $this->success([], 'Withdrawn from the class');
+    }
+
+    /**
+     * DELETE /admin/virtual-lab/experiments/{id}/departments/{departmentId}
+     * Withdraws the experiment from every class of a department and stops sharing it there.
+     */
+    public function withdrawFromDepartment($id, $departmentId): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        if (!$this->service()->getExperimentOwnership((int) $id)) {
+            $this->notFound('Experiment not found');
+            return;
+        }
+        $n = $this->service()->withdrawFromDepartment((int) $id, (int) $departmentId);
+        $this->success(['withdrawn' => $n], 'Withdrawn from the department');
     }
 
     /**
