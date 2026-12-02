@@ -27,6 +27,8 @@ final class WeatherService
     /** a failed lookup is remembered briefly too, so a down service isn't asked on every page */
     private const FAIL_SECONDS = 300;
     private const RAIN_SOON_PERCENT = 60;
+    /** rain the forecast must have in the next 2 hours (mm) for "Rain likely soon" by a station */
+    private const RAIN_SOON_MM = 0.5;
 
     public const CONDITIONS = ['clear', 'partly_cloudy', 'cloudy', 'fog', 'drizzle', 'rain', 'heavy_rain', 'thunderstorm'];
 
@@ -59,14 +61,28 @@ final class WeatherService
             $data = self::fromGoogle($lat, $lon);
         }
         if (!$data) {
-            $data = self::fromOpenMeteo($lat, $lon);
+            $model = self::fromOpenMeteo($lat, $lon);
+            $mm = (float) ($model['_rain_mm'] ?? 0);
+            $cloud = $model['_cloud'] ?? null;
+            unset($model['_rain_mm'], $model['_cloud']);
             // what a nearby weather station actually saw beats the model's guess (the model often
-            // has "drizzle" or thick cloud over Kampala while the sun is out)
+            // has "drizzle", a storm or thick cloud over Kampala while the sun is out)
             $seen = self::observedNear($lat, $lon);
             if ($seen) {
-                $isDay = $data['is_day'] ?? self::isDaytime($lon);
+                $isDay = $model['is_day'] ?? self::isDaytime($lon);
                 $text = $seen['condition'] === 'clear' ? ($isDay ? $seen['day'] : $seen['night']) : $seen['text'];
-                $data = self::shape($seen['condition'], $isDay, $seen['temp'] ?? ($data['temp_c'] ?? null), (int) ($data['rain_chance'] ?? 0), $text, 'metar:' . $seen['station']);
+                // "Rain likely soon" only when the model has real rain coming (not just a high
+                // chance - it gives 60-90% on dry days here) and the station sees rain clouds or rain about
+                $soon = $mm >= self::RAIN_SOON_MM && $seen['rain_about'];
+                $data = self::shape($seen['condition'], $isDay, $seen['temp'] ?? ($model['temp_c'] ?? null), (int) ($model['rain_chance'] ?? 0), $text, 'metar:' . $seen['station'], $soon);
+            } elseif ($model) {
+                // no station near: the model's sky by its cloud cover, never its rain or storms
+                if (in_array($model['condition'], ['drizzle', 'rain', 'heavy_rain', 'thunderstorm'], true)) {
+                    $c = (int) ($cloud ?? 100);
+                    [$model['condition'], $model['description']] = $c < 25 ? ['clear', 'Clear'] : ($c < 70 ? ['partly_cloudy', 'Partly cloudy'] : ['cloudy', 'Cloudy']);
+                }
+                $model['rain_soon'] = false;
+                $data = $model;
             }
         }
         // a service that failed now keeps the last good reading a little longer, if there is one
@@ -129,7 +145,7 @@ final class WeatherService
         $r = self::getJson('https://api.open-meteo.com/v1/forecast?' . http_build_query([
             'latitude' => $lat, 'longitude' => $lon,
             'current' => 'temperature_2m,weather_code,is_day,precipitation,cloud_cover',
-            'hourly' => 'precipitation_probability',
+            'hourly' => 'precipitation_probability,precipitation',
             'forecast_hours' => 4, 'timezone' => 'auto',
         ]));
         if (!$r || !isset($r['current']['weather_code'])) {
@@ -147,7 +163,11 @@ final class WeatherService
             $cloud = (int) ($r['current']['cloud_cover'] ?? 100);
             [$condition, $text] = $cloud < 25 ? ['clear', 'Clear'] : ($cloud < 70 ? ['partly_cloudy', 'Partly cloudy'] : ['cloudy', 'Cloudy']);
         }
-        return self::shape($condition, (int) ($r['current']['is_day'] ?? 1) === 1, isset($r['current']['temperature_2m']) ? (float) $r['current']['temperature_2m'] : null, $chance, $text, 'open-meteo');
+        $data = self::shape($condition, (int) ($r['current']['is_day'] ?? 1) === 1, isset($r['current']['temperature_2m']) ? (float) $r['current']['temperature_2m'] : null, $chance, $text, 'open-meteo');
+        // for the caller only (not kept): rain the model has in the next 2 hours, and its cloud cover
+        $data['_rain_mm'] = array_sum(array_map('floatval', array_slice($r['hourly']['precipitation'] ?? [], 0, 2)));
+        $data['_cloud'] = isset($r['current']['cloud_cover']) ? (int) $r['current']['cloud_cover'] : null;
+        return $data;
     }
 
     /** WMO weather codes, as Open-Meteo gives them */
@@ -172,7 +192,7 @@ final class WeatherService
     // --- Airport weather reports (METAR, aviationweather.gov: free, no key) ------------------------
 
     /** how far a station may be, and how old its report, to count as the weather here */
-    private const STATION_KM = 50;
+    private const STATION_KM = 60;
     private const REPORT_MINUTES = 90;
 
     /**
@@ -203,8 +223,11 @@ final class WeatherService
         $cover = strtoupper((string) ($best['cover'] ?? ''));
         // weather happening at the station ("VC" = in the vicinity, not here)
         $here = preg_replace('/\sVC\S*/', ' ', $wx);
+        // a bare "TS" is thunder heard within ~10 km of the station with nothing falling there (Entebbe
+        // can report it under a few clouds while Kampala is sunny): a storm only with rain/hail falling
+        $falling = (bool) preg_match('/RA|SH|DZ|GR|GS|SN|PL/', $here);
         $sky = match (true) {
-            str_contains($here, 'TS') => ['thunderstorm', 'Thunderstorm'],
+            str_contains($here, 'TS') && $falling => ['thunderstorm', 'Thunderstorm'],
             (bool) preg_match('/\+\S*(RA|SH)/', $here) => ['heavy_rain', 'Heavy rain'],
             (bool) preg_match('/(-\S*(RA|SH))|DZ/', $here) => ['drizzle', 'Light rain'],
             (bool) preg_match('/RA|SH|GR|SN/', $here) => ['rain', 'Rain'],
@@ -215,6 +238,8 @@ final class WeatherService
             default => ['clear', ''], // SKC, CLR, NSC, CAVOK, FEW
         };
         $few = $cover === 'FEW';
+        // rain about: rain or a storm here or in sight, or towering rain clouds (CB/TCU) overhead
+        $rainAbout = $falling || (bool) preg_match('/TS|SH|RA/', $wx) || (bool) preg_match('/\d{3}(CB|TCU)/', (string) ($best['rawOb'] ?? ''));
         return [
             'condition' => $sky[0],
             'text' => $sky[1],
@@ -222,6 +247,7 @@ final class WeatherService
             'night' => $few ? 'Mostly clear' : 'Clear',
             'temp' => isset($best['temp']) ? (float) $best['temp'] : null,
             'station' => (string) ($best['icaoId'] ?? ''),
+            'rain_about' => $rainAbout,
         ];
     }
 
@@ -241,13 +267,13 @@ final class WeatherService
 
     // --- helpers -------------------------------------------------------------------------------
 
-    private static function shape(string $condition, bool $isDay, ?float $temp, int $chance, string $text, string $source): array
+    private static function shape(string $condition, bool $isDay, ?float $temp, int $chance, string $text, string $source, ?bool $soon = null): array
     {
         $chance = max(0, min(100, $chance));
         $wet = in_array($condition, ['drizzle', 'rain', 'heavy_rain', 'thunderstorm'], true);
         return [
             'condition' => $condition,
-            'rain_soon' => !$wet && $chance >= self::RAIN_SOON_PERCENT,
+            'rain_soon' => !$wet && ($soon ?? $chance >= self::RAIN_SOON_PERCENT),
             'is_day' => $isDay,
             'temp_c' => $temp !== null ? (int) round($temp) : null,
             'rain_chance' => $chance,
