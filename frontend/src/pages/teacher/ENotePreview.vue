@@ -1289,14 +1289,20 @@ function scheduleFit(delay = 120, onlyShown = false): void {
 
 // The book has the sheet's own shape (see fitPages): page-flip's "stretch" sizing fits it to the
 // space, single page or two-page spread, with room around it where the space has another shape
-const effectivePageWidth = computed(() => ENOTE_PAGE_W)
-const effectivePageHeight = computed(() => ENOTE_PAGE_H)
+// Read Mode: the paper fills the whole screen; the page's writing (its sheet) keeps its size and
+// place, centred on the wider paper (see fitPages), so its lines and page end don't change
+const readFill = computed(() => readMode.value && dynamicPageWidth.value >= MIN_PLAUSIBLE_CONTAINER_SIZE && dynamicPageHeight.value >= MIN_PLAUSIBLE_CONTAINER_SIZE)
+const effectivePageWidth = computed(() => (readFill.value
+  ? Math.round(bookOrientation.value === 'portrait' ? dynamicPageWidth.value : dynamicPageWidth.value / 2)
+  : ENOTE_PAGE_W))
+const effectivePageHeight = computed(() => (readFill.value ? dynamicPageHeight.value : ENOTE_PAGE_H))
 // page-flip's "stretch" fills the width it is given, so the book is given the largest size of the
 // sheet's shape (one page, or a two-page spread) that fits the space - as the eLibrary reader does
 const bookFitStyle = computed(() => {
   const w = dynamicPageWidth.value
   const h = dynamicPageHeight.value
   if (w < MIN_PLAUSIBLE_CONTAINER_SIZE || h < MIN_PLAUSIBLE_CONTAINER_SIZE) return {}
+  if (readFill.value) return { width: `${w}px`, height: `${h}px` }
   const ratio = (ENOTE_PAGE_W / ENOTE_PAGE_H) * (bookOrientation.value === 'portrait' ? 1 : 2)
   const width = Math.max(200, Math.min(w, Math.floor(h * ratio)))
   return { width: `${width}px`, height: `${Math.round(width / ratio)}px` }
