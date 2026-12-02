@@ -394,7 +394,8 @@ class CompetencyReportService
         $grouped = [];
         $assignmentIdsByGroup = [];
         foreach ($rows as $row) {
-            $key = $row['subject_id'] . ':' . $row['topic_id'];
+            // one row per topic by its name: the curriculum can hold the same topic twice (one per class)
+            $key = $row['subject_id'] . ':' . mb_strtolower(trim((string) $row['topic_name']));
             if (!isset($grouped[$key])) {
                 $grouped[$key] = [
                     'subject_id' => (int) $row['subject_id'],
@@ -443,6 +444,34 @@ class CompetencyReportService
     }
 
     /**
+     * The LOA / AOI / EOC detail rows of a learner's term, each with its descriptor sentence
+     * (name-first, per the reporting spec) - the admin LOA/AOI/EOC report and the report card's
+     * "Topics & Descriptors" table.
+     */
+    public function detailRowsWithDescriptors(int $studentId, int $termId, string $category, string $studentName): array
+    {
+        // "Nakato", not "NAKATO" (names are often saved in capitals)
+        $studentName = trim($studentName);
+        if ($studentName !== '' && $studentName === mb_strtoupper($studentName)) {
+            $studentName = ucwords(mb_strtolower($studentName), " -'");
+        }
+        $rows = $category === 'EOC'
+            ? $this->calculateStudentEOCBreakdown($studentId, $termId)
+            : $this->calculateStudentTopicBreakdown($studentId, $termId, $category);
+        foreach ($rows as &$row) {
+            if ($category === 'LOA') {
+                $row['descriptor_text'] = $this->generateLOADescriptor($studentName, $row['learning_outcomes'] ?: [$row['detail_text']], $row['percentage']);
+            } elseif ($category === 'AOI') {
+                $row['descriptor_text'] = $this->generateAOIDescriptor($studentName, $row['detail_text'], $row['percentage']);
+            } else {
+                $row['descriptor_text'] = $this->generateEOCTopicDescriptor($studentName, $row['topic_name'], $row['percentage']);
+            }
+        }
+        unset($row);
+        return $rows;
+    }
+
+    /**
      * EOC detail rows for the admin report - same per-topic aggregation as calculateTopicBreakdown()
      * (one row per topic, question-level marks summed then averaged across every EOC assignment
      * instance of that topic), but across every subject the student is assessed in, not just one.
@@ -477,7 +506,8 @@ class CompetencyReportService
             if ($marksTotal <= 0) {
                 continue;
             }
-            $key = $row['subject_id'] . ':' . $row['topic_id'];
+            // one row per topic by its name: the curriculum can hold the same topic twice (one per class)
+            $key = $row['subject_id'] . ':' . mb_strtolower(trim((string) $row['topic_name']));
             if (!isset($grouped[$key])) {
                 $grouped[$key] = [
                     'subject_id' => (int) $row['subject_id'],

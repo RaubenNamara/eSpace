@@ -19,6 +19,57 @@
 
     <template v-else>
 
+    <!-- ============================= One learner, any report ============================= -->
+    <section class="mb-10">
+      <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-1">Find a learner</h2>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Search any learner in the school to open or print their report card, their LOA, AOI or EOC report, or their marks for a term or the whole year.</p>
+
+      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+        <div class="flex flex-wrap items-end gap-4">
+          <div class="flex-1 min-w-[220px]">
+            <label for="find-learner" class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Learner</label>
+            <input id="find-learner" v-model="fQuery" type="search" autocomplete="off" placeholder="Name or admission number..." class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Academic Year</label>
+            <select v-model="fYearId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[140px]">
+              <option v-for="y in academicYears" :key="y.id" :value="y.id">{{ y.name }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Term</label>
+            <select v-model="fTermId" :disabled="!fTerms.length" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[150px] disabled:opacity-50">
+              <option v-for="t in fTerms" :key="t.id" :value="t.id">{{ t.name }}{{ t.is_current ? ' (Current)' : '' }}</option>
+            </select>
+          </div>
+        </div>
+
+        <p v-if="fError" class="mt-3 text-sm text-red-600 dark:text-red-400">{{ fError }}</p>
+        <p v-if="fQuery.trim().length >= 2 && !fSearching && !fResults.length" class="mt-4 text-sm text-gray-400">No learner matches "{{ fQuery.trim() }}".</p>
+        <p v-else-if="fSearching && !fResults.length" class="mt-4 text-sm text-gray-400">Searching…</p>
+
+        <ul v-if="fResults.length" class="mt-4 divide-y divide-gray-100 dark:divide-gray-700 border-t border-gray-100 dark:border-gray-700">
+          <li v-for="l in fResults" :key="l.id" class="py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div class="min-w-0 flex-1 basis-48">
+              <p class="font-semibold text-gray-900 dark:text-white">{{ l.first_name }} {{ l.last_name }}</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{ l.admission_number }}<template v-if="l.class_name"> &middot; {{ l.class_name }}{{ l.stream_name ? ` ${l.stream_name}` : '' }}</template></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" class="find-btn find-btn-main" :disabled="!fTermId || !!fOpening" @click="openFound(l, 'card')">{{ fOpening === `${l.id}:card` ? 'Opening…' : 'Report card' }}</button>
+              <button v-for="cat in (['LOA', 'AOI', 'EOC'] as const)" :key="cat" type="button" class="find-btn" :disabled="!fTermId || !!fOpening" :title="CATEGORY_SHORT_LABELS[cat]" @click="openFound(l, cat)">{{ fOpening === `${l.id}:${cat}` ? '…' : cat }}</button>
+              <button type="button" class="find-btn" :disabled="!fTermId || !!fOpening" @click="openFound(l, 'marks-term')">{{ fOpening === `${l.id}:marks-term` ? 'Opening…' : 'Marks · term' }}</button>
+              <button type="button" class="find-btn" :disabled="!fYearId || !!fOpening" @click="openFound(l, 'marks-year')">{{ fOpening === `${l.id}:marks-year` ? 'Opening…' : 'Marks · whole year' }}</button>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Marks report (a term or a year) -->
+      <ReportViewer v-if="marksReport" :title="marksTitle(marksReport)" :filename="marksFilename(marksReport)" :version="marksReport" @close="marksReport = null">
+        <MarksReport :report="marksReport" />
+      </ReportViewer>
+    </section>
+
     <!-- ============================= Student Competency Reports (LOA/AOI/EOC) ============================= -->
     <div class="mb-10">
       <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-1">Student Competency Reports</h2>
@@ -175,23 +226,10 @@
         </div>
       </div>
 
-      <!-- Category Detail modal (view/print/download) -->
-      <div v-if="detail" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto" @click.self="detail = null">
-        <div class="bg-transparent max-w-5xl w-full my-8">
-          <div class="sticky top-0 z-20 flex justify-end mb-2 gap-2 bg-black/40 backdrop-blur-sm rounded-lg p-2">
-            <button :disabled="cDownloading" @click="downloadDetailPdf" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">
-              {{ cDownloading ? 'Preparing PDF...' : 'Download PDF' }}
-            </button>
-            <button @click="printReport" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600">
-              Print
-            </button>
-            <button @click="detail = null" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600">
-              Close
-            </button>
-          </div>
-          <CompetencyDetailReport ref="detailCardRef" :report="detail" />
-        </div>
-      </div>
+      <!-- Category Detail (view/print/download) -->
+      <ReportViewer v-if="detail" :title="`${detail.student.first_name} ${detail.student.last_name} · ${detail.category} report · ${detail.term.name}`" :filename="detailFilenameFor(detail)" :version="detail" @close="detail = null">
+        <CompetencyDetailReport :report="detail" />
+      </ReportViewer>
     </div>
 
     <!-- ============================= Existing summative Report Cards (unchanged) ============================= -->
@@ -367,32 +405,14 @@
       </div>
     </div>
 
-    <!-- Report viewer modal -->
-    <div v-if="activeReport" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto" @click.self="activeReport = null">
-      <div class="bg-transparent max-w-5xl w-full my-8">
-        <div class="sticky top-0 z-20 flex justify-end mb-2 gap-2 bg-black/40 backdrop-blur-sm rounded-lg p-2">
-          <button
-            :disabled="downloading"
-            @click="downloadActivePdf"
-            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            {{ downloading ? 'Preparing PDF...' : 'Download PDF' }}
-          </button>
-          <button @click="printReport" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600">
-            Print
-          </button>
-          <button @click="activeReport = null" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600">
-            Close
-          </button>
-        </div>
-        <ReportCard
-          ref="reportCardRef"
-          :report="activeReport"
-          editable-head-teacher-comment
-          @save-head-teacher-comment="saveHeadTeacherComment"
-        />
-      </div>
-    </div>
+    <!-- Report card (view/print/download) -->
+    <ReportViewer v-if="activeReport" :title="`${activeReport.student.first_name} ${activeReport.student.last_name} · Report card · ${activeReport.term.name}`" :filename="filenameFor(activeReport)" :version="activeReport.id + ':' + activeReport.student.id + ':' + activeReport.term.id" @close="activeReport = null">
+      <ReportCard
+        :report="activeReport"
+        editable-head-teacher-comment
+        @save-head-teacher-comment="saveHeadTeacherComment"
+      />
+    </ReportViewer>
 
     <!-- Hidden offscreen card used only to render+capture each student's report during a class-wide PDF export -->
     <div style="position: fixed; left: -10000px; top: 0; width: 900px;" aria-hidden="true">
@@ -409,11 +429,14 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import axios from 'axios'
 import ReportCard from '@/components/reportcard/ReportCard.vue'
 import CompetencyDetailReport from '@/components/reportcard/CompetencyDetailReport.vue'
+import MarksReport from '@/components/reportcard/MarksReport.vue'
+import ReportViewer from '@/components/reportcard/ReportViewer.vue'
 import MasteryOverviewCard from '@/components/dashboard/MasteryOverviewCard.vue'
-import { captureElement, buildPdfFromCanvases, downloadElementAsPdf, sanitizeFilename, withLightMode } from '@/utils/reportCardPdf'
+import { captureElement, buildPdfFromCanvases, sanitizeFilename, withLightMode } from '@/utils/reportCardPdf'
 import type {
   ReportCard as ReportCardType, ReportCardStudentEntry,
   CompetencyCategory, CompetencyListStudent, CompetencyOverview, CompetencyDetailReport as CompetencyDetailReportType,
+  MarksReport as MarksReportType,
 } from '@/types/reportCard'
 
 interface Term {
@@ -515,8 +538,6 @@ const openOverview = async (studentId: number) => {
 }
 
 const detail = ref<CompetencyDetailReportType | null>(null)
-const detailCardRef = ref<InstanceType<typeof CompetencyDetailReport> | null>(null)
-const cDownloading = ref(false)
 
 const openDetail = async (category: CompetencyCategory) => {
   if (!cSelectedTermId.value || !overviewStudentId.value) return
@@ -532,16 +553,78 @@ const openDetail = async (category: CompetencyCategory) => {
 const detailFilenameFor = (r: CompetencyDetailReportType) =>
   sanitizeFilename(`${r.student.first_name}_${r.student.last_name}_${r.term.name}_${r.category}`) + '_Report.pdf'
 
-const downloadDetailPdf = async () => {
-  if (!detailCardRef.value?.rootEl || !detail.value) return
-  cDownloading.value = true
-  try {
-    await downloadElementAsPdf(detailCardRef.value.rootEl, detailFilenameFor(detail.value))
-  } catch (err: any) {
-    cError.value = 'Failed to generate PDF'
-  } finally {
-    cDownloading.value = false
+
+// --- One learner, any report: search the whole school, then open what is wanted --------------
+interface FoundLearner { id: number; first_name: string; last_name: string; admission_number: string; class_id: number | null; class_name: string | null; stream_name: string | null }
+const fQuery = ref('')
+const fResults = ref<FoundLearner[]>([])
+const fSearching = ref(false)
+const fError = ref<string | null>(null)
+const fYearId = ref<number | null>(null)
+const fTermId = ref<number | null>(null)
+const fOpening = ref<string | null>(null)
+const fTerms = computed(() => academicYears.value.find(y => y.id === fYearId.value)?.terms ?? [])
+watch(fYearId, () => {
+  if (!fTerms.value.some(t => t.id === fTermId.value)) fTermId.value = (fTerms.value.find(t => t.is_current) ?? fTerms.value[fTerms.value.length - 1])?.id ?? null
+})
+
+let fTimer: ReturnType<typeof setTimeout> | undefined
+let fSeq = 0
+watch(fQuery, (q) => {
+  clearTimeout(fTimer)
+  const text = q.trim()
+  if (text.length < 2) { fResults.value = []; fSearching.value = false; return }
+  fSearching.value = true
+  fTimer = setTimeout(async () => {
+    const seq = ++fSeq
+    try {
+      const res = await axios.get(`${API_BASE}/reports/find-learners`, { params: { q: text } })
+      if (seq === fSeq) fResults.value = res.data.data.learners
+    } catch {
+      if (seq === fSeq) fResults.value = []
+    } finally {
+      if (seq === fSeq) fSearching.value = false
+    }
+  }, 300)
+})
+
+/** the current term (and its year) as the finder's starting point */
+const pickFinderTerm = () => {
+  for (const y of academicYears.value) {
+    const t = y.terms.find(x => x.is_current)
+    if (t) { fYearId.value = y.id; fTermId.value = t.id; return }
   }
+  if (academicYears.value.length) fYearId.value = academicYears.value[academicYears.value.length - 1].id
+}
+
+const marksReport = ref<MarksReportType | null>(null)
+
+const openFound = async (l: FoundLearner, what: 'card' | CompetencyCategory | 'marks-term' | 'marks-year') => {
+  fOpening.value = `${l.id}:${what}`
+  fError.value = null
+  try {
+    if (what === 'card') {
+      const res = await axios.get(`${API_BASE}/report-cards/${l.id}/${fTermId.value}`)
+      activeReport.value = res.data.data
+    } else if (what === 'marks-term' || what === 'marks-year') {
+      const params = what === 'marks-year' ? { year_id: fYearId.value } : { term_id: fTermId.value }
+      const res = await axios.get(`${API_BASE}/reports/students/${l.id}/marks`, { params })
+      marksReport.value = res.data.data
+    } else {
+      const res = await axios.get(`${API_BASE}/reports/students/${l.id}/terms/${fTermId.value}/categories/${what}`)
+      detail.value = res.data.data
+    }
+  } catch (err: any) {
+    fError.value = err.response?.data?.message || 'Could not open that report'
+  } finally {
+    fOpening.value = null
+  }
+}
+
+const marksTitle = (r: MarksReportType) => `${r.student.first_name} ${r.student.last_name} · Marks · ${r.scope === 'year' ? `whole year ${r.terms[0]?.academic_year || ''}` : r.title}`
+const marksFilename = (r: MarksReportType) => {
+  const period = r.scope === 'year' ? `${r.terms[0]?.academic_year || 'Year'}_Year` : (r.terms[0]?.name || 'Term')
+  return sanitizeFilename(`${r.student.first_name}_${r.student.last_name}_${period}_Marks`) + '.pdf'
 }
 
 // --- Existing summative Report Cards (unchanged) ----------------------------------------------
@@ -556,13 +639,11 @@ const selectedClassId = ref<number | null>(null)
 const loadingStudents = ref(false)
 const generatingId = ref<number | null>(null)
 const downloadingId = ref<number | null>(null)
-const downloading = ref(false)
 const bulkDownloading = ref(false)
 const bulkProgress = ref(0)
 const error = ref<string | null>(null)
 
 const activeReport = ref<ReportCardType | null>(null)
-const reportCardRef = ref<InstanceType<typeof ReportCard> | null>(null)
 
 const bulkReport = ref<ReportCardType | null>(null)
 const bulkCardRef = ref<InstanceType<typeof ReportCard> | null>(null)
@@ -682,32 +763,18 @@ const viewReport = async (studentId: number) => {
 }
 
 const saveHeadTeacherComment = async (comment: string) => {
-  if (!activeReport.value || !selectedTermId.value) return
+  const termId = activeReport.value?.term?.id || selectedTermId.value
+  if (!activeReport.value || !termId) return
   try {
-    await axios.put(`${API_BASE}/report-cards/${activeReport.value.student.id}/${selectedTermId.value}/head-teacher-comment`, { comment })
+    await axios.put(`${API_BASE}/report-cards/${activeReport.value.student.id}/${termId}/head-teacher-comment`, { comment })
     activeReport.value.head_teacher_comment = comment
   } catch (err: any) {
     error.value = err.response?.data?.message || 'Failed to save comment'
   }
 }
 
-const printReport = () => {
-  window.print()
-}
-
 const filenameFor = (report: ReportCardType) => sanitizeFilename(`${report.student.first_name}_${report.student.last_name}_${report.term.name}`) + '_ReportCard.pdf'
 
-const downloadActivePdf = async () => {
-  if (!reportCardRef.value?.rootEl || !activeReport.value) return
-  downloading.value = true
-  try {
-    await downloadElementAsPdf(reportCardRef.value.rootEl, filenameFor(activeReport.value))
-  } catch (err: any) {
-    error.value = 'Failed to generate PDF'
-  } finally {
-    downloading.value = false
-  }
-}
 
 const downloadSingle = async (student: ReportCardStudentEntry) => {
   if (!selectedTermId.value) return
@@ -808,6 +875,7 @@ const toggleVisibility = async (who: Who) => {
 
 const handleEscape = (e: KeyboardEvent) => {
   if (e.key === 'Escape') {
+    if (marksReport.value) { marksReport.value = null; return }
     if (detail.value) { detail.value = null; return }
     if (overview.value) { overview.value = null; return }
     if (activeReport.value) activeReport.value = null
@@ -831,6 +899,7 @@ watch(reportTab, async t => {
 onMounted(async () => {
   window.addEventListener('keydown', handleEscape)
   await Promise.all([loadTerms(), loadClasses(), loadAcademicYears(), loadVisibility()])
+  pickFinderTerm()
   const q = new URLSearchParams(window.location.search)
   if (Number(q.get('term_id'))) selectedTermId.value = Number(q.get('term_id'))
   if (Number(q.get('class_id'))) selectedClassId.value = Number(q.get('class_id'))
@@ -841,3 +910,22 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleEscape)
 })
 </script>
+
+<style scoped>
+.find-btn {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid #c7d2fe;
+  color: #3730a3;
+  background: #fff;
+}
+.find-btn:hover:not(:disabled) { background: #eef2ff; }
+.find-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.find-btn-main { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.find-btn-main:hover:not(:disabled) { background: #4338ca; }
+.dark .find-btn { background: #1f2937; border-color: #4338ca; color: #c7d2fe; }
+.dark .find-btn:hover:not(:disabled) { background: rgb(67 56 202 / 0.25); }
+.dark .find-btn-main { background: #4f46e5; color: #fff; }
+</style>

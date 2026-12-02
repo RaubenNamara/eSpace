@@ -1,7 +1,5 @@
 <template>
   <div ref="rootEl" :data-pdf-title="pdfTitle" class="report-card relative bg-white dark:bg-gray-800 rounded-2xl shadow-md border-2 border-gray-300 dark:border-gray-700 overflow-hidden">
-    <!-- Accent bar -->
-    <div class="h-2.5 bg-indigo-500 print-color-exact"></div>
 
     <!-- Watermark -->
     <div v-if="report.school?.logo_path && !logoFailed" class="pointer-events-none select-none absolute inset-0 flex items-center justify-center overflow-hidden z-0">
@@ -32,7 +30,13 @@
         </div>
         <div class="rc-head-side">
           <img v-if="report.student.profile_photo && !photoFailed" :src="resolveAssetUrl(report.student.profile_photo)" alt="Learner's photo" @error="photoFailed = true" class="rc-photo object-cover ring-2 ring-gray-200 dark:ring-gray-600">
-          <div v-else class="rc-photo rc-photo-blank print-color-exact" aria-hidden="true">{{ studentInitials }}</div>
+          <div v-else class="rc-photo rc-photo-blank print-color-exact" role="img" aria-label="No photo">
+            <!-- a passport-photo placeholder: head and shoulders -->
+            <svg viewBox="0 0 84 100" width="100%" height="100%" aria-hidden="true">
+              <circle cx="42" cy="38" r="17" fill="#c3d0f0" />
+              <path d="M10 100 C10 76 24 64 42 64 C60 64 74 76 74 100 Z" fill="#c3d0f0" />
+            </svg>
+          </div>
         </div>
       </div>
 
@@ -45,39 +49,40 @@
       <p class="mt-1 text-center text-xs sm:text-sm font-semibold tracking-wide text-gray-600 dark:text-gray-300">{{ report.term.name }}{{ report.term.academic_year ? ` · ${report.term.academic_year}` : '' }}</p>
 
       <!-- Student info -->
-      <div class="pdf-keep grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5">
-        <div class="sm:col-span-2 bg-gray-50 dark:bg-gray-900/40 border-2 border-gray-300 dark:border-gray-700 rounded-xl p-4 flex items-center gap-4 text-sm">
+<div class="pdf-keep info-row mt-5">
+        <div class="info-card bg-gray-50 dark:bg-gray-900/40 border-2 border-gray-300 dark:border-gray-700 rounded-xl">
           <div class="flex flex-col items-center flex-shrink-0">
-            <div class="qr-frame">
+            <div class="qr-frame qr-sm">
               <img v-if="qrCodeDataUrl" :src="qrCodeDataUrl" alt="Scan to open Tusome" class="block w-full h-full">
             </div>
-            <span class="mt-1 text-[9px] leading-tight text-gray-500 dark:text-gray-400 text-center">Open on<br><b class="text-gray-700 dark:text-gray-200">Tusome</b></span>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 min-w-0">
-            <p class="col-span-2 sm:col-span-3"><span class="block text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-500">Name</span><span class="font-semibold text-base text-gray-900 dark:text-white uppercase">{{ report.student.first_name }} {{ report.student.last_name }}</span></p>
-            <p><span class="block text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-500">Admission No</span><span class="font-medium text-gray-900 dark:text-white">{{ report.student.admission_number || '-' }}</span></p>
-            <p><span class="block text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-500">Class / Stream</span><span class="font-medium text-gray-900 dark:text-white">{{ report.class_name || '-' }}{{ report.stream_name ? ' / ' + report.stream_name : '' }}</span></p>
-            <p><span class="block text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-500">Sex</span><span class="font-medium text-gray-900 dark:text-white">{{ sexLabel }}</span></p>
-            <p v-if="report.student.lin"><span class="block text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-500">LIN</span><span class="font-medium text-gray-900 dark:text-white">{{ report.student.lin }}</span></p>
-            <p><span class="block text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-500">Term</span><span class="font-medium text-gray-900 dark:text-white">{{ report.term.name }}{{ report.term.academic_year ? ` ${report.term.academic_year}` : '' }}</span></p>
-            <p v-if="report.class_level"><span class="block text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-500">Level</span><span class="font-medium text-gray-900 dark:text-white">{{ report.class_level }}</span></p>
+          <div class="min-w-0 flex-1">
+            <p class="text-gray-900 dark:text-white uppercase info-name">{{ report.student.first_name }} {{ report.student.last_name }}</p>
+            <div class="info-fields mt-1 text-xs">
+            <p><span class="block text-[9px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Admission No</span><span class="block font-medium text-gray-900 dark:text-white">{{ report.student.admission_number || '-' }}</span></p>
+            <p><span class="block text-[9px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Class / Stream</span><span class="block font-medium text-gray-900 dark:text-white">{{ report.class_name || '-' }}{{ report.stream_name ? ' / ' + report.stream_name : '' }}</span></p>
+            <p><span class="block text-[9px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Sex</span><span class="block font-medium text-gray-900 dark:text-white">{{ sexLabel }}</span></p>
+            <p v-if="report.student.lin"><span class="block text-[9px] uppercase tracking-wide text-gray-500 dark:text-gray-400">LIN</span><span class="block font-medium text-gray-900 dark:text-white">{{ report.student.lin }}</span></p>
+            <p><span class="block text-[9px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Term</span><span class="block font-medium text-gray-900 dark:text-white">{{ report.term.name }}{{ report.term.academic_year ? ` ${report.term.academic_year}` : '' }}</span></p>
+            <p v-if="report.class_level"><span class="block text-[9px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Level</span><span class="block font-medium text-gray-900 dark:text-white">{{ report.class_level }}</span></p>
+            </div>
           </div>
         </div>
-        <div class="border-2 border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden self-start bg-gray-50 dark:bg-gray-900/40">
-          <div class="bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white print-color-exact">Activity</div>
-          <table class="w-full text-xs">
+        <div class="info-side border-2 border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden bg-gray-50 dark:bg-gray-900/40">
+          <div class="info-side-head bg-indigo-500 px-3 text-[11px] font-semibold text-white print-color-exact">Activity</div>
+          <table class="w-full text-[11px]">
             <tbody>
               <tr>
-                <td class="px-3 py-1.5 text-gray-500 dark:text-gray-400">Logins This Term</td>
-                <td class="px-3 py-1.5 text-right font-medium text-gray-900 dark:text-white">{{ report.login_count }}</td>
+                <td class="px-3 py-1 text-gray-500 dark:text-gray-400">Logins This Term</td>
+                <td class="px-3 py-1 text-right font-semibold text-gray-900 dark:text-white">{{ report.login_count }}</td>
               </tr>
               <tr v-if="report.activity">
-                <td class="px-3 py-1.5 text-gray-500 dark:text-gray-400">Days Active on Tusome</td>
-                <td class="px-3 py-1.5 text-right font-medium text-gray-900 dark:text-white">{{ report.activity.days_active }}</td>
+                <td class="px-3 py-1 text-gray-500 dark:text-gray-400">Days Active on Tusome</td>
+                <td class="px-3 py-1 text-right font-semibold text-gray-900 dark:text-white">{{ report.activity.days_active }}</td>
               </tr>
               <tr v-if="report.activity">
-                <td class="px-3 py-1.5 text-gray-500 dark:text-gray-400">Days of Revision</td>
-                <td class="px-3 py-1.5 text-right font-medium text-gray-900 dark:text-white">{{ report.activity.revision_days }}</td>
+                <td class="px-3 py-1 text-gray-500 dark:text-gray-400">Days of Revision</td>
+                <td class="px-3 py-1 text-right font-semibold text-gray-900 dark:text-white">{{ report.activity.revision_days }}</td>
               </tr>
             </tbody>
           </table>
@@ -92,7 +97,7 @@
             <thead>
               <tr class="bg-indigo-500 text-white print-color-exact">
                 <th class="border border-indigo-600 px-3 py-2 text-left whitespace-nowrap">Subject</th>
-                <th v-for="n in maxConstructs" :key="n" class="border border-indigo-600 px-2 py-2 text-center font-semibold">C{{ n }}</th>
+                <th v-for="n in maxConstructs" :key="n" class="border border-indigo-600 px-2 py-2 text-center font-semibold whitespace-nowrap">C{{ n }}<template v-if="columnTotal(n - 1) !== null">/{{ fmt(columnTotal(n - 1)!) }}</template><span v-if="columnPhysical(n - 1) === 'all'" class="col-note">(Physical)</span></th>
                 <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Av. Weight (/{{ report.max_weight }})</th>
                 <th class="border border-indigo-600 px-2 py-2 text-center">Grade</th>
                 <th class="border border-indigo-600 px-3 py-2 text-left min-w-[220px]">Descriptor / Remark</th>
@@ -111,11 +116,8 @@
                 <template v-else>
                 <td v-for="n in maxConstructs" :key="n" class="rc-cell px-1 py-2 text-center text-gray-700 dark:text-gray-300">
                   <template v-if="subject.constructs[n - 1]">
-                    {{ subject.constructs[n - 1].score_obtained }}/{{ subject.constructs[n - 1].score_total }}
-                    <div class="text-[10px] text-gray-500 dark:text-gray-500">
-                      w{{ subject.constructs[n - 1].weight }}
-                      <span v-if="subject.constructs[n - 1].source_type === 'physical'" class="text-amber-600 dark:text-amber-500 font-semibold">&middot; Physical</span>
-                    </div>
+                    {{ fmt(subject.constructs[n - 1].score_obtained) }}<template v-if="Number(subject.constructs[n - 1].score_total) !== columnTotal(n - 1)">/{{ fmt(subject.constructs[n - 1].score_total) }}</template>
+                    <span v-if="subject.constructs[n - 1].source_type === 'physical' && columnPhysical(n - 1) === 'some'" class="col-note text-amber-700 dark:text-amber-500">(Physical)</span>
                   </template>
                   <template v-else>-</template>
                 </td>
@@ -132,7 +134,12 @@
                   <template v-if="subject.graded === false && subject.missed?.length">
                     <b>Missed {{ subject.missed.length }} assessment{{ subject.missed.length === 1 ? '' : 's' }}:</b> {{ subject.missed.join(', ') }}. Not graded until every assessment is done.
                   </template>
-                  <template v-else>{{ subject.descriptor_text || (report.status === 'provisional' ? 'Remark comes when the report is finalised.' : (subject.assignments_included_count ? 'Descriptor pending - try regenerating.' : '-')) }}</template>
+                  <template v-else>
+                    <!-- the level reached (Exceptional ... Elementary); a finalised card's written remark after it -->
+                    <b v-if="subject.grade && GRADE_LEVEL[subject.grade]" class="text-gray-900 dark:text-white">{{ GRADE_LEVEL[subject.grade] }}</b>
+                    <template v-if="subject.descriptor_text"><template v-if="subject.grade && GRADE_LEVEL[subject.grade]"> &middot; </template>{{ subject.descriptor_text }}</template>
+                    <template v-else-if="!subject.grade">-</template>
+                  </template>
                 </td>
                 </template>
                 <td class="rc-cell px-2 py-2 text-center text-gray-500 dark:text-gray-400" :title="subject.teacher_name || undefined">
@@ -208,13 +215,9 @@
 
       <!-- ===================== The learning record on Tusome ===================== -->
       <template v-if="report.activity">
-        <div class="record-head mt-7 print-color-exact">
-          <span>Learning record on Tusome &middot; {{ report.term.name }}</span>
-          <span class="record-sub">from the learner's work on the platform this term</span>
-        </div>
 
         <!-- At a glance -->
-        <div class="glance mt-2">
+        <div class="glance mt-5">
           <div v-for="g in glance" :key="g.label" class="glance-cell" :class="g.tone">
             <span class="glance-num">{{ g.value }}</span>
             <span class="glance-label">{{ g.label }}</span>
@@ -272,55 +275,44 @@
         <p class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">Passed: {{ report.activity.pass_from }}% or more on marked work. Notes read: how much of every eNote topic open to the learner has been read (unopened topics count as 0%).</p>
 
         <!-- Strengths and where to improve -->
-        <div class="pdf-keep grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+        <div class="pdf-keep mt-4">
           <div class="focus-box focus-weak print-color-exact">
             <p class="focus-title">Needs attention</p>
+            <p v-if="weakPoints.length" class="focus-intro">Where {{ learnerFirst }} needs to improve, and what will help:</p>
             <ul v-if="weakPoints.length" class="focus-list">
               <li v-for="(w, i) in weakPoints" :key="i">
                 <span class="focus-pct" :class="{ 'focus-missed': w.pct < 0 }">{{ w.pct < 0 ? 'Missed' : `${w.pct}%` }}</span>
-                <span><b>{{ w.subject }}</b> &middot; <span class="focus-kind">{{ w.kind }}</span> {{ w.text }}</span>
+                <span><b>{{ w.subject }}</b> &middot; {{ w.text }}</span>
               </li>
             </ul>
             <p v-else class="focus-empty">{{ hasMarks ? 'Nothing below the mark in the work marked so far.' : 'Fills in as marked work comes back.' }}</p>
           </div>
-          <div class="focus-box focus-strong print-color-exact">
-            <p class="focus-title">Doing well</p>
-            <ul v-if="strongPoints.length" class="focus-list">
-              <li v-for="(w, i) in strongPoints" :key="i">
-                <span class="focus-pct" :class="{ 'focus-missed': w.pct < 0 }">{{ w.pct < 0 ? 'Missed' : `${w.pct}%` }}</span>
-                <span><b>{{ w.subject }}</b> &middot; <span class="focus-kind">{{ w.kind }}</span> {{ w.text }}</span>
-              </li>
-            </ul>
-            <p v-else class="focus-empty">{{ hasMarks ? 'No standout results yet this term.' : 'Fills in as marked work comes back.' }}</p>
-          </div>
         </div>
 
-        <!-- Every marked assessment of the term -->
-        <template v-if="report.activity.record?.length">
-          <p class="rc-band">Assessment Record</p>
+        <!-- The learning outcomes assessed this term, topic by topic, with what the learner can do -->
+        <template v-if="report.topic_descriptors?.length">
+          <p class="rc-band">Assessed Items &middot; Topics &amp; Descriptors</p>
           <div class="rc-frame">
             <div class="overflow-x-auto">
               <table class="w-full text-xs sm:text-sm border-collapse">
                 <thead>
                   <tr class="bg-indigo-500 text-white print-color-exact">
-                    <th class="border border-indigo-600 px-2 py-1.5 text-left whitespace-nowrap">Date</th>
-                    <th class="border border-indigo-600 px-2 py-1.5 text-left whitespace-nowrap">Subject</th>
-                    <th class="border border-indigo-600 px-2 py-1.5 text-left">Assessment</th>
-                    <th class="border border-indigo-600 px-2 py-1.5 text-center whitespace-nowrap">Type</th>
-                    <th class="border border-indigo-600 px-2 py-1.5 text-center whitespace-nowrap">Score</th>
-                    <th class="border border-indigo-600 px-2 py-1.5 text-center whitespace-nowrap">%</th>
-                    <th class="border border-indigo-600 px-2 py-1.5 text-center whitespace-nowrap">Result</th>
+                    <th class="border border-indigo-600 px-3 py-2 text-left whitespace-nowrap">Subject</th>
+                    <th class="border border-indigo-600 px-3 py-2 text-left">Topic</th>
+                    <th class="border border-indigo-600 px-3 py-2 text-left min-w-[220px]">Descriptor / Remark</th>
+                    <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Score</th>
+                    <th class="border border-indigo-600 px-2 py-2 text-center">Grade</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="(r, idx) in report.activity.record" :key="idx" :class="idx % 2 === 1 ? 'bg-gray-50 dark:bg-gray-900/30' : ''">
-                    <td class="rc-cell px-2 py-1 whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{ shortDate(r.date) }}</td>
-                    <td class="rc-cell px-2 py-1 whitespace-nowrap font-medium text-gray-900 dark:text-white">{{ subjectName(r.subject_id) }}</td>
-                    <td class="rc-cell px-2 py-1 text-gray-800 dark:text-gray-200">{{ r.title }}</td>
-                    <td class="rc-cell px-2 py-1 text-center whitespace-nowrap text-gray-600 dark:text-gray-400">{{ r.kind }}</td>
-                    <td class="rc-cell px-2 py-1 text-center whitespace-nowrap tabular-nums text-gray-700 dark:text-gray-300">{{ r.score !== null && r.out_of ? `${+r.score.toFixed(1)}/${+r.out_of.toFixed(1)}` : '-' }}</td>
-                    <td class="rc-cell px-2 py-1 text-center tabular-nums" :class="scoreClass(r.percentage)">{{ r.percentage !== null ? `${r.percentage}%` : '-' }}</td>
-                    <td class="rc-cell px-2 py-1 text-center whitespace-nowrap font-semibold" :class="r.percentage !== null && r.percentage >= report.activity.pass_from ? 'text-gray-900 dark:text-white' : 'text-rose-700 dark:text-rose-300'">{{ r.percentage === null ? 'Missed' : r.percentage >= report.activity.pass_from ? 'Passed' : 'Failed' }}</td>
+                  <tr v-for="(r, idx) in report.topic_descriptors" :key="`${r.subject_id}-${idx}`">
+                    <td v-if="topicRowSpan(idx) > 0" :rowspan="topicRowSpan(idx)" class="rc-cell rc-subject px-3 py-2 font-medium text-gray-900 dark:text-white whitespace-nowrap align-top">{{ r.subject_name }}</td>
+                    <td class="rc-cell px-3 py-2 text-gray-700 dark:text-gray-300">{{ r.topic_name }}</td>
+                    <td class="rc-cell px-3 py-2 text-gray-600 dark:text-gray-300">{{ r.descriptor_text }}</td>
+                    <td class="rc-cell px-2 py-2 text-center tabular-nums whitespace-nowrap" :class="scoreClass(r.percentage)">{{ +Number(r.percentage).toFixed(1) }}%</td>
+                    <td class="rc-cell px-2 py-2 text-center">
+                      <span class="grade-badge font-bold text-white shadow-sm print-color-exact" :class="gradeBg(r.status)">{{ r.status }}</span>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -410,73 +402,28 @@
       </div>
 
       <!-- Comments -->
-      <div class="pdf-keep grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
-        <div class="border-2 border-indigo-300 dark:border-indigo-700/60 bg-indigo-50/60 dark:bg-indigo-900/20 rounded-xl p-4">
-          <p class="mb-2 text-sm font-semibold text-indigo-900 dark:text-indigo-100">Class Teacher's Comment</p>
-          <textarea
-            v-if="editableClassTeacherComment"
-            v-model="classTeacherCommentDraft"
-            rows="3"
-            class="w-full text-sm border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1.5 dark:bg-gray-700 dark:text-white"
-          ></textarea>
-          <p v-else class="text-sm italic text-gray-700 dark:text-gray-300">{{ report.class_teacher_comment || 'No comment yet.' }}</p>
-          <button
-            v-if="editableClassTeacherComment"
-            @click="$emit('save-class-teacher-comment', classTeacherCommentDraft)"
-            class="mt-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
-          >
-            Save Comment
-          </button>
+      <div class="pdf-keep grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+        <div class="comment-box comment-class">
+          <p class="comment-title">Class Teacher's Comment</p>
+          <template v-if="editableClassTeacherComment">
+            <textarea v-model="classTeacherCommentDraft" rows="2" class="screen-only comment-input"></textarea>
+            <!-- on paper the comment as text: a typing box would be cut to its visible lines -->
+            <p class="pdf-only comment-text">{{ classTeacherCommentDraft || 'No comment yet.' }}</p>
+            <button type="button" class="screen-only comment-save" @click="$emit('save-class-teacher-comment', classTeacherCommentDraft)">Save</button>
+          </template>
+          <p v-else class="comment-text">{{ report.class_teacher_comment || 'No comment yet.' }}</p>
         </div>
-        <div class="border-2 border-amber-300 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-900/20 rounded-xl p-4">
-          <p class="mb-2 text-sm font-semibold text-amber-900 dark:text-amber-100">Head Teacher's Comment</p>
-          <textarea
-            v-if="editableHeadTeacherComment"
-            v-model="headTeacherCommentDraft"
-            rows="3"
-            class="w-full text-sm border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1.5 dark:bg-gray-700 dark:text-white"
-          ></textarea>
-          <p v-else class="text-sm italic text-gray-700 dark:text-gray-300">{{ report.head_teacher_comment || 'No comment yet.' }}</p>
-          <button
-            v-if="editableHeadTeacherComment"
-            @click="$emit('save-head-teacher-comment', headTeacherCommentDraft)"
-            class="mt-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
-          >
-            Save Comment
-          </button>
+        <div class="comment-box comment-head">
+          <p class="comment-title">Head Teacher's Comment</p>
+          <template v-if="editableHeadTeacherComment">
+            <textarea v-model="headTeacherCommentDraft" rows="2" class="screen-only comment-input"></textarea>
+            <!-- on paper the comment as text: a typing box would be cut to its visible lines -->
+            <p class="pdf-only comment-text">{{ headTeacherCommentDraft || 'No comment yet.' }}</p>
+            <button type="button" class="screen-only comment-save" @click="$emit('save-head-teacher-comment', headTeacherCommentDraft)">Save</button>
+          </template>
+          <p v-else class="comment-text">{{ report.head_teacher_comment || 'No comment yet.' }}</p>
         </div>
       </div>
-
-      <!-- Every learning outcome assessed this term, subject by subject -->
-      <template v-if="outcomesBySubject.length">
-        <p class="rc-band">Learning Outcomes</p>
-        <div class="rc-frame">
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs sm:text-sm border-collapse">
-              <thead>
-                <tr class="bg-indigo-500 text-white print-color-exact">
-                  <th class="border border-indigo-600 px-3 py-2 text-left whitespace-nowrap">Subject</th>
-                  <th class="border border-indigo-600 px-3 py-2 text-left">Learning outcome</th>
-                  <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Tasks</th>
-                  <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Score</th>
-                  <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                <template v-for="group in outcomesBySubject" :key="group.subject_id">
-                  <tr v-for="(o, i) in group.outcomes" :key="group.subject_id + '-' + i" :class="i % 2 === 1 ? 'bg-gray-50 dark:bg-gray-900/30' : ''">
-                    <td class="rc-cell px-3 py-1.5 font-medium text-gray-900 dark:text-white whitespace-nowrap align-top">{{ i === 0 ? group.name : '' }}</td>
-                    <td class="rc-cell px-3 py-1.5 text-gray-700 dark:text-gray-300">{{ o.outcome }}</td>
-                    <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-700 dark:text-gray-300">{{ o.tasks }}</td>
-                    <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="scoreClass(o.percentage)">{{ o.percentage }}%</td>
-                    <td class="rc-cell px-2 py-1.5 text-center whitespace-nowrap font-semibold" :class="o.achieved ? 'text-gray-900 dark:text-white' : 'text-rose-700 dark:text-rose-300'">{{ o.achieved ? 'Achieved' : 'Not yet' }}</td>
-                  </tr>
-                </template>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </template>
 
       <!-- Footer -->
       <div class="flex flex-wrap items-center justify-between gap-2 mt-6 pt-3 border-t-2 border-dashed border-gray-300 dark:border-gray-600 text-[11px] text-gray-500 dark:text-gray-500">
@@ -533,10 +480,31 @@ const maxConstructs = computed(() => {
   return Math.max(max, 1)
 })
 
-const studentInitials = computed(() => {
-  const { first_name, last_name } = props.report.student
-  return `${first_name?.[0] || ''}${last_name?.[0] || ''}`.toUpperCase()
-})
+// Each construct column's total in its heading ("C1/20") so its cells show just the score. The
+// total most subjects share in that column; a cell out of a different total keeps its own "/25".
+const columnTotals = computed(() => Array.from({ length: maxConstructs.value }, (_, i) => {
+  const count = new Map<number, number>()
+  for (const s of props.report.subjects) {
+    const c = s.assessed === false ? undefined : s.constructs[i]
+    if (c && Number(c.score_total) > 0) count.set(Number(c.score_total), (count.get(Number(c.score_total)) ?? 0) + 1)
+  }
+  let best: number | null = null
+  let most = 0
+  for (const [total, n] of count) if (n > most) { best = total; most = n }
+  return best
+}))
+const columnTotal = (i: number) => columnTotals.value[i] ?? null
+// The remark: the level a grade stands for (ReportCardGradingService's bands)
+const GRADE_LEVEL: Record<string, string> = { A: 'Exceptional', B: 'Outstanding', C: 'Satisfactory', D: 'Basic', E: 'Elementary' }
+
+// A column every mark of which is from a paper exam (done physically, not on Tusome) says so in its
+// heading; where only some are, those cells say it themselves
+const columnPhysical = (i: number): 'all' | 'some' | 'none' => {
+  const kinds = props.report.subjects.filter(s => s.assessed !== false && s.constructs[i]).map(s => s.constructs[i].source_type === 'physical')
+  if (!kinds.length || !kinds.some(Boolean)) return 'none'
+  return kinds.every(Boolean) ? 'all' : 'some'
+}
+const fmt = (v: number | string) => String(+Number(v).toFixed(1))
 
 // Mirrors ReportCardGradingService::GRADE_BANDS exactly - the A-Level (5) table is the reference
 // bands as-is; the O-Level (3) table is that same service's proportional 3/5 scaling of them.
@@ -592,14 +560,6 @@ const assessedCount = computed(() => props.report.subjects.filter(s => s.assesse
 const photoFailed = ref(false)
 const sexLabel = computed(() => ({ male: 'Male', female: 'Female' } as Record<string, string>)[String(props.report.student.gender || '').toLowerCase()] || '-')
 
-// The learning outcomes assessed this term, grouped by subject in the grades table's order
-const outcomesBySubject = computed(() => {
-  const all = props.report.activity?.outcomes ?? []
-  return props.report.subjects
-    .map(sub => ({ subject_id: sub.subject_id, name: sub.subject_name, outcomes: all.filter(o => o.subject_id === sub.subject_id).sort((x, y) => y.percentage - x.percentage) }))
-    .filter(g => g.outcomes.length)
-})
-const shortDate = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '-')
 // the running line on every PDF page
 const pdfTitle = computed(() => `${props.report.student.first_name} ${props.report.student.last_name} · ${props.report.term.name}${props.report.term.academic_year ? ` ${props.report.term.academic_year}` : ''} · ${props.report.school?.school_name || ''}`)
 const asAt = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -614,6 +574,15 @@ const activityRows = computed(() => {
   return props.report.subjects.map(s => ({ ...blank, ...by.get(s.subject_id), subject_id: s.subject_id, name: s.subject_name }))
 })
 
+// a subject's name once, spanning its topics' rows
+const topicRowSpan = (idx: number): number => {
+  const rows = props.report.topic_descriptors ?? []
+  if (idx > 0 && rows[idx - 1].subject_id === rows[idx].subject_id) return 0
+  let span = 1
+  while (idx + span < rows.length && rows[idx + span].subject_id === rows[idx].subject_id) span++
+  return span
+}
+
 const subjectName = (id: number) => props.report.subjects.find(s => s.subject_id === id)?.subject_name || 'Subject'
 const scoreClass = (v: number | null) => (v === null ? 'text-gray-400' : v < 50 ? 'font-semibold text-rose-700 dark:text-rose-300' : v >= 75 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300')
 
@@ -624,7 +593,7 @@ const glance = computed(() => {
   const t = a.totals
   const out: { label: string; value: string | number; note?: string; bar?: number; tone?: string }[] = [
     { label: 'Sign-ins', value: props.report.login_count, note: `on ${a.days_active} day${a.days_active === 1 ? '' : 's'}` },
-    { label: 'Assessments done', value: t.set ? `${t.handed_in}/${t.set}` : '0', note: t.handed_in ? `${Math.round((t.on_time / t.handed_in) * 100)}% on time` : 'none handed in yet' },
+    { label: 'Work done', value: t.set ? `${t.handed_in}/${t.set}` : '0', note: t.handed_in ? `${Math.round((t.on_time / t.handed_in) * 100)}% on time` : 'none handed in yet' },
     { label: 'Passed', value: t.passed, note: `${a.pass_from}% or more`, tone: t.passed ? 'tone-good' : '' },
     { label: 'Failed', value: t.failed, note: `below ${a.pass_from}%`, tone: t.failed ? 'tone-bad' : '' },
     { label: 'Notes read', value: a.notes_percent !== null ? `${a.notes_percent}%` : '-', note: t.notes_topics ? `of ${t.notes_topics} topic${t.notes_topics === 1 ? '' : 's'}` : 'no notes yet', bar: a.notes_percent ?? 0 },
@@ -635,33 +604,65 @@ const glance = computed(() => {
 })
 
 const hasMarks = computed(() => (props.report.activity?.totals.returned ?? 0) > 0)
-type Point = { subject: string; kind: string; text: string; pct: number }
-// Weakest first: learning outcomes not yet achieved, AOI tasks below the pass mark, and subjects
-// whose LOA / AOI / EOC average is below it
+type Point = { subject: string; kind: string; text: string; pct: number; key: string }
+
+// The learner as a parent reads about them: "Nakato", and he / she / they
+const learnerFirst = computed(() => {
+  const n = String(props.report.student.first_name || '').trim()
+  return n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : 'The learner'
+})
+const pronoun = computed(() => {
+  const g = String(props.report.student.gender || '').toLowerCase()
+  return g === 'male' ? { he: 'he', him: 'him' } : g === 'female' ? { he: 'she', him: 'her' } : { he: 'they', him: 'them' }
+})
+/** an outcome as a parent reads it: "understand the meaning of physics" stays a "to ..." phrase */
+const asPhrase = (t: string) => t.trim().replace(/[.;\s]+$/, '').replace(/^(the learner|learners?|students?)\s+(should\s+|will\s+)?(be able to\s+)?/i, '').replace(/^./, c => c.toLowerCase())
+/** how hard the advice pushes: very low, low, just under the pass mark */
+const band = (pct: number) => (pct < 35 ? 'low' : pct < 45 ? 'mid' : 'near')
+
+// Weakest first, each written as advice a parent can act on: missed work, learning outcomes not
+// yet achieved, AOI tasks below the pass mark, and subjects whose LOA / AOI / EOC average is below it
 const weakPoints = computed<Point[]>(() => {
   const a = props.report.activity
   if (!a) return []
   const pass = a.pass_from
-  const missed: Point[] = (a.record ?? []).filter(r => r.percentage === null).map(r => ({ subject: subjectName(r.subject_id), kind: '', text: r.title, pct: -1 }))
-  const pts: Point[] = [
-    ...a.outcomes.filter(o => !o.achieved).map(o => ({ subject: subjectName(o.subject_id), kind: 'Learning outcome:', text: o.outcome, pct: o.percentage })),
-    ...a.aoi_tasks.filter(x => x.percentage < pass).map(x => ({ subject: subjectName(x.subject_id), kind: 'AOI:', text: x.title, pct: x.percentage })),
-    ...a.subjects.flatMap(sub => (['loa', 'aoi', 'eoc'] as const).filter(k => sub[k] !== null && (sub[k] as number) < pass)
-      .map(k => ({ subject: subjectName(sub.subject_id), kind: `${k.toUpperCase()} average`, text: '', pct: sub[k] as number })))
-  ]
-  return [...missed, ...pts.sort((x, y) => x.pct - y.pct)].slice(0, 7)
-})
-const strongPoints = computed<Point[]>(() => {
-  const a = props.report.activity
-  if (!a) return []
-  const pts: Point[] = [
-    ...a.outcomes.filter(o => o.percentage >= 75).map(o => ({ subject: subjectName(o.subject_id), kind: 'Learning outcome:', text: o.outcome, pct: o.percentage })),
-    ...a.aoi_tasks.filter(x => x.percentage >= 75).map(x => ({ subject: subjectName(x.subject_id), kind: 'AOI:', text: x.title, pct: x.percentage }))
-  ]
-  if (!pts.length) {
-    for (const sub of a.subjects) if (sub.average !== null && sub.average >= 75) pts.push({ subject: subjectName(sub.subject_id), kind: 'Marked work', text: 'average', pct: sub.average })
+  const { he, him } = pronoun.value
+  const He = he.charAt(0).toUpperCase() + he.slice(1)
+  const missed: Point[] = (a.record ?? []).filter(r => r.percentage === null).map(r => ({
+    subject: subjectName(r.subject_id), kind: '', pct: -1, key: `m|${r.title}`,
+    text: `Missed "${r.title}". ${He} must do every assessment, on time, for the subject to be graded; please make sure ${he} catches up.`,
+  }))
+  const outcome = (pct: number, lo: string) => ({
+    low: `Has not yet understood how to ${lo}. ${He} needs extra help: revise the notes, ask the teacher, and practise until it is clear.`,
+    mid: `Needs to work hard to ${lo}. Revising the notes and researching more on this topic will help.`,
+    near: `Is close but needs more practice to ${lo}.`,
+  })[band(pct)]
+  const averages: Record<'loa' | 'aoi' | 'eoc', (pct: number) => string> = {
+    loa: pct => pct < 45
+      ? `Class exercises are below the pass mark. ${He} needs to revise the notes after every lesson and ask about what is not understood.`
+      : `Class exercises are just below the pass mark. More revision of the notes will lift them.`,
+    aoi: () => `Needs more practice in using what is learnt in class to solve real-life tasks (activities of integration). Encourage ${him} to research and to discuss these tasks.`,
+    eoc: pct => pct < 45
+      ? `End-of-topic tests are weak. ${He} needs to revise each topic fully and practise past questions.`
+      : `End-of-topic tests are just below the pass mark. Regular revision of each topic will help.`,
   }
-  return pts.sort((x, y) => y.pct - x.pct).slice(0, 5)
+  const pts: Point[] = [
+    ...a.outcomes.filter(o => !o.achieved).map(o => ({ subject: subjectName(o.subject_id), kind: 'LO', pct: o.percentage, key: `lo|${o.outcome.trim().toLowerCase()}`, text: outcome(o.percentage, asPhrase(o.outcome)) })),
+    ...a.aoi_tasks.filter(x => x.percentage < pass).map(x => ({ subject: subjectName(x.subject_id), kind: 'AOI', pct: x.percentage, key: `aoi|${x.title}`, text: `Scored low in "${x.title}". ${He} needs more practice applying what is learnt to real-life situations.` })),
+    // a subject's AOI average adds nothing where one of its AOI tasks is already listed
+    ...a.subjects.flatMap(sub => (['loa', 'aoi', 'eoc'] as const).filter(k => sub[k] !== null && (sub[k] as number) < pass
+      && !(k === 'aoi' && a.aoi_tasks.some(x => x.subject_id === sub.subject_id && x.percentage < pass)))
+      .map(k => ({ subject: subjectName(sub.subject_id), kind: k.toUpperCase(), pct: sub[k] as number, key: `avg|${k}`, text: averages[k](sub[k] as number) })))
+  ]
+  // weakest first, and each point once (the curriculum can hold the same outcome twice)
+  const seen = new Set<string>()
+  const once = pts.sort((x, y) => x.pct - y.pct).filter(p => {
+    const key = `${p.subject}|${p.key}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  return [...missed, ...once].slice(0, 7)
 })
 
 const classTeacherCommentDraft = ref(props.report.class_teacher_comment || '')
@@ -717,19 +718,18 @@ watch(() => props.report, (r) => {
   border-radius: 10px;
 }
 .rc-photo-blank {
+  position: relative;
+  overflow: hidden;
   background-color: #eef2fc;
-  color: #3a5fc4;
   border: 2px solid #bbcbf1;
-  font-weight: 700;
-  font-size: 26px;
-  line-height: 96px;
-  text-align: center;
+}
+.rc-photo-blank svg {
+  display: block;
 }
 @media (max-width: 480px) {
   .rc-head { grid-template-columns: 1fr 1fr; }
   .rc-head-mid { grid-column: 1 / -1; grid-row: 2; }
   .rc-photo { width: 64px; height: 76px; }
-  .rc-photo-blank { line-height: 72px; font-size: 20px; }
 }
 
 /* Tables: each section's label is a heading band joined to its table's frame; every cell ruled
@@ -785,6 +785,12 @@ watch(() => props.report, (r) => {
 .dark .rc-cell { border-color: #374151; }
 .rc-frame tbody tr:nth-child(even) > td { background-color: #f6f8fd; }
 .dark .rc-frame tbody tr:nth-child(even) > td { background-color: rgb(17 24 39 / 0.35); }
+/* on paper (captured at A4 width) a table must fit the page: its wide text column gives way
+   instead of pushing the last column (Tr) off the edge */
+.is-capturing-pdf .rc-frame th,
+.is-capturing-pdf .rc-frame td {
+  min-width: 0 !important;
+}
 .rc-frame thead th { padding-top: 9px; padding-bottom: 9px; letter-spacing: 0.02em; }
 .rc-frame tbody td { padding-top: 8px; padding-bottom: 8px; }
 
@@ -804,80 +810,77 @@ watch(() => props.report, (r) => {
   color: #1b3fa0;
   font-size: 12px;
 }
-.record-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
-  padding: 7px 14px;
-  border-radius: 10px;
-  background-color: #1b3fa0;
-  color: #fff;
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-  border-left: 5px solid #d9a520;
-}
-.record-sub {
-  font-weight: 400;
-  font-size: 11px;
-  color: #bfd0f5;
-}
+/* the learning record at a glance: one strip of equal cells in a single frame */
 .glance {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
-  gap: 6px;
-}
-.glance-cell {
-  display: block;
-  padding: 8px 10px;
-  border: 2px solid #d1d5db;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid #c9d5f2;
   border-radius: 10px;
-  background: #f9fafb;
+  overflow: hidden;
+  background: #f8faff;
 }
-.dark .glance-cell {
+.dark .glance {
   border-color: #374151;
   background: rgb(17 24 39 / 0.4);
 }
+.glance-cell {
+  display: block;
+  padding: 7px 6px 6px;
+  text-align: center;
+  border-left: 1px solid #d5ddef;
+}
+.glance-cell:first-child {
+  border-left: 0;
+}
+.dark .glance-cell {
+  border-color: #374151;
+}
 .glance-num {
   display: block;
-  font-size: 20px;
+  font-size: 15px;
   font-weight: 700;
-  line-height: 1.2;
-  color: #111827;
-  font-family: Georgia, 'Times New Roman', serif;
+  line-height: 1.4;
+  color: #14307d;
+  font-variant-numeric: tabular-nums;
 }
 .dark .glance-num {
   color: #fff;
 }
 .glance-label {
   display: block;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
+  line-height: 1.5;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: #4b5563;
+  white-space: nowrap;
 }
 .dark .glance-label {
   color: #9ca3af;
 }
 .glance-note {
   display: block;
-  font-size: 10px;
+  font-size: 9px;
+  line-height: 1.5;
   color: #6b7280;
+}
+@media (max-width: 640px) {
+  .glance { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .glance-cell:nth-child(5) { border-left: 0; }
+  .glance-cell:nth-child(n + 5) { border-top: 1px solid #d5ddef; }
 }
 .glance-bar,
 .meter {
   display: block;
-  height: 5px;
-  margin-top: 4px;
+  height: 4px;
+  margin: 3px 8px 0;
   border-radius: 999px;
   background: #e5e7eb;
   overflow: hidden;
 }
 .meter {
-  margin-top: 0;
+  margin: 0;
 }
 .glance-bar i,
 .meter i {
@@ -887,12 +890,6 @@ watch(() => props.report, (r) => {
   background: #1b3fa0;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
-}
-.tone-good {
-  border-color: #a7b8e8;
-}
-.tone-bad {
-  border-color: #f2a7b3;
 }
 .tone-bad .glance-num {
   color: #be123c;
@@ -971,6 +968,11 @@ watch(() => props.report, (r) => {
   font-size: 10px;
   text-transform: uppercase;
 }
+.focus-intro {
+  font-size: 11px;
+  color: #6b7280;
+  margin: -2px 0 4px;
+}
 .focus-kind {
   color: #6b7280;
 }
@@ -985,6 +987,58 @@ watch(() => props.report, (r) => {
 }
 .dark .tusome-sign b {
   color: #c7d2fe;
+}
+
+/* the learner and the box beside them: one compact row, the same height */
+.info-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+.info-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.info-side {
+  flex: 0 0 210px;
+  display: flex;
+  flex-direction: column;
+}
+.info-side table { flex: 1; margin-bottom: 4px; }
+/* roomy line heights: the PDF capture (html2canvas) clips glyphs set tight */
+.info-side-head { padding-top: 4px; padding-bottom: 4px; line-height: 1.6; }
+.info-side td { line-height: 1.6; }
+.info-name {
+  /* the learner's name: bold, in the serif of the school's name above it */
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  padding-bottom: 1px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .info-name { font-size: 15px; }
+}
+.info-fields p { line-height: 1.5; }
+.info-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+}
+.qr-sm {
+  width: 44px !important;
+  height: 44px !important;
+  padding: 3px !important;
+}
+@media (max-width: 560px) {
+  .info-row { flex-direction: column; }
+  .info-side { flex-basis: auto; }
 }
 
 .qr-frame {
@@ -1003,6 +1057,80 @@ watch(() => props.report, (r) => {
  * past the circle's edge instead of sitting in the middle. Line-height-based centering (no flex
  * involved at all) renders identically on screen and is what html2canvas actually gets right.
  */
+/* the two comments: small cards with a coloured edge */
+.comment-box {
+  position: relative;
+  padding: 8px 12px 9px 14px;
+  border: 1px solid #d5ddef;
+  border-left: 4px solid #3a5fc4;
+  border-radius: 8px;
+  background: #f8faff;
+}
+.comment-head { border-left-color: #d9a520; background: #fffdf6; }
+.dark .comment-box { border-color: #374151; border-left-color: #6d8be0; background: rgb(17 24 39 / 0.4); }
+.dark .comment-head { border-left-color: #d9a520; }
+.comment-title {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #14307d;
+  margin-bottom: 2px;
+}
+.comment-head .comment-title { color: #8a5a00; }
+.dark .comment-title { color: #c7d2fe; }
+.dark .comment-head .comment-title { color: #fcd34d; }
+.comment-text {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #374151;
+}
+.dark .comment-text { color: #d1d5db; }
+.comment-input {
+  display: block;
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 4px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  resize: vertical;
+}
+.dark .comment-input { background: #374151; border-color: #4b5563; color: #fff; }
+.comment-save {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #3a5fc4;
+}
+.comment-save:hover { text-decoration: underline; }
+
+/* the comment boxes: typing on screen, plain text in the PDF and on paper */
+.pdf-only { display: none; }
+.is-capturing-pdf .pdf-only { display: block; }
+.is-capturing-pdf .screen-only { display: none !important; }
+@media print {
+  .pdf-only { display: block; }
+  .screen-only { display: none !important; }
+}
+
+/* html2canvas draws the badge's letter low in its circle: nudged only while a PDF is made
+   (captureElement toggles .is-capturing-pdf), as in the LOA / AOI / EOC report */
+.is-capturing-pdf .grade-badge {
+  line-height: 17px;
+}
+
+/* a small note under a column heading or a mark: "(Physical)" */
+.col-note {
+  display: block;
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
 .grade-badge,
 .initials-badge {
   display: inline-block;

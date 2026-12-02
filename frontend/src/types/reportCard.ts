@@ -149,6 +149,8 @@ export interface ReportCard {
   school: SchoolSettings | null
   subjects: ReportCardSubject[]
   virtual_lab: ReportCardVirtualLabResult[]
+  /** the learning outcomes assessed in the term, topic by topic, each with its descriptor */
+  topic_descriptors?: { subject_id: number; subject_name: string; topic_name: string; descriptor_text: string; percentage: number; status: string }[]
 }
 
 // --- Class-wide LOA/AOI/EOC summary (Phase F) ------------------------------------------------
@@ -219,6 +221,9 @@ export interface CompetencyStudentInfo {
   admission_number: string
   class_name: string | null
   stream_name: string | null
+  profile_photo?: string | null
+  gender?: string | null
+  lin?: string | null
 }
 
 export interface CompetencyTermInfo {
@@ -279,4 +284,50 @@ export interface ReportCardStudentEntry {
   report_card_id: number | null
   performance_level: string | null
   total_points: number | null
+}
+
+/** One learner's marks for a term or a whole academic year (GET /admin/reports/students/{id}/marks) */
+export interface MarksReportItem {
+  term_id: number
+  date: string
+  title: string
+  kind: string
+  score: number | null
+  out_of: number | null
+  percentage: number | null
+  missed: boolean
+}
+
+export interface MarksReportTermResult {
+  count: number
+  missed: number
+  avg_pct: number | null
+  avg_weight: number | null
+  grade: string | null
+  graded: boolean
+}
+
+export interface MarksReportSubject {
+  subject_id: number
+  subject_name: string
+  teacher_initials: string | null
+  terms: Record<number, MarksReportTermResult>
+  year: { count: number; avg_pct: number; avg_weight: number; grade: string } | null
+  items: MarksReportItem[]
+}
+
+export interface MarksReport {
+  scope: 'term' | 'year'
+  title: string
+  student: CompetencyStudentInfo
+  class_name: string | null
+  stream_name: string | null
+  class_level: string | null
+  max_weight: number
+  school: SchoolSettings | null
+  terms: { id: number; name: string; academic_year: string | null; overall_avg_weight: number | null; performance_level: string | null; graded_subjects: number }[]
+  subjects: MarksReportSubject[]
+  summary: { assessments: number; missed: number; avg_pct: number | null; avg_weight: number | null; performance_level: string | null; grade: string | null }
+  pass_from: number
+  generated_at: string
 }

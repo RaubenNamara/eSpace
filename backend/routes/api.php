@@ -1136,6 +1136,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
 
         // Competency Reports (LOA/AOI/EOC) - one student, one term, three reports
         Router::get('/reports/students', 'eSpace\App\Controllers\Admin\ReportCardController@listCompetencyStudents');
+        Router::get('/reports/find-learners', 'eSpace\App\Controllers\Admin\ReportCardController@findLearners');
+        Router::get('/reports/students/{studentId}/marks', 'eSpace\App\Controllers\Admin\ReportCardController@marks');
         Router::get('/reports/students/{studentId}/terms/{termId}/categories/{category}', 'eSpace\App\Controllers\Admin\ReportCardController@competencyDetail');
         Router::get('/reports/students/{studentId}/terms/{termId}', 'eSpace\App\Controllers\Admin\ReportCardController@competencyOverview');
 
