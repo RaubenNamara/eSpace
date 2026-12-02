@@ -367,6 +367,7 @@ class ENoteController extends Controller
         // A duplicated topic's copies share its LOA/AOI (see ENoteAssessmentReach)
         $groupIds = ENoteAssessmentReach::groupTopicIds($db, $id);
         $topic['pages'] = $this->attachPageLinkedAssignments($db, $topic['pages'], $studentId, $groupIds);
+        $topic['pages'] = \eSpace\App\Services\ENotePageLabs::attach($db, $topic['pages']);
 
         $topic['linked_assignment'] = $this->getLinkedAssignment($db, $groupIds, $studentId);
 

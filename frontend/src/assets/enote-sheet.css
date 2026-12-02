@@ -1,0 +1,857 @@
+/* (Rules for the writing start "html .enote-doc": that outranks CKEditor's own content styles,
+   which the builder loads after this file.) */
+/* eNote book pages: the same page for the teacher writing it (the builder) and for everyone reading
+   it (students, teachers, HODs, admins - ENotePreview.vue). A page is a fixed sheet, like a page in
+   Word: 660 x 934 (A4's shape) with the same type and spacing everywhere, so the writing breaks into
+   lines and pages exactly as the teacher saw it. The reader scales the whole sheet to the screen;
+   the builder shows it at the teacher's zoom. Keep ENOTE_PAGE_W/H in utils/enotePage.ts in step. */
+:root {
+  --enote-page-w: 660px;
+  --enote-page-h: 934px;
+}
+
+.enote-page-inner {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+/* Sits at the foot of the page (margin-top:auto in the page's flex column) and stays visible
+   while a long page scrolls (sticky) */
+.enote-page-footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 20px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: #6b7280;
+  /* the paper's colour (nearly solid) so scrolled text can't show through */
+  background: rgba(242, 233, 214, 0.97);
+  border-top: 1px solid #e2d3b3;
+}
+
+/* ---- Book-page look (as on the opening page of the book on the shelf) ---- */
+/* Paper: a faint grain (fractal noise, like the fibres of real paper), light falling on the middle
+   of the page, a warm edge, and the curve down into the spine - on whichever side the spine is
+   (page-flip marks each page --left or --right as it lays out the spread) - with the outer corners
+   softened like a real leaf */
+.enote-paper {
+  --paper-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.36  0 0 0 0 0.27  0 0 0 0 0.15  0 0 0 0.075 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --paper-light: radial-gradient(ellipse 80% 70% at 50% 42%, rgba(255, 253, 246, 0.55), rgba(255, 253, 246, 0) 70%);
+  --paper-base: linear-gradient(180deg, #fbf5e7, #f1e6cf);
+  background-color: #f6eedb;
+  background-image: var(--paper-grain), var(--paper-light), var(--paper-base);
+  box-shadow: inset 0 0 38px rgba(140, 105, 50, 0.13);
+  color: #2a2016;
+}
+
+/* Right-hand page: spine on its left */
+.enote-paper.\-\-right {
+  background-image:
+    var(--paper-grain),
+    linear-gradient(90deg, rgba(70, 45, 15, 0.22) 0, rgba(70, 45, 15, 0.09) 2.5%, rgba(70, 45, 15, 0.03) 6%, rgba(70, 45, 15, 0) 11%),
+    var(--paper-light),
+    var(--paper-base);
+  border-radius: 0 16px 16px 0;
+}
+
+/* Left-hand page: spine on its right */
+.enote-paper.\-\-left {
+  background-image:
+    var(--paper-grain),
+    linear-gradient(270deg, rgba(70, 45, 15, 0.22) 0, rgba(70, 45, 15, 0.09) 2.5%, rgba(70, 45, 15, 0.03) 6%, rgba(70, 45, 15, 0) 11%),
+    var(--paper-light),
+    var(--paper-base);
+  border-radius: 16px 0 0 16px;
+}
+
+.dark .enote-paper,
+.dark .enote-paper.\-\-left,
+.dark .enote-paper.\-\-right {
+  background: #1f2937;
+  box-shadow: none;
+  color: #e5e7eb;
+}
+
+.paper-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin-bottom: 10px;
+  font-size: 11px;
+  color: #9c8057;
+}
+
+.paper-label {
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #8a6a3a;
+}
+
+.paper-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(22px, 2.6vw, 30px);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #2b2116;
+  padding-bottom: 10px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid #d9c49c;
+}
+
+.paper-outcomes {
+  margin-bottom: 22px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 0 0 1px #e6d7b8;
+}
+
+.paper-outcomes-head {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 17px;
+  color: #6b4f24;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #d9c49c;
+}
+
+.paper-outcomes-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.paper-outcomes:not(.is-open) .paper-outcomes-toggle {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom-color: transparent;
+}
+.paper-outcomes-toggle > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.paper-outcomes-count {
+  flex-shrink: 0;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(107, 79, 36, 0.12);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  color: #6b4f24;
+}
+.paper-outcomes-toggle > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.paper-outcomes-chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+.paper-outcomes.is-open .paper-outcomes-chevron {
+  transform: rotate(180deg);
+}
+.dark .paper-outcomes-count {
+  background: rgba(229, 199, 141, 0.15);
+  color: #e5c78d;
+}
+
+.paper-outcomes ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.paper-outcomes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #2b2116;
+}
+
+.paper-tick {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: #3f7d4e;
+}
+
+.paper-tick svg {
+  width: 11px;
+  height: 11px;
+}
+
+.enote-paper .enote-doc {
+  color: #2b2116;
+}
+
+/* Lists written like a book's: bullets and numbers in the page's gold ink */
+.enote-paper .enote-doc ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+
+.enote-paper .enote-doc ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+
+.enote-paper .enote-doc li::marker {
+  color: #a07c3e;
+}
+
+.enote-paper .enote-doc h1,
+.enote-paper .enote-doc h2,
+.enote-paper .enote-doc h3 {
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #2b2116;
+}
+
+.dark .paper-meta,
+.dark .paper-label {
+  color: #c9a96b;
+}
+
+.dark .paper-title,
+.dark .enote-paper .enote-doc,
+.dark .enote-paper .enote-doc h1,
+.dark .enote-paper .enote-doc h2,
+.dark .enote-paper .enote-doc h3,
+.dark .paper-outcomes li {
+  color: #f3f4f6;
+}
+
+.dark .paper-title,
+.dark .paper-outcomes-head {
+  border-bottom-color: #4b5563;
+}
+
+.dark .paper-outcomes {
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px #374151;
+}
+
+.dark .paper-outcomes-head {
+  color: #e5c78d;
+}
+
+.dark .enote-page-footer {
+  color: #9ca3af;
+  background: #1f2937;
+  border-top-color: #374151;
+}
+
+/* line spacing a little over Word's single spacing (it was 1.8, then 1.5, then 1.2) */
+html .enote-doc {
+  line-height: 1.35;
+  text-align: justify;
+}
+
+/* a small gap between paragraphs (each Enter starts a paragraph) */
+html .enote-doc p {
+  margin-top: 0;
+  margin-bottom: 0.2em;
+  text-align: justify;
+}
+
+html .enote-doc h1,
+html .enote-doc h2,
+html .enote-doc h3,
+html .enote-doc h4,
+html .enote-doc h5,
+html .enote-doc h6 {
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.dark .enote-doc h1,
+.dark .enote-doc h2,
+.dark .enote-doc h3,
+.dark .enote-doc h4,
+.dark .enote-doc h5,
+.dark .enote-doc h6 {
+  color: #f9fafb;
+}
+
+html .enote-doc ul,
+html .enote-doc ol {
+  margin-bottom: 1em;
+  padding-left: 1.5em;
+}
+
+html .enote-doc li {
+  margin-top: 0;
+  margin-bottom: 0.1em;
+}
+
+html .enote-doc blockquote {
+  border-left: 4px solid #6366f1;
+  padding-left: 1em;
+  margin: 1em 0;
+  color: #6b7280;
+  font-style: italic;
+}
+
+.dark .enote-doc blockquote {
+  color: #9ca3af;
+}
+
+html .enote-doc code {
+  background: #f3f4f6;
+  padding: 0.125em 0.25em;
+  border-radius: 0.25em;
+  font-size: 0.875em;
+  color: #1f2937;
+}
+
+.dark .enote-doc code {
+  background: #374151;
+  color: #f9fafb;
+}
+
+html .enote-doc pre {
+  background: #1f2937;
+  color: #f9fafb;
+  padding: 1em;
+  border-radius: 0.5em;
+  overflow-x: auto;
+  margin: 1em 0;
+}
+
+html .enote-doc pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+html .enote-doc figure {
+  margin: 0;
+}
+
+html .enote-doc table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+}
+
+html .enote-doc th,
+html .enote-doc td {
+  border: 1px solid #e5e7eb;
+  padding: 0.5em 0.75em;
+  text-align: left;
+  vertical-align: top;
+}
+
+.dark .enote-doc th,
+.dark .enote-doc td {
+  border-color: #4b5563;
+}
+
+html .enote-doc th {
+  background: #f9fafb;
+  font-weight: 600;
+}
+
+.dark .enote-doc th {
+  background: #374151;
+}
+
+html .enote-doc th p,
+html .enote-doc td p {
+  margin-bottom: 0;
+  text-align: left;
+}
+
+/* pictures keep sharp corners, as they were made */
+html .enote-doc img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0;
+  margin: 1em 0;
+}
+
+html .enote-doc video.enote-video {
+  max-width: 100%;
+  border-radius: 8px;
+  margin: 1em 0;
+  background: #000;
+}
+
+html .enote-doc iframe {
+  max-width: 100%;
+  border-radius: 8px;
+  margin: 1em 0;
+}
+
+html .enote-doc .yt-embed {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 16 / 9;
+  margin: 1em 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+}
+
+html .enote-doc .yt-embed iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  margin: 0;
+}
+
+/* What the teacher's editor (CKEditor) produces beyond plain typography - its stylesheet isn't
+   loaded here, so the reader shows these the way the editor did: highlighter and pen colours,
+   to-do lists, side/aligned/resized images with captions, and captioned tables. Font colour,
+   size, family, alignment and indents arrive as inline styles and need nothing. */
+html .enote-doc mark.marker-yellow { background-color: #fdfd77; color: inherit; }
+html .enote-doc mark.marker-green { background-color: #62f962; color: inherit; }
+html .enote-doc mark.marker-pink { background-color: #fc7899; color: inherit; }
+html .enote-doc mark.marker-blue { background-color: #72ccfd; color: inherit; }
+.dark .enote-doc mark[class^='marker-'] { color: #111827; }
+html .enote-doc mark.pen-red { background-color: transparent; color: #e71313; }
+html .enote-doc mark.pen-green { background-color: transparent; color: #128a00; }
+.dark .enote-doc mark.pen-red { color: #f87171; }
+.dark .enote-doc mark.pen-green { color: #4ade80; }
+
+html .enote-doc sub,
+html .enote-doc sup {
+  font-size: 75%;
+  line-height: 0;
+  position: relative;
+}
+html .enote-doc sub { bottom: -0.25em; vertical-align: baseline; }
+html .enote-doc sup { top: -0.5em; vertical-align: baseline; }
+
+html .enote-doc ul.todo-list {
+  list-style: none;
+  padding-left: 0;
+}
+html .enote-doc ul.todo-list li {
+  padding-left: 0;
+}
+html .enote-doc ul.todo-list li::before,
+html .enote-doc ul.todo-list li::marker {
+  content: none;
+}
+html .enote-doc .todo-list__label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5em;
+}
+html .enote-doc .todo-list__label input[type='checkbox'] {
+  margin: 0;
+  pointer-events: none;
+}
+
+html .enote-doc figure.image {
+  display: table;
+  clear: both;
+  margin: 1em auto;
+  text-align: center;
+}
+html .enote-doc figure.image img {
+  display: block;
+  margin: 0 auto;
+}
+html .enote-doc figure.image_resized img {
+  width: 100%;
+}
+html .enote-doc figure.image figcaption,
+html .enote-doc figure.table figcaption,
+html .enote-doc table caption {
+  caption-side: bottom;
+  padding: 0.4em;
+  font-size: 0.8em;
+  color: #6b7280;
+  text-align: center;
+}
+html .enote-doc figure.image figcaption {
+  display: table-caption;
+}
+html .enote-doc .image-style-side,
+html .enote-doc .image-style-align-right {
+  float: right;
+  margin: 0.25em 0 1em 1.5em;
+  max-width: 50%;
+}
+html .enote-doc .image-style-align-left {
+  float: left;
+  margin: 0.25em 1.5em 1em 0;
+  max-width: 50%;
+}
+html .enote-doc .image-style-block-align-left { margin-left: 0; margin-right: auto; }
+html .enote-doc .image-style-block-align-right { margin-left: auto; margin-right: 0; }
+html .enote-doc img.image-style-align-center { display: block; margin-left: auto; margin-right: auto; }
+html .enote-doc figure.table {
+  display: table;
+  margin: 1em auto;
+}
+html .enote-doc figure.table > table {
+  width: 100%;
+  height: 100%;
+}
+
+
+/* ---- The sheet (see the top of this file) ---- */
+.enote-page-inner.enote-sheet {
+  width: var(--enote-page-w);
+  min-height: var(--enote-page-h);
+  box-sizing: border-box;
+}
+/* narrow margins (left/right 14px), so the writing uses the page's width */
+.enote-sheet .enote-fit {
+  padding: 18px 14px 16px;
+}
+.enote-sheet .paper-title {
+  font-size: 24px;
+}
+/* the page's normal text: 11pt (14.5px) */
+html .enote-doc {
+  font-size: 14.5px;
+}
+/* a paragraph split across two pages: the page before ends it, the next page's part carries on
+   without a gap above it */
+html .enote-doc p.enote-cont {
+  margin-top: 0;
+}
+/* the page's writing starts right under its heading area, in the reader and in the builder alike */
+html .enote-doc > div > :first-child {
+  margin-top: 0;
+}
+/* a table whose columns the teacher sized keeps those sizes (as in the editor) */
+html .enote-doc table.ck-table-resized {
+  table-layout: fixed;
+}
+/* nor does a page's last block push the foot of the page down with its margin */
+html .enote-doc > div > :last-child {
+  margin-bottom: 0;
+}
+
+/* The strip at the foot of every page for "Explain it back" (students; a placeholder for everyone
+   else, and in the builder), above the running footer: the writing stops above it */
+.enote-sheet .enote-page-extra {
+  margin-top: auto;
+  min-height: 44px;
+  padding: 0 24px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-sizing: border-box;
+}
+.enote-sheet .enote-page-extra + .enote-page-footer {
+  margin-top: 0;
+}
+.enote-sheet .enote-page-extra .explain-it-back {
+  margin-top: 0;
+}
+/* (only keeps the room: students have "Explain it back" here, nobody else needs to see it) */
+.enote-extra-placeholder {
+  visibility: hidden;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px dashed rgba(160, 124, 62, 0.35);
+  border-radius: 10px;
+  font-size: 11px;
+  color: rgba(120, 92, 46, 0.7);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dark .enote-extra-placeholder {
+  border-color: rgba(229, 199, 141, 0.25);
+  color: rgba(229, 199, 141, 0.55);
+}
+
+/* The strip's row: "Explain it back" and, on a page linked to the Virtual Lab, its Lab button */
+.enote-extra-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.enote-extra-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.enote-lab-btn {
+  flex-shrink: 0;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: #0f766e;
+  cursor: pointer;
+}
+.enote-lab-btn:hover {
+  background: #115e59;
+}
+
+/* "Page 1 of 5 · words · min read" sits small in the page's top corner, out of the writing's way
+   (it takes no line of the page) */
+.enote-page-inner.enote-sheet {
+  position: relative;
+}
+.enote-sheet .paper-meta {
+  position: absolute;
+  top: 7px;
+  right: 14px;
+  margin: 0;
+  gap: 2px 8px;
+  font-size: 9px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+.enote-sheet .paper-meta .paper-label {
+  letter-spacing: 0.08em;
+}
+
+/* "In this topic you will": a small folded card (it opens to the outcomes) */
+.enote-sheet .paper-outcomes {
+  margin-bottom: 12px;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+.enote-sheet .paper-outcomes.is-open {
+  padding: 6px 10px 8px;
+}
+.enote-sheet .paper-outcomes-head {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.enote-sheet .paper-outcomes.is-open .paper-outcomes-head {
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+}
+.enote-sheet .paper-outcomes-toggle {
+  gap: 6px;
+}
+.enote-sheet .paper-outcomes-count {
+  min-width: 16px;
+  padding: 0 5px;
+  font-size: 9.5px;
+  line-height: 15px;
+}
+.enote-sheet .paper-outcomes-chevron {
+  width: 12px;
+  height: 12px;
+}
+.enote-sheet .paper-outcomes ul {
+  gap: 3px;
+}
+.enote-sheet .paper-outcomes li {
+  gap: 5px;
+  font-size: 6pt;
+  line-height: 1.35;
+  font-style: italic;
+  color: #2f6b3d;
+}
+.dark .enote-sheet .paper-outcomes li {
+  color: #86efac;
+}
+.enote-sheet .paper-tick {
+  width: 10px;
+  height: 10px;
+  margin-top: 0;
+}
+.enote-sheet .paper-tick svg {
+  width: 7px;
+  height: 7px;
+}
+/* a quotation has no padding on its right (CKEditor's own style adds some in the builder) */
+html .enote-doc blockquote {
+  padding-right: 0;
+}
+
+/* The foot of every page: one slim line of fixed height (the same in the reader and the builder,
+   so the writing ends at the same place) - "Explain it back" and the Lab button on the left, the
+   running title, the page number on the right. The strip that used to sit above it is gone. */
+.enote-sheet .enote-page-footer {
+  height: 30px;
+  padding: 0 20px;
+  gap: 10px;
+  box-sizing: border-box;
+}
+.enote-footer-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.enote-footer-title {
+  flex: 1;
+  min-width: 0;
+}
+.enote-page-footer .enote-lab-btn {
+  height: 22px;
+  padding: 0 9px;
+  gap: 4px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+/* "Explain it back" folded to a small chip; opened, it shows above the footer */
+.enote-page-footer .explain-it-back {
+  position: relative;
+  margin-top: 0;
+  min-width: 0;
+  max-width: 230px;
+}
+.enote-page-footer .explain-it-back > button {
+  width: auto;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  line-height: 16px;
+}
+.enote-page-footer .explain-it-back > button > span:first-child {
+  width: 15px;
+  height: 15px;
+}
+.enote-page-footer .explain-it-back > div {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  width: min(360px, 80vw);
+  z-index: 5;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.dark .enote-page-footer .explain-it-back > div {
+  background: #1f2937;
+}
+
+/* A picture is never taller than a page's writing area, so it always fits a page: one that does not
+   fit in the room left on a page moves to the next page whole (its shape is kept) */
+html .enote-doc img {
+  max-height: 600px;
+  object-fit: contain;
+}
+
+/* As the teacher sees it in the builder: a table is as wide as the page and starts below a picture
+   set to the side; its header row is semi-bold */
+html .enote-doc figure.table {
+  display: table;
+  width: 100%;
+  clear: both;
+}
+/* a horizontal line: a thin rule with a line's gap above and below */
+html .enote-doc hr {
+  height: 0;
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid #d1d5db;
+  background: none;
+}
+.dark html .enote-doc hr,
+html.dark .enote-doc hr {
+  border-top-color: #4b5563;
+}
+/* a code block keeps its long lines on the page (they wrap) */
+html .enote-doc pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---- The chapter as a PDF (utils/enoteBookPdf.ts): white sheets, a cover, videos as a note ---- */
+.enote-pdf-sheet {
+  background: #fff;
+  color: #1f2937;
+}
+.enote-pdf-cover .enote-fit {
+  padding: 120px 48px 40px;
+}
+.enote-pdf-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6b7280;
+  margin-bottom: 10px;
+}
+.enote-pdf-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #111827;
+  padding-bottom: 14px;
+  border-bottom: 2px solid #111827;
+}
+.enote-pdf-author {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #374151;
+}
+.enote-pdf-outcomes {
+  margin-top: 40px;
+}
+.enote-pdf-outcomes p {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+.enote-pdf-outcomes ul {
+  list-style: disc;
+  padding-left: 1.4em;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.enote-pdf-count {
+  margin-top: 40px;
+  font-size: 12px;
+  color: #6b7280;
+}
+.enote-pdf-sheet .enote-page-footer {
+  position: static;
+  background: #fff;
+}
+.enote-pdf-video {
+  margin: 1em 0;
+  padding: 18px 14px;
+  border: 1px dashed #9ca3af;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 13px;
+  color: #4b5563;
+  background: #f9fafb;
+}

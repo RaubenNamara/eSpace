@@ -76,6 +76,10 @@ export interface ENotePage {
   updated_at: string
   /** Bumped on every content/title save - sent back as base_revision so a stale copy (another tab or device) cannot overwrite newer work */
   revision?: number
+  /** Carries on from the page before (its writing ran past that page's foot, as in Word) */
+  flows_on?: boolean | number
+  /** The Virtual Lab experiment the teacher linked to this page (a "Lab" button at its foot) */
+  lab_experiment?: { id: number; title: string; category?: string | null } | null
   deleted_at: string | null
   /** All cached (voice -> audio) narrations for this page - populated on the teacher/authoring show() response. */
   narrations?: ENotePageNarration[]

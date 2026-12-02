@@ -11,6 +11,7 @@ import { captureInstallPrompt } from './utils/install'
 import { installMotion } from './utils/motion'
 import { installAppUpdate, setUpdateActivator, updateReady } from './utils/appUpdate'
 import './assets/style.css'
+import './assets/enote-sheet.css'
 // the handwriting a learner can choose for their mark sheet (bundled, so it works offline)
 import '@fontsource/patrick-hand/latin-400.css'
 
