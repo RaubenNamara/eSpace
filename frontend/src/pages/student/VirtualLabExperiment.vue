@@ -114,11 +114,14 @@
               </template>
               <template v-else>
               <div class="flex items-center justify-between mb-3">
-                <p class="text-xs font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Steps</p>
+                <div class="flex items-center gap-1.5">
+                  <p class="text-xs font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Steps</p>
+                </div>
                 <p :key="`n${attempt.steps_completed}`" class="step-anim-counter text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                   {{ Math.min(attempt.steps_completed, attempt.experiment.steps.length) }} of {{ attempt.experiment.steps.length }} done
                 </p>
               </div>
+              <VoiceToggle v-if="attempt.status === 'in_progress'" class="mb-3" :can-repeat="!!currentStep" @repeat="readStepAloud(true)" />
 
               <VirtualLabStepList
                 class="mb-3"
@@ -269,7 +272,9 @@
                   class="absolute sm:static inset-y-0 right-0 z-10 w-[85%] max-w-sm sm:w-72 xl:w-80 flex-shrink-0 overflow-y-auto bg-white dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700 shadow-2xl sm:shadow-none p-4"
                 >
                   <div class="flex items-center justify-between mb-3">
-                    <p class="text-xs font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Steps</p>
+                    <div class="flex items-center gap-1.5">
+                      <p class="text-xs font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Steps</p>
+                    </div>
                     <div class="flex items-center gap-2">
                       <p :key="`fs${attempt.steps_completed}`" class="step-anim-counter text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                         {{ Math.min(attempt.steps_completed, attempt.experiment.steps.length) }} of {{ attempt.experiment.steps.length }} done
@@ -277,6 +282,7 @@
                       <button @click="stepsPanelOpen = false" class="sm:hidden w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 text-sm leading-none" aria-label="Close steps">&times;</button>
                     </div>
                   </div>
+                  <VoiceToggle class="mb-3" :can-repeat="!!currentStep" @repeat="readStepAloud(true)" />
                   <VirtualLabStepList
                     :steps="attempt.experiment.steps"
                     :current-step="attempt.current_step"
@@ -701,7 +707,9 @@
 <script setup lang="ts">
 import AppIcon from '@/components/common/AppIcon.vue'
 import { useToastStore } from '@/stores/toast'
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { voiceOn, speak, stopSpeaking } from '@/components/virtuallab/lab3d/labVoice'
+import VoiceToggle from '@/components/virtuallab/ui/VoiceToggle.vue'
 import { useFullscreenLab } from '@/components/virtuallab/lab3d/useFullscreenLab'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -839,6 +847,33 @@ const stepsPanelOpen = ref(true)
 const panelStagger = ref(false)
 let panelStaggerTimer = 0
 const allStepsDone = computed(() => !!attempt.value && attempt.value.steps_completed >= attempt.value.experiment.steps.length)
+
+// Spoken steps: each new step is read aloud once the lab has finished showing the last action
+// (the hand pouring etc.), so the voice never talks over what is happening; the speaker button turns
+// voice and sounds off, the arrow reads the step again.
+let lastSpokenStep = 0
+let speakTimer = 0
+const readStepAloud = (force = false) => {
+  const st = currentStep.value
+  if (!st || !attempt.value || attempt.value.status !== 'in_progress') return
+  if (!force && lastSpokenStep === st.step_number) return
+  lastSpokenStep = st.step_number
+  window.clearTimeout(speakTimer)
+  let waited = 0
+  const go = () => {
+    const scene = sceneRef.value as { isBusy?: () => boolean } | null
+    if (!force && scene?.isBusy?.() && waited < 25000) { waited += 300; speakTimer = window.setTimeout(go, 300); return }
+    if (currentStep.value?.step_number !== st.step_number) return
+    speak(`Step ${st.step_number}. ${st.instruction}`, { interrupt: true })
+  }
+  if (force) go(); else speakTimer = window.setTimeout(go, 400)
+}
+watch(() => currentStep.value?.step_number, () => readStepAloud())
+watch(() => allStepsDone.value, (done) => {
+  if (done && attempt.value?.status === 'in_progress') speak('Well done. All the steps are done. Now complete your results and answer the questions in the notebook.', { interrupt: true })
+})
+watch(voiceOn, (on) => { if (on) readStepAloud(true) })
+onBeforeUnmount(() => { window.clearTimeout(speakTimer); stopSpeaking() })
 
 // notebook_only questions (the default, and every pre-existing question) always render passively at
 // the end, exactly as before this feature - only required/optional staged questions interrupt.

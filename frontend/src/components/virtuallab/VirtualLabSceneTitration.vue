@@ -110,6 +110,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { canvasTexture, makeScreenLabel } from './lab3d/labRoom'
 import { useLabScene } from './lab3d/useLabScene'
 import { buildRetortStand, setHighlight } from './lab3d/apparatus'
+import { buildGlovedHand, Choreo, originFor, type Seg } from './lab3d/handChoreo'
+import { speak, dropSound, pourSound, stopSpeaking } from './lab3d/labVoice'
 import LabUnsupported from './lab3d/LabUnsupported.vue'
 import LabButton from './ui/LabButton.vue'
 import type { SceneObjectConfig, LabObjectDef, LabAction } from '@/types/virtualLab'
@@ -152,6 +154,8 @@ const volUnit = computed(() => (isDecolourise.value ? 'cm³' : 'ml'))
 const tapLocked = computed(() => !!props.readOnly || !isPlaced('flask1') || (isDecolourise.value && (!buretteSolutionKey.value || funnelInBurette.value)))
 const PURPLE = new THREE.Color(0x7e22ce)
 const CLEAR = new THREE.Color(0xe0f2fe)
+/** Dilute permanganate (the last few drops' worth): a clear pink-purple, gone at once on the last drop */
+const PALE_PURPLE = new THREE.Color(0xe879f9)
 let nearAnnounced = false
 let goneAnnounced = false
 let endpointRecorded = false
@@ -172,6 +176,7 @@ const BOTTLE_INFO = computed<Record<string, string>>(() => {
   solutionOptions.value.forEach(s => { out[`bottle_${s.key}`] = `${s.label} solution: rinse the burette with a little of it first, then fill the burette.` })
   out.bottle_kmno4 = 'Potassium permanganate (purple): the "dye water".'
   out.wash = 'Distilled water: used to rinse the burette and wash the conical flask.'
+  out.waste = 'Rinsings from the burette and old flask contents are poured into it.'
   return out
 })
 function titleFor(key: string | null): string {
@@ -180,6 +185,7 @@ function titleFor(key: string | null): string {
   if (sol) return sol.label
   if (key === 'bottle_kmno4') return 'Potassium permanganate'
   if (key === 'wash') return 'Wash bottle (distilled water)'
+  if (key === 'waste') return 'Waste beaker'
   const cfg = props.sceneObjects.find(o => o.key === key)
   return cfg?.props?.label || catalogFor(cfg?.object_type || '')?.display_name || key
 }
@@ -199,24 +205,35 @@ const guideKey = computed<string | null>(() => {
 })
 const tilts: Record<string, number> = {}
 /** Below this much purple left the tap closes by itself and the end point is found drop by drop. */
-const PALE = 0.15
-const dropsOnly = computed(() => isDecolourise.value && flaskNaohMl.value > 0 && endpointMl.value > 0 && purpleLeft.value <= PALE + 1e-6)
+/** One drop from the burette (cm³). As in a real titration the tap is closed a few drops before the end
+ *  point (5 to 7, different each time) and the end point is then found one drop at a time. */
+const DROP_ML = 0.05
+const dropsAtClose = ref(6)
+function newDropsAtClose() { dropsAtClose.value = 5 + Math.floor(Math.random() * 3) }
+const mlToEnd = computed(() => endpointMl.value - titrantInFlask.value)
+const dropsOnly = computed(() => isDecolourise.value && flaskNaohMl.value > 0 && endpointMl.value > 0 && mlToEnd.value <= dropsAtClose.value * DROP_ML + 1e-6)
 const endpointReached = computed(() => isDecolourise.value && flaskNaohMl.value > 0 && purpleLeft.value <= 0)
 
 /**
- * Rinsing, filling and washing are shown happening (a few seconds each) instead of jumping to the
- * result: the state changes at once (and the step is counted), the scene plays it out meanwhile and
- * the panels wait until it has finished.
+ * Rinsing, filling, pouring and washing are shown being done by a gloved hand: it picks the container
+ * up, carries it round the front of the stand, tips it so the liquid pours, and puts it back. The
+ * state changes at once (and the step is counted); the scene plays it out meanwhile ("vis" holds what
+ * is shown until then) and the panels wait until the hand has finished.
  */
-type LabAnim = { kind: 'rinse' | 'fill' | 'washFlask'; t: number; dur: number; color: THREE.Color; fromMl: number; fromColor: THREE.Color }
-let anim: LabAnim | null = null
+const choreo = new Choreo()
 const busy = ref(false)
-function startAnim(kind: LabAnim['kind'], dur: number, color: THREE.ColorRepresentation) {
-  anim = { kind, t: 0, dur, color: new THREE.Color(color), fromMl: totalFlaskVolume.value, fromColor: flaskLiquidMat.color.clone() }
-  busy.value = true
-  if (kind !== 'washFlask' && buretteLiquid) (buretteLiquid.material as THREE.MeshStandardMaterial).color.copy(anim.color)
-}
-function tiltBottle(key: string) { tilts[key] = 1 }
+const vis: { reading?: number; buretteOn?: boolean; flaskMl?: number; flaskColor?: THREE.Color; beakerMl?: number; pipetteMl?: number; tapOpen?: boolean } = {}
+let pourStreams: { x: number; z: number; top: number; bottom: number; color: THREE.Color }[] = []
+/** Objects the hand is moving: their usual per-frame placement is left alone meanwhile */
+const controlled = new Set<string>()
+let hand: THREE.Group
+let handHolding: { key: string; grip: THREE.Vector3 } | null = null
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+const HAND_ENTRY = V(0.12, 0.1, 0.28)
+const FRONT_Z = 0.24
+const LIFT = 0.1
+function queue(...segs: Seg[]) { choreo.add(...segs); busy.value = true }
+
 
 // --- Apparatus tray ---------------------------------------------------------------------------------
 const placedKeys = reactive(new Set<string>())
@@ -263,9 +280,10 @@ function setTap(rate: number) {
 
 function addDrop() {
   if (tapLocked.value) return
-  const drop = Math.min(0.05, 100 - totalFlaskVolume.value, buretteCapacityMl.value - currentPhysicalReadingMl.value)
+  const drop = Math.min(DROP_ML, 100 - totalFlaskVolume.value, buretteCapacityMl.value - currentPhysicalReadingMl.value)
   if (drop <= 0) return
   dispensedMl.value = Math.round((dispensedMl.value + drop) * 100) / 100
+  if (isDecolourise.value) dropSound()
   singleDrop = 0
   recordPourIfChanged()
 }
@@ -277,10 +295,10 @@ function flowStep(dt: number) {
   let increment = Math.min(tapRate.value * dt, Math.max(0, room_), Math.max(0, remaining))
   if (isDecolourise.value && flaskNaohMl.value > 0 && endpointMl.value > 0) {
     // Never run past "pale": from there the student goes on drop by drop
-    const toPale = (1 - PALE) * endpointMl.value - titrantInFlask.value
+    const toPale = mlToEnd.value - dropsAtClose.value * DROP_ML
     if (toPale <= 1e-6) {
       tapRate.value = 0
-      flash('The purple is pale: the tap has closed. Now press "Add Drop", one drop at a time, until the colour just disappears.')
+      flash('The purple is pale: the tap has closed. Now press "Add Drop", one drop at a time, until the colour just disappears.', true)
       return
     }
     increment = Math.min(increment, toPale)
@@ -306,6 +324,7 @@ const endpointMl = computed(() => {
 const purpleLeft = computed(() => {
   if (flaskNaohMl.value <= 0) return 0
   if (endpointMl.value <= 0) return 1
+  if (endpointMl.value - titrantInFlask.value <= 0.005) return 0 // the last drop (allowing for rounding)
   return Math.max(0, 1 - titrantInFlask.value / endpointMl.value)
 })
 
@@ -314,7 +333,7 @@ function checkDecolourised() {
   endpointRecorded = goneAnnounced = nearAnnounced = true
   emit('action', { objectKey: 'flask1', action: 'pour', value: 'decolourised', label: 'End point' })
   if (titrantInFlask.value - endpointMl.value > 1) flashWarning('You went past the end point (too much detergent). In the next trial add drop by drop once the colour turns pale.')
-  else flash('The purple colour has just disappeared: this is the end point. Now read the burette.')
+  else flash('The purple colour has just disappeared: this is the end point. Now read the burette.', true)
 }
 
 /** Empties/refills the burette to a new level while keeping what has already run into the flask. */
@@ -345,12 +364,7 @@ function notThisStep(target: string, value: string): boolean {
 function rinseWater() {
   if (props.readOnly || notThisStep('burette1', 'rinse_water')) return
   if (!isPlaced('burette1')) { flash('Clamp the burette on the stand first.'); return }
-  resetBurette(buretteCapacityMl.value)
-  buretteSolutionKey.value = null
-  rinsedWith.value = 'water'
-  tiltBottle('wash')
-  startAnim('rinse', 4.2, 0xe0f2fe)
-  flash('Rinsing the burette with distilled water...')
+  rinseWith('water', 'distilled water', 0xe0f2fe, 'wash')
   emit('action', { objectKey: 'burette1', action: 'pour', value: 'rinse_water', label: 'Rinsed with distilled water' })
 }
 
@@ -359,13 +373,47 @@ function rinseBurette(key: string) {
   const sol = solutionOptions.value.find(s => s.key === key)
   if (!sol) return
   if (!isPlaced('burette1')) { flash('Clamp the burette on the stand first.'); return }
+  rinseWith(key, sol.label, sol.color || '#bae6fd', `bottle_${key}`)
+  emit('action', { objectKey: 'burette1', action: 'pour', value: `rinse_${key}`, label: `Rinsed with ${sol.label}` })
+}
+
+/** A little liquid is poured into the top of the burette, then run out through the tap into the waste beaker. */
+function rinseWith(key: string, name: string, color: THREE.ColorRepresentation, bottleKey: string) {
   resetBurette(buretteCapacityMl.value) // the rinsings are run out and thrown away
   buretteSolutionKey.value = null
   rinsedWith.value = key
-  tiltBottle(`bottle_${key}`)
-  startAnim('rinse', 4.2, sol.color || '#bae6fd')
-  flash(`Rinsing the burette with a little ${sol.label}...`)
-  emit('action', { objectKey: 'burette1', action: 'pour', value: `rinse_${key}`, label: `Rinsed with ${sol.label}` })
+  const cap = buretteCapacityMl.value
+  const rinseTop = 32
+  if (buretteLiquid) (buretteLiquid.material as THREE.MeshStandardMaterial).color.set(color)
+  vis.reading = cap
+  vis.buretteOn = false
+  flash(`Rinsing the burette with ${name}...`)
+  queue(
+    camTop(),
+    ...pourFrom(bottleKey, {
+      target: () => V(BURETTE_X, GRAD_TOP_Y + 0.05, 0), surfaceY: () => readingToY(vis.reading ?? cap), color: new THREE.Color(color), tilt: 1.7, dur: 1.3,
+      onPour: (u) => { vis.buretteOn = true; vis.reading = cap - (cap - rinseTop) * u },
+    }),
+    camBench(),
+    ...carry('flask1', () => ({ pos: FLASK_ASIDE.clone(), rot: 0 })),
+    ...carry('waste', () => ({ pos: V(BURETTE_X, STAND_BASE_TOP + 0.006, 0), rot: 0 })),
+    handToSeg(() => TAP_HAND_POS.clone(), 0.5),
+    {
+      dur: 1.8,
+      tick: (u) => {
+        vis.tapOpen = true
+        const was = vis.reading ?? rinseTop
+        vis.reading = rinseTop + (cap - rinseTop) * u
+        addToWaste(vis.reading - was, new THREE.Color(color))
+        pourStreams.push({ x: BURETTE_X, z: 0, top: TIP_Y, bottom: STAND_BASE_TOP + 0.006 + wasteLevel(), color: new THREE.Color(color) })
+      },
+      end: () => { vis.tapOpen = false; vis.buretteOn = false },
+    },
+    ...carry('waste', () => ({ pos: WASTE_HOME.clone(), rot: 0 })),
+    ...carry('flask1', () => ({ pos: FLASK_HOME.clone(), rot: 0 })),
+    awaySeg(),
+    doneSeg(key === 'water' ? 'Burette rinsed with distilled water. The rinsings went into the waste beaker.' : `Burette rinsed with ${name}. The rinsings went into the waste beaker. Now fill it.`),
+  )
 }
 
 function fillBurette(key: string) {
@@ -374,30 +422,73 @@ function fillBurette(key: string) {
   if (!sol) return
   if (hasObject('funnel1') && !isPlaced('funnel1')) { flash('Put the funnel on the bench first: you fill the burette through it.'); return }
   if (rinsedWith.value !== key) { flashWarning(`Rinse the burette with a little ${sol.label} first, so the detergent is not diluted or mixed.`); return }
+  const funnelAlreadyIn = funnelInBurette.value
   resetBurette(Math.round(Math.random() * 40) / 100) // just below 0.00, as a freshly filled burette
   buretteSolutionKey.value = key
   if (hasObject('funnel1')) funnelInBurette.value = true
-  tiltBottle(`bottle_${key}`)
-  startAnim('fill', 2.4, sol.color || '#bae6fd')
+  const cap = buretteCapacityMl.value
+  const final = currentPhysicalReadingMl.value
+  const color = new THREE.Color(sol.color || '#bae6fd')
+  if (buretteLiquid) (buretteLiquid.material as THREE.MeshStandardMaterial).color.copy(color)
+  vis.reading = cap
+  vis.buretteOn = false
   flash(`Filling the burette with ${sol.label} through the funnel...`)
+  queue(
+    camTop(),
+    ...(hasObject('funnel1') && !funnelAlreadyIn ? carry('funnel1', () => ({ pos: FUNNEL_BURETTE_POS.clone(), rot: 0 })) : []),
+    ...pourFrom(`bottle_${key}`, {
+      target: () => V(BURETTE_X, FUNNEL_BURETTE_POS.y + 0.1, 0), surfaceY: () => FUNNEL_BURETTE_POS.y + 0.05, color, tilt: 1.8, dur: 1.8,
+      onPour: (u) => { vis.buretteOn = true; vis.reading = cap - (cap - final) * u },
+    }),
+    camBench(),
+    awaySeg(),
+    doneSeg(`Burette filled with ${sol.label}. Remove the funnel before you read it.`),
+  )
   emit('action', { objectKey: 'burette1', action: 'pour', value: key, label: sol.label })
 }
 
 function removeFunnel() {
   if (props.readOnly || !funnelInBurette.value) return
   funnelInBurette.value = false
-  flash('Funnel removed and put back on the bench.')
+  queue(
+    camTop(),
+    ...carry('funnel1', () => ({ pos: FUNNEL_BENCH_POS.clone(), rot: 0 })),
+    camBench(),
+    awaySeg(),
+    doneSeg('Funnel removed and put back on the bench.'),
+  )
   emit('action', { objectKey: 'funnel1', action: 'move', value: 'bench', label: 'Funnel removed' })
 }
 
 function washFlask() {
   if (props.readOnly || !isPlaced('flask1') || notThisStep('flask1', 'water')) return
+  const fromMl = totalFlaskVolume.value
+  const fromColor = flaskLiquidMat.color.clone()
   flaskNaohMl.value = 0
   flaskTitrantStart.value = dispensedMl.value
   nearAnnounced = goneAnnounced = endpointRecorded = false
-  startAnim('washFlask', 4.5, 0xe0f2fe)
-  setTimeout(() => tiltBottle('wash'), 1300)
-  flash('Emptying the flask, then washing it with distilled water...')
+  vis.flaskMl = fromMl
+  vis.flaskColor = fromColor
+  const waterMl = 10
+  const intoWaste = (from: () => number, color: () => THREE.Color, held: boolean) => pourFrom('flask1', {
+    target: () => WASTE_HOME.clone().add(V(0, 0.075, 0)), surfaceY: () => WASTE_HOME.y + wasteLevel(), color: color(), tilt: 2.1, from: 1.1, dur: 1.1, held,
+    onPour: (u) => { const was = vis.flaskMl ?? from(); vis.flaskMl = from() * (1 - u); addToWaste(was - vis.flaskMl, color()) },
+  })
+  flash('Emptying the flask into the waste beaker...')
+  queue(
+    ...(fromMl > 0 ? intoWaste(() => fromMl, () => fromColor, false) : []),
+    ...pourFrom('wash', {
+      target: () => V(BURETTE_X + 0.006, STAND_BASE_TOP + 0.006 + FLASK.hc + FLASK.neckH + 0.012, 0), surfaceY: () => STAND_BASE_TOP + 0.01, color: CLEAR.clone(), tilt: 1.3, dur: 1.1,
+      onPour: (u) => { vis.flaskColor = CLEAR.clone(); vis.flaskMl = waterMl * u },
+    }),
+    handToSeg(() => gripWorld('flask1'), 0.5),
+    grabSeg('flask1'),
+    moveSeg('flask1', () => ({ pos: FLASK_HOME.clone().add(V(0, 0.06, 0.08)), rot: 0 }), 0.4),
+    { dur: 1.0, tick: (u) => { groups.flask1.rotation.x = Math.sin(u * Math.PI * 6) * 0.14 }, end: () => { groups.flask1.rotation.x = 0 } },
+    ...intoWaste(() => waterMl, () => CLEAR.clone(), true),
+    awaySeg(),
+    doneSeg('Flask washed with distilled water. It is ready for the next trial.'),
+  )
   emit('action', { objectKey: 'flask1', action: 'pour', value: 'water', label: 'Washed with distilled water' })
 }
 
@@ -409,9 +500,18 @@ function fillBeaker() {
     emit('action', { objectKey: 'beaker1', action: 'pour', value: 'kmno4', label: 'Potassium permanganate in beaker' })
     return
   }
+  vis.beakerMl = beakerMl.value
+  const from = beakerMl.value
   beakerMl.value = BEAKER_FILL_ML
-  tiltBottle('bottle_kmno4')
-  flash(`About ${BEAKER_FILL_ML} cm³ of potassium permanganate poured into the beaker.`)
+  flash('Pouring potassium permanganate into the beaker...')
+  queue(
+    ...pourFrom('bottle_kmno4', {
+      target: () => BEAKER_POS.clone().add(V(0, 0.088, 0)), surfaceY: () => BEAKER_POS.y + ((vis.beakerMl ?? 0) / 250) * 0.075, color: PURPLE.clone(), tilt: 1.9, dur: 1.6,
+      onPour: (u) => { vis.beakerMl = from + (BEAKER_FILL_ML - from) * u },
+    }),
+    awaySeg(),
+    doneSeg(`About ${BEAKER_FILL_ML} cm³ of potassium permanganate poured into the beaker.`),
+  )
   emit('action', { objectKey: 'beaker1', action: 'pour', value: 'kmno4', label: 'Potassium permanganate in beaker' })
 }
 
@@ -477,9 +577,28 @@ function armPipetteMeasure() {
       emit('action', { objectKey: 'pipette1', action: 'measure', value: String(PIPETTE_CAPACITY_ML), unit: 'ml', label: 'Pipette' })
       return
     }
+    const beakerBefore = beakerMl.value
     if (hasObject('beaker1')) beakerMl.value -= PIPETTE_CAPACITY_ML
     pipetteFilledMl.value = PIPETTE_CAPACITY_ML
-    flash(`Pipette filled to the line: ${PIPETTE_CAPACITY_ML} cm³ of ${flaskSolutionName.value}.`)
+    vis.pipetteMl = 0
+    vis.beakerMl = beakerBefore
+    flash('Filling the pipette from the beaker...')
+    const home = PIPETTE_POS.clone()
+    const dip = V(BEAKER_POS.x, 0.012 - PIPETTE.tipY, BEAKER_POS.z)
+    queue(
+      handToSeg(() => gripWorld('pipette1'), 0.5),
+      grabSeg('pipette1'),
+      moveSeg('pipette1', () => ({ pos: home.clone().add(V(0, 0.1, 0)), rot: 0 }), 0.4),
+      moveSeg('pipette1', () => ({ pos: dip.clone().add(V(0, 0.1, 0)), rot: 0 }), 0.5),
+      moveSeg('pipette1', () => ({ pos: dip.clone(), rot: 0 }), 0.4),
+      { dur: 1.4, tick: (u) => { vis.pipetteMl = PIPETTE_CAPACITY_ML * u; vis.beakerMl = beakerBefore - PIPETTE_CAPACITY_ML * u } },
+      moveSeg('pipette1', () => ({ pos: dip.clone().add(V(0, 0.1, 0)), rot: 0 }), 0.4),
+      moveSeg('pipette1', () => ({ pos: home.clone().add(V(0, 0.1, 0)), rot: 0 }), 0.5),
+      moveSeg('pipette1', () => ({ pos: home.clone(), rot: 0 }), 0.4),
+      releaseSeg(),
+      awaySeg(),
+      doneSeg(`Pipette filled to the line: ${PIPETTE_CAPACITY_ML} cm³ of ${flaskSolutionName.value}.`),
+    )
     emit('action', { objectKey: 'pipette1', action: 'measure', value: String(PIPETTE_CAPACITY_ML), unit: 'ml', label: 'Pipette' })
     return
   }
@@ -503,6 +622,34 @@ function beginPourToFlask() {
   }
   if (pipetteFilledMl.value <= 0) return
   if (isDecolourise.value && totalFlaskVolume.value > 0) { flashWarning('The flask is not empty. Wash it with distilled water first to start a new trial.'); return }
+  if (isDecolourise.value) {
+    // The whole 25 cm³ is run in by the hand (no amount to choose)
+    pourAmount.value = pipetteFilledMl.value
+    const amount = pipetteFilledMl.value
+    vis.pipetteMl = amount
+    vis.flaskMl = 0
+    vis.flaskColor = PURPLE.clone()
+    const rot = -0.35
+    const tipAt = V(BURETTE_X + 0.012, STAND_BASE_TOP + 0.006 + FLASK.hc + 0.02, 0)
+    const inNeck = originFor(V(0, PIPETTE.tipY, 0), tipAt, rot)
+    const home = PIPETTE_POS.clone()
+    queue(
+      handToSeg(() => gripWorld('pipette1'), 0.5),
+      grabSeg('pipette1'),
+      moveSeg('pipette1', () => ({ pos: home.clone().add(V(0, 0.16, 0)), rot: 0 }), 0.5),
+      moveSeg('pipette1', () => ({ pos: inNeck.clone().add(V(0, 0.1, 0.06)), rot }), 0.7),
+      moveSeg('pipette1', () => ({ pos: inNeck.clone(), rot }), 0.5),
+      { dur: 1.6, tick: (u) => { vis.pipetteMl = amount * (1 - u); vis.flaskMl = amount * u } },
+      moveSeg('pipette1', () => ({ pos: inNeck.clone().add(V(0, 0.1, 0.06)), rot }), 0.5),
+      moveSeg('pipette1', () => ({ pos: home.clone().add(V(0, 0.16, 0)), rot: 0 }), 0.7),
+      moveSeg('pipette1', () => ({ pos: home.clone(), rot: 0 }), 0.4),
+      releaseSeg(),
+      awaySeg(),
+      doneSeg(`${amount} cm³ of the purple solution is in the conical flask.`),
+    )
+    confirmPour()
+    return
+  }
   pourArmed.value = true
   pourAmount.value = pourMax.value
 }
@@ -510,6 +657,7 @@ function confirmPour() {
   const amount = Math.round(pourAmount.value * 10) / 10
   pipetteFilledMl.value = Math.max(0, Math.round((pipetteFilledMl.value - amount) * 10) / 10)
   if (isDecolourise.value && flaskNaohMl.value <= 0) {
+    newDropsAtClose()
     flaskTitrantStart.value = dispensedMl.value
     nearAnnounced = goneAnnounced = endpointRecorded = false
   }
@@ -531,14 +679,134 @@ const PIPETTE = { tipY: 0.03, markY: 0.4, topY: 0.46, bulbY: 0.2 }
 const INDICATOR_POS = new THREE.Vector3(0.12, 0, 0.1)
 
 const groups: Record<string, THREE.Group> = {}
+const STAND_BASE_TOP_C = 0.022
 const BEAKER_POS = new THREE.Vector3(0.38, 0, 0.05)
 const FUNNEL_BENCH_POS = new THREE.Vector3(0.48, 0, -0.03)
 const FUNNEL_BURETTE_POS = new THREE.Vector3(BURETTE_X, GRAD_TOP_Y + 0.02, 0)
+const FLASK_HOME = V(BURETTE_X, STAND_BASE_TOP_C, 0)
+const FLASK_ASIDE = V(0.15, 0, 0.17)
+const WASTE_HOME = V(-0.25, 0, 0.08)
+const TAP_HAND_POS = V(BURETTE_X + 0.03, TAP_Y - 0.01, 0.016)
+/** Where the hand grips each thing it carries, in the thing's own coordinates */
+const GRIPS: Record<string, THREE.Vector3> = {
+  flask1: V(0, 0.07, 0.03), waste: V(0, 0.03, 0.036), funnel1: V(0, 0.062, 0.02), pipette1: V(0, 0.3, 0.008), wash: V(0, 0.035, 0.03),
+}
+/** Height of each container's mouth above its base (where the liquid comes out when tipped) */
+const MOUTHS: Record<string, number> = { flask1: 0.006 + 0.135 + 0.002, wash: 0.12, waste: 0.06 }
+/** Height of the liquid in the waste beaker */
+const wasteLevel = () => (wasteMl / 209) * 0.065
+const gripFor = (key: string) => GRIPS[key] ?? V(0, 0.032, 0.028)
+function gripWorld(key: string) {
+  groups[key].updateMatrixWorld()
+  return groups[key].localToWorld(gripFor(key).clone())
+}
+function homeOf(key: string): { pos: THREE.Vector3; rot: number } {
+  if (key === 'flask1') return { pos: FLASK_HOME.clone(), rot: 0 }
+  if (key === 'waste') return { pos: WASTE_HOME.clone(), rot: 0 }
+  if (key === 'funnel1') return { pos: (funnelInBurette.value ? FUNNEL_BURETTE_POS : FUNNEL_BENCH_POS).clone(), rot: 0 }
+  return { pos: (groups[key].userData.home as THREE.Vector3).clone(), rot: 0 }
+}
+function moveSeg(key: string, to: () => { pos: THREE.Vector3; rot: number }, dur: number): Seg {
+  let fromP = new THREE.Vector3(), fromR = 0, toP = new THREE.Vector3(), toR = 0
+  return {
+    dur,
+    start: () => { const g = groups[key]; fromP = g.position.clone(); fromR = g.rotation.z; const t = to(); toP = t.pos; toR = t.rot },
+    tick: (u) => { const g = groups[key]; g.position.lerpVectors(fromP, toP, u); g.rotation.z = fromR + (toR - fromR) * u },
+  }
+}
+/** Lift, out to the front of the stand, across, then in to the end pose (lowered straight down onto the bench). */
+function pathTo(key: string, end: () => { pos: THREE.Vector3; rot: number }): Seg[] {
+  const g = () => groups[key]
+  return [
+    moveSeg(key, () => ({ pos: g().position.clone().add(V(0, LIFT, 0)), rot: g().rotation.z }), 0.35),
+    moveSeg(key, () => { const p = g().position.clone(); p.z = FRONT_Z; return { pos: p, rot: g().rotation.z } }, 0.4),
+    moveSeg(key, () => { const e = end(); const p = g().position.clone(); p.x = e.pos.x; p.y = Math.max(p.y, e.pos.y + LIFT); return { pos: p, rot: e.rot } }, 0.6),
+    moveSeg(key, () => { const e = end(); return { pos: e.pos.clone().add(V(0, LIFT, 0)), rot: e.rot } }, 0.45),
+    moveSeg(key, end, 0.35),
+  ]
+}
+function handToSeg(getPos: () => THREE.Vector3, dur: number): Seg {
+  let from = new THREE.Vector3()
+  return {
+    dur,
+    start: () => {
+      handHolding = null
+      if (!hand.visible) { hand.position.copy(getPos()).add(HAND_ENTRY); hand.rotation.set(0, 0, 0); hand.visible = true }
+      from = hand.position.clone()
+    },
+    tick: (u) => { hand.position.lerpVectors(from, getPos(), u); hand.rotation.z *= 1 - u },
+  }
+}
+function grabSeg(key: string): Seg { return { dur: 0.15, start: () => { handHolding = { key, grip: gripFor(key) }; controlled.add(key) } } }
+function releaseSeg(): Seg { return { dur: 0.12, start: () => { handHolding = null } } }
+function awaySeg(): Seg {
+  let from = new THREE.Vector3()
+  return { dur: 0.4, start: () => { handHolding = null; from = hand.position.clone() }, tick: (u) => hand.position.lerpVectors(from, from.clone().add(HAND_ENTRY), u), end: () => { hand.visible = false } }
+}
+function doneSeg(msg?: string): Seg {
+  return {
+    dur: 0,
+    start: () => {
+      controlled.clear()
+      for (const k of Object.keys(vis) as (keyof typeof vis)[]) delete vis[k]
+      if (msg && !props.readOnly) flash(msg)
+    },
+  }
+}
+/** Pick a thing up, carry it round the front and set it down at the end pose. */
+function carry(key: string, end: () => { pos: THREE.Vector3; rot: number }): Seg[] {
+  return [handToSeg(() => gripWorld(key), 0.5), grabSeg(key), ...pathTo(key, end), releaseSeg()]
+}
+/**
+ * Pick a container up, carry it to the target, tip it so it pours (liquid runs from its mouth down to
+ * surfaceY), stand it up again and put it back where it came from.
+ */
+function pourFrom(key: string, o: { target: () => THREE.Vector3; surfaceY: () => number; color: THREE.Color; tilt: number; dur: number; from?: number; held?: boolean; onPour: (u: number) => void }): Seg[] {
+  const mouth = V(0, MOUTHS[key] ?? 0.084, 0)
+  const side = () => (o.target().x >= homeOf(key).pos.x ? 1 : -1)
+  const pose = (theta: number) => { const rot = -side() * theta; return { pos: originFor(mouth, o.target(), rot), rot } }
+  const tiltFrom = o.from ?? 0.45
+  return [
+    ...(o.held ? [] : [handToSeg(() => gripWorld(key), 0.5), grabSeg(key)]),
+    ...pathTo(key, () => pose(tiltFrom)).slice(0, 4),
+    moveSeg(key, () => pose(tiltFrom), 0.35),
+    moveSeg(key, () => pose(o.tilt), 0.5),
+    {
+      dur: o.dur,
+      tick: (u) => {
+        const m = o.target()
+        pourStreams.push({ x: m.x, z: m.z, top: m.y, bottom: o.surfaceY(), color: o.color })
+        o.onPour(u)
+      },
+    },
+    moveSeg(key, () => pose(tiltFrom), 0.4),
+    ...pathTo(key, () => homeOf(key)),
+    releaseSeg(),
+  ]
+}
+function camTop(): Seg { return { dur: 0.9, start: () => room.value?.flyTo(V(0.1, 0.95, 0.85), V(BURETTE_X, 0.72, 0)) } }
+function camBench(): Seg { return { dur: 0.9, start: () => goToView('bench') } }
+
 let beakerLiquid: THREE.Mesh
 let guideTag: THREE.Sprite
-let wasteBeaker: THREE.Group
+let pourStream: THREE.Mesh
+let wasteLiquid: THREE.Mesh
+const wasteLiquidMat = new THREE.MeshStandardMaterial({ color: 0xc4b5fd, transparent: true, opacity: 0.8, roughness: 0.1, depthWrite: false })
+/** What has been poured into the waste beaker (shown only; capped at what the beaker holds) */
+let wasteMl = 0
+const WASTE_CAP_ML = 200
+function addToWaste(ml: number, color: THREE.Color) {
+  if (ml <= 0) return
+  const before = wasteMl
+  wasteMl = Math.min(WASTE_CAP_ML, wasteMl + ml)
+  // the colours mix in proportion to the amounts
+  const w = (wasteMl - before) / Math.max(1, wasteMl)
+  if (before <= 0) wasteLiquidMat.color.copy(color)
+  else wasteLiquidMat.color.lerp(color, w)
+}
+const pourStreamMat = new THREE.MeshStandardMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.92, roughness: 0.05, depthWrite: false })
 let stream: THREE.Mesh
-const streamMat = new THREE.MeshStandardMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.75, roughness: 0.05, depthWrite: false })
+const streamMat = new THREE.MeshStandardMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.9, roughness: 0.05, depthWrite: false })
 let guideFor: string | null = null
 let guideTopY = 0
 let guideT = 0
@@ -553,6 +821,7 @@ const flaskLiquidMat = new THREE.MeshStandardMaterial({ color: ZONE_COLOR.colour
 /** The flask and its white tile stand on the retort stand's base plate, as in a real titration. */
 const STAND_BASE_TOP = 0.022
 let pipetteStemLiquid: THREE.Mesh
+let pipetteRack: THREE.Mesh
 let pipetteBulbLiquid: THREE.Mesh
 let builtLiquidH = -1
 let dropT = 0
@@ -570,7 +839,7 @@ function buildBurette(): THREE.Group {
   const tube = new THREE.Mesh(new THREE.CylinderGeometry(TUBE_R, TUBE_R, tubeH, 24, 1, true), glassMat(0.25))
   tube.position.set(BURETTE_X, TAP_Y + tubeH / 2, 0)
   const titrantColor = new THREE.Color(mergedProps('burette1').color || '#7dd3fc')
-  buretteLiquid = new THREE.Mesh(new THREE.CylinderGeometry(TUBE_R * 0.86, TUBE_R * 0.86, 1, 20), new THREE.MeshStandardMaterial({ color: titrantColor, transparent: true, opacity: 0.8, roughness: 0.1, depthWrite: false }))
+  buretteLiquid = new THREE.Mesh(new THREE.CylinderGeometry(TUBE_R * 0.86, TUBE_R * 0.86, 1, 20), new THREE.MeshStandardMaterial({ color: titrantColor, transparent: true, opacity: 0.92, roughness: 0.1, depthWrite: false }))
 
   // Graduations printed on the front of the tube: 0 at the top, increasing downwards
   const cap = buretteCapacityMl.value
@@ -606,13 +875,14 @@ function buildBurette(): THREE.Group {
       }),
     }),
   )
-  scale.position.set(BURETTE_X - TUBE_R + SCALE_W / 2, GRAD_TOP_Y - GRAD_SPAN / 2, TUBE_R + 0.0006)
+  // Beside the tube, not across it, so the liquid inside is always in view
+  scale.position.set(BURETTE_X + TUBE_R + 0.0012 + SCALE_W / 2, GRAD_TOP_Y - GRAD_SPAN / 2, 0.0006)
   // Screen-size ml numbers beside the scale every 5 ml, legible from any distance
   let last10: THREE.Sprite | undefined
   for (let ml = 0; ml <= cap; ml += 5) {
     const label = makeScreenLabel(String(ml), 13, ml % 10 === 0 ? undefined : last10)
     label.center.set(0, 0.5)
-    label.position.set(BURETTE_X - TUBE_R + SCALE_W + 0.003, GRAD_TOP_Y - (ml / cap) * GRAD_SPAN, TUBE_R + 0.001)
+    label.position.set(BURETTE_X + TUBE_R + 0.0012 + SCALE_W + 0.003, GRAD_TOP_Y - (ml / cap) * GRAD_SPAN, 0.001)
     g.add(label)
     if (ml % 10 === 0) last10 = label
   }
@@ -741,7 +1011,8 @@ function buildFunnel(): THREE.Group {
   rim.position.y = 0.085
   funnelBlock = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.02, 0.05, 2, 0.003), new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.7 }))
   funnelBlock.position.y = 0.01
-  g.add(stem, cone, rim, funnelBlock, grabZone(0, 0.09, 0.03))
+  g.add(stem, cone, rim, grabZone(0, 0.09, 0.03))
+  funnelBlock.position.copy(FUNNEL_BENCH_POS).add(V(0, 0.01, 0)) // the block stays on the bench
   return g
 }
 
@@ -822,8 +1093,11 @@ function buildPipette(): THREE.Group {
   const rack = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.02, 0.04, 2, 0.003), new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.7 }))
   rack.position.y = 0.01
   rack.castShadow = filler.castShadow = true
-  g.add(stem, bulb, mark, filler, pipetteStemLiquid, pipetteBulbLiquid, rack, grabZone(tipY, topY + 0.03, 0.018))
+  g.add(stem, bulb, mark, filler, pipetteStemLiquid, pipetteBulbLiquid, grabZone(tipY, topY + 0.03, 0.018))
   g.position.copy(PIPETTE_POS)
+  // The rack stays on the bench when the pipette is lifted out of it
+  pipetteRack = rack
+  rack.position.copy(PIPETTE_POS).add(V(0, 0.01, 0))
   return g
 }
 
@@ -870,25 +1144,65 @@ function buildScene(scene: THREE.Scene) {
   Object.values(groups).forEach(g => scene.add(g))
   guideTag = makeGuideTag()
   scene.add(guideTag)
-  // A waste beaker takes the flask's place while the burette's rinsings are run out
-  wasteBeaker = new THREE.Group()
-  const wr = 0.03, wh = 0.06
-  const wGlass = new THREE.Mesh(new THREE.CylinderGeometry(wr, wr, wh, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.1, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }))
-  wGlass.position.y = wh / 2
-  const wTag = makeScreenLabel('Waste', 11)
-  wTag.center.set(0.5, 0)
-  wTag.position.y = wh + 0.012
-  wasteBeaker.add(wGlass, wTag)
-  wasteBeaker.position.set(BURETTE_X, STAND_BASE_TOP + 0.006, 0)
-  wasteBeaker.visible = false
-  scene.add(wasteBeaker)
-  stream = new THREE.Mesh(new THREE.CylinderGeometry(0.0011, 0.0011, 1, 8), streamMat)
+  scene.add(pipetteRack)
+  if (groups.funnel1) scene.add(funnelBlock)
+  if (isDecolourise.value) {
+    // A waste beaker on the bench: rinsings and old flask contents go into it
+    const waste = new THREE.Group()
+    const wr = 0.032, wh = 0.065
+    const wGlass = new THREE.Mesh(new THREE.CylinderGeometry(wr, wr, wh, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.1, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }))
+    wGlass.position.y = wh / 2
+    const wRim = new THREE.Mesh(new THREE.TorusGeometry(wr, 0.0012, 8, 36), new THREE.MeshStandardMaterial({ color: 0x475569 }))
+    wRim.rotation.x = Math.PI / 2
+    wRim.position.y = wh
+    const wTag = makeScreenLabel('Waste', 11)
+    wTag.center.set(0.5, 0)
+    wTag.position.y = wh + 0.015
+    wasteLiquid = new THREE.Mesh(new THREE.CylinderGeometry(wr - 0.002, wr - 0.002, 1, 28), wasteLiquidMat)
+    wasteLiquid.visible = false
+    waste.add(wGlass, wRim, wTag, wasteLiquid, grabZone(0, wh, wr + 0.004))
+    waste.position.copy(WASTE_HOME)
+    groups.waste = waste
+    scene.add(waste)
+  }
+  for (const g of Object.values(groups)) g.userData.home = g.position.clone()
+  hand = buildGlovedHand()
+  scene.add(hand)
+  pourStream = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.0024, 1, 10), pourStreamMat)
+  pourStream.visible = false
+  scene.add(pourStream)
+  stream = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0015, 1, 8), streamMat)
   stream.visible = false
   scene.add(stream)
 }
 
 function syncScene(dt: number) {
   flowStep(dt)
+  pourStreams = []
+  choreo.update(dt)
+  busy.value = choreo.busy
+  if (handHolding) {
+    const g = groups[handHolding.key]
+    g.updateMatrixWorld()
+    hand.position.copy(g.localToWorld(handHolding.grip.clone()))
+    hand.rotation.set(0, 0, g.rotation.z)
+    hand.visible = true
+  } else if (!choreo.busy) {
+    // A hand on the burette tap while it runs or a drop is being added
+    const onTap = isDecolourise.value && (tapRate.value > 0 || singleDrop < 1)
+    hand.visible = onTap
+    if (onTap) { hand.position.copy(TAP_HAND_POS); hand.rotation.set(0, 0, 0) }
+  }
+  pourStream.visible = pourStreams.length > 0
+  // Liquid running: a pour by the hand, the burette tap open, or rinsings running out
+  if (isDecolourise.value) pourSound(pourStreams.length > 0 || tapRate.value > 0 || !!vis.tapOpen)
+  if (pourStreams[0]) {
+    const ps = pourStreams[0]
+    const len = Math.max(0.002, ps.top - ps.bottom)
+    pourStream.scale.y = len
+    pourStream.position.set(ps.x, ps.bottom + len / 2, ps.z)
+    pourStreamMat.color.copy(ps.color)
+  }
 
   const buretteOn = isPlaced('burette1')
   groups.burette1.visible = buretteOn
@@ -896,20 +1210,21 @@ function syncScene(dt: number) {
   if (tileGroup) tileGroup.visible = isPlaced('tile1')
   if (groups.beaker1) {
     groups.beaker1.visible = isPlaced('beaker1')
-    const lh = (beakerMl.value / 250) * 0.075
-    beakerLiquid.visible = beakerMl.value > 0
+    const shownBeaker = vis.beakerMl ?? beakerMl.value
+    const lh = (shownBeaker / 250) * 0.075
+    beakerLiquid.visible = shownBeaker > 0
     beakerLiquid.scale.y = Math.max(0.0001, lh)
     beakerLiquid.position.y = lh / 2 + 0.001
   }
   if (groups.funnel1) {
     groups.funnel1.visible = isPlaced('funnel1')
-    groups.funnel1.position.copy(funnelInBurette.value ? FUNNEL_BURETTE_POS : FUNNEL_BENCH_POS)
-    funnelBlock.visible = !funnelInBurette.value
+    if (!controlled.has('funnel1')) groups.funnel1.position.copy(funnelInBurette.value ? FUNNEL_BURETTE_POS : FUNNEL_BENCH_POS)
+    funnelBlock.visible = isPlaced('funnel1')
   }
   // Point at what the current step needs clicked (not while its panel is already open)
   const gk = guideKey.value
   const gg = gk && !gk.startsWith('tray:') ? groups[gk] : null
-  guideTag.visible = !!gg && gg.visible && selectedKey.value !== gk
+  guideTag.visible = !!gg && gg.visible && selectedKey.value !== gk && !choreo.busy
   if (guideTag.visible && gg) {
     if (guideFor !== gk) {
       guideFor = gk
@@ -927,64 +1242,24 @@ function syncScene(dt: number) {
   }
   for (const k of Object.keys(tilts)) {
     tilts[k] = Math.max(0, tilts[k] - dt * 0.9)
-    if (groups[k]) groups[k].rotation.z = Math.sin(Math.PI * tilts[k]) * 0.7
+    if (groups[k] && !controlled.has(k)) groups[k].rotation.z = Math.sin(Math.PI * tilts[k]) * 0.7
   }
   groups.flask1.visible = isPlaced('flask1')
   groups.indicator.visible = isPlaced('flask1') && !isDecolourise.value
-  groups.pipette1.visible = isPlaced('pipette1')
-
-  // Animated rinse / fill / flask wash: what is shown while it plays
-  let shownReading = currentPhysicalReadingMl.value
-  let shownBuretteOn: boolean | null = null
-  let flaskOffsetX = 0, flaskTilt = 0
-  let shownFlaskMl: number | null = null
-  let shownFlaskColor: THREE.Color | null = null
-  let rinseStream = false
-  if (anim) {
-    anim.t += dt
-    const u = Math.min(1, anim.t / anim.dur)
-    const cap = buretteCapacityMl.value
-    const seg = (a: number, b: number) => Math.min(1, Math.max(0, (u - a) / (b - a)))
-    if (anim.kind === 'rinse') {
-      // flask slides aside, rinse liquid goes in, swirls, runs out through the tap to the waste beaker, flask returns
-      flaskOffsetX = 0.15 * (u < 0.12 ? seg(0, 0.12) : u < 0.88 ? 1 : 1 - seg(0.88, 1))
-      const rinseTop = 32
-      shownReading = u < 0.12 ? cap : u < 0.42 ? cap - (cap - rinseTop) * seg(0.12, 0.42) : u < 0.5 ? rinseTop : u < 0.85 ? rinseTop + (cap - rinseTop) * seg(0.5, 0.85) : cap
-      shownBuretteOn = u >= 0.12 && u < 0.85
-      rinseStream = u >= 0.5 && u < 0.85
-      wasteBeaker.visible = flaskOffsetX > 0.06
-    } else if (anim.kind === 'fill') {
-      shownReading = cap - (cap - currentPhysicalReadingMl.value) * Math.min(1, u * 1.1)
-      shownBuretteOn = true
-    } else {
-      // flask tips out its contents, gets distilled water, is swirled, tipped out again, stands up clean
-      const out1 = seg(0, 0.22), back1 = seg(0.22, 0.34), swirl = seg(0.45, 0.65), out2 = seg(0.65, 0.82), back2 = seg(0.82, 0.95)
-      flaskTilt = u < 0.22 ? out1 * 1.9 : u < 0.34 ? (1 - back1) * 1.9 : u < 0.65 ? 0 : u < 0.82 ? out2 * 1.9 : (1 - back2) * 1.9
-      const waterMl = 10
-      shownFlaskMl = u < 0.22 ? anim.fromMl * (1 - out1) : u < 0.34 ? 0 : u < 0.45 ? waterMl * seg(0.34, 0.45) : u < 0.65 ? waterMl : u < 0.82 ? waterMl * (1 - out2) : 0
-      shownFlaskColor = u < 0.22 ? anim.fromColor : CLEAR
-      if (u >= 0.45 && u < 0.65) {
-        flaskBody.rotation.x = Math.sin(swirl * 40) * 0.08
-      }
-    }
-    if (u >= 1) {
-      anim = null
-      busy.value = false
-      wasteBeaker.visible = false
-      flaskBody.rotation.set(0, 0, 0)
-      if (!props.readOnly && isDecolourise.value) {
-        if (!buretteSolutionKey.value && rinsedWith.value) flash(rinsedWith.value === 'water' ? 'Burette rinsed with distilled water. The rinsings went to waste.' : `Burette rinsed with ${solutionLabel(rinsedWith.value)}. The rinsings went to waste. Now fill it.`)
-        else if (buretteSolutionKey.value && funnelInBurette.value) flash(`Burette filled with ${solutionLabel(buretteSolutionKey.value)}. Remove the funnel before you read it.`)
-        else if (flaskNaohMl.value <= 0) flash('Flask washed with distilled water. It is ready for the next trial.')
-      }
-    }
+  groups.pipette1.visible = pipetteRack.visible = isPlaced('pipette1')
+  if (groups.waste) {
+    groups.waste.visible = isDecolourise.value
+    const wl = wasteLevel()
+    wasteLiquid.visible = wl > 0.0005
+    wasteLiquid.scale.y = Math.max(0.0001, wl)
+    wasteLiquid.position.y = wl / 2 + 0.001
   }
-  groups.flask1.position.x = BURETTE_X + flaskOffsetX
-  if (anim?.kind === 'washFlask' || flaskTilt) {
-    // lifted as it is tipped, as if picked up and poured out at the sink
-    flaskBody.rotation.z = flaskTilt
-    flaskBody.position.set(-0.05 * (flaskTilt / 1.9), 0.006 + 0.09 * Math.min(1, flaskTilt / 0.6), 0)
-  } else if (flaskBody.position.y !== 0.006) flaskBody.position.set(0, 0.006, 0)
+
+  const shownReading = vis.reading ?? currentPhysicalReadingMl.value
+  const shownBuretteOn = vis.buretteOn ?? null
+  const shownFlaskMl = vis.flaskMl ?? null
+  const shownFlaskColor = vis.flaskColor ?? null
+  const rinseStream = !!vis.tapOpen
 
   // Burette liquid from the meniscus down to the tap
   const topY = readingToY(shownReading)
@@ -995,15 +1270,15 @@ function syncScene(dt: number) {
 
   // Falling drops while the tap is open (or one after "Add Drop")
   const liquidTop = STAND_BASE_TOP + 0.006 + builtLiquidH
-  const streaming = rinseStream || (isDecolourise.value && tapRate.value > 0)
+  const streaming = isDecolourise.value && tapRate.value > 0
   stream.visible = streaming
   if (streaming) {
-    const bottom = rinseStream ? STAND_BASE_TOP + 0.03 : Math.max(liquidTop, 0.02)
+    const bottom = Math.max(liquidTop, 0.02)
     stream.scale.y = Math.max(0.001, TIP_Y - bottom)
     stream.position.set(BURETTE_X, (TIP_Y + bottom) / 2, 0)
     streamMat.color.copy((buretteLiquid.material as THREE.MeshStandardMaterial).color)
   }
-  const flowing = tapRate.value > 0 && !streaming
+  const flowing = tapRate.value > 0 && !streaming && !rinseStream
   if (flowing || singleDrop < 1) {
     if (flowing) dropT = (dropT + dt * (1.5 + tapRate.value)) % 1
     else { singleDrop = Math.min(1, singleDrop + dt * 2.5); dropT = singleDrop }
@@ -1015,9 +1290,11 @@ function syncScene(dt: number) {
 
   rebuildFlaskLiquid(flaskLiquidHeight(shownFlaskMl ?? totalFlaskVolume.value))
   // A decolourising titration shows its colour as it changes; acid-base only once swirled
+  // Any purple left still shows as a clear pale purple; it goes at once on the last drop (a sharp end point)
   const tint = isDecolourise.value ? Math.sqrt(purpleLeft.value) : 0
+  const purpleShowing = isDecolourise.value && purpleLeft.value > 0
   const zc = isDecolourise.value
-    ? { color: CLEAR.clone().lerp(PURPLE, tint), opacity: 0.35 + 0.5 * tint }
+    ? (purpleShowing ? { color: PALE_PURPLE.clone().lerp(PURPLE, tint), opacity: 0.62 + 0.28 * tint } : { color: CLEAR.clone(), opacity: 0.35 })
     : { color: new THREE.Color(ZONE_COLOR[displayedColorZone.value].color), opacity: ZONE_COLOR[displayedColorZone.value].opacity }
   if (shownFlaskColor) zc.color = shownFlaskColor.clone()
   flaskLiquidMat.color.lerp(zc.color, 1 - Math.exp(-dt * 6))
@@ -1030,7 +1307,7 @@ function syncScene(dt: number) {
   }
 
   // Pipette liquid up to the filled volume (the calibration mark = full capacity)
-  const frac = pipetteFilledMl.value / PIPETTE_CAPACITY_ML
+  const frac = (vis.pipetteMl ?? pipetteFilledMl.value) / PIPETTE_CAPACITY_ML
   const level = PIPETTE.tipY + frac * (PIPETTE.markY - PIPETTE.tipY)
   pipetteStemLiquid.visible = frac > 0
   pipetteStemLiquid.scale.y = Math.max(0.0001, level - PIPETTE.tipY)
@@ -1066,8 +1343,17 @@ const inspectText = ref<string | null>(null)
 const pendingReading = ref<{ value: string } | null>(null)
 const hint = ref<string | null>(null)
 const warning = ref<string | null>(null)
-function flash(text: string) { hint.value = text; setTimeout(() => { if (hint.value === text) hint.value = null }, 3000) }
-function flashWarning(text: string) { warning.value = text; setTimeout(() => { if (warning.value === text) warning.value = null }, 4500) }
+function flash(text: string, say = false) {
+  hint.value = text
+  setTimeout(() => { if (hint.value === text) hint.value = null }, 3000)
+  if (say && isDecolourise.value) speak(text)
+}
+/** Warnings are always read aloud in the guided practical: they tell the student something went wrong */
+function flashWarning(text: string) {
+  warning.value = text
+  setTimeout(() => { if (warning.value === text) warning.value = null }, 4500)
+  if (isDecolourise.value) speak(text)
+}
 
 function selectObject(key: string) {
   selectedKey.value = key
@@ -1142,7 +1428,11 @@ onMounted(() => {
   // a fresh burette starts just below 0.00 ml; a decolourising titration starts with it empty
   buretteFillOffset.value = isDecolourise.value ? buretteCapacityMl.value : Math.round(Math.random() * 40) / 100
 })
-onBeforeUnmount(() => window.removeEventListener('pointerup', onPointerUp))
+onBeforeUnmount(() => {
+  window.removeEventListener('pointerup', onPointerUp)
+  pourSound(false)
+  stopSpeaking()
+})
 
 function setObjectState() {
   // No switchable apparatus in this experiment - kept for the renderer interface.
@@ -1158,5 +1448,7 @@ function goToView(view: CameraView) {
   else r.flyTo(new THREE.Vector3(1.2, 1.0, 1.6), new THREE.Vector3(7, 0.45, 1.6))
 }
 
-defineExpose({ setObjectState, goToView })
+/** The hand is still doing something: the page waits for it before reading the next step aloud */
+const isBusy = () => busy.value
+defineExpose({ setObjectState, goToView, isBusy })
 </script>
