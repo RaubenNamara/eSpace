@@ -156,7 +156,8 @@ class ENoteController extends Controller
 
         $cleaned = [];
         foreach ($outcomes as $outcome) {
-            $text = trim((string) $outcome);
+            // without a stray full stop, dash or bullet in front (". use a word processor")
+            $text = trim(preg_replace('/^[\s.,;:\-\x{2013}\x{2014}\x{2022}\x{00B7}*]+/u', '', (string) $outcome) ?? '');
             if ($text !== '') {
                 $cleaned[] = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
             }
@@ -195,6 +196,36 @@ class ENoteController extends Controller
         );
         $stmt->execute(['gid' => $contentGroupId, 'id' => $topicId, 'id2' => $topicId]);
         return array_map('intval', array_column($stmt->fetchAll(), 'id'));
+    }
+
+    /**
+     * Whether enote_pages has the flows_on column yet (migration 175). Until it runs, pages are
+     * still made and moved as before, just never marked as flowing on from the page before.
+     */
+    private function hasFlowsOn(): bool
+    {
+        static $has = null;
+        if ($has === null) {
+            try {
+                $has = (bool) $this->getDb()->query("SHOW COLUMNS FROM enote_pages LIKE 'flows_on'")->fetch();
+            } catch (\PDOException $e) {
+                $has = false;
+            }
+        }
+        return $has;
+    }
+
+    /**
+     * Makes room for a page at $order in a topic: every page from $order on moves down one place.
+     * The highest first, so no two pages are ever at the same place on the way.
+     */
+    private function shiftPagesFrom(\PDO $db, int $topicId, int $order): void
+    {
+        $db->prepare(
+            "UPDATE enote_pages SET order_number = order_number + 1
+             WHERE topic_id = :topic_id AND order_number >= :from_order AND deleted_at IS NULL
+             ORDER BY order_number DESC"
+        )->execute(['topic_id' => $topicId, 'from_order' => $order]);
     }
 
     /**
@@ -520,6 +551,7 @@ class ENoteController extends Controller
             $this->notFound('Topic not found');
             return;
         }
+        $topic['pages'] = \eSpace\App\Services\ENotePageLabs::attach($this->getDb(), $topic['pages'] ?? []);
 
         $this->success($topic);
     }
@@ -582,6 +614,7 @@ class ENoteController extends Controller
 
         $topic['pages'] = $this->attachNarrations($pages);
         $topic['pages'] = $this->attachPageLinkedAssignments($topic['pages'], $teacherId, $groupIds);
+        $topic['pages'] = \eSpace\App\Services\ENotePageLabs::attach($db, $topic['pages']);
 
         // Most recent topic-scoped assignment this teacher has linked to this topic or a copy of it
         // (AOI, or the older generic "Create Assessment" quick-link), this topic's own first, any
@@ -1664,11 +1697,32 @@ class ENoteController extends Controller
             return;
         }
 
-        // Get next order number
+        // Where the page goes: after the end (the default), or - like inserting a page in Word -
+        // straight after a given page (insert_after = that page's id; 0 = before the first page)
         $stmt = $db->prepare("SELECT MAX(order_number) as max_order FROM enote_pages WHERE topic_id = :topic_id AND deleted_at IS NULL");
         $stmt->execute(['topic_id' => $topicId]);
         $result = $stmt->fetch();
         $nextOrder = ($result && $result['max_order']) ? (int) $result['max_order'] + 1 : 1;
+        $insertInside = false;
+        if (array_key_exists('insert_after', $data) && $data['insert_after'] !== null && $data['insert_after'] !== '') {
+            $afterId = (int) $data['insert_after'];
+            $afterOrder = 0;
+            if ($afterId > 0) {
+                $stmt = $db->prepare("SELECT order_number FROM enote_pages WHERE id = :id AND topic_id = :topic_id AND deleted_at IS NULL");
+                $stmt->execute(['id' => $afterId, 'topic_id' => $topicId]);
+                $afterOrder = $stmt->fetchColumn();
+                if ($afterOrder === false) {
+                    $this->notFound('The page to insert after is no longer in this topic');
+                    return;
+                }
+                $afterOrder = (int) $afterOrder;
+            }
+            if ($afterOrder + 1 < $nextOrder) {
+                $nextOrder = $afterOrder + 1;
+                $insertInside = true;
+            }
+        }
+        $flowsOn = !empty($data['flows_on']) && $this->hasFlowsOn() ? 1 : 0;
 
         // Sanitize input
         $sanitizedData = [
@@ -1678,13 +1732,33 @@ class ENoteController extends Controller
         ];
 
         // Insert page
-        $sql = "INSERT INTO enote_pages (topic_id, order_number, title, content, created_at, updated_at)
-                VALUES (:topic_id, :order_number, :title, :content, NOW(), NOW())";
-        
+        if ($this->hasFlowsOn()) {
+            $sql = "INSERT INTO enote_pages (topic_id, order_number, title, content, flows_on, created_at, updated_at)
+                    VALUES (:topic_id, :order_number, :title, :content, :flows_on, NOW(), NOW())";
+            $sanitizedData['flows_on'] = $flowsOn;
+        } else {
+            $sql = "INSERT INTO enote_pages (topic_id, order_number, title, content, created_at, updated_at)
+                    VALUES (:topic_id, :order_number, :title, :content, NOW(), NOW())";
+        }
+
         $stmt = $db->prepare($sql);
         $params = array_merge($sanitizedData, ['topic_id' => $topicId]);
-        
+        $linkedIds = $this->getLinkedTopicIds($topicId, $topicRow['content_group_id'] !== null ? (int) $topicRow['content_group_id'] : null, $teacherId);
+
         try {
+            $db->beginTransaction();
+            if ($insertInside) {
+                $this->shiftPagesFrom($db, $topicId, $nextOrder);
+                foreach ($linkedIds as $linkedId) {
+                    $this->shiftPagesFrom($db, $linkedId, $nextOrder);
+                }
+                // A continuation of the page before now follows the inserted page instead, so it
+                // stands as a page of its own (it must not pull writing from a page it never continued)
+                if ($this->hasFlowsOn() && !$flowsOn) {
+                    $db->prepare("UPDATE enote_pages SET flows_on = 0 WHERE topic_id = :topic_id AND order_number = :o AND deleted_at IS NULL")
+                        ->execute(['topic_id' => $topicId, 'o' => $nextOrder + 1]);
+                }
+            }
             $stmt->execute($params);
             $pageId = (int) $db->lastInsertId();
 
@@ -1695,12 +1769,16 @@ class ENoteController extends Controller
 
             // Mirror the new page onto every linked topic (see duplicateTopic()) at the same
             // order_number, so the page sets stay structurally identical across the group.
-            $linkedIds = $this->getLinkedTopicIds($topicId, $topicRow['content_group_id'] !== null ? (int) $topicRow['content_group_id'] : null, $teacherId);
             foreach ($linkedIds as $linkedId) {
                 $db->prepare($sql)->execute(array_merge($sanitizedData, ['topic_id' => $linkedId]));
                 $db->prepare("UPDATE enote_topics SET total_pages = total_pages + 1, updated_at = NOW() WHERE id = :topic_id")
                     ->execute(['topic_id' => $linkedId]);
+                if ($insertInside && $this->hasFlowsOn() && !$flowsOn) {
+                    $db->prepare("UPDATE enote_pages SET flows_on = 0 WHERE topic_id = :topic_id AND order_number = :o AND deleted_at IS NULL")
+                        ->execute(['topic_id' => $linkedId, 'o' => $nextOrder + 1]);
+                }
             }
+            $db->commit();
 
             $restoredFrom = isset($data['restored_from']) ? (int) $data['restored_from'] : null;
             ENotePageHistory::recordEvent(
@@ -1713,9 +1791,13 @@ class ENoteController extends Controller
                 'id' => $pageId,
                 'title' => $sanitizedData['title'],
                 'order_number' => $sanitizedData['order_number'],
+                'flows_on' => $flowsOn,
                 'revision' => 0
             ], 'Page created successfully');
         } catch (\PDOException $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
             error_log("Failed to create page: " . $e->getMessage());
             $this->error('Failed to create page', 500);
         }
@@ -1803,6 +1885,12 @@ class ENoteController extends Controller
             $params['is_active'] = $data['is_active'] ? 1 : 0;
         }
 
+        // A page the teacher turned into a page of its own (it no longer flows on from the one before)
+        if (array_key_exists('flows_on', $data) && $this->hasFlowsOn()) {
+            $updates[] = 'flows_on = :flows_on';
+            $params['flows_on'] = !empty($data['flows_on']) ? 1 : 0;
+        }
+
         if (empty($updates)) {
             $this->error('No fields to update', 400);
             return;
@@ -1828,7 +1916,7 @@ class ENoteController extends Controller
             // linked to this one (see duplicateTopic()).
             $linkedIds = $this->getLinkedTopicIds($topicId, $page['content_group_id'] !== null ? (int) $page['content_group_id'] : null, $teacherId);
             if (!empty($linkedIds)) {
-                $syncFields = array_intersect_key($params, array_flip(['title', 'content', 'is_active']));
+                $syncFields = array_intersect_key($params, array_flip(['title', 'content', 'is_active', 'flows_on']));
                 $syncSql = "UPDATE enote_pages SET " . implode(', ', $updates) . " WHERE topic_id = :topic_id AND order_number = :order_number AND deleted_at IS NULL";
                 // (`revision = revision + 1` is in $updates, so linked copies open elsewhere are protected too)
                 foreach ($linkedIds as $linkedId) {
@@ -1861,6 +1949,76 @@ class ENoteController extends Controller
     }
 
     /**
+     * Link a page to one of the teacher's Virtual Lab experiments, or unlink it (experiment_id null)
+     * PUT /teacher/enotes/pages/{id}/lab
+     */
+    public function setPageLab($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $teacherId = $this->getTeacherId();
+        if (!$teacherId) {
+            $this->error('Teacher not found', 403);
+            return;
+        }
+        $db = $this->getDb();
+        if (!\eSpace\App\Services\ENotePageLabs::ready($db)) {
+            $this->error('Linking pages to the Virtual Lab is not set up yet (database update 176).', 503);
+            return;
+        }
+
+        $stmt = $db->prepare(
+            "SELECT ep.id, ep.topic_id, ep.order_number, et.content_group_id
+             FROM enote_pages ep
+             INNER JOIN enote_topics et ON ep.topic_id = et.id
+             WHERE ep.id = :id AND " . $this->editableSql('et.') . " AND ep.deleted_at IS NULL AND et.deleted_at IS NULL"
+        );
+        $stmt->execute(['id' => (int) $id, 'teacher_id' => $teacherId]);
+        $page = $stmt->fetch();
+        if (!$page) {
+            $this->notFound('Page not found');
+            return;
+        }
+
+        $experimentId = (int) ($this->input()['experiment_id'] ?? 0);
+        $experiment = null;
+        if ($experimentId > 0) {
+            // one of the teacher's own experiments (a library experiment reaches students once the
+            // teacher has made it their own and set it for a class)
+            $stmt = $db->prepare(
+                "SELECT id, title, category FROM virtual_lab_experiments
+                 WHERE id = ? AND created_by = ? AND is_template = 0 AND deleted_at IS NULL"
+            );
+            $stmt->execute([$experimentId, $teacherId]);
+            $experiment = $stmt->fetch();
+            if (!$experiment) {
+                $this->notFound('Experiment not found');
+                return;
+            }
+        }
+
+        // the same page of every copy of this topic gets the same link (see duplicateTopic())
+        $pageIds = [(int) $page['id']];
+        $linkedIds = $this->getLinkedTopicIds((int) $page['topic_id'], $page['content_group_id'] !== null ? (int) $page['content_group_id'] : null, $teacherId);
+        foreach ($linkedIds as $linkedId) {
+            $q = $db->prepare("SELECT id FROM enote_pages WHERE topic_id = ? AND order_number = ? AND deleted_at IS NULL");
+            $q->execute([$linkedId, (int) $page['order_number']]);
+            foreach ($q->fetchAll() as $row) {
+                $pageIds[] = (int) $row['id'];
+            }
+        }
+        foreach ($pageIds as $pid) {
+            \eSpace\App\Services\ENotePageLabs::set($db, $pid, $experiment ? (int) $experiment['id'] : null, $teacherId);
+        }
+
+        $this->success([
+            'lab_experiment' => $experiment ? ['id' => (int) $experiment['id'], 'title' => (string) $experiment['title'], 'category' => $experiment['category']] : null,
+        ], $experiment ? 'Page linked to the experiment' : 'Experiment link removed');
+    }
+
+    /**
      * Delete a page (soft delete)
      * DELETE /teacher/enotes/pages/{id}
      */
@@ -1881,7 +2039,7 @@ class ENoteController extends Controller
         $db = $this->getDb();
 
         // Verify page belongs to teacher's topic
-        $sql = "SELECT ep.id, ep.topic_id, ep.order_number, ep.title, ep.content, et.content_group_id
+        $sql = "SELECT ep.*, et.content_group_id
                 FROM enote_pages ep
                 INNER JOIN enote_topics et ON ep.topic_id = et.id
                 WHERE ep.id = :id AND " . $this->editableSql('et.') . " AND ep.deleted_at IS NULL AND et.deleted_at IS NULL";
@@ -1910,6 +2068,15 @@ class ENoteController extends Controller
             $stmt = $db->prepare($sql);
             $stmt->execute(['topic_id' => $topicId, 'deleted_order' => $deletedOrder]);
 
+            // A page that flowed on from a page the teacher started now follows a different page:
+            // it stands as a page of its own. (A continuation that is deleted - emptied by writing
+            // pulled back - leaves the rest of its run flowing on.)
+            $resetFlow = $this->hasFlowsOn() && empty($page['flows_on']);
+            if ($resetFlow) {
+                $db->prepare("UPDATE enote_pages SET flows_on = 0 WHERE topic_id = :topic_id AND order_number = :o AND deleted_at IS NULL")
+                    ->execute(['topic_id' => $topicId, 'o' => $deletedOrder]);
+            }
+
             // Update topic total pages
             $updateSql = "UPDATE enote_topics SET total_pages = total_pages - 1, updated_at = NOW() WHERE id = :topic_id";
             $updateStmt = $db->prepare($updateSql);
@@ -1926,13 +2093,22 @@ class ENoteController extends Controller
                 $db->prepare(
                     "UPDATE enote_pages SET order_number = order_number - 1 WHERE topic_id = :topic_id AND order_number > :deleted_order AND deleted_at IS NULL"
                 )->execute(['topic_id' => $linkedId, 'deleted_order' => $deletedOrder]);
+                if ($resetFlow) {
+                    $db->prepare("UPDATE enote_pages SET flows_on = 0 WHERE topic_id = :topic_id AND order_number = :o AND deleted_at IS NULL")
+                        ->execute(['topic_id' => $linkedId, 'o' => $deletedOrder]);
+                }
 
                 $db->prepare(
                     "UPDATE enote_topics SET total_pages = total_pages - 1, updated_at = NOW() WHERE id = :topic_id"
                 )->execute(['topic_id' => $linkedId]);
             }
 
-            ENotePageHistory::recordEvent($db, $topicId, $id, $teacherId, 'delete', (string) $page['title'], (string) $page['content'], $deletedOrder);
+            // A page emptied by its writing flowing back to the page before (?flow=1: its writing is
+            // on that page now) has nothing to bring back
+            $emptied = !empty($_GET['flow']) && !empty($page['flows_on']);
+            if (!$emptied && trim(strip_tags((string) $page['content'], '<img><video><iframe><oembed><table>')) !== '') {
+                ENotePageHistory::recordEvent($db, $topicId, $id, $teacherId, 'delete', (string) $page['title'], (string) $page['content'], $deletedOrder);
+            }
 
             $this->success([], 'Page deleted successfully');
         } catch (\PDOException $e) {
@@ -2119,6 +2295,39 @@ class ENoteController extends Controller
                         $db->prepare(
                             "UPDATE enote_pages SET order_number = :order_number, updated_at = NOW() WHERE id = :id"
                         )->execute(['order_number' => $newOrder, 'id' => $linkedPageId]);
+                    }
+                }
+            }
+
+            // A page that flowed on from the page before it, and now has a different page before
+            // it, stands as a page of its own: its writing never belonged to its new neighbour
+            if ($this->hasFlowsOn()) {
+                $before = static function (array $orderById): array {
+                    asort($orderById);
+                    $prev = [];
+                    $last = null;
+                    foreach (array_keys($orderById) as $pid) {
+                        $prev[$pid] = $last;
+                        $last = $pid;
+                    }
+                    return $prev;
+                };
+                $newOrderByPageId = $oldOrderByPageId;
+                foreach ($data['page_orders'] as $pageOrder) {
+                    if (isset($newOrderByPageId[(int) $pageOrder['id']])) {
+                        $newOrderByPageId[(int) $pageOrder['id']] = (int) $pageOrder['order_number'];
+                    }
+                }
+                $prevOld = $before($oldOrderByPageId);
+                $prevNew = $before($newOrderByPageId);
+                foreach ($prevNew as $pid => $prevId) {
+                    if (($prevOld[$pid] ?? null) === $prevId) {
+                        continue;
+                    }
+                    $db->prepare("UPDATE enote_pages SET flows_on = 0 WHERE id = :id AND flows_on = 1")->execute(['id' => $pid]);
+                    foreach ($linkedIds as $linkedId) {
+                        $db->prepare("UPDATE enote_pages SET flows_on = 0 WHERE topic_id = :topic_id AND order_number = :o AND deleted_at IS NULL")
+                            ->execute(['topic_id' => $linkedId, 'o' => $newOrderByPageId[$pid]]);
                     }
                 }
             }

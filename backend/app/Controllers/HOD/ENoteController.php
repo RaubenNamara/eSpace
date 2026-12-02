@@ -229,7 +229,7 @@ class ENoteController extends Controller
             "SELECT * FROM enote_pages WHERE topic_id = :topic_id AND deleted_at IS NULL ORDER BY order_number ASC"
         );
         $stmt->execute(['topic_id' => $id]);
-        $topic['pages'] = $stmt->fetchAll();
+        $topic['pages'] = \eSpace\App\Services\ENotePageLabs::attach($db, $stmt->fetchAll());
 
         $this->success($topic);
     }

@@ -1,5 +1,5 @@
 <template>
-  <div class="h-screen flex flex-col">
+  <div class="h-screen flex flex-col" :class="{ 'enote-maximized': maximized }">
     <!-- Until the topic arrives the header and page list render empty, which read as "nothing
          happened" and had teachers clicking again - show an explicit loading state instead. -->
     <div
@@ -111,6 +111,20 @@
           <span class="hidden sm:inline">History</span>
         </button>
 
+        <!-- Full screen: the builder takes the whole screen (Tusome's menus hidden); Esc or this
+             button brings them back -->
+        <button
+          type="button"
+          @click="toggleMaximized"
+          class="p-2 rounded-lg transition-colors bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+          :class="{ 'bg-indigo-100 dark:bg-indigo-900 text-indigo-600 dark:text-indigo-300': maximized }"
+          :title="maximized ? 'Exit full screen' : 'Full screen'"
+          :aria-pressed="maximized"
+        >
+          <svg v-if="!maximized" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
+          <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"></path></svg>
+        </button>
+
         <button
           @click="openPreview"
           class="px-2.5 sm:px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors flex items-center gap-1.5 sm:gap-2"
@@ -178,7 +192,7 @@
         <div class="flex-1 overflow-y-auto p-2">
           <div
             v-for="(page, index) in pages"
-            :key="page.id"
+            :key="page._key"
             draggable="true"
             @dragstart="onDragStart(index)"
             @dragover.prevent="onDragOver"
@@ -200,7 +214,7 @@
                 </svg>
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-medium text-gray-900 dark:text-white truncate">
-                    Page {{ page.order_number }}
+                    Page {{ page.order_number }}<span v-if="page.flows_on" class="ml-1 text-[10px] font-normal text-gray-500 dark:text-gray-400">continued</span>
                   </p>
                   <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
                     {{ getPageWordCount(page.content) }} words<template v-if="page.updated_at"> · {{ timeAgo(page.updated_at) }}</template>
@@ -229,6 +243,15 @@
                   </svg>
                 </button>
                 <button
+                  @click.stop="insertPageAfter(page)"
+                  class="p-1 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors"
+                  title="Insert a blank page after this one"
+                >
+                  <svg class="w-3 h-3 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                  </svg>
+                </button>
+                <button
                   @click.stop="duplicatePage(page.id)"
                   class="p-1 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors"
                   title="Duplicate"
@@ -251,7 +274,7 @@
           </div>
         </div>
 
-        <div class="p-4 border-t border-gray-200 dark:border-gray-700">
+        <div class="p-4 border-t border-gray-200 dark:border-gray-700 space-y-2">
           <button
             @click="addPage"
             class="btn-primary w-full text-sm flex items-center justify-center space-x-2"
@@ -261,101 +284,163 @@
             </svg>
             <span>Add New Page</span>
           </button>
+          <!-- the whole topic as a PDF, page by page as students see it -->
+          <button
+            type="button"
+            :disabled="downloadingPdf || !pages.length"
+            class="w-full text-sm flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-60"
+            @click="downloadChapter"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"></path></svg>
+            <span>{{ downloadingPdf ? 'Making the PDF...' : 'Download chapter (PDF)' }}</span>
+          </button>
         </div>
       </div>
 
-      <!-- Main Editor -->
-      <div class="flex-1 flex flex-col overflow-hidden">
-        <div class="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div v-if="currentPage" class="max-w-4xl xl:max-w-6xl 2xl:max-w-[1600px] mx-auto">
-            <div class="mb-4" :class="{ 'nb-editor': topic?.page_style === 'notebook' }">
-              <CKEditor
-                v-if="currentPage"
-                :key="currentPage.id"
-                v-model="currentPage.content"
-                @update:model-value="scheduleAutosave"
-                @ready="onEditorReady"
-                @error="onEditorError"
-                placeholder="Write your page content here..."
-                min-height="400px"
-              />
-              <div v-else class="p-8 text-center text-gray-500">
-                Select or create a page to start editing
-              </div>
-            </div>
+      <!-- Main Editor: like Word - the ribbon on top, the pages below as sheets on a desk. Every page
+           is the reader's own page (assets/enote-sheet.css), so what is written here is laid out
+           exactly as students, HODs and admins see it. One editor moves into the page being
+           written (see the Teleport below); writing that runs past the foot of a page carries on
+           at the top of the next one (see "Pages that flow on"). -->
+      <div class="flex-1 flex flex-col overflow-hidden min-w-0">
+        <div ref="ribbonHostRef" class="enote-ribbon-host flex-shrink-0"></div>
 
-            <!-- Page-fit meter: the reader shows this page in a fixed-size flipbook page, not a
-                 free-scrolling column, so content that runs long forces students to scroll inside
-                 that one page instead of turning to a fresh one. Measured against the real
-                 flipbook page size (a hidden probe below, styled identically). Advisory only for
-                 now, not enforced - see measurePageFit(): a full page shows a warning toast (once
-                 per crossing) and this banner, but a teacher can keep typing past it. Hard
-                 blocking was tried and reverted - see git history if reintroducing it. -->
-            <div
-              v-if="currentPage"
-              class="mb-4 rounded-lg border px-3 py-2.5 flex items-center gap-3 text-xs sm:text-sm transition-colors"
-              :class="pageFitStatus === 'over'
-                ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
-                : pageFitStatus === 'near'
-                  ? 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300'
-                  : 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'"
-            >
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between gap-2 mb-1">
-                  <span class="font-medium">
-                    {{ pageFitStatus === 'over' ? "Page is full - students will need to scroll. Consider starting a new page."
-                      : pageFitStatus === 'near' ? 'Getting close to a full page'
-                      : 'Fits comfortably on one page' }}
-                  </span>
-                  <span class="flex-shrink-0 font-semibold">~{{ Math.min(estimatedLines, PAGE_LINE_TARGET) }} of {{ PAGE_LINE_TARGET }} lines</span>
-                </div>
-                <div class="h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-                  <div
-                    class="h-full rounded-full transition-all"
-                    :class="pageFitStatus === 'over' ? 'bg-red-500' : pageFitStatus === 'near' ? 'bg-amber-500' : 'bg-emerald-500'"
-                    :style="{ width: `${Math.min(pageFitRatio, 1) * 100}%` }"
-                  ></div>
-                </div>
+        <div
+          v-if="currentPage && (legacyLong.has(currentPage._key) || stuckKey === currentPage._key)"
+          class="flex-shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm border-b bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200"
+        >
+          <template v-if="stuckKey === currentPage._key">
+            <span class="flex-1 min-w-0">The first item on this page is taller than a whole page, so it cannot move on. Make it smaller (drag a picture's corner) so students don't have to scroll.</span>
+          </template>
+          <template v-else>
+            <span class="flex-1 min-w-0">This page is longer than one book page, so students scroll to read the rest. It was written before pages flowed on.</span>
+            <button type="button" class="flex-shrink-0 px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-medium" @click="spreadLongPage">Move the rest onto the next page</button>
+          </template>
+        </div>
+
+        <div ref="deskRef" class="enote-desk flex-1 overflow-auto" :class="{ 'is-notebook': isNotebook }">
+          <div v-if="currentPage" class="enote-desk-pages" :style="{ zoom: deskZoom }">
+            <template v-for="(page, index) in pages" :key="page._key">
+              <div class="enote-desk-gap">
+                <button
+                  v-if="index > 0"
+                  type="button"
+                  class="enote-insert-btn"
+                  title="Insert a blank page here"
+                  @mousedown.prevent
+                  @click="insertPageAfter(pages[index - 1])"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                  Insert page
+                </button>
+                <span v-if="page.flows_on" class="enote-flow-tag">continues page {{ index }}</span>
               </div>
-              <button
-                v-if="pageFitStatus === 'over'"
-                @click="addPage"
-                class="flex-shrink-0 px-2.5 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white font-medium whitespace-nowrap transition-colors"
+              <div
+                class="enote-desk-page enote-paper"
+                :class="{ 'is-current': page === currentPage, 'is-hidden-page': !page.is_active, 'is-long': longKeys.has(page._key) }"
+                @mousedown="onSheetMouseDown(page, $event)"
               >
-                + New Page
-              </button>
-            </div>
-
-            <div class="flex items-center justify-between text-sm text-gray-600 dark:text-gray-400">
-              <span>Page {{ currentPage?.order_number }} of {{ pages.length }}</span>
-              <div class="flex items-center space-x-2">
-                <button
-                  @click="previousPage"
-                  :disabled="!hasPreviousPage"
-                  class="px-3 py-1 bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  Previous
-                </button>
-                <button
-                  @click="nextPage"
-                  :disabled="!hasNextPage"
-                  class="px-3 py-1 bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  Next
-                </button>
-                <!-- Quick "add page" - the Pages panel (where "Add New Page" normally lives) is
-                     hidden by default now, so this stays reachable without opening it. -->
-                <button
-                  v-if="!showPagesPanel"
-                  @click="addPage"
-                  title="Add New Page"
-                  class="w-7 h-7 flex-shrink-0 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center transition-colors"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
-                  </svg>
-                </button>
+                <div :ref="el => setSheetRef(page._key, el)" class="enote-page-inner enote-sheet">
+                  <div class="enote-fit">
+                    <div class="paper-meta">
+                      <span class="paper-label">Page {{ index + 1 }} of {{ pages.length }}</span>
+                      <span>{{ getPageWordCount(page.content) }} words</span>
+                      <span>{{ getReadingTime(page.content) }} min read</span>
+                    </div>
+                    <h2 v-if="hasMeaningfulPageTitle(page.title)" class="paper-title">{{ page.title }}</h2>
+                    <!-- folded, as students first see it; it opens to the outcomes as in the reader -->
+                    <div v-if="index === 0 && topicOutcomes.length" class="paper-outcomes" :class="{ 'is-open': outcomesOpen }">
+                      <button
+                        type="button"
+                        class="paper-outcomes-head paper-outcomes-toggle"
+                        :aria-expanded="outcomesOpen"
+                        @mousedown.stop.prevent
+                        @click.stop="outcomesOpen = !outcomesOpen"
+                      >
+                        <span>In this topic you will</span>
+                        <span class="paper-outcomes-count">{{ topicOutcomes.length }}</span>
+                        <svg class="paper-outcomes-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+                      </button>
+                      <ul v-show="outcomesOpen">
+                        <li v-for="(outcome, i) in topicOutcomes" :key="i">
+                          <span class="paper-tick" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+                          </span>
+                          <span>{{ outcome }}</span>
+                        </li>
+                      </ul>
+                    </div>
+                    <div class="prose dark:prose-invert max-w-none enote-doc" :class="{ 'notebook-paper rounded-lg': isNotebook }">
+                      <div v-if="page === currentPage" :id="editSlotId(page)" class="enote-edit-slot"></div>
+                      <div v-else v-html="formatSheetContent(page.content)"></div>
+                    </div>
+                  </div>
+                  <!-- the reader's footer line (without the running title here): the writing ends where it does there -->
+                  <div class="enote-page-footer">
+                    <div class="enote-footer-tools">
+                      <span v-if="page.lab_experiment" class="enote-lab-btn" :title="page.lab_experiment.title"><svg class="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 006.2 21h11.6a2 2 0 001.7-2.5L14 9V3M7.5 15h9"></path></svg><span>Lab</span></span>
+                    </div>
+                    <span class="enote-footer-title"></span>
+                    <span class="flex-shrink-0">{{ index + 1 }}</span>
+                  </div>
+                  <div class="enote-page-end" :style="{ top: `${pageEndTop}px` }"><span>Page ends here</span></div>
+                </div>
+                <span v-if="!page.is_active" class="enote-hidden-tag">Hidden from students</span>
               </div>
+              <!-- This page's own tools, under it like a tab: its Learning Outcome Assessment, the
+                   topic's AOI, and the Virtual Lab experiment students open from this page -->
+              <div class="enote-page-bar" :style="{ zoom: 1 / deskZoom, width: `${ENOTE_PAGE_W * deskZoom}px` }" @mousedown.stop>
+                <button
+                  v-if="!topic?.curriculum_topic_id"
+                  type="button"
+                  class="enote-bar-btn"
+                  title="Link this topic to the curriculum first: a Learning Outcome Assessment needs its outcomes"
+                  @click="openCurriculumLinkModal"
+                ><svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg><span>LO</span></button>
+                <button
+                  v-else-if="!page.linked_assignment"
+                  type="button"
+                  class="enote-bar-btn is-lo"
+                  title="Create a Learning Outcome Assessment for this page (students get it when they finish the page)"
+                  @click="openLoaFor(page)"
+                ><svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg><span>LO</span></button>
+                <button
+                  v-else
+                  type="button"
+                  class="enote-bar-btn is-lo is-set"
+                  :title="page.linked_assignment.learning_outcome_label || 'Edit this page\'s Learning Outcome Assessment'"
+                  @click="router.push(`/teacher/assignments/${page.linked_assignment!.id}/edit`)"
+                ><svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg><span>LO</span></button>
+
+                <button
+                  v-if="!topic?.linked_assignment"
+                  type="button"
+                  class="enote-bar-btn is-aoi"
+                  title="Create the topic's AOI (Activity of Integration) Assessment, given at the end of the topic"
+                  @click="openAoiFor(page)"
+                ><svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg><span>AOI</span></button>
+                <button
+                  v-else
+                  type="button"
+                  class="enote-bar-btn is-aoi is-set"
+                  title="Edit the topic's AOI Assessment"
+                  @click="router.push(`/teacher/assignments/${topic!.linked_assignment!.id}/edit`)"
+                ><svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg><span>AOI</span></button>
+
+                <button
+                  type="button"
+                  class="enote-bar-btn is-lab"
+                  :class="{ 'is-set': page.lab_experiment }"
+                  :title="page.lab_experiment ? `Students open &quot;${page.lab_experiment.title}&quot; from this page. Click to change it.` : 'Link a Virtual Lab experiment to this page'"
+                  @click="openLabPicker(page)"
+                ><svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 006.2 21h11.6a2 2 0 001.7-2.5L14 9V3M7.5 15h9"></path></svg><span>Lab</span><svg v-if="page.lab_experiment" class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg></button>
+              </div>
+            </template>
+            <div class="enote-desk-gap is-last">
+              <button type="button" class="enote-insert-btn is-shown" title="Add a page at the end" @mousedown.prevent @click="insertPageAfter(pages[pages.length - 1])">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                Add page
+              </button>
             </div>
           </div>
 
@@ -372,6 +457,27 @@
                 Create First Page
               </button>
             </div>
+          </div>
+        </div>
+
+        <!-- Status bar, as at the foot of Word's window: where you are, and the page zoom -->
+        <div v-if="currentPage" class="enote-statusbar flex-shrink-0">
+          <span class="truncate">Page {{ currentIndex + 1 }} of {{ pages.length }}<span class="hidden sm:inline"> · {{ getPageWordCount(currentPage.content) }} words</span></span>
+          <div class="flex items-center gap-1">
+            <button type="button" class="enote-sb-btn" :disabled="currentIndex <= 0" title="Previous page (Page Up)" @click="previousPage">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg>
+            </button>
+            <button type="button" class="enote-sb-btn" :disabled="currentIndex >= pages.length - 1" title="Next page (Page Down)" @click="nextPage">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            <span class="w-px h-4 bg-gray-300 dark:bg-gray-600 mx-1"></span>
+            <button type="button" class="enote-sb-btn" title="Zoom out" @click="stepZoom(-1)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
+            </button>
+            <button type="button" class="enote-sb-zoom" title="Fit the page to the window" @click="fitZoom">{{ Math.round(deskZoom * 100) }}%</button>
+            <button type="button" class="enote-sb-btn" title="Zoom in" @click="stepZoom(1)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+            </button>
           </div>
         </div>
       </div>
@@ -420,7 +526,7 @@
             </p>
           </div>
 
-          <PagePracticeLinks v-if="topic" :page-id="currentPage.id" :subject-id="topic.subject_id ?? null" allow-assess @assess="useItemAsAssessment" />
+          <PagePracticeLinks v-if="topic && currentPage.id > 0" :page-id="currentPage.id" :subject-id="topic.subject_id ?? null" allow-assess @assess="useItemAsAssessment" />
 
           <div class="pt-4 border-t border-gray-200 dark:border-gray-700">
             <h3 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Statistics</h3>
@@ -441,7 +547,7 @@
           </div>
 
           <NarrationControls
-            v-if="topic"
+            v-if="topic && currentPage.id > 0"
             :topic-id="topic.id"
             :page-id="currentPage.id"
             :narration-voice="topic.narration_voice ?? null"
@@ -520,63 +626,65 @@
       </div>
     </div>
 
-    <!-- Floating quick-create assessments - small chips (abbreviated: LO = Learning Outcome
-         Assessment, page-scoped, shown to students on finishing this page; AOI = Activity of
-         Integration Assessment, topic-scoped, shown at topic-completion), always visible on every
-         page for easy access rather than tucked inside the Page Settings panel. Bottom-center,
-         small enough to stay out of the way of everything else. -->
-    <div v-if="currentPage" class="fixed left-1/2 -translate-x-1/2 bottom-4 sm:bottom-6 z-30 flex items-center gap-1.5">
-      <span
-        v-if="!topic?.curriculum_topic_id"
-        class="text-[11px] text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full px-2.5 py-1.5 shadow-lg"
-      >
-        Link curriculum to enable LO
-      </span>
-      <button
-        v-else-if="!currentPage.linked_assignment"
-        @click="openLoaModal"
-        class="inline-flex items-center gap-1 pl-2 pr-2.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-lg hover:shadow-xl transition-all"
-        title="Create a Learning Outcome Assessment for this page"
-      >
-        <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
-        </svg>
-        <span>LO</span>
-      </button>
-      <button
-        v-else
-        @click="router.push(`/teacher/assignments/${currentPage.linked_assignment!.id}/edit`)"
-        class="inline-flex items-center gap-1 pl-2 pr-2.5 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-xs font-medium shadow-lg hover:shadow-xl transition-all"
-        :title="currentPage.linked_assignment.learning_outcome_label || 'Edit this page\'s Learning Outcome Assessment'"
-      >
-        <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-        </svg>
-        <span>LO</span>
-      </button>
-
-      <button
-        v-if="!topic?.linked_assignment"
-        @click="openAoiModal"
-        class="inline-flex items-center gap-1 pl-2 pr-2.5 py-1.5 rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-lg hover:shadow-xl transition-all"
-        title="Create an AOI (Activity of Integration) Assessment for this topic"
-      >
-        <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
-        </svg>
-        <span>AOI</span>
-      </button>
-      <button
-        v-else
-        @click="router.push(`/teacher/assignments/${topic!.linked_assignment!.id}/edit`)"
-        class="inline-flex items-center gap-1 pl-2 pr-2.5 py-1.5 rounded-full bg-violet-50 dark:bg-violet-900/40 border border-violet-200 dark:border-violet-700 text-violet-700 dark:text-violet-300 text-xs font-medium shadow-lg hover:shadow-xl transition-all"
-        title="This topic already has a linked assessment"
-      >
-        <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-        </svg>
-        <span>AOI</span>
-      </button>
+    <!-- Virtual Lab experiment for a page -->
+    <div
+      v-if="labPicker"
+      class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+      @click.self="labPicker = null"
+    >
+      <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[85vh]">
+        <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+          <h2 class="text-base font-bold text-gray-900 dark:text-white">Virtual Lab for page {{ labPicker.page.order_number }}</h2>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Students get a Lab button at the foot of this page that opens the experiment set for their class.</p>
+        </div>
+        <div class="p-4 space-y-3 overflow-y-auto">
+          <input
+            v-model="labPicker.search"
+            type="search"
+            placeholder="Search your experiments"
+            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
+          >
+          <p v-if="labPicker.loading" class="text-sm text-gray-500 dark:text-gray-400">Loading your experiments...</p>
+          <p v-else-if="labPicker.error" class="text-sm text-red-600 dark:text-red-400">{{ labPicker.error }}</p>
+          <div v-else-if="!labPickerList.length" class="text-sm text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-900/40 rounded-lg p-3">
+            <template v-if="labPicker.search">No experiment matches "{{ labPicker.search }}".</template>
+            <template v-else>You have no Virtual Lab experiments yet. Make one (or take one from the library) in the Virtual Lab, then link it here.</template>
+            <button type="button" class="mt-2 block text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline" @click="router.push('/teacher/virtual-lab')">Open the Virtual Lab</button>
+          </div>
+          <div v-else class="space-y-1.5">
+            <button
+              v-for="exp in labPickerList"
+              :key="exp.id"
+              type="button"
+              class="w-full text-left px-3 py-2 rounded-lg border transition-colors"
+              :class="labPicker.page.lab_experiment?.id === exp.id
+                ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-700'
+                : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'"
+              :disabled="labPicker.saving"
+              @click="linkLab(exp.id)"
+            >
+              <span class="block text-sm font-medium text-gray-900 dark:text-white truncate">{{ exp.title }}</span>
+              <span class="block text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                {{ [exp.subject_name, exp.category, exp.status === 'published' ? 'set for a class' : 'not set for a class yet'].filter(Boolean).join(' · ') }}
+              </span>
+            </button>
+          </div>
+        </div>
+        <div class="flex gap-3 p-4 border-t border-gray-200 dark:border-gray-700">
+          <button
+            v-if="labPicker.page.lab_experiment"
+            type="button"
+            class="px-3 py-2 text-sm font-medium text-red-600 dark:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20"
+            :disabled="labPicker.saving"
+            @click="linkLab(null)"
+          >Remove link</button>
+          <button
+            type="button"
+            class="ml-auto px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-700 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600"
+            @click="labPicker = null"
+          >Close</button>
+        </div>
+      </div>
     </div>
 
     <!-- One-time curriculum link modal -->
@@ -836,27 +944,50 @@
       </div>
     </div>
 
-    <!-- Hidden page-fit probe: an off-screen clone of the real flipbook page's markup and fixed
-         size (matches ENotePreview.vue's book page exactly, including the optional title and
-         embed/asset-URL processing - see formatProbeContent() - since either can add real height
-         a raw content measurement would miss), used only to measure whether this page's content
-         overflows it. -->
-    <div ref="pageFitProbeRef" class="page-fit-probe">
-      <div class="h-1.5 bg-indigo-600"></div>
-      <div class="p-5 sm:p-8">
-        <h2 v-if="hasMeaningfulTitle(currentPage?.title || '')" class="text-xl sm:text-2xl font-bold mb-3">
-          {{ currentPage?.title }}
-        </h2>
-        <div class="flex flex-wrap items-center gap-3 text-xs mb-5">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-600 text-white font-semibold">
-            Page {{ currentPage?.order_number }} of {{ pages.length }}
-          </span>
-          <span>{{ getPageWordCount(currentPage?.content || '') }} words</span>
-          <span>{{ getReadingTime(currentPage?.content || '') }} min read</span>
+    <!-- The measuring page: an off-screen copy of the reader's page (the same sheet, type and spacing)
+         that a page other than the open one is laid out on, to find where it ends (see probeSplit) -->
+    <div class="enote-probe" aria-hidden="true">
+      <div class="enote-paper">
+        <div ref="probeSheetRef" class="enote-page-inner enote-sheet">
+          <div class="enote-fit">
+            <div class="paper-meta">
+              <span class="paper-label">Page 1 of 1</span>
+              <span>0 words</span>
+              <span>1 min read</span>
+            </div>
+            <h2 ref="probeTitleRef" class="paper-title" hidden></h2>
+            <div ref="probeOutcomesRef" class="paper-outcomes" hidden>
+              <button type="button" tabindex="-1" class="paper-outcomes-head paper-outcomes-toggle">
+                <span>In this topic you will</span>
+                <span class="paper-outcomes-count">1</span>
+                <svg class="paper-outcomes-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 9l-7 7-7-7"></path></svg>
+              </button>
+            </div>
+            <div class="prose dark:prose-invert max-w-none enote-doc" :class="{ 'notebook-paper rounded-lg': isNotebook }">
+              <div ref="probeContentRef"></div>
+            </div>
+          </div>
+          <div ref="probeFooterRef" class="enote-page-footer">
+            <div class="enote-footer-tools"></div>
+            <span class="enote-footer-title"></span>
+            <span class="flex-shrink-0">1</span>
+          </div>
         </div>
-        <div class="prose prose-sm sm:prose-base max-w-none" v-html="formatProbeContent(currentPage?.content || '')"></div>
       </div>
     </div>
+
+    <!-- The one editor, in the page being written; it moves (not re-made) when another page is opened -->
+    <Teleport v-if="currentPage" defer :to="'#' + editSlotId(currentPage)">
+      <CKEditor
+        page-mode
+        :model-value="editorSeed"
+        :toolbar-target="ribbonHostRef"
+        :page-actions="pageActions"
+        placeholder="Write your page content here..."
+        @ready="onEditorReady"
+        @error="onEditorError"
+      />
+    </Teleport>
 
     <ENoteCoverEditor
       v-if="showCoverEditor && topic"
@@ -892,7 +1023,7 @@
 
 <script setup lang="ts">
 import { safeRichHtml } from '@/utils/safeHtml'
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import axios from 'axios'
 import CKEditor from '@/components/teacher/CKEditor.vue'
@@ -904,6 +1035,12 @@ import PagePracticeLinks from '@/components/enotes/PagePracticeLinks.vue'
 import AoiScenarioSuggest from '@/components/assignment/AoiScenarioSuggest.vue'
 import { addScenarioQuestion, markingGuideJson, totalMarks, type AoiSuggestion } from '@/utils/aoiDraft'
 import { autoEmbedYoutube, resolveContentAssetUrls } from '@/utils/richContent'
+import { ENOTE_PAGE_W, ENOTE_PAGE_H, ENOTE_PAGE_PAD_BOTTOM, ENOTE_MAX_READER_ZOOM, hasMeaningfulPageTitle, cleanOutcomes } from '@/utils/enotePage'
+import { downloadENoteBookPdf } from '@/utils/enoteBookPdf'
+import {
+  boundaries, blockCount, findSplit, hasContent, joinFlow, mapSplitToNext, markContinued, pageLimitY, splitHtml, takeContinued,
+  type Split
+} from '@/utils/enoteFlow'
 import type { ENoteTopic, ENotePage, ENotePageForm, ENotePageNarration } from '@/types/enotes'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
@@ -918,17 +1055,34 @@ const API_BASE = '/api'
 
 const topicId = computed(() => parseInt(route.params.id as string))
 const topic = ref<ENoteTopic | null>(null)
-const pages = ref<ENotePage[]>([])
-const currentPage = ref<ENotePage | null>(null)
+
+// A page as the builder holds it. `_key` names it on screen and never changes while it is open (a
+// new page gets its id from the server a moment after it appears); `_creating` is that wait;
+// `_saved` is what the server has, so only real changes are sent; `_fresh` marks a page made in
+// this visit, `_touched` one written on in it.
+interface BuilderPage extends ENotePage {
+  _key: string
+  _creating?: Promise<boolean> | null
+  _saved?: string
+  _fresh?: boolean
+  _touched?: boolean
+}
+const pages = ref<BuilderPage[]>([])
+const currentPage = ref<BuilderPage | null>(null)
+const currentIndex = computed(() => (currentPage.value ? pages.value.indexOf(currentPage.value) : -1))
+const snapshotOf = (p: BuilderPage) => JSON.stringify([p.title, p.content || '', !!p.is_active, !!p.flows_on])
 
 const autosaveStatus = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
-// Set by any edit, cleared once that edit has actually reached the server
+// Set by any edit, cleared once every edit has reached the server
 const hasUnsavedChanges = ref(false)
-// The live CKEditor instance - read directly when saving, because the editor's Vue wrapper only
-// reports changes after a short debounce, so the very latest keystrokes can be missing from
-// currentPage.content if the teacher saves/previews straight after typing
+// The one editor (it moves into the page being written - see the Teleport) and the page it holds.
+// It is read directly when saving, because its Vue wrapper reports changes only after a short wait.
 let editorInstance: any = null
+let editorPage: BuilderPage | null = null
+const editorSeed = ref('')
 const autosaveTimeout = ref<number | null>(null)
+// The editor's own changes made by the page flow (not the teacher's typing)
+let applyingFlow = false
 
 const draggedIndex = ref<number | null>(null)
 
@@ -952,18 +1106,6 @@ const applyResponsivePanels = () => {
   }
 }
 
-const hasPreviousPage = computed(() => {
-  if (!currentPage.value) return false
-  const currentIndex = pages.value.findIndex(p => p.id === currentPage.value!.id)
-  return currentIndex > 0
-})
-
-const hasNextPage = computed(() => {
-  if (!currentPage.value) return false
-  const currentIndex = pages.value.findIndex(p => p.id === currentPage.value!.id)
-  return currentIndex < pages.value.length - 1
-})
-
 // Book cover designer (how this topic looks on the eNotes shelves)
 const showCoverEditor = ref(false)
 const onCoverSaved = (coverDesign: string | null) => {
@@ -973,6 +1115,13 @@ const onCoverSaved = (coverDesign: string | null) => {
 }
 
 const topicLoadFailed = ref(false)
+const toBuilderPage = (page: ENotePage): BuilderPage => {
+  // Safety net for images/GIFs saved before the upload adapter baked the /eSpace/ base path into
+  // the src itself - see resolveContentAssetUrls(). Re-saving the page keeps the corrected src.
+  const p: BuilderPage = { ...page, content: resolveContentAssetUrls(page.content || ''), flows_on: !!Number(page.flows_on ?? 0), _key: `p${page.id}` }
+  p._saved = snapshotOf(p)
+  return p
+}
 const loadTopic = async () => {
   topicLoadFailed.value = false
   const keepPageId = currentPage.value?.id ?? null
@@ -984,31 +1133,27 @@ const loadTopic = async () => {
         router.replace(`/teacher/enotes/preview/${topicId.value}`)
         return
       }
-      hasUnsavedChanges.value = false
       topic.value = response.data.data
-      pages.value = (response.data.data.pages || []).map((page: ENotePage) => ({
-        ...page,
-        // Safety net for images/GIFs saved before the upload adapter baked the /eSpace/ base
-        // path into the src itself - without this, reopening an older page to edit it would
-        // show a broken image even though the same content renders fine after this fix (see
-        // resolveContentAssetUrls()). Re-saving the page persists the corrected src for good.
-        content: resolveContentAssetUrls(page.content || '')
-      }))
+      pages.value = (response.data.data.pages || []).map(toBuilderPage)
+      dirty.clear()
+      hasUnsavedChanges.value = false
 
       if (pages.value.length > 0) {
         // Stay on the page being edited (a reload after a move or copy used to jump back to page 1,
         // which looked like the page had vanished); on first open, ?page=<id> (from Reading
         // insights) picks the page
         const wanted = keepPageId ?? Number(route.query.page)
-        currentPage.value = pages.value.find(p => p.id === wanted) ?? pages.value[0]
+        showPage(pages.value.find(p => p.id === wanted) ?? pages.value[0])
       } else {
-        // A topic with zero pages (freshly created, or every page deleted) has nothing for the
-        // teacher to click into - create the first one automatically so the editor is ready to
-        // type into the moment the builder appears, instead of an empty state and an extra click.
+        // A topic with zero pages (freshly created, or every page deleted): the first page is made
+        // at once, so the editor is ready to type into the moment the builder appears
+        currentPage.value = null
         await addPage()
       }
 
       await loadLinkedCurriculumTopic()
+      await nextTick()
+      measurePageEnd()
     }
   } catch (error) {
     console.error('Failed to load topic:', error)
@@ -1032,60 +1177,170 @@ const onNarrationGenerated = (narration: ENotePageNarration) => {
   currentPage.value.narrations = [...list]
 }
 
-const selectPage = async (pageId: number) => {
-  // Leaving a page whose save failed would strand its edits - stay put (the error toast says why)
-  if (currentPage.value?.id !== pageId && !await flushAutosave()) return
-  currentPage.value = pages.value.find(p => p.id === pageId) || null
+// ---- Opening a page ----
+// The editor is put on a page (it moves into that page's sheet: see the Teleport)
+const showPage = (page: BuilderPage) => {
+  const same = !!editorPage && editorPage.id === page.id
+  currentPage.value = page
+  if (!editorInstance) {
+    editorSeed.value = page.content || ''
+  } else if (!same) {
+    setEditorData(page.content || '')
+  }
+  editorPage = page
 }
-
-// A slow connection made "Add Page" look unresponsive, so repeat clicks each created another
-// blank page (seen in the live access log as back-to-back POSTs). Ignore clicks while one is
-// already in flight.
-const addingPage = ref(false)
-const addPage = async () => {
-  if (addingPage.value) return
-  addingPage.value = true
+const setEditorData = (html: string) => {
+  applyingFlow = true
   try {
-    if (!await flushAutosave()) return
-
-    const newPage: ENotePageForm = {
-      title: 'Page',
-      content: '',
-      is_active: true
-    }
-
-    const response = await axios.post(
-      `${API_BASE}/teacher/enotes/topics/${topicId.value}/pages`,
-      newPage
-    )
-
-    if (response.data.success) {
-      await loadTopic()
-      if (response.data.data.id) {
-        selectPage(response.data.data.id)
-      }
-    }
-  } catch (error) {
-    console.error('Failed to add page:', error)
+    editorInstance.setData(html)
   } finally {
-    addingPage.value = false
+    applyingFlow = false
   }
 }
 
+type CaretPlace = { distance?: number; inside?: boolean; atStart?: boolean; atEnd?: boolean; point?: { x: number; y: number }; fromFlow?: boolean }
+const openPage = async (page: BuilderPage, caret: CaretPlace = {}) => {
+  if (!pages.value.includes(page)) return
+  // writing still waiting to flow on belongs to the page it was written on
+  if (!caret.fromFlow) await flushFlow()
+  const switched = page !== currentPage.value
+  if (switched) {
+    syncFromEditor()
+    showPage(page)
+    await nextTick()
+    await nextTick()
+  }
+  if (editorInstance) {
+    editorInstance.editing.view.focus()
+    placeCaret(caret)
+  }
+  sheetEls[page._key]?.closest('.enote-desk-page')?.scrollIntoView({ block: 'nearest' })
+  // (measured after the caret is in: it can wait on the page's pictures)
+  if (switched) void noteLongPage(page)
+}
+
+const selectPage = async (pageId: number) => {
+  const page = pages.value.find(p => p.id === pageId)
+  if (page) await openPage(page)
+}
+
+// ---- New pages, anywhere (like Word's Blank Page) ----
+// A page appears at once and is saved in the background, in order with every other change
+let tempIds = -1
+const renumber = () => pages.value.forEach((p, i) => { p.order_number = i + 1 })
+const insertLocalPage = (at: number, content: string, flowsOn: boolean): BuilderPage => {
+  const prev = at > 0 ? pages.value[at - 1] : null
+  pages.value.splice(at, 0, {
+    id: tempIds--, topic_id: topicId.value, order_number: at + 1, title: 'Page', content, is_active: true, flows_on: flowsOn,
+    created_at: '', updated_at: new Date().toISOString(), revision: 0, deleted_at: null, narrations: [], linked_assignment: null,
+    _key: `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, _fresh: true, _saved: ''
+  })
+  const page = pages.value[at]
+  renumber()
+  // a page that carried on from the page before now follows this new page: it stands alone (as the server does)
+  const after = pages.value[at + 1]
+  if (!flowsOn && after?.flows_on) after.flows_on = false
+  page._creating = enqueue(async () => {
+    try {
+      const afterId = prev ? ((prev._creating && !(await prev._creating)) ? -1 : prev.id) : 0
+      if (afterId < 0) throw new Error('The page before it was not saved')
+      const sent = snapshotOf(page)
+      const res = await axios.post(`${API_BASE}/teacher/enotes/topics/${topicId.value}/pages`, {
+        title: page.title, content: page.content || '', insert_after: afterId, flows_on: page.flows_on ? 1 : 0
+      })
+      page.id = Number(res.data.data.id)
+      page.revision = 0
+      page._saved = sent
+      if (snapshotOf(page) !== sent) markDirty(page)
+      return true
+    } catch (error) {
+      console.error('Failed to add page:', error)
+      toast.error('A new page could not be saved. Check your connection, then reload the builder.')
+      return false
+    }
+  })
+  return page
+}
+// `fromFlow`: emptied by its writing flowing back to the page before (nothing for History)
+const removeLocalPage = (page: BuilderPage, fromFlow = false) => {
+  const at = pages.value.indexOf(page)
+  if (at < 0 || page === currentPage.value) return
+  pages.value.splice(at, 1)
+  renumber()
+  dirty.delete(page)
+  enqueue(async () => {
+    if (page._creating && !(await page._creating)) return
+    if (page.id < 0) return
+    try {
+      await axios.delete(`${API_BASE}/teacher/enotes/pages/${page.id}`, { params: fromFlow ? { flow: 1 } : {} })
+    } catch (error) {
+      console.error('Failed to remove page:', error)
+      toast.error('An empty page could not be removed. Reload the builder to see the topic as saved.')
+    }
+  })
+}
+const insertPageAfter = async (after: BuilderPage | null | undefined) => {
+  if (!topic.value) return
+  await flushFlow()
+  const at = after ? pages.value.indexOf(after) + 1 : 0
+  const page = insertLocalPage(Math.max(0, at), '', false)
+  await openPage(page, { atStart: true })
+}
+const addPage = () => insertPageAfter(pages.value[pages.value.length - 1] ?? null)
+
+// ---- Saving: every change goes to the server in the order it was made ----
+let writeQueue: Promise<unknown> = Promise.resolve()
+function enqueue<T>(fn: () => Promise<T>): Promise<T> {
+  const run = writeQueue.then(fn, fn)
+  writeQueue = run.catch(() => undefined)
+  return run
+}
+const dirty = new Set<BuilderPage>()
+const markDirty = (page: BuilderPage | null) => {
+  if (!page) return
+  dirty.add(page)
+  hasUnsavedChanges.value = true
+  if (autosaveStatus.value !== 'saving') autosaveStatus.value = 'idle'
+  if (autosaveTimeout.value) clearTimeout(autosaveTimeout.value)
+  autosaveTimeout.value = window.setTimeout(() => {
+    autosaveTimeout.value = null
+    // While the "changed somewhere else" choice is open, saving again would only ask again
+    if (!staleConflict.value) saveDirty()
+  }, 2000)
+}
+// `force`: this page is written even if unchanged (Save draft)
+const saveDirty = (force: BuilderPage | null = null): Promise<boolean> => enqueue(async () => {
+  if (force) dirty.add(force)
+  for (const page of [...dirty]) {
+    dirty.delete(page)
+    if (!pages.value.includes(page)) continue
+    if (page !== force && page._saved === snapshotOf(page)) continue
+    if (!await updatePage({ page })) {
+      dirty.add(page)
+      hasUnsavedChanges.value = true
+      return false
+    }
+  }
+  hasUnsavedChanges.value = dirty.size > 0
+  return true
+})
+
 // `newVersion` keeps this save as its own entry in History (used when settling a clash)
-const updatePage = async (opts: { page?: ENotePage; newVersion?: boolean } = {}): Promise<boolean> => {
+const updatePage = async (opts: { page?: BuilderPage; newVersion?: boolean } = {}): Promise<boolean> => {
   // The page being saved - currentPage may move on while the request is in flight
   const page = opts.page ?? currentPage.value
   if (!page) return true
+  if (page._creating && !(await page._creating)) return false
+  if (page.id < 0) return false
 
   try {
     autosaveStatus.value = 'saving'
-    hasUnsavedChanges.value = false
-
-    const updateData: Partial<ENotePageForm> & { base_revision?: number; new_version?: boolean } = {
+    const sent = snapshotOf(page)
+    const updateData: Partial<ENotePageForm> & { base_revision?: number; new_version?: boolean; flows_on?: number } = {
       title: page.title,
       content: page.content || '',
       is_active: page.is_active,
+      flows_on: page.flows_on ? 1 : 0,
       base_revision: page.revision ?? 0,
       ...(opts.newVersion ? { new_version: true } : {})
     }
@@ -1093,6 +1348,7 @@ const updatePage = async (opts: { page?: ENotePage; newVersion?: boolean } = {})
     const res = await axios.put(`${API_BASE}/teacher/enotes/pages/${page.id}`, updateData)
     if (typeof res.data?.data?.revision === 'number') page.revision = res.data.data.revision
     page.updated_at = new Date().toISOString()
+    page._saved = sent
 
     autosaveStatus.value = 'saved'
 
@@ -1103,7 +1359,6 @@ const updatePage = async (opts: { page?: ENotePage; newVersion?: boolean } = {})
     }, 2000)
     return true
   } catch (error: any) {
-    hasUnsavedChanges.value = true
     if (error?.response?.status === 409 && error.response.data?.code === 'stale_page') {
       autosaveStatus.value = 'error'
       staleConflict.value = { page, pageNumber: page.order_number, server: error.response.data.data.page }
@@ -1118,7 +1373,7 @@ const updatePage = async (opts: { page?: ENotePage; newVersion?: boolean } = {})
 
 // ---- "Changed somewhere else": keep this screen's version, or take the stored one ----
 interface StalePage { id: number; title: string; content: string; revision: number; updated_at: string }
-const staleConflict = ref<{ page: ENotePage; pageNumber: number; server: StalePage } | null>(null)
+const staleConflict = ref<{ page: BuilderPage; pageNumber: number; server: StalePage } | null>(null)
 const resolveConflict = async (choice: 'mine' | 'theirs') => {
   const c = staleConflict.value
   if (!c) return
@@ -1133,7 +1388,7 @@ const resolveConflict = async (choice: 'mine' | 'theirs') => {
   }
   c.page.title = c.server.title
   c.page.content = resolveContentAssetUrls(c.server.content)
-  if (currentPage.value?.id === c.page.id && editorInstance) editorInstance.setData(c.page.content)
+  if (editorPage === c.page && editorInstance) setEditorData(c.page.content)
   if (await updatePage({ page: c.page, newVersion: true })) toast.success('Using the other version - yours is in History if you need it')
 }
 
@@ -1178,23 +1433,19 @@ const restoreFromHistory = async (version: HistoryVersion, pageDeleted: boolean,
       // A deleted page comes back as a new page at the end of the topic
       const res = await axios.post(`${API_BASE}/teacher/enotes/topics/${topicId.value}/pages`, { title, content, restored_from: version.page_id })
       await loadTopic()
-      if (res.data?.data?.id) currentPage.value = pages.value.find(p => p.id === res.data.data.id) ?? currentPage.value
+      const back = res.data?.data?.id ? pages.value.find(p => p.id === res.data.data.id) : null
+      if (back) await openPage(back)
       toast.success('Page brought back - it is at the end of the topic')
       done(true)
       return
     }
     const target = pages.value.find(p => p.id === version.page_id)
     if (!target) { toast.error('That page is no longer in this topic'); done(false); return }
+    if (target !== currentPage.value) await openPage(target)
     target.title = title
     target.content = resolveContentAssetUrls(content)
-    if (currentPage.value?.id === target.id) {
-      if (editorInstance) editorInstance.setData(target.content)
-    } else {
-      // The editor remounts per page and starts from the page's (now restored) content
-      currentPage.value = target
-      await nextTick()
-    }
-    if (await updatePage()) {
+    if (editorPage === target && editorInstance) setEditorData(target.content)
+    if (await updatePage({ page: target })) {
       toast.success(`Page ${target.order_number} is back to the version from ${new Date(version.at.replace(' ', 'T')).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`)
       done(true)
     } else {
@@ -1206,56 +1457,47 @@ const restoreFromHistory = async (version: HistoryVersion, pageDeleted: boolean,
   }
 }
 
-const scheduleAutosave = () => {
-  if (autosaveTimeout.value) {
-    clearTimeout(autosaveTimeout.value)
-  }
+// A change made outside the editor (the Active box)
+const scheduleAutosave = () => markDirty(currentPage.value)
 
-  hasUnsavedChanges.value = true
-  autosaveStatus.value = 'idle'
-
-  autosaveTimeout.value = window.setTimeout(() => {
-    // While the "changed somewhere else" choice is open, saving again would only ask again
-    if (!staleConflict.value) updatePage()
-  }, 2000)
-}
-
-// Navigating away or switching pages while a debounced autosave is still pending
-// used to just clearTimeout() it, silently discarding the edit (e.g. an inserted
-// image) instead of saving it. Anything that leaves the current page must flush first.
-// Pull the editor's current text into the page, catching edits its debounce hasn't reported yet
+// Pull the editor's current text into its page, catching edits its debounce hasn't reported yet
 const syncFromEditor = () => {
-  if (!editorInstance || !currentPage.value) return
+  const page = editorPage
+  if (!editorInstance || !page) return
   try {
     const data = editorInstance.getData()
-    if (data !== (currentPage.value.content || '')) {
-      currentPage.value.content = data
-      hasUnsavedChanges.value = true
+    if (data !== (page.content || '')) {
+      page.content = data
+      markDirty(page)
     }
   } catch {
     // editor mid-teardown - nothing newer to read
   }
 }
 
-// Saves any pending or not-yet-reported edit now. Returns false if the save failed.
+// Saves every pending or not-yet-reported edit now. Returns false if a save failed.
+// Navigating away, previewing or publishing must flush first, or the last edit would be lost.
 const flushAutosave = async (): Promise<boolean> => {
+  await flushFlow()
   syncFromEditor()
   if (autosaveTimeout.value) {
     clearTimeout(autosaveTimeout.value)
     autosaveTimeout.value = null
   }
-  if (!hasUnsavedChanges.value) return true
-  return updatePage()
+  const ok = await saveDirty()
+  await writeQueue
+  return ok
 }
 
 // The "Save draft" button / Ctrl+S: always writes the page, so a teacher gets a clear "Saved"
 const saveDraft = async () => {
+  await flushFlow()
   syncFromEditor()
   if (autosaveTimeout.value) {
     clearTimeout(autosaveTimeout.value)
     autosaveTimeout.value = null
   }
-  if (await updatePage()) toast.success('Draft saved')
+  if (await saveDirty(currentPage.value)) toast.success('Draft saved')
 }
 
 const onSaveShortcut = (e: KeyboardEvent) => {
@@ -1275,18 +1517,42 @@ const duplicatePage = async (pageId: number) => {
   }
 }
 
+// ---- The whole topic (chapter) as a PDF ----
+const downloadingPdf = ref(false)
+const downloadChapter = async () => {
+  if (!topic.value || downloadingPdf.value) return
+  // the latest writing is in it
+  syncFromEditor()
+  downloadingPdf.value = true
+  try {
+    await downloadENoteBookPdf({
+      title: topic.value.title,
+      author: [topic.value.teacher_first_name, topic.value.teacher_last_name].filter(Boolean).join(' ') || null,
+      subject: topic.value.subject_name || null,
+      outcomes: topicOutcomes.value,
+      pages: pages.value.filter(p => p.is_active).map(p => ({ title: p.title, content: p.content || '' })),
+      notebook: isNotebook.value,
+      format: formatProbeContent
+    })
+  } catch (error) {
+    console.error('Chapter PDF failed:', error)
+    toast.error('The PDF could not be made. Try again.')
+  } finally {
+    downloadingPdf.value = false
+  }
+}
+
 const deletePage = async (pageId: number) => {
   if (!await flushAutosave()) return
   if (!await confirmDialog.open({ title: 'Delete page', message: 'Delete this page? You can bring it back any time from History.', confirmLabel: 'Delete', danger: true })) return
 
   try {
     const at = pages.value.findIndex(p => p.id === pageId)
+    const neighbour = pages.value[at + 1] ?? pages.value[at - 1] ?? null
     await axios.delete(`${API_BASE}/teacher/enotes/pages/${pageId}`)
+    // the page being written was deleted: the one after it (or before) opens
+    if (currentPage.value?.id === pageId && neighbour) showPage(neighbour)
     await loadTopic()
-
-    if (!pages.value.some(p => p.id === currentPage.value?.id)) {
-      currentPage.value = pages.value[Math.min(Math.max(at, 0), pages.value.length - 1)] ?? null
-    }
     toast.success('Page deleted - it can be brought back from History')
   } catch (error) {
     console.error('Failed to delete page:', error)
@@ -1295,23 +1561,13 @@ const deletePage = async (pageId: number) => {
 }
 
 const previousPage = async () => {
-  if (!hasPreviousPage.value || !currentPage.value) return
-
-  if (!await flushAutosave()) return
-  const currentIndex = pages.value.findIndex(p => p.id === currentPage.value!.id)
-  if (currentIndex > 0) {
-    currentPage.value = pages.value[currentIndex - 1]
-  }
+  const page = pages.value[currentIndex.value - 1]
+  if (page) await openPage(page, { atEnd: true })
 }
 
 const nextPage = async () => {
-  if (!hasNextPage.value || !currentPage.value) return
-
-  if (!await flushAutosave()) return
-  const currentIndex = pages.value.findIndex(p => p.id === currentPage.value!.id)
-  if (currentIndex < pages.value.length - 1) {
-    currentPage.value = pages.value[currentIndex + 1]
-  }
+  const page = pages.value[currentIndex.value + 1]
+  if (page) await openPage(page, { atStart: true })
 }
 
 const publishTopic = async () => {
@@ -1347,7 +1603,7 @@ const goBack = async () => {
 
 const getPageWordCount = (content: string): number => {
   if (!content) return 0
-  return content.trim().split(/\s+/).filter(word => word.length > 0).length
+  return content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim().split(/\s+/).filter(word => word.length > 0).length
 }
 
 const getReadingTime = (content: string): number => {
@@ -1355,35 +1611,14 @@ const getReadingTime = (content: string): number => {
   return Math.ceil(wordCount / 200) // Average reading speed: 200 words per minute
 }
 
-// The reader shows this page inside a fixed-size flipbook page (see ENotePreview.vue's
-// BookFlipbook usage) rather than a free-scrolling column - 900 is that page's height in the
-// same reference pixels used there (`:page-height="900"`). The hidden probe below is styled
-// identically (including the title/embeds a real page can have - see updateProbeHtml()), so its
-// natural (unclipped) height tells us how this content would actually sit on that page, not just
-// a word-count guess. A full page (ratio 1.0) comfortably holds at least 24 lines of plain body
-// text at the reader's default font size - PAGE_LINE_TARGET turns that same measured ratio into
-// a "N of 24 lines" readout instead of a raw percentage, since that's a much more concrete sense
-// of "how full is this page" for a teacher than a percentage is. It's still driven by the exact
-// same pixel-height measurement underneath, so a bigger font (which renders each line taller)
-// still eats through the 24-line budget faster automatically - nothing extra needed for that.
-const PAGE_FIT_HEIGHT = 900
-const PAGE_LINE_TARGET = 24
-const pageFitProbeRef = ref<HTMLElement | null>(null)
-const pageFitRatio = ref(0)
-const estimatedLines = computed(() => Math.max(0, Math.round(pageFitRatio.value * PAGE_LINE_TARGET)))
+// ---- The page as the reader draws it (assets/enote-sheet.css) ----
+const isNotebook = computed(() => topic.value?.page_style === 'notebook')
+const topicOutcomes = computed(() => cleanOutcomes(topic.value?.learning_outcomes))
+// page 1's "In this topic you will", opened (the measuring page keeps it folded, as readers first see it)
+const outcomesOpen = ref(false)
 
-// Untitled pages default to a generic placeholder - mirrors ENotePreview.vue's own check exactly,
-// since the probe needs to know whether the real page would render a title (and its height) too.
-const GENERIC_PAGE_TITLES = ['page', 'new page']
-const hasMeaningfulTitle = (title: string): boolean => {
-  if (!title) return false
-  const normalized = title.trim().toLowerCase().replace(/\s*\(copy\)$/, '')
-  return !GENERIC_PAGE_TITLES.includes(normalized)
-}
-
-// Mirrors ENotePreview.vue's own formatContent() - a raw v-html of page.content would measure an
-// inert <oembed> placeholder as near-zero height instead of the real ~315px video iframe it
-// becomes in the reader, silently letting a video-containing page pass as "fits" when it doesn't.
+// Mirrors ENotePreview.vue's formatContent() (embeds turned into players, asset addresses fixed), so
+// a page is measured and shown with the real height of what the reader shows
 const formatProbeContent = (content: string): string => {
   if (!content) return ''
   let formatted = autoEmbedYoutube(safeRichHtml(content))
@@ -1393,52 +1628,753 @@ const formatProbeContent = (content: string): string => {
   )
   return resolveContentAssetUrls(formatted)
 }
-const pageFitStatus = computed<'ok' | 'near' | 'over'>(() => {
-  if (pageFitRatio.value >= 1) return 'over'
-  if (pageFitRatio.value >= 0.85) return 'near'
-  return 'ok'
+// The pages not being written, drawn on the desk: their pictures and videos load as they come near
+const sheetCache = new Map<string, string>()
+const formatSheetContent = (content: string): string => {
+  const hit = sheetCache.get(content)
+  if (hit !== undefined) return hit
+  const html = formatProbeContent(content).replace(/<(img|iframe)\b(?![^>]*\bloading=)/gi, '<$1 loading="lazy"')
+  if (sheetCache.size > 300) sheetCache.clear()
+  sheetCache.set(content, html)
+  return html
+}
+const editSlotId = (page: BuilderPage) => `enote-edit-slot-${page._key}`
+
+// Each page's sheet (its .enote-page-inner), to measure the open page and to find a page on the desk
+const sheetEls: Record<string, HTMLElement> = {}
+const setSheetRef = (key: string, el: unknown) => {
+  if (el instanceof HTMLElement) sheetEls[key] = el
+  else delete sheetEls[key]
+}
+const editableEl = (): HTMLElement | null => editorInstance?.ui?.getEditableElement?.() ?? null
+
+// Where "Page ends here" is drawn on a page longer than a page (inside the sheet, in its own pixels)
+const pageEndTop = ref(ENOTE_PAGE_H - ENOTE_PAGE_PAD_BOTTOM)
+const measurePageEnd = () => {
+  const below = probeFooterRef.value?.offsetHeight ?? 0
+  pageEndTop.value = ENOTE_PAGE_H - ENOTE_PAGE_PAD_BOTTOM - below
+}
+const longKeys = ref(new Set<string>())
+const measureLongSheets = () => {
+  const next = new Set<string>()
+  for (const p of pages.value) {
+    // the open page is drawn by the editor, which can be a few pixels taller than the reader's page:
+    // whether it is too long is what the reader's measurement said
+    if (p === currentPage.value) {
+      if (legacyLong.has(p._key) || stuckKey.value === p._key) next.add(p._key)
+      continue
+    }
+    const r = sheetEls[p._key]?.getBoundingClientRect()
+    if (r && r.width > 0 && (r.height / r.width) * ENOTE_PAGE_W > ENOTE_PAGE_H + 2) next.add(p._key)
+  }
+  longKeys.value = next
+  // a page the flow laid out that turned out longer once its pictures loaded is laid out again
+  for (const key of next) {
+    if (flowedKeys.has(key) && key !== currentPage.value?._key) refitKeys.add(key)
+  }
+  if (refitKeys.size) scheduleFlow(300)
+}
+let longTimer: number | null = null
+const scheduleMeasureLong = () => {
+  if (longTimer) clearTimeout(longTimer)
+  longTimer = window.setTimeout(() => { longTimer = null; measureLongSheets() }, 250)
+}
+watch(() => [pages.value.length, ...pages.value.map(p => p.content)], () => nextTick(scheduleMeasureLong))
+
+// ---- The desk's zoom (like Word's, at the foot of the window) ----
+// (a new key: a size picked under the old default doesn't keep the page small)
+const DESK_ZOOM_KEY = 'espace:enote-desk-zoom-v8'
+
+// ---- Full screen ----
+const maximized = ref(false)
+const toggleMaximized = async () => {
+  maximized.value = !maximized.value
+  // the browser's own full screen too, where it allows it (the builder fills the window either way)
+  try {
+    if (maximized.value && !document.fullscreenElement) await document.documentElement.requestFullscreen()
+    else if (!maximized.value && document.fullscreenElement) await document.exitFullscreen()
+  } catch {
+    // not allowed here: the builder still fills the window
+  }
+}
+// Esc (or the browser's own control) leaving full screen leaves it here too
+const onFullscreenChange = () => {
+  if (!document.fullscreenElement && maximized.value) maximized.value = false
+}
+const deskRef = ref<HTMLElement | null>(null)
+const ribbonHostRef = ref<HTMLElement | null>(null)
+const readSavedZoom = (): number | null => {
+  try {
+    const v = Number(localStorage.getItem(DESK_ZOOM_KEY))
+    return v >= 0.3 && v <= 4 ? v : null
+  } catch {
+    return null
+  }
+}
+const deskZoomChoice = ref<number | null>(readSavedZoom())
+const deskFit = ref(1.25)
+const deskZoom = computed(() => deskZoomChoice.value ?? deskFit.value)
+const measureDeskFit = () => {
+  const w = deskRef.value?.clientWidth || 0
+  // As Word's "Page width": the page fills the desk, with only a thin grey edge on both sides, so a
+  // wide screen is used (up to the reader's own largest zoom); on a narrow screen it fits the width.
+  // The zoom buttons and Full screen change it.
+  if (w <= 0) return
+  // (the desk's own side padding, 8px each side, is zoomed with the page)
+  const across = (w - (w < 700 ? 8 : 24)) / (ENOTE_PAGE_W + 16)
+  deskFit.value = Math.max(0.3, Math.min(ENOTE_MAX_READER_ZOOM, Math.floor(across * 50) / 50))
+}
+const stepZoom = (dir: number) => {
+  deskZoomChoice.value = Math.max(0.3, Math.min(4, Math.round((deskZoom.value + dir * 0.1) * 10) / 10))
+  try { localStorage.setItem(DESK_ZOOM_KEY, String(deskZoomChoice.value)) } catch { /* private mode */ }
+}
+const fitZoom = () => {
+  deskZoomChoice.value = null
+  try { localStorage.removeItem(DESK_ZOOM_KEY) } catch { /* private mode */ }
+  measureDeskFit()
+}
+let deskObserver: ResizeObserver | null = null
+watch(deskRef, el => {
+  deskObserver?.disconnect()
+  deskObserver = null
+  if (!el) return
+  measureDeskFit()
+  deskObserver = new ResizeObserver(() => measureDeskFit())
+  deskObserver.observe(el)
 })
 
-// Advisory only for now (not enforced): a full page just warns, via this toast (throttled so
-// rapid typing doesn't spam it) and the banner above, but a teacher can keep adding past it if
-// they choose to. A hard-blocking version (reverting content that would grow past the limit) was
-// tried and turned out to fight CKEditor's one-way v-model binding (it only syncs editor->data,
-// never external changes back into the visible editor), causing real edits - including
-// legitimate deletions - to get silently rejected. Simpler and reliable for now; revisit
-// enforcement later if needed, using the CKEditor instance's setData() directly rather than
-// reassigning page.content alone.
-let lastPageFullToastAt = 0
-const notifyPageFull = () => {
-  const now = Date.now()
-  if (now - lastPageFullToastAt < 4000) return // typing/pasting can trigger several checks in a row
-  lastPageFullToastAt = now
-  toast.error('This page is full - students will need to scroll. Consider starting a new page.')
+// ---- The measuring page (see the template): any page laid out as the reader lays it out ----
+const probeSheetRef = ref<HTMLElement | null>(null)
+const probeContentRef = ref<HTMLElement | null>(null)
+const probeTitleRef = ref<HTMLElement | null>(null)
+const probeOutcomesRef = ref<HTMLElement | null>(null)
+const probeFooterRef = ref<HTMLElement | null>(null)
+// true once every picture in `el` has loaded (or failed); false if it gave up waiting
+const imagesReady = (el: Element | null, timeout = 2500): Promise<boolean> => {
+  if (!el) return Promise.resolve(true)
+  const waits = Array.from(el.querySelectorAll('img'))
+    .filter(img => !img.complete)
+    .map(img => new Promise<void>(res => {
+      img.addEventListener('load', () => res(), { once: true })
+      img.addEventListener('error', () => res(), { once: true })
+    }))
+  if (!waits.length) return Promise.resolve(true)
+  return Promise.race([Promise.all(waits).then(() => true), new Promise<boolean>(res => setTimeout(() => res(false), timeout))])
+}
+// Set by the last measurement: some of its pictures had not loaded, so it may be short of the truth
+let probeIncomplete = false
+// Where `html` would end as page `index` (with that page's title, and page 1's outcomes box).
+// 'unknown': it could not be lined up with its own HTML, so nothing is moved on its account.
+// One page at a time on the measuring page
+let probeLock: Promise<unknown> = Promise.resolve()
+const probeSplit = (owner: BuilderPage | null, index: number, html: string, safety = 0): Promise<Split | null | 'unknown'> => {
+  const run = probeLock.then(() => measureOnProbe(owner, index, html, safety))
+  probeLock = run.catch(() => undefined)
+  return run
+}
+const measureOnProbe = async (owner: BuilderPage | null, index: number, html: string, safety: number): Promise<Split | null | 'unknown'> => {
+  const sheet = probeSheetRef.value
+  const content = probeContentRef.value
+  if (!sheet || !content) return 'unknown'
+  const title = owner && hasMeaningfulPageTitle(owner.title) ? owner.title : ''
+  if (probeTitleRef.value) {
+    probeTitleRef.value.textContent = title
+    probeTitleRef.value.hidden = !title
+  }
+  if (probeOutcomesRef.value) probeOutcomesRef.value.hidden = !(index === 0 && topicOutcomes.value.length)
+  const count = blockCount(html)
+  const fill = (markup: string) => {
+    // laid out without loading anything that isn't needed for its size (no players)
+    const tpl = document.createElement('template')
+    tpl.innerHTML = markup
+    tpl.content.querySelectorAll('iframe').forEach(f => f.setAttribute('src', 'about:blank'))
+    tpl.content.querySelectorAll('img').forEach(img => img.removeAttribute('loading'))
+    content.replaceChildren(tpl.content)
+  }
+  fill(formatProbeContent(html))
+  if (content.children.length !== count) fill(resolveContentAssetUrls(safeRichHtml(html)))
+  if (content.children.length !== count) return 'unknown'
+  // A picture already shown on the desk (in the editor or on another page) is given its size at
+  // once; the page waits only for pictures not seen yet (from other websites they can be slow)
+  const sizes = new Map<string, [number, number]>()
+  deskRef.value?.querySelectorAll('img').forEach(img => {
+    if (img.complete && img.naturalWidth) sizes.set(img.src, [img.naturalWidth, img.naturalHeight])
+  })
+  content.querySelectorAll('img').forEach(img => {
+    const size = sizes.get(img.src)
+    if (size && !img.getAttribute('width') && !img.getAttribute('height')) {
+      img.setAttribute('width', String(size[0]))
+      img.setAttribute('height', String(size[1]))
+    }
+  })
+  probeIncomplete = !(await imagesReady(content, 5000))
+  return findSplit(Array.from(content.children), pageLimitY(sheet) - safety)
 }
 
-let pageFitTimeout: number | null = null
-const measurePageFit = () => {
-  const el = pageFitProbeRef.value
-  const page = currentPage.value
-  const newRatio = el ? el.offsetHeight / PAGE_FIT_HEIGHT : 0
-  pageFitRatio.value = newRatio
-  if (!page || !el) return
+// ---- Pages that flow on, like Word's ----
+// The open page is measured in the editor itself. When its writing passes the foot of the page,
+// the rest goes to the top of the next page - the page that already carries on from this one
+// (flows_on), or a new one - and on from there if that page is full too. When writing is taken
+// out and room appears, writing from the page that carries on comes back up. A page the teacher
+// started themselves (Add / Insert page, Page break) is never merged into another. Pages written
+// before this (longer than a page) are left as they are until the teacher asks (legacyLong).
+const FLOW_IDLE_MS = 450
+// Room the writing coming back must leave, so a page measured in the editor and in the measuring
+// page never takes it back and forth
+const PULL_SAFETY = 4
+const legacyLong = reactive(new Set<string>())
+// pages laid out by the flow in this visit, and those of them to lay out again (see measureLongSheets)
+const flowedKeys = new Set<string>()
+const refitKeys = new Set<string>()
+const refitTries = new Map<string, number>()
+const stuckKey = ref<string | null>(null)
+// (the open page's "Page ends here" follows these - see measureLongSheets)
+watch(() => [legacyLong.size, stuckKey.value, currentPage.value?._key], () => scheduleMeasureLong())
+let flowTimer: number | null = null
+let flowBusy = false
+let flowAgain = false
+let flowDone: Promise<void> = Promise.resolve()
+// typing counter: writing pulled back that made the page too long again is not pulled again
+// until the teacher types
+let userEditSeq = 0
+let pullSeq = -1
+let noPullSeq = -1
 
-  if (newRatio >= 1) {
-    notifyPageFull()
+const scheduleFlow = (delay = FLOW_IDLE_MS) => {
+  if (flowTimer) clearTimeout(flowTimer)
+  flowTimer = window.setTimeout(() => { flowTimer = null; runFlow() }, delay)
+}
+const runFlow = (): Promise<void> => {
+  if (flowBusy) {
+    flowAgain = true
+    return flowDone
+  }
+  flowBusy = true
+  flowDone = (async () => {
+    try {
+      await flowOnce()
+    } catch (error) {
+      console.error('Page flow failed:', error)
+    } finally {
+      flowBusy = false
+      if (flowAgain) {
+        flowAgain = false
+        scheduleFlow(150)
+      }
+    }
+  })()
+  return flowDone
+}
+// Writing still waiting to flow on is settled first (before another page opens, or a save)
+const flushFlow = async () => {
+  if (flowTimer) {
+    clearTimeout(flowTimer)
+    flowTimer = null
+    await runFlow()
+  } else if (flowBusy) {
+    await flowDone
   }
 }
 
-watch(
-  () => [currentPage.value?.id, currentPage.value?.content],
-  () => {
-    if (pageFitTimeout) window.clearTimeout(pageFitTimeout)
-    pageFitTimeout = window.setTimeout(async () => {
-      await nextTick()
-      measurePageFit()
-    }, 350)
-  },
-  { immediate: true }
-)
+interface LiveSplit { s: Split; cut: any; move: any; olStart: number }
+// Where the open page's writing passes the foot of its page, as positions in the editor's model.
+// The page is measured as the reader lays it out (the measuring page), so a page always fits for
+// students even where the editor draws something a few pixels differently; the editor's own
+// drawing is used only if the two can't be lined up block for block.
+const liveSplit = async (): Promise<LiveSplit | 'stuck' | null> => {
+  const page = currentPage.value
+  const ed = editorInstance
+  const editable = editableEl()
+  const sheet = page ? sheetEls[page._key] : null
+  if (!page || !ed || !editable || !sheet || !sheet.contains(editable)) return null
+  const blocks = Array.from(editable.children).filter(el => !el.classList.contains('ck-fake-selection-container'))
+  const data = ed.getData()
+  let s: Split | null = null
+  let measured = blocks.length === blockCount(data) ? await probeSplit(page, pages.value.indexOf(page), data) : 'unknown'
+  if (probeIncomplete) measured = 'unknown'
+  if (ed.getData() !== data || page !== currentPage.value) return null
+  if (measured === 'unknown' || (measured?.kind === 'text' && boundaries(blocks[measured.i]).length !== measured.units)) {
+    await imagesReady(editable)
+    s = findSplit(blocks, pageLimitY(sheet))
+  } else {
+    s = measured
+  }
+  if (!s) return null
+  if (s.kind === 'stuck') return 'stuck'
+  const toModel = (node: Node, offset: number) => {
+    try {
+      const vp = ed.editing.view.domConverter.domPositionToView(node, offset)
+      return vp ? ed.editing.mapper.toModelPosition(vp) : null
+    } catch {
+      return null
+    }
+  }
+  // the position just before the model block a DOM block (or list item) is drawn from
+  const before = (dom: Element) => {
+    const mp = toModel(dom, 0)
+    if (!mp) return null
+    let el = mp.parent
+    if (el.is('rootElement')) return mp
+    while (el.parent && !el.parent.is('rootElement')) el = el.parent
+    return ed.model.createPositionBefore(el)
+  }
+  const el = blocks[s.i]
+  let cut: any = null
+  let move: any = null
+  let olStart = 1
+  if (s.kind === 'block') {
+    cut = move = before(el)
+  } else if (s.kind === 'row') {
+    // the table's own model element: its rows are its children in the same order as drawn
+    const at = before(el)
+    const table = at?.nodeAfter
+    if (!table?.is('element', 'table')) return null
+    const row = table.getChild(s.row)
+    if (!row?.is('element', 'tableRow')) return null
+    cut = move = ed.model.createPositionBefore(row)
+  } else if (s.kind === 'item') {
+    const items = Array.from(el.children).filter(c => c.tagName === 'LI')
+    cut = move = before(items[s.item])
+    olStart = (parseInt(el.getAttribute('start') || '1', 10) || 1) + s.item
+  } else {
+    const bs = boundaries(el)
+    if (bs.length !== s.units) return null
+    cut = toModel(bs[s.cut - 1].node, bs[s.cut - 1].offset)
+    move = toModel(bs[s.move - 1].node, bs[s.move - 1].offset)
+  }
+  if (!cut || !move) return null
+  return { s, cut, move, olStart }
+}
+
+// How far `to` is from `from` (characters, and each step into or out of a block) - to put the
+// caret back at the same place on the page the writing went to
+const modelDistance = (from: any, to: any): number => {
+  let n = 0
+  for (const v of editorInstance.model.createRange(from, to).getWalker({ ignoreElementEnd: false })) n += v.type === 'text' ? v.length : 1
+  return n
+}
+const positionAtDistance = (d: number, inside: boolean) => {
+  const model = editorInstance.model
+  const root = model.document.getRoot()
+  const first = root.getChild(0)
+  const start = inside && first?.is('element') ? model.createPositionAt(first, 0) : model.createPositionAt(root, 0)
+  let n = 0
+  for (const v of model.createRange(start, model.createPositionAt(root, 'end')).getWalker({ ignoreElementEnd: false })) {
+    const len = v.type === 'text' ? v.length : 1
+    if (n + len >= d) return v.type === 'text' ? v.previousPosition.getShiftedBy(d - n) : v.nextPosition
+    n += len
+  }
+  return model.createPositionAt(root, 'end')
+}
+const placeCaret = (c: CaretPlace) => {
+  const ed = editorInstance
+  if (!ed) return
+  const model = ed.model
+  const root = model.document.getRoot()
+  try {
+    let pos: any = null
+    if (c.point) {
+      const doc = document as any
+      let node: Node | null = null
+      let offset = 0
+      if (doc.caretRangeFromPoint) {
+        const r = doc.caretRangeFromPoint(c.point.x, c.point.y)
+        if (r) { node = r.startContainer; offset = r.startOffset }
+      } else if (doc.caretPositionFromPoint) {
+        const p = doc.caretPositionFromPoint(c.point.x, c.point.y)
+        if (p) { node = p.offsetNode; offset = p.offset }
+      }
+      const editable = editableEl()
+      if (node && editable?.contains(node)) {
+        const vp = ed.editing.view.domConverter.domPositionToView(node, offset)
+        if (vp) pos = ed.editing.mapper.toModelPosition(vp)
+      }
+      if (!pos) pos = model.createPositionAt(root, 'end')
+    } else if (c.distance !== undefined) {
+      pos = positionAtDistance(c.distance, !!c.inside)
+    } else if (c.atEnd) {
+      pos = model.createPositionAt(root, 'end')
+    } else if (c.atStart) {
+      pos = model.createPositionAt(root, 0)
+    }
+    if (!pos) return
+    let range = model.schema.getNearestSelectionRange(pos, c.atEnd || c.point ? 'backward' : 'forward')
+    if (!range || !range.isCollapsed) {
+      // a picture or table (or something inside one): the caret goes into the writing just after
+      // that block of the page (or before it, or at the page's end), so the first key typed never
+      // replaces it
+      let block = (range?.start ?? pos).nodeAfter ?? pos.parent
+      while (block && block.parent && !block.parent.is('rootElement')) block = block.parent
+      const tries = block && block.parent
+        ? [model.schema.getNearestSelectionRange(model.createPositionAfter(block), 'forward'), model.schema.getNearestSelectionRange(model.createPositionBefore(block), 'backward')]
+        : []
+      tries.push(model.schema.getNearestSelectionRange(model.createPositionAt(root, 'end'), 'backward'))
+      range = tries.find(r => r && r.isCollapsed) ?? null
+    }
+    if (range) model.change((w: any) => w.setSelection(range))
+  } catch {
+    // the caret just stays where the editor put it
+  }
+}
+
+const flowOnce = async () => {
+  for (const key of [...refitKeys]) {
+    refitKeys.delete(key)
+    const at = pages.value.findIndex(p => p._key === key)
+    if (at >= 0 && pages.value[at] !== currentPage.value) await repaginateChain(at)
+  }
+  const page = currentPage.value
+  if (!page || !editorInstance || page !== editorPage || staleConflict.value) return
+  if (editorInstance.editing.view.document.isComposing) {
+    scheduleFlow()
+    return
+  }
+  const found = await liveSplit()
+  if (found === 'stuck') {
+    stuckKey.value = page._key
+    return
+  }
+  if (stuckKey.value === page._key) stuckKey.value = null
+  if (found) {
+    if (legacyLong.has(page._key)) return
+    if (pullSeq === userEditSeq) noPullSeq = userEditSeq
+    await pushOverflow(page, found)
+  } else {
+    legacyLong.delete(page._key)
+    if (noPullSeq !== userEditSeq) await pullBack(page)
+  }
+}
+
+// The open page is too long: the rest goes to the top of the next page
+const pushOverflow = async (page: BuilderPage, f: LiveSplit) => {
+  const ed = editorInstance
+  const model = ed.model
+  const root = model.document.getRoot()
+  const end = model.createPositionAt(root, 'end')
+  const sel = model.document.selection.getFirstPosition()
+  const inside = f.s.kind === 'text'
+  const caretGoes = !!sel && sel.isAfter(f.cut)
+  let moved: string
+  let dist = 0
+  if (f.s.kind === 'row') {
+    // a table split between rows: the rows that go on, and everything after the table, as HTML
+    const parts = splitHtml(ed.getData(), f.s)
+    if (!parts || blockCount(ed.getData()) !== Array.from(editableEl()?.children || []).filter(el => !el.classList.contains('ck-fake-selection-container')).length) return
+    moved = parts[1]
+  } else {
+    moved = ed.data.stringify(model.getSelectedContent(model.createSelection(model.createRange(f.move, end))))
+    moved = markContinued(moved, f.s.kind === 'text' ? 'text' : f.s.kind === 'item' ? 'item' : null, f.olStart)
+    dist = caretGoes && sel.isAfter(f.move) ? modelDistance(f.move, sel) : 0
+  }
+  applyingFlow = true
+  try {
+    model.enqueueChange({ isUndoable: false }, (w: any) => {
+      if (f.s.kind === 'row') {
+        const table = f.cut.parent
+        w.remove(w.createRange(w.createPositionAfter(table), w.createPositionAt(root, 'end')))
+        for (let k = table.childCount - 1; k >= f.cut.offset; k--) {
+          const child = table.getChild(k)
+          if (child?.is('element', 'tableRow')) w.remove(child)
+        }
+      } else {
+        w.remove(w.createRange(f.cut, w.createPositionAt(root, 'end')))
+      }
+    })
+  } finally {
+    applyingFlow = false
+  }
+  page.content = ed.getData()
+  markDirty(page)
+  const idx = pages.value.indexOf(page)
+  const next = pages.value[idx + 1]
+  let target: BuilderPage
+  if (next && next.flows_on && !next.linked_assignment) {
+    next.content = joinFlow(moved, next.content || '')
+    markDirty(next)
+    target = next
+  } else {
+    target = insertLocalPage(idx + 1, moved, true)
+  }
+  await nextTick()
+  await repaginateChain(idx + 1)
+  // the teacher was writing in what moved on: they carry on writing there
+  if (caretGoes && pages.value.includes(target)) {
+    await openPage(target, f.s.kind === 'row' ? { atStart: true, fromFlow: true } : { distance: dist, inside, fromFlow: true })
+  }
+}
+
+// Room on the open page: writing from the page that carries on from it comes back
+const pullBack = async (page: BuilderPage) => {
+  for (let guard = 0; guard < 6; guard++) {
+    const ed = editorInstance
+    const idx = pages.value.indexOf(page)
+    const next = pages.value[idx + 1]
+    if (!ed || !next || !next.flows_on || next.linked_assignment) return
+    if (!hasContent(next.content || '')) {
+      removeLocalPage(next, true)
+      continue
+    }
+    const cur = ed.getData()
+    const s = await probeSplit(page, idx, joinFlow(cur, next.content || ''), PULL_SAFETY)
+    if (s === 'unknown' || page !== currentPage.value || ed.getData() !== cur) return
+    const mapped = mapSplitToNext(cur, next.content || '', s)
+    if (mapped === 'none') return
+    let pulled = next.content || ''
+    let rest = ''
+    if (mapped !== 'all') {
+      const parts = splitHtml(next.content || '', mapped)
+      if (!parts) return
+      ;[pulled, rest] = parts
+    }
+    if (!hasContent(pulled)) return
+    appendToEditor(pulled)
+    pullSeq = userEditSeq
+    page.content = ed.getData()
+    markDirty(page)
+    if (!hasContent(rest)) {
+      removeLocalPage(next, true)
+      continue
+    }
+    next.content = rest
+    markDirty(next)
+    await repaginateChain(idx + 1)
+    return
+  }
+}
+
+// Writing that came back is added at the end of the open page - a split paragraph joins up again
+const appendToEditor = (html: string) => {
+  const ed = editorInstance
+  const model = ed.model
+  const t = takeContinued(html)
+  const ranges = Array.from(model.document.selection.getRanges())
+  applyingFlow = true
+  try {
+    model.enqueueChange({ isUndoable: false }, (w: any) => {
+      const root = model.document.getRoot()
+      const last = root.getChild(root.childCount - 1)
+      const frag = ed.data.parse(t.html)
+      const lastIsParagraph = last?.is('element', 'paragraph') && !last.hasAttribute('listItemId')
+      const firstEl = frag.getChild(0)
+      const rowsOf = (table: any) => Array.from(table.getChildren()).filter((c: any) => c.is('element', 'tableRow')) as any[]
+      if (t.joinsTable && last?.is('element', 'table') && firstEl?.is('element', 'table')
+        && rowsOf(last)[0]?.childCount === rowsOf(firstEl)[0]?.childCount) {
+        // the rows that come back join the page's last table (before its caption)
+        const lastRows = rowsOf(last)
+        let at = w.createPositionAfter(lastRows[lastRows.length - 1])
+        for (const row of rowsOf(firstEl)) {
+          w.insert(row, at)
+          at = w.createPositionAfter(row)
+        }
+        w.remove(firstEl)
+        if (frag.childCount) model.insertContent(frag, w.createPositionAt(root, 'end'))
+      } else if (lastIsParagraph && last.isEmpty) {
+        model.insertContent(frag, w.createPositionAt(last, 0))
+      } else if (t.joinsParagraph && lastIsParagraph) {
+        const lastText = Array.from(last.getChildren()).map((c: any) => (c.is('$text') ? c.data : '')).join('')
+        if (lastText && !/\s$/.test(lastText) && !/^\s/.test(t.firstText)) w.insertText(' ', last, 'end')
+        model.insertContent(frag, w.createPositionAt(last, 'end'))
+      } else {
+        model.insertContent(frag, w.createPositionAt(root, 'end'))
+      }
+      try { w.setSelection(ranges) } catch { /* the caret stays where it is */ }
+    })
+  } finally {
+    applyingFlow = false
+  }
+}
+
+// A page and the pages that carry on from it, laid out again: each takes what fits, the rest goes
+// on; pages that end up empty go, and new ones are added where needed. The open page is never one
+// of them.
+const repaginateChain = async (j: number) => {
+  const head = pages.value[j]
+  if (!head || head === currentPage.value) return
+  const chain: BuilderPage[] = [head]
+  for (let k = j + 1; k < pages.value.length; k++) {
+    const p = pages.value[k]
+    if (!p.flows_on || p.linked_assignment || p === currentPage.value) break
+    chain.push(p)
+  }
+  let rest = chain.map(p => p.content || '').reduce((acc, c, n) => (n ? joinFlow(acc, c) : c), '')
+  const pieces: string[] = []
+  let incomplete = false
+  for (let guard = 0; guard < 80; guard++) {
+    const s = await probeSplit(chain[pieces.length] ?? null, j + pieces.length, rest)
+    incomplete = incomplete || probeIncomplete
+    const parts = s && s !== 'unknown' && s.kind !== 'stuck' ? splitHtml(rest, s) : null
+    if (!parts || !hasContent(parts[1])) {
+      pieces.push(rest)
+      break
+    }
+    pieces.push(parts[0])
+    rest = parts[1]
+  }
+  pieces.forEach((html, n) => {
+    if (n < chain.length) {
+      flowedKeys.add(chain[n]._key)
+      if ((chain[n].content || '') !== html) {
+        chain[n].content = html
+        markDirty(chain[n])
+      }
+    } else {
+      flowedKeys.add(insertLocalPage(pages.value.indexOf(chain[chain.length - 1]) + (n - chain.length) + 1, html, true)._key)
+    }
+  })
+  for (let n = chain.length - 1; n >= pieces.length; n--) removeLocalPage(chain[n], true)
+  // some pictures were still loading: laid out again once they are in (a few tries: a picture that
+  // never loads must not keep it going)
+  const tries = refitTries.get(head._key) ?? 0
+  if (incomplete && tries < 3) {
+    refitTries.set(head._key, tries + 1)
+    refitKeys.add(head._key)
+    scheduleFlow(4000)
+  }
+}
+
+// A page that was already longer than a page when opened (written before pages flowed on) keeps its
+// length until the teacher asks for the rest to move on
+const noteLongPage = async (page: BuilderPage) => {
+  if (page !== currentPage.value) return
+  const found = await liveSplit()
+  if (page !== currentPage.value) return
+  if (found === 'stuck') stuckKey.value = page._key
+  else if (found && !page._fresh && !page._touched) legacyLong.add(page._key)
+}
+const spreadLongPage = () => {
+  const page = currentPage.value
+  if (!page) return
+  legacyLong.delete(page._key)
+  page._touched = true
+  runFlow()
+}
+
+// ---- Page break (Ctrl+Enter) and Blank page, from the ribbon's Insert > Pages ----
+const pageBreakAtCaret = async () => {
+  const ed = editorInstance
+  const page = currentPage.value
+  if (!ed || !page) return
+  await flushFlow()
+  const model = ed.model
+  const root = model.document.getRoot()
+  const range = model.createRange(model.document.selection.getFirstPosition(), model.createPositionAt(root, 'end'))
+  const moved = model.hasContent(range) ? takeContinued(ed.data.stringify(model.getSelectedContent(model.createSelection(range)))).html : ''
+  applyingFlow = true
+  try {
+    model.enqueueChange({ isUndoable: false }, (w: any) => w.remove(range))
+  } finally {
+    applyingFlow = false
+  }
+  page.content = ed.getData()
+  page._touched = true
+  markDirty(page)
+  const idx = pages.value.indexOf(page)
+  const next = pages.value[idx + 1]
+  let target: BuilderPage
+  if (next && next.flows_on && !next.linked_assignment) {
+    // the page that carried on from this one now starts where the break is
+    next.content = moved ? joinFlow(moved, next.content || '') : next.content
+    next.flows_on = false
+    markDirty(next)
+    target = next
+  } else {
+    target = insertLocalPage(idx + 1, moved, false)
+  }
+  await repaginateChain(idx + 1)
+  await openPage(target, { atStart: true })
+}
+const pageActions = {
+  blankPage: () => insertPageAfter(currentPage.value),
+  pageBreak: () => pageBreakAtCaret()
+}
+
+// ---- Moving between pages from the keyboard and the mouse ----
+const caretAtEdge = (edge: 'start' | 'end'): boolean => {
+  const model = editorInstance?.model
+  if (!model) return false
+  const sel = model.document.selection
+  if (!sel.isCollapsed) return false
+  const root = model.document.getRoot()
+  const pos = sel.getFirstPosition()
+  if (!pos) return false
+  const block = edge === 'start' ? root.getChild(0) : root.getChild(root.childCount - 1)
+  return pos.parent === block && (edge === 'start' ? pos.isAtStart : pos.isAtEnd)
+}
+const onEditorKeydown = (evt: any, data: any) => {
+  const e = data.domEvent as KeyboardEvent | undefined
+  if (!e) return
+  // Ctrl+Enter: a page break at the caret, as in Word
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+    data.preventDefault()
+    evt.stop()
+    pageBreakAtCaret()
+    return
+  }
+  if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return
+  const i = currentIndex.value
+  const prev = pages.value[i - 1]
+  const next = pages.value[i + 1]
+  const go = (page: BuilderPage, caret: CaretPlace) => {
+    data.preventDefault()
+    evt.stop()
+    openPage(page, caret)
+  }
+  if (e.key === 'PageDown' && next) go(next, { atStart: true })
+  else if (e.key === 'PageUp' && prev) go(prev, { atEnd: true })
+  else if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && next && caretAtEdge('end')) go(next, { atStart: true })
+  else if ((e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'Backspace') && prev && caretAtEdge('start')) go(prev, { atEnd: true })
+}
+// A click on another page opens it with the caret where the click was; a click in the open page's
+// margins puts the caret at the nearest writing
+const onSheetMouseDown = (page: BuilderPage, e: MouseEvent) => {
+  if (e.button !== 0) return
+  const point = { x: e.clientX, y: e.clientY }
+  if (page !== currentPage.value) {
+    e.preventDefault()
+    openPage(page, { point })
+    return
+  }
+  const editable = editableEl()
+  if (editable && !editable.contains(e.target as Node)) {
+    e.preventDefault()
+    editorInstance.editing.view.focus()
+    placeCaret({ point })
+  }
+}
+
+const onEditorChange = () => {
+  if (applyingFlow) return
+  userEditSeq++
+  if (editorPage) {
+    editorPage._touched = true
+    // writing on a page that was already too long: it flows on like any other page now, as in Word
+    // (only opening it to read leaves it as it is)
+    legacyLong.delete(editorPage._key)
+  }
+  hasUnsavedChanges.value = true
+  if (autosaveStatus.value !== 'saving') autosaveStatus.value = 'idle'
+  if (contentSyncTimer) clearTimeout(contentSyncTimer)
+  contentSyncTimer = window.setTimeout(() => { contentSyncTimer = null; syncFromEditor() }, 400)
+  // As in Word: the moment the cursor goes below the foot of the page (Enter on the last line, or
+  // typing on past it), the writing moves on and the cursor with it; otherwise after a short pause
+  requestAnimationFrame(() => scheduleFlow(caretPastPageEnd() ? 0 : FLOW_IDLE_MS))
+}
+// Whether the cursor is below where the page's writing must stop
+const caretPastPageEnd = (): boolean => {
+  const page = currentPage.value
+  const sheet = page ? sheetEls[page._key] : null
+  const sel = window.getSelection()
+  if (!sheet || !sel || !sel.rangeCount || !editableEl()?.contains(sel.anchorNode)) return false
+  let bottom = sel.getRangeAt(0).getBoundingClientRect().bottom
+  // (an empty line has no box of its own for the cursor: its paragraph's is used)
+  if (!bottom) {
+    const node = sel.anchorNode
+    const el = node && node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement
+    bottom = el?.getBoundingClientRect().bottom ?? 0
+  }
+  return bottom > pageLimitY(sheet) + 1
+}
+let contentSyncTimer: number | null = null
 
 const onDragStart = (index: number) => {
   draggedIndex.value = index
@@ -1484,6 +2420,16 @@ const onDragEnd = () => {
 
 const onEditorReady = (editor: any) => {
   editorInstance = editor
+  editorPage = currentPage.value
+  // the page may have changed while the editor was being made
+  if (editorPage) setEditorData(editorPage.content || '')
+  editor.model.document.on('change:data', onEditorChange)
+  // ahead of CKEditor's own handling (it stops Enter before lower priorities see it)
+  editor.editing.view.document.on('keydown', onEditorKeydown, { priority: 'highest' })
+  nextTick(() => {
+    if (currentPage.value) noteLongPage(currentPage.value)
+    measureLongSheets()
+  })
 }
 
 const onEditorError = (error: any) => {
@@ -1747,6 +2693,57 @@ const useItemAsAssessment = async (pick: { item_id: number; item_page: number; p
   }
 }
 
+// The bar under a page: its LO (that page opens first), the topic's AOI
+const openLoaFor = async (page: BuilderPage) => {
+  await openPage(page)
+  openLoaModal()
+}
+const openAoiFor = async (page: BuilderPage) => {
+  await openPage(page)
+  openAoiModal()
+}
+
+// ---- A page's Virtual Lab experiment ----
+interface LabExperiment { id: number; title: string; category?: string | null; status?: string | null; subject_id?: number | null; subject_name?: string | null }
+const labPicker = ref<{ page: BuilderPage; search: string; loading: boolean; saving: boolean; error: string } | null>(null)
+const labExperiments = ref<LabExperiment[]>([])
+const labPickerList = computed(() => {
+  const q = (labPicker.value?.search || '').trim().toLowerCase()
+  const subject = topic.value?.subject_id
+  return labExperiments.value
+    .filter(e => !q || `${e.title} ${e.category || ''} ${e.subject_name || ''}`.toLowerCase().includes(q))
+    // this topic's subject first
+    .sort((a, b) => Number(b.subject_id === subject) - Number(a.subject_id === subject) || a.title.localeCompare(b.title))
+})
+const openLabPicker = async (page: BuilderPage) => {
+  // a page just added gets its id from the server first
+  if (page.id < 0 && (!await flushAutosave() || page.id < 0)) return
+  labPicker.value = { page, search: '', loading: true, saving: false, error: '' }
+  try {
+    const res = await axios.get(`${API_BASE}/teacher/virtual-lab/experiments`)
+    labExperiments.value = (res.data?.data?.experiments || []).filter((e: any) => !Number(e.is_template))
+  } catch (err: any) {
+    if (labPicker.value) labPicker.value.error = err?.response?.data?.message || 'Could not load your experiments'
+  } finally {
+    if (labPicker.value) labPicker.value.loading = false
+  }
+}
+const linkLab = async (experimentId: number | null) => {
+  const picker = labPicker.value
+  if (!picker) return
+  picker.saving = true
+  try {
+    const res = await axios.put(`${API_BASE}/teacher/enotes/pages/${picker.page.id}/lab`, { experiment_id: experimentId })
+    picker.page.lab_experiment = res.data?.data?.lab_experiment ?? null
+    toast.success(experimentId ? 'Students can now open this experiment from the page' : 'Experiment link removed')
+    labPicker.value = null
+  } catch (err: any) {
+    picker.error = err?.response?.data?.message || 'Could not link the experiment'
+  } finally {
+    picker.saving = false
+  }
+}
+
 const openLoaModal = () => {
   loaError.value = ''
   loaForm.value = { learning_outcome_id: '', academic_year: defaultAcademicYear(), weight: '', startMode: 'now', open_at: '', due_date: '' }
@@ -1756,6 +2753,8 @@ const openLoaModal = () => {
 const createLoaAssessment = async () => {
   if (!topic.value || !currentPage.value || !loaForm.value.learning_outcome_id || !loaForm.value.academic_year) return
   if (loaForm.value.startMode === 'scheduled' && !loaForm.value.open_at) return
+  // a page just added gets its id from the server first
+  if (!await flushAutosave() || currentPage.value.id < 0) return
   creatingLoa.value = true
   loaError.value = ''
   try {
@@ -1865,6 +2864,7 @@ onMounted(() => {
   loadCurrentTermInfo()
   window.addEventListener('resize', applyResponsivePanels)
   window.addEventListener('keydown', onSaveShortcut)
+  document.addEventListener('fullscreenchange', onFullscreenChange)
 })
 
 onBeforeRouteLeave(async () => {
@@ -1875,78 +2875,281 @@ onUnmounted(() => {
   if (autosaveTimeout.value) {
     clearTimeout(autosaveTimeout.value)
   }
+  if (flowTimer) clearTimeout(flowTimer)
+  if (contentSyncTimer) clearTimeout(contentSyncTimer)
+  if (longTimer) clearTimeout(longTimer)
+  deskObserver?.disconnect()
   window.removeEventListener('resize', applyResponsivePanels)
   window.removeEventListener('keydown', onSaveShortcut)
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  if (maximized.value && document.fullscreenElement) document.exitFullscreen().catch(() => {})
   editorInstance = null
 })
 </script>
 
 <style scoped>
-.page-fit-probe {
+/* Full screen: the builder over the whole window (Tusome's menus hidden) */
+.enote-maximized {
   position: fixed;
-  top: 0;
-  left: -9999px;
-  width: 700px;
-  visibility: hidden;
+  inset: 0;
+  z-index: 60;
+  height: 100vh;
+  background: #fff;
+}
+.dark .enote-maximized {
+  background: #111827;
+}
+
+/* ---- The desk: the pages as sheets of paper, like Word's print layout ---- */
+.enote-desk {
+  background: #e7e5e4;
+}
+.dark .enote-desk {
+  background: #0b1220;
+}
+.enote-desk-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 8px 64px;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+}
+.enote-desk-page {
+  position: relative;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 6px 18px rgba(0, 0, 0, 0.1);
+  cursor: text;
+}
+/* the page being typed on is plain white, like a Word document (the reader keeps its book paper) */
+.enote-desk-page.enote-paper {
+  background: #fff;
+  color: #1f2937;
+}
+.enote-desk-page .enote-page-footer {
+  background: #fff;
+  border-top-color: #e5e7eb;
+}
+.dark .enote-desk-page.enote-paper,
+.dark .enote-desk-page .enote-page-footer {
+  background: #1f2937;
+}
+.enote-desk-page.is-current {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 8px 22px rgba(0, 0, 0, 0.12);
+}
+.enote-desk-page.is-hidden-page {
+  opacity: 0.75;
+}
+.enote-desk-page .enote-sheet {
+  position: relative;
+}
+/* the running footer stays at the foot of its page (in the reader it stays in view while a long
+   page scrolls; on the desk that would lay it over the writing) */
+.enote-desk-page .enote-page-footer {
+  position: static;
+}
+/* the foot of the page, drawn only on a page longer than one */
+.enote-page-end {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed rgba(220, 38, 38, 0.7);
   pointer-events: none;
 }
-
-/* Mirrors ENotePreview.vue's .prose rules exactly - the probe's measured height is only
-   trustworthy if the content is laid out with the same line-height/spacing the reader actually
-   uses, not Tailwind Typography's unmodified defaults. */
-.page-fit-probe .prose {
-  line-height: 1.8;
-  text-align: justify;
-}
-
-.page-fit-probe .prose :deep(p) {
-  margin-bottom: 1em;
-  text-align: justify;
-}
-
-.page-fit-probe .prose :deep(h1),
-.page-fit-probe .prose :deep(h2),
-.page-fit-probe .prose :deep(h3),
-.page-fit-probe .prose :deep(h4),
-.page-fit-probe .prose :deep(h5),
-.page-fit-probe .prose :deep(h6) {
-  margin-top: 1.5em;
-  margin-bottom: 0.5em;
+.enote-page-end span {
+  position: absolute;
+  right: 8px;
+  top: 2px;
+  font-size: 10px;
   font-weight: 600;
+  color: #b91c1c;
+  background: rgba(254, 242, 242, 0.9);
+  padding: 0 6px;
+  border-radius: 999px;
+}
+.enote-desk-page.is-long .enote-page-end {
+  display: block;
+}
+.enote-hidden-tag {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 999px;
+  padding: 1px 8px;
 }
 
-.page-fit-probe .prose :deep(ul),
-.page-fit-probe .prose :deep(ol) {
-  margin-bottom: 1em;
-  padding-left: 1.5em;
+/* the bar under each page: its LO, the topic's AOI, its Virtual Lab experiment */
+/* (drawn at its own size whatever the page zoom: see its style in the template) */
+.enote-page-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-top: -1px;
+  border-radius: 0 0 8px 8px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-sizing: border-box;
+}
+.dark .enote-page-bar {
+  background: #1f2937;
+}
+.enote-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #4b5563;
+  background: #f3f4f6;
+  transition: background-color 0.15s ease;
+}
+.enote-bar-btn:hover {
+  background: #e5e7eb;
+}
+.enote-bar-btn :deep(svg) {
+  width: 18px;
+  height: 18px;
+}
+/* all three plain (no colours); one already made is marked by its tick */
+.enote-bar-btn {
+  color: #374151;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #d1d5db;
+}
+.enote-bar-btn:hover {
+  background: #f3f4f6;
+}
+.enote-bar-btn.is-set {
+  color: #111827;
+  box-shadow: inset 0 0 0 1px #9ca3af;
+}
+.dark .enote-bar-btn {
+  color: #e5e7eb;
+  background: #1f2937;
+  box-shadow: inset 0 0 0 1px #4b5563;
+}
+.dark .enote-bar-btn:hover {
+  background: #374151;
+}
+/* smaller on a phone, so LO, AOI and Lab stay on one line under a narrow page */
+@media (max-width: 640px) {
+  .enote-page-bar {
+    gap: 6px;
+    padding: 8px;
+  }
+  .enote-bar-btn {
+    gap: 5px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .enote-bar-btn :deep(svg) {
+    width: 15px;
+    height: 15px;
+  }
 }
 
-.page-fit-probe .prose :deep(li) {
-  margin-bottom: 0.25em;
+/* between two pages: "Insert page" (shown on hover, always on touch screens) */
+.enote-desk-gap {
+  position: relative;
+  width: var(--enote-page-w);
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.enote-desk-gap.is-last {
+  height: 48px;
+}
+.enote-insert-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4338ca;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.enote-desk-gap:hover .enote-insert-btn,
+.enote-insert-btn:focus-visible,
+.enote-insert-btn.is-shown {
+  opacity: 1;
+}
+@media (hover: none) {
+  .enote-insert-btn {
+    opacity: 1;
+  }
+}
+.dark .enote-insert-btn {
+  color: #c7d2fe;
+  background: #1f2937;
+}
+.enote-flow-tag {
+  position: absolute;
+  left: 2px;
+  bottom: 3px;
+  font-size: 10px;
+  color: #78716c;
 }
 
-.page-fit-probe .prose :deep(blockquote) {
-  border-left: 4px solid #6366f1;
-  padding-left: 1em;
-  margin: 1em 0;
-  font-style: italic;
+/* the status bar at the foot */
+.enote-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 12px;
+  font-size: 12px;
+  color: #4b5563;
+  background: #f9fafb;
+  border-top: 1px solid #e5e7eb;
+}
+.dark .enote-statusbar {
+  color: #d1d5db;
+  background: #1f2937;
+  border-top-color: #374151;
+}
+.enote-sb-btn {
+  padding: 3px;
+  border-radius: 4px;
+}
+.enote-sb-btn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.06);
+}
+.enote-sb-btn:disabled {
+  opacity: 0.35;
+}
+.enote-sb-zoom {
+  min-width: 44px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.enote-sb-zoom:hover {
+  background: rgba(0, 0, 0, 0.06);
 }
 
-.page-fit-probe .prose :deep(pre) {
-  padding: 1em;
-  border-radius: 0.5em;
-  margin: 1em 0;
-}
-
-.page-fit-probe .prose :deep(table) {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 1em 0;
-}
-
-.page-fit-probe .prose :deep(th),
-.page-fit-probe .prose :deep(td) {
-  border: 1px solid #e5e7eb;
-  padding: 0.5em 0.75em;
+/* the measuring page: laid out off screen, never seen */
+.enote-probe {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  visibility: hidden;
+  pointer-events: none;
 }
 </style>

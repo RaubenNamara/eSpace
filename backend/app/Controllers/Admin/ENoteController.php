@@ -179,6 +179,7 @@ class ENoteController extends Controller
         // a read-only lookup against enote_page_narrations, never triggers new TTS generation.
         $previewService = new \eSpace\App\Services\StudentModulePreviewService();
         $topic['pages'] = $previewService->attachNarrationAudio($pages, $topic['narration_voice']);
+        $topic['pages'] = \eSpace\App\Services\ENotePageLabs::attach($this->db, $topic['pages']);
 
         $this->success($topic);
     }

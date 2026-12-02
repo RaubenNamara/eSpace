@@ -1,11 +1,12 @@
 <template>
-  <div class="ckeditor-wrapper" :class="{ 'toolbar-hidden': editorConfig && !showToolbar }">
+  <div ref="wrapperRef" class="ckeditor-wrapper" :class="{ 'toolbar-hidden': editorConfig && !showToolbar && !pageMode, 'page-mode': pageMode }">
     <div v-if="!editorConfig" class="flex items-center justify-center p-8 text-gray-500">
       <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mr-3"></div>
       <span>Loading editor...</span>
     </div>
     <template v-else>
       <button
+        v-if="!pageMode"
         type="button"
         @click="showToolbar = !showToolbar"
         class="sm:hidden w-full flex items-center justify-center gap-1.5 px-3 py-1.5 mb-1 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700"
@@ -48,7 +49,7 @@
         </form>
       </div>
     </Teleport>
-    <div v-if="wordCount > 0 || characterCount > 0" class="word-count-footer">
+    <div v-if="!pageMode && (wordCount > 0 || characterCount > 0)" class="word-count-footer">
       <span class="word-count-item">{{ wordCount }} words</span>
       <span class="word-count-item">{{ characterCount }} characters</span>
     </div>
@@ -63,6 +64,7 @@ import 'ckeditor5/ckeditor5.css'
 // Editor foundation
 import {
   ClassicEditor,
+  DecoupledEditor,
   Essentials,
   Paragraph,
   Heading,
@@ -180,12 +182,21 @@ interface Props {
   placeholder?: string
   minHeight?: string
   readOnly?: boolean
+  /** Word-like page editing (the eNote builder): the editable is just the page's writing, laid out
+   *  by the page around it, and the ribbon is put in `toolbarTarget` instead of above it */
+  pageMode?: boolean
+  toolbarTarget?: HTMLElement | null
+  /** Insert > Pages in the ribbon (page mode) */
+  pageActions?: { blankPage: () => void; pageBreak: () => void } | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
   placeholder: 'Start typing...',
   minHeight: '400px',
-  readOnly: false
+  readOnly: false,
+  pageMode: false,
+  toolbarTarget: null,
+  pageActions: null
 })
 
 const emit = defineEmits<{
@@ -196,8 +207,10 @@ const emit = defineEmits<{
   (e: 'error', error: any): void
 }>()
 
-const editor = ClassicEditor
+// Page mode: the toolbar is not part of the editor's own box (CKEditor's "document editor" set-up)
+const editor = props.pageMode ? DecoupledEditor : ClassicEditor
 const editorConfig = ref<any>(null)
+const wrapperRef = ref<HTMLElement | null>(null)
 const wordCount = ref(0)
 const characterCount = ref(0)
 // The full formatting toolbar has ~40 buttons and CKEditor's built-in overflow handling turns
@@ -723,8 +736,17 @@ const RIBBON_BIG_LABELS: Record<string, string> = {
   paste: 'Paste', findAndReplace: 'Find & Replace', insertTable: 'Table', uploadImage: 'Picture', insertVideo: 'Video',
   mediaEmbed: 'Media', link: 'Link', objectPosition: 'Position', specialCharacters: 'Symbol', showBlocks: 'Show Blocks', sourceEditing: 'Source'
 }
+// Page mode (the eNote builder): Insert > Pages, as in Word
+const PAGE_GROUP: RibbonGroup = { tab: 'insert', label: 'Pages', big: ['enoteBlankPage', 'enotePageBreak'], items: [] }
+RIBBON_BIG_LABELS.enoteBlankPage = 'Blank Page'
+RIBBON_BIG_LABELS.enotePageBreak = 'Page Break'
+const ribbonGroups = (pageMode: boolean): RibbonGroup[] => {
+  if (!pageMode) return RIBBON_GROUPS
+  const at = RIBBON_GROUPS.findIndex(g => g.tab === 'insert')
+  return [...RIBBON_GROUPS.slice(0, at), PAGE_GROUP, ...RIBBON_GROUPS.slice(at)]
+}
 // toolbar config items: each group's big then small buttons, groups split by separators
-const ribbonItems = () => RIBBON_GROUPS.flatMap((g, i) => {
+const ribbonItems = (groups: RibbonGroup[] = RIBBON_GROUPS) => groups.flatMap((g, i) => {
   const own = [...(g.big || []), ...(g.items.length && g.big?.length ? ['-'] : []), ...g.items]
   return i ? ['|', ...own] : own
 })
@@ -763,11 +785,11 @@ const extendTableDropdown = (editor: any, dropdown: any, openTableDialog: () => 
   })
 }
 
-const buildRibbon = (editor: any, openTableDialog: () => void = () => {}) => {
+const buildRibbon = (editor: any, openTableDialog: () => void = () => {}, groupsIn: RibbonGroup[] = RIBBON_GROUPS) => {
   const toolbarEl = editor.ui.view.toolbar?.element as HTMLElement | undefined
   const itemsEl = toolbarEl?.querySelector('.ck-toolbar__items') as HTMLElement | null
   if (!toolbarEl || !itemsEl || toolbarEl.classList.contains('ck-ribbon')) return
-  const tokens = ribbonItems()
+  const tokens = ribbonItems(groupsIn)
   const children = Array.from(itemsEl.children) as HTMLElement[]
   // every item must have been made (an unknown name is left out by CKEditor), or the plain strip stays
   if (children.length !== tokens.length) { console.warn('Ribbon layout skipped: toolbar items differ'); return }
@@ -776,7 +798,7 @@ const buildRibbon = (editor: any, openTableDialog: () => void = () => {}) => {
   const groups: HTMLElement[] = []
   let gi = 0
   let ti = 0
-  for (const group of RIBBON_GROUPS) {
+  for (const group of groupsIn) {
     const el = document.createElement('div')
     el.className = 'ck-ribbon-group'
     el.dataset.tab = group.tab
@@ -849,6 +871,31 @@ const buildRibbon = (editor: any, openTableDialog: () => void = () => {}) => {
   const tableAt = tokens.indexOf('insertTable')
   const tableDropdown = tableAt >= 0 ? editor.ui.view.toolbar.items.get(tableAt) : null
   if (tableDropdown?.panelView) extendTableDropdown(editor, tableDropdown, openTableDialog)
+}
+
+// Insert > Pages (page mode): a blank page after this one, or a page break at the cursor (Ctrl+Enter)
+// - what they do is the builder's (the pageActions prop; not passed through the editor's config,
+// which copies its values and would lose the functions)
+type PageActions = { blankPage: () => void; pageBreak: () => void }
+const pageActionsPlugin = (getActions: () => PageActions | null) => class PageActionsPlugin {
+  constructor(editor: any) {
+    const actions = () => getActions() ?? undefined
+    const add = (name: string, label: string, icon: string, run: (a: { blankPage: () => void; pageBreak: () => void }) => void, keystroke?: string) => {
+      editor.ui.componentFactory.add(name, (locale: any) => {
+        const button = new ButtonView(locale)
+        button.set({ label, icon, tooltip: true, withText: false, keystroke })
+        button.on('execute', () => { const a = actions(); if (a) run(a) })
+        return button
+      })
+    }
+    add('enoteBlankPage', 'Blank page after this page', '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M5 2h7l4 4v12H5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 2v4h4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 9v6M7.5 12h6" stroke="currentColor" stroke-width="1.4"/></svg>', a => a.blankPage())
+    // (Ctrl+Enter itself is caught by the builder's own key handling)
+    add('enotePageBreak', 'Page break: start a new page here', '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M5 1v5h10V1M5 19v-5h10v5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 10h3M7 10h2M11 10h2M15 10h3" stroke="currentColor" stroke-width="1.4"/></svg>', a => a.pageBreak(), 'Ctrl+Enter')
+  }
+
+  static get pluginName() {
+    return 'EnotePageActions'
+  }
 }
 
 class InsertVideoPlugin {
@@ -962,12 +1009,24 @@ const configureEditor = () => {
       ClipboardButtonsPlugin,
       ObjectPositionPlugin,
       FindAndReplace,
-      ShowBlocks
+      ShowBlocks,
+      ...(props.pageMode ? [pageActionsPlugin(() => props.pageActions)] : [])
     ],
     placeholder: props.placeholder,
+    // The "Powered by CKEditor" label is required under the free (GPL) licence and stays visible
+    // (only a commercial licence key removes it); CKEditor's own setting moves it onto the
+    // bottom-right border line of the editing area, out of the way of the writing
+    ui: {
+      poweredBy: {
+        position: 'border',
+        side: 'right',
+        verticalOffset: 0,
+        horizontalOffset: 0
+      }
+    },
     toolbar: {
       // Word's Home ribbon: the groups in order, a separator between them (see buildRibbon)
-      items: ribbonItems(),
+      items: ribbonItems(ribbonGroups(props.pageMode)),
       // CKEditor's default (false) groups overflowing items behind a "..." dropdown - on a
       // narrow phone width that dropdown balloon ends up positioned off-screen/clipped (see the
       // horizontally-scrollable strip below instead), so most of the ~40 buttons became
@@ -996,6 +1055,7 @@ const configureEditor = () => {
       supportAllValues: false
     },
     fontSize: {
+      // (eNote pages: the default is 11pt - see assets/enote-sheet.css and onReady)
       options: [10, 12, 14, 'default', 18, 20, 24, 28, 32, 36],
       supportAllValues: false
     },
@@ -1123,8 +1183,15 @@ const configureEditor = () => {
           }
         },
         {
+          // (enote-cont: a table carried on from the page before - see below)
           name: 'figure',
-          classes: ['media', 'media-left', 'media-center', 'media-right', 'media-row']
+          classes: ['media', 'media-left', 'media-center', 'media-right', 'media-row', 'enote-cont']
+        },
+        {
+          // The part of a paragraph or list carried over from the page before (eNote pages that
+          // flow on, like Word's) - kept so it can join up again when room appears there
+          name: /^(p|ul|ol)$/,
+          classes: ['enote-cont']
         },
         {
           // Without this, a <video> inserted by the custom "Insert Video" toolbar button (see
@@ -1199,14 +1266,41 @@ const insertTableFromDialog = () => {
   tableDialog.value = null
 }
 
+// Page mode: the ribbon goes where the page asked for it, and takes this wrapper's look with it
+let movedToolbar: HTMLElement | null = null
+const placeToolbar = (editor: any) => {
+  const target = props.toolbarTarget
+  const toolbarEl = editor.ui.view.toolbar?.element as HTMLElement | undefined
+  if (!target || !toolbarEl) return
+  // this component's scoped styles (the ribbon's) reach the toolbar through the wrapper's class and
+  // scope attribute, so the new home gets both
+  target.classList.add('ckeditor-wrapper', 'page-mode')
+  for (const name of wrapperRef.value?.getAttributeNames() ?? []) {
+    if (name.startsWith('data-v-')) target.setAttribute(name, '')
+  }
+  target.replaceChildren(toolbarEl)
+  movedToolbar = toolbarEl
+}
+
 const onReady = (editor: any) => {
   emit('ready', editor)
   editorInstance = editor
-  try { buildRibbon(editor, openTableDialog) } catch (err) { console.warn('Ribbon layout skipped', err) }
-  
+  try { buildRibbon(editor, openTableDialog, ribbonGroups(props.pageMode)) } catch (err) { console.warn('Ribbon layout skipped', err) }
+  if (props.pageMode) {
+    placeToolbar(editor)
+    // the Font Size list names the page's normal size as Word does: "Default (11)"
+    const sizes = Array.from(editor.ui.view.toolbar.items as Iterable<any>).find((v: any) => v.element?.classList.contains('ck-font-size-dropdown'))
+    sizes?.on('change:isOpen', () => {
+      sizes.panelView?.element?.querySelectorAll('.ck-button__label').forEach((label: Element) => {
+        if (label.textContent === 'Default') label.textContent = 'Default (11)'
+      })
+    })
+  }
+    
   try {
     const editorElement = editor.ui.getEditableElement()
-    if (editorElement) {
+    // (a page in page mode is as tall as its writing: the page around it has the page's size)
+    if (editorElement && !props.pageMode) {
       editorElement.style.minHeight = props.minHeight
     }
     
@@ -1271,6 +1365,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   editorConfig.value = null
+  movedToolbar?.remove()
+  movedToolbar = null
 })
 </script>
 
@@ -1655,5 +1751,123 @@ onBeforeUnmount(() => {
 
 .ckeditor-wrapper.toolbar-hidden :deep(.ck-editor__main .ck-editor__editable) {
   border-radius: 0.5rem;
+}
+
+/* Page mode: the editable is only the page's writing - the page around it (assets/enote-sheet.css)
+   gives the type, spacing and paper, exactly as the reader draws it, so nothing of the editor's own
+   box (padding, border, background, its size limits) may change the layout */
+.ckeditor-wrapper.page-mode :deep(.ck-editor__editable:not(.ck-editor__nested-editable)) {
+  min-height: 1.8em;
+  max-height: none;
+  overflow: visible;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+.ckeditor-wrapper.page-mode :deep(.ck-editor__editable:not(.ck-editor__nested-editable) > :first-child) {
+  margin-top: 0;
+}
+.ckeditor-wrapper.page-mode :deep(.ck-editor__editable:not(.ck-editor__nested-editable) > :last-child) {
+  margin-bottom: 0;
+}
+/* table cells and captions are editables of their own: they take the page's type too */
+.ckeditor-wrapper.page-mode :deep(.ck-editor__nested-editable) {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+  background: transparent;
+}
+/* Where CKEditor's own content styles (ckeditor5.css) draw tables and pictures differently from the
+   reader (assets/enote-sheet.css), page mode draws them as the reader does */
+.ckeditor-wrapper.page-mode :deep(.ck-content figure.table) {
+  display: table;
+  width: 100%;
+  margin: 1em auto;
+  clear: both;
+}
+.ckeditor-wrapper.page-mode :deep(.ck-content figure.table th) {
+  font-weight: 600;
+  background: #f9fafb;
+}
+.dark .ckeditor-wrapper.page-mode :deep(.ck-content figure.table th) {
+  background: #374151;
+}
+/* a quotation's last line has no extra room under it (as in the reader) */
+.ckeditor-wrapper.page-mode :deep(.ck-content blockquote) {
+  overflow: visible;
+}
+/* the horizontal line and the code block as the reader draws them (the line's box in the editor
+   lets its spacing merge with its neighbours', as the reader's bare line does) */
+.ckeditor-wrapper.page-mode :deep(.ck-content .ck-horizontal-line) {
+  display: block;
+  margin: 16px 0;
+  font-size: 0;
+  line-height: 0;
+}
+.ckeditor-wrapper.page-mode :deep(.ck-content .ck-horizontal-line > hr) {
+  margin: 0;
+}
+.ckeditor-wrapper.page-mode :deep(.ck-content hr) {
+  height: 0;
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid #d1d5db;
+  background: none;
+}
+.ckeditor-wrapper.page-mode :deep(.ck-content pre) {
+  margin: 1em 0;
+  padding: 1em;
+  border: 0;
+  border-radius: 0.5em;
+  background: #1f2937;
+  color: #f9fafb;
+  font-size: 0.875em;
+  line-height: 1.7142857;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ckeditor-wrapper.page-mode :deep(.ck-content figure.table > table) {
+  width: 100%;
+  border: 0;
+}
+/* columns share the width by their content, as in the reader - unless the teacher sized them */
+.ckeditor-wrapper.page-mode :deep(.ck-content figure.table > table:not(.ck-table-resized)) {
+  table-layout: auto;
+}
+.ckeditor-wrapper.page-mode :deep(.ck-content figure.table td),
+.ckeditor-wrapper.page-mode :deep(.ck-content figure.table th) {
+  min-width: 0;
+  padding: 0.5em 0.75em;
+  border: 1px solid #e5e7eb;
+  text-align: left;
+  vertical-align: top;
+}
+.dark .ckeditor-wrapper.page-mode :deep(.ck-content figure.table td),
+.dark .ckeditor-wrapper.page-mode :deep(.ck-content figure.table th) {
+  border-color: #4b5563;
+}
+.ckeditor-wrapper.page-mode :deep(.ck-content figure.image) {
+  margin: 1em auto;
+  min-width: 0;
+}
+/* a picture's saved size (its width attribute) doesn't stretch a table past the page, as in the
+   reader; a picture the teacher resized keeps that size */
+.ckeditor-wrapper.page-mode :deep(.ck-content figure.image:not(.image_resized) > img) {
+  width: auto;
+}
+
+/* the ribbon, now above the pages */
+.ckeditor-wrapper.page-mode :deep(.ck.ck-toolbar) {
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0;
 }
 </style>

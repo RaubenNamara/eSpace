@@ -188,6 +188,18 @@
           <AppIcon name="chat" class="w-5 h-5 text-[#061a55] dark:text-white" />
           <span v-if="qaCount" class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-400 text-[10px] font-bold leading-4 text-slate-900">{{ qaCount }}</span>
         </button>
+        <!-- Admins: the whole topic (chapter) as a PDF, page by page as students see it -->
+        <button
+          v-if="previewRole === 'admin' && topic"
+          type="button"
+          :disabled="downloadingPdf"
+          class="p-1.5 rounded-lg bg-white dark:bg-gray-700 ring-1 ring-[#ecdfbd] dark:ring-gray-600 hover:bg-[#fff8e8] dark:hover:bg-gray-600 transition-colors disabled:opacity-60"
+          :title="downloadingPdf ? 'Making the PDF...' : 'Download the chapter (PDF)'"
+          aria-label="Download the chapter as a PDF"
+          @click="downloadChapter"
+        >
+          <svg class="w-5 h-5 text-[#061a55] dark:text-white" :class="{ 'animate-pulse': downloadingPdf }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"></path></svg>
+        </button>
         <button
           @click="toggleFullscreen"
           class="hidden sm:flex p-1.5 rounded-lg bg-white dark:bg-gray-700 ring-1 ring-[#ecdfbd] dark:ring-gray-600 hover:bg-[#fff8e8] dark:hover:bg-gray-600 transition-colors"
@@ -551,7 +563,7 @@
               :class="zoomLevel > MIN_ZOOM ? 'overflow-auto' : 'overflow-hidden'"
             >
               <div
-                class="w-full h-full transition-transform duration-200"
+                class="w-full h-full flex items-center justify-center transition-transform duration-200"
                 :style="{ transform: `scale(${zoomLevel})`, transformOrigin: 'top center' }"
               >
               <BookFlipbook
@@ -562,6 +574,7 @@
                 :show-cover="false"
                 :muted="isMuted"
                 :prefer-single-page="preferSinglePage"
+                :style="bookFitStyle"
                 class="transition-shadow duration-300 hover:drop-shadow-2xl"
                 @flip="onBookFlip"
                 @orientation="bookOrientation = $event; orientationKnown = true"
@@ -576,8 +589,8 @@
                   <div v-for="(page, pageIdx) in pages" :key="page.id" class="enote-flip-page enote-paper">
                     <!-- page-flip sets display on the page element itself, so the column layout that
                          pushes the footer to the foot of a short page lives on this inner wrapper -->
-                    <div class="enote-page-inner">
-                    <div class="enote-fit p-5 sm:p-8">
+                    <div class="enote-page-inner enote-sheet">
+                    <div class="enote-fit">
                       <div class="paper-meta">
                         <span class="paper-label">Page {{ pageIdx + 1 }} of {{ pages.length }}</span>
                         <span>{{ getPageWordCount(page.content) }} words</span>
@@ -610,7 +623,7 @@
                           </li>
                         </ul>
                       </div>
-                      <div class="prose prose-sm sm:prose-base dark:prose-invert max-w-none" :class="{ 'notebook-paper rounded-lg': topic?.page_style === 'notebook' }">
+                      <div class="prose dark:prose-invert max-w-none enote-doc" :class="{ 'notebook-paper rounded-lg': topic?.page_style === 'notebook' }">
                         <!-- Every page, the one being read included, is drawn the same way, so a
                              highlight lands on the same words wherever it was made; the AI Tutor
                              marks its paragraph on this drawn page (see markTutorBlocks) -->
@@ -677,13 +690,29 @@
                         </div>
                       </div>
 
-                      <ExplainItBack v-if="isStudentMode && topic" :topic-id="topic.id" :page-id="page.id" />
-
                     </div>
 
-                    <!-- Teacher-enabled running footer, like the foot of a printed book's page -->
-                    <div v-if="pageFooter" class="enote-page-footer">
-                      <span class="truncate">{{ pageFooter.title }}<template v-if="pageFooter.author"> &middot; {{ pageFooter.author }}</template></span>
+                    <!-- The foot of every page keeps the same strip for "Explain it back" (students
+                         fill it in; everyone else sees where it is), so the writing ends at the same
+                         place on the page for every reader and in the builder -->
+                    <!-- The foot of the page, one slim line like a printed book's: the student's
+                         "Explain it back" and the page's Virtual Lab experiment, the running title
+                         (unless the teacher switched it off) and the page number. The same line on
+                         every page and in the builder, so the writing ends at the same place. -->
+                    <div class="enote-page-footer">
+                      <div class="enote-footer-tools">
+                        <ExplainItBack v-if="isStudentMode && topic" :topic-id="topic.id" :page-id="page.id" />
+                        <button
+                          v-if="page.lab_experiment"
+                          type="button"
+                          class="enote-lab-btn"
+                          :title="`Virtual Lab: ${page.lab_experiment.title}`"
+                          @mousedown.stop
+                          @touchstart.stop
+                          @click.stop="openPageLab(page)"
+                        ><svg class="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 006.2 21h11.6a2 2 0 001.7-2.5L14 9V3M7.5 15h9"></path></svg><span>Lab</span></button>
+                      </div>
+                      <span class="enote-footer-title truncate"><template v-if="pageFooter">{{ pageFooter.title }}<template v-if="pageFooter.author"> &middot; {{ pageFooter.author }}</template></template></span>
                       <span class="flex-shrink-0">{{ pageIdx + 1 }}</span>
                     </div>
                     </div>
@@ -1049,6 +1078,8 @@ import ExplainItBack from '@/components/enotes/ExplainItBack.vue'
 import PagePractice from '@/components/enotes/PagePractice.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { useToastStore } from '@/stores/toast'
+import { downloadENoteBookPdf } from '@/utils/enoteBookPdf'
 import axios from 'axios'
 import type { ENoteTopic, ENotePage } from '@/types/enotes'
 import { AI_VOICES } from '@/types/enotes'
@@ -1060,6 +1091,7 @@ import { useReadModeStore } from '@/stores/readMode'
 import { applyHighlights, rangeToOffsets, removeHighlightMark, type StoredHighlight } from '@/utils/textHighlight'
 import AITutorPlayer from '@/components/enotes/AITutorPlayer.vue'
 import BookFlipbook from '@/components/common/BookFlipbook.vue'
+import { ENOTE_PAGE_W, ENOTE_PAGE_H, ENOTE_MAX_READER_ZOOM, hasMeaningfulPageTitle, cleanOutcomes } from '@/utils/enotePage'
 import { parseCoverDesign } from '@/utils/enoteCover'
 import UnfoldingNote from '@/components/common/UnfoldingNote.vue'
 import { takePrefetchedTopic } from '@/utils/enotePrefetch'
@@ -1080,6 +1112,56 @@ const topicId = computed(() => parseInt(route.params.id as string))
 const previewRole = computed(() => route.meta.previewRole as string | undefined)
 const isPreviewMode = computed(() => !!previewRole.value)
 const isStudentMode = computed(() => route.meta.studentMode === true)
+
+// A page's Virtual Lab experiment: a student opens the one set for their class (the teacher's
+// experiment reaches a class as an assignment); a teacher, HOD or admin practises it
+const toast = useToastStore()
+
+// Admins: the whole topic as a PDF (utils/enoteBookPdf.ts)
+const downloadingPdf = ref(false)
+const downloadChapter = async () => {
+  if (!topic.value || downloadingPdf.value) return
+  downloadingPdf.value = true
+  try {
+    await downloadENoteBookPdf({
+      title: topic.value.title,
+      author: [topic.value.teacher_first_name, topic.value.teacher_last_name].filter(Boolean).join(' ') || null,
+      subject: topic.value.subject_name || null,
+      outcomes: topic.value.learning_outcomes || [],
+      pages: pages.value.map(p => ({ title: p.title, content: p.content || '' })),
+      notebook: topic.value.page_style === 'notebook',
+      format: formatContent
+    })
+  } catch (error) {
+    console.error('Chapter PDF failed:', error)
+    toast.error('The PDF could not be made. Try again.')
+  } finally {
+    downloadingPdf.value = false
+  }
+}
+let labAssignmentsByExperiment: Map<number, number> | null = null
+const openPageLab = async (page: ENotePage) => {
+  const exp = page.lab_experiment
+  if (!exp) return
+  if (!isStudentMode.value) {
+    router.push(`/${previewRole.value || 'teacher'}/virtual-lab/practice/${exp.id}`)
+    return
+  }
+  try {
+    if (!labAssignmentsByExperiment) {
+      const res = await axios.get(`${API_BASE}/student/virtual-lab/assignments`)
+      labAssignmentsByExperiment = new Map()
+      for (const a of res.data?.data?.assignments || []) {
+        if (!labAssignmentsByExperiment.has(Number(a.experiment_id))) labAssignmentsByExperiment.set(Number(a.experiment_id), Number(a.id))
+      }
+    }
+    const assignmentId = labAssignmentsByExperiment.get(exp.id)
+    if (assignmentId) router.push(`/student/virtual-lab/${assignmentId}`)
+    else toast.info(`"${exp.title}" has not been set for your class yet. Your teacher will open it in the Virtual Lab.`)
+  } catch {
+    toast.error('Could not open the Virtual Lab. Check your connection and try again.')
+  }
+}
 const topic = ref<ENoteTopic | null>(null)
 // Until the topic has arrived the reader shows "Opening the book..." on a page, not an empty dark
 // desk (a hard refresh showed a blank black reader with "no pages yet" while it loaded)
@@ -1172,121 +1254,23 @@ const updateDynamicAspect = () => {
   dynamicPageHeight.value = el.clientHeight
 }
 
-// Every page fits on its page: when a page's writing runs longer than the page, it is shrunk (CSS
-// zoom on .enote-fit, so the text and the notebook's ruled lines shrink together and the text
-// re-wraps to the width) just enough that nothing has to be scrolled. Never below FIT_MIN, so it
-// stays readable: a page that still doesn't fit at that size keeps its scrollbar. Pages the book
-// isn't showing (page-flip hides them with display:none) are laid out off-screen at the shown
-// page's size to be measured, so a page is already fitted when it turns into view.
-// Only a small shrink: a long page fitted down to half size had tiny writing next to pages at full
-// size, which tired readers. A page that needs more than this stays at full size and scrolls.
-const FIT_MIN = 0.9
-// Pages are fitted together, in lockstep: each round sets every page's trial size, then reads every
-// page - one layout of the book per round, instead of one per page per trial (a 36-page book took
-// ~300 layouts and froze for over a second going into Read Mode). The first trial is an estimate
-// (shrinking text by z makes it about z^2 as tall: its lines get both smaller and longer), then a
-// short search close to it. Each page remembers its size for each size of book, so going in and out
-// of Read Mode reuses it.
-const fitsPage = (el: HTMLElement) => el.scrollHeight <= el.clientHeight + 1
-const setZoom = (c: HTMLElement, z: number | null) => { c.style.zoom = z === null || z >= 1 ? '' : String(z) }
-const fitMemory = new WeakMap<HTMLElement, Map<string, number>>()
-function fitTogether(pageEls: HTMLElement[], sizeKey: string, keepIfFits = false, fresh = false): void {
-  type Item = { el: HTMLElement; content: HTMLElement; lo: number; hi: number; mid: number }
-  let work = pageEls
-    .map(el => ({ el, content: el.querySelector<HTMLElement>('.enote-fit') }))
-    .filter((x): x is { el: HTMLElement; content: HTMLElement } => !!x.content)
-  if (keepIfFits) {
-    // one read, and a refit only for a page something has made taller
-    work = work.filter(x => !fitsPage(x.el))
-  } else if (!fresh) {
-    // a size this page was already fitted at: use it - unless something on the page has made it
-    // taller since (one read for all of them)
-    const known = work.filter(x => {
-      const z = fitMemory.get(x.el)?.get(sizeKey)
-      if (z === undefined) return false
-      setZoom(x.content, z)
-      return true
-    })
-    const grown = new Set(known.filter(x => !fitsPage(x.el)))
-    work = work.filter(x => !known.includes(x) || grown.has(x))
-  }
-  if (!work.length) return
-  const remember = (x: { el: HTMLElement }, z: number) => {
-    let m = fitMemory.get(x.el)
-    if (!m) fitMemory.set(x.el, (m = new Map()))
-    m.set(sizeKey, z)
-  }
-  work.forEach(x => setZoom(x.content, null))
-  const heights = work.map(x => [x.el.scrollHeight, x.el.clientHeight] as const)
-  const over: Item[] = []
-  work.forEach((x, i) => {
-    const [content, room] = heights[i]
-    if (content <= room + 1) { remember(x, 1); return }
-    // far too long to fit at a readable size: full size, and the page scrolls
-    if (Math.sqrt(room / content) < FIT_MIN * 0.95) { remember(x, 1); return }
-    const guess = Math.max(FIT_MIN, Math.min(1, Math.sqrt(room / content)))
-    over.push({ ...x, lo: FIT_MIN, hi: 1, mid: guess })
-  })
-  if (!over.length) return
-  // the estimate, then a narrow bracket around it
-  over.forEach(x => setZoom(x.content, x.mid))
-  over.forEach(x => {
-    if (fitsPage(x.el)) { x.lo = x.mid; x.hi = Math.min(1, x.mid * 1.15) } else { x.hi = x.mid; x.lo = Math.max(FIT_MIN, x.mid * 0.85) }
-  })
-  // the bottom of a bracket that was guessed (not measured) is checked; too long even at the
-  // smallest size: it stays there and scrolls
-  const unsure = over.filter(x => x.lo < x.mid && x.lo > FIT_MIN)
-  unsure.forEach(x => setZoom(x.content, x.lo))
-  unsure.forEach(x => { if (!fitsPage(x.el)) { x.hi = x.lo; x.lo = FIT_MIN } })
-  for (let round = 0; round < 3; round++) {
-    over.forEach(x => { x.mid = (x.lo + x.hi) / 2; setZoom(x.content, x.mid) })
-    over.forEach(x => { if (fitsPage(x.el)) x.lo = x.mid; else x.hi = x.mid })
-  }
-  over.forEach(x => { const z = Math.floor(x.lo * 1000) / 1000; setZoom(x.content, z); remember(x, z) })
-  // still too long at the smallest size: no shrinking at all, it scrolls at full size
-  const tooLong = over.filter(x => x.lo <= FIT_MIN && !fitsPage(x.el))
-  tooLong.forEach(x => { setZoom(x.content, null); remember(x, 1) })
-}
-
-const whenIdle = (fn: () => void) => {
-  const ric = (window as any).requestIdleCallback as ((cb: () => void, o?: { timeout: number }) => number) | undefined
-  if (ric) ric(fn, { timeout: 600 })
-  else setTimeout(fn, 30)
-}
-
-// The pages in view are fitted at once; their neighbours (the spreads either side - where a turn
-// goes next) when the browser is free, so a page is ready before it turns into view. Pages further
-// away are fitted as the reader comes near them: fitting every page of a long topic up front cost
-// a layout of the whole book per round and froze going into Read Mode.
-const FIT_AHEAD = 4
-function fitPages(onlyShown = false): void {
+// Every page is the same sheet the teacher wrote on (assets/enote-sheet.css): 660 x 934 (A4 shape) with the
+// same type everywhere, so its lines and its page end fall exactly where they did in the builder.
+// The book keeps the sheet's shape, and the sheet is scaled to the page page-flip draws (CSS zoom,
+// so a long page's scrolling and the text selection follow). On a big screen it is scaled up to
+// ENOTE_MAX_READER_ZOOM and centred, with wider margins, rather than drawn with huge writing.
+function fitPages(_onlyShown = false): void {
   const wrap = bookWrapRef.value
   if (!wrap) return
-  const all = Array.from(wrap.querySelectorAll<HTMLElement>('.enote-flip-page'))
-  const shownIdx = all.map((el, i) => (el.clientHeight >= MIN_PLAUSIBLE_CONTAINER_SIZE ? i : -1)).filter(i => i >= 0)
-  if (!shownIdx.length) return
-  const size = all[shownIdx[0]]
-  const w = size.clientWidth
-  const h = size.clientHeight
-  const sizeKey = `${w}x${h}`
-  // just turned into view: measured as they really are (an off-screen guess can be off - a picture
-  // not loaded yet takes its room there), so a page never stays smaller than it needs to be
-  fitTogether(shownIdx.map(i => all[i]), sizeKey, false, onlyShown)
-  const from = Math.max(0, shownIdx[0] - FIT_AHEAD)
-  const to = Math.min(all.length - 1, shownIdx[shownIdx.length - 1] + FIT_AHEAD)
-  whenIdle(() => {
-    if (bookWrapRef.value !== wrap) return
-    // laid out off-screen at the shown page's size (page-flip hides them with display:none),
-    // fitted together, and hidden again
-    const near = all.slice(from, to + 1).filter(el => el.isConnected && el.clientHeight < MIN_PLAUSIBLE_CONTAINER_SIZE)
-    const saved = near.map(el => el.style.cssText)
-    near.forEach(el => { el.style.cssText = `display:block;position:absolute;left:-100000px;top:0;visibility:hidden;width:${w}px;height:${h}px;` })
-    try {
-      fitTogether(near, sizeKey)
-    } finally {
-      near.forEach((el, i) => { el.style.cssText = saved[i] })
-    }
-  })
+  const shown = Array.from(wrap.querySelectorAll<HTMLElement>('.enote-flip-page')).find(el => el.clientHeight >= MIN_PLAUSIBLE_CONTAINER_SIZE)
+  if (!shown) return
+  const w = shown.offsetWidth
+  const h = shown.offsetHeight
+  const zoom = Math.min(w / ENOTE_PAGE_W, h / ENOTE_PAGE_H, ENOTE_MAX_READER_ZOOM)
+  if (!(zoom > 0)) return
+  wrap.style.setProperty('--enote-zoom', String(Math.floor(zoom * 1000) / 1000))
+  // the space left above a sheet drawn smaller than its page, so it sits in the middle of the paper
+  wrap.style.setProperty('--enote-vgap', `${Math.max(0, Math.floor((h / zoom - ENOTE_PAGE_H) / 2))}px`)
 }
 
 let fitTimer: ReturnType<typeof setTimeout> | null = null
@@ -1303,24 +1287,20 @@ function scheduleFit(delay = 120, onlyShown = false): void {
   }, delay)
 }
 
-// BookFlipbook caps its own container width to 560px specifically for the desktop manual
-// single-page toggle (its capWidthForToggle) - matching that here keeps the ratio in sync with
-// what it actually renders at, rather than computing against bookWrapRef's uncapped full width.
-const MANUAL_SINGLE_PAGE_CAP = 560
-// Mirrors StPageFlip's own portrait/landscape threshold (blockWidth < minWidth(300)*2) directly,
-// rather than our own separate `lg` breakpoint, so this never disagrees with which mode it
-// actually picks - in landscape/two-page mode it halves the container width per page, same as
-// StPageFlip itself does.
-const AUTO_PORTRAIT_THRESHOLD = 600
-
-const effectivePageWidth = computed(() => {
-  const containerWidth = dynamicPageWidth.value
-  if (preferSinglePage.value && !isMobileForAspect.value) {
-    return Math.min(containerWidth, MANUAL_SINGLE_PAGE_CAP)
-  }
-  return containerWidth < AUTO_PORTRAIT_THRESHOLD ? containerWidth : containerWidth / 2
+// The book has the sheet's own shape (see fitPages): page-flip's "stretch" sizing fits it to the
+// space, single page or two-page spread, with room around it where the space has another shape
+const effectivePageWidth = computed(() => ENOTE_PAGE_W)
+const effectivePageHeight = computed(() => ENOTE_PAGE_H)
+// page-flip's "stretch" fills the width it is given, so the book is given the largest size of the
+// sheet's shape (one page, or a two-page spread) that fits the space - as the eLibrary reader does
+const bookFitStyle = computed(() => {
+  const w = dynamicPageWidth.value
+  const h = dynamicPageHeight.value
+  if (w < MIN_PLAUSIBLE_CONTAINER_SIZE || h < MIN_PLAUSIBLE_CONTAINER_SIZE) return {}
+  const ratio = (ENOTE_PAGE_W / ENOTE_PAGE_H) * (bookOrientation.value === 'portrait' ? 1 : 2)
+  const width = Math.max(200, Math.min(w, Math.floor(h * ratio)))
+  return { width: `${width}px`, height: `${Math.round(width / ratio)}px` }
 })
-const effectivePageHeight = computed(() => dynamicPageHeight.value)
 
 // Reading focus overlay - a plain colored tint over the whole book, purely a personal display
 // preference (like `isMuted`), not content, so it's a localStorage preference rather than
@@ -1608,6 +1588,7 @@ const loadTopic = async () => {
       // anything later re-draws the pages with them
       const facts = preparePictures(response.data.data.pages || [])
       await Promise.race([facts, new Promise(resolve => setTimeout(resolve, 2500))])
+      response.data.data.learning_outcomes = cleanOutcomes(response.data.data.learning_outcomes)
       topic.value = response.data.data
       pages.value = response.data.data.pages || []
       pagesReached.value = Math.max(pagesReached.value, Number(response.data.data.pages_reached || 0))
@@ -2011,12 +1992,7 @@ const onTutorBlockActive = (paragraphIndex: number) => {
 
 // Untitled pages default to a generic placeholder ("Page", "New Page", ...) - showing it next
 // to "Page N" is redundant, so only surface titles the teacher actually customized.
-const GENERIC_PAGE_TITLES = ['page', 'new page']
-const hasMeaningfulTitle = (title: string): boolean => {
-  if (!title) return false
-  const normalized = title.trim().toLowerCase().replace(/\s*\(copy\)$/, '')
-  return !GENERIC_PAGE_TITLES.includes(normalized)
-}
+const hasMeaningfulTitle = hasMeaningfulPageTitle
 
 const wordCountCache = new Map<string, number>()
 const getPageWordCount = (content: string): number => {
@@ -2217,7 +2193,8 @@ watch(bookWrapRef, (el) => {
   bookWrapResizeObserver = null
   if (!el) return
   updateDynamicAspect()
-  bookWrapResizeObserver = new ResizeObserver(updateDynamicAspect)
+  // page-flip refits the book to its space by itself; the sheets are scaled to the new page size
+  bookWrapResizeObserver = new ResizeObserver(() => { updateDynamicAspect(); scheduleFit(120) })
   bookWrapResizeObserver.observe(el)
 })
 
@@ -2384,527 +2361,17 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   overflow-y: auto;
+  overflow-x: hidden;
   box-sizing: border-box;
   /* a page's layout is its own: fitting one page (its zoom, then measuring it) re-lays out just that
      page, not the whole book and the app around it */
   contain: layout paint;
 }
 
-.enote-page-inner {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-}
-
-/* Sits at the foot of the page (margin-top:auto in the page's flex column) and stays visible
-   while a long page scrolls (sticky) */
-.enote-page-footer {
-  position: sticky;
-  bottom: 0;
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 20px;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  color: #6b7280;
-  /* the paper's colour (nearly solid) so scrolled text can't show through */
-  background: rgba(242, 233, 214, 0.97);
-  border-top: 1px solid #e2d3b3;
-}
-
-/* ---- Book-page look (as on the opening page of the book on the shelf) ---- */
-/* Paper: a faint grain (fractal noise, like the fibres of real paper), light falling on the middle
-   of the page, a warm edge, and the curve down into the spine - on whichever side the spine is
-   (page-flip marks each page --left or --right as it lays out the spread) - with the outer corners
-   softened like a real leaf */
-.enote-paper {
-  --paper-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.36  0 0 0 0 0.27  0 0 0 0 0.15  0 0 0 0.075 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-  --paper-light: radial-gradient(ellipse 80% 70% at 50% 42%, rgba(255, 253, 246, 0.55), rgba(255, 253, 246, 0) 70%);
-  --paper-base: linear-gradient(180deg, #fbf5e7, #f1e6cf);
-  background-color: #f6eedb;
-  background-image: var(--paper-grain), var(--paper-light), var(--paper-base);
-  box-shadow: inset 0 0 38px rgba(140, 105, 50, 0.13);
-  color: #2a2016;
-}
-
-/* Right-hand page: spine on its left */
-.enote-paper.\-\-right {
-  background-image:
-    var(--paper-grain),
-    linear-gradient(90deg, rgba(70, 45, 15, 0.22) 0, rgba(70, 45, 15, 0.09) 2.5%, rgba(70, 45, 15, 0.03) 6%, rgba(70, 45, 15, 0) 11%),
-    var(--paper-light),
-    var(--paper-base);
-  border-radius: 0 16px 16px 0;
-}
-
-/* Left-hand page: spine on its right */
-.enote-paper.\-\-left {
-  background-image:
-    var(--paper-grain),
-    linear-gradient(270deg, rgba(70, 45, 15, 0.22) 0, rgba(70, 45, 15, 0.09) 2.5%, rgba(70, 45, 15, 0.03) 6%, rgba(70, 45, 15, 0) 11%),
-    var(--paper-light),
-    var(--paper-base);
-  border-radius: 16px 0 0 16px;
-}
-
-.dark .enote-paper,
-.dark .enote-paper.\-\-left,
-.dark .enote-paper.\-\-right {
-  background: #1f2937;
-  box-shadow: none;
-  color: #e5e7eb;
-}
-
-.paper-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 14px;
-  margin-bottom: 10px;
-  font-size: 11px;
-  color: #9c8057;
-}
-
-.paper-label {
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #8a6a3a;
-}
-
-.paper-title {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(22px, 2.6vw, 30px);
-  font-weight: 700;
-  line-height: 1.2;
-  color: #2b2116;
-  padding-bottom: 10px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid #d9c49c;
-}
-
-.paper-outcomes {
-  margin-bottom: 22px;
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.45);
-  box-shadow: inset 0 0 0 1px #e6d7b8;
-}
-
-.paper-outcomes-head {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-style: italic;
-  font-size: 17px;
-  color: #6b4f24;
-  margin-bottom: 10px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid #d9c49c;
-}
-
-.paper-outcomes-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
-}
-.paper-outcomes:not(.is-open) .paper-outcomes-toggle {
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom-color: transparent;
-}
-.paper-outcomes-toggle > span:first-child {
-  flex: 1;
-  min-width: 0;
-}
-.paper-outcomes-count {
-  flex-shrink: 0;
-  min-width: 22px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(107, 79, 36, 0.12);
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-style: normal;
-  font-size: 12px;
-  font-weight: 600;
-  text-align: center;
-  color: #6b4f24;
-}
-.paper-outcomes-toggle > span:first-child {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.paper-outcomes-chevron {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  transition: transform 0.2s ease;
-}
-.paper-outcomes.is-open .paper-outcomes-chevron {
-  transform: rotate(180deg);
-}
-.dark .paper-outcomes-count {
-  background: rgba(229, 199, 141, 0.15);
-  color: #e5c78d;
-}
-
-.paper-outcomes ul {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.paper-outcomes li {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: #2b2116;
-}
-
-.paper-tick {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  background: #3f7d4e;
-}
-
-.paper-tick svg {
-  width: 11px;
-  height: 11px;
-}
-
-.enote-paper .prose {
-  color: #2b2116;
-}
-
-/* Lists written like a book's: bullets and numbers in the page's gold ink */
-.enote-paper .prose :deep(ul) {
-  list-style: disc;
-  padding-left: 1.4em;
-}
-
-.enote-paper .prose :deep(ol) {
-  list-style: decimal;
-  padding-left: 1.5em;
-}
-
-.enote-paper .prose :deep(li)::marker {
-  color: #a07c3e;
-}
-
-.enote-paper .prose :deep(h1),
-.enote-paper .prose :deep(h2),
-.enote-paper .prose :deep(h3) {
-  font-family: Georgia, 'Times New Roman', serif;
-  color: #2b2116;
-}
-
-.dark .paper-meta,
-.dark .paper-label {
-  color: #c9a96b;
-}
-
-.dark .paper-title,
-.dark .enote-paper .prose,
-.dark .enote-paper .prose :deep(h1),
-.dark .enote-paper .prose :deep(h2),
-.dark .enote-paper .prose :deep(h3),
-.dark .paper-outcomes li {
-  color: #f3f4f6;
-}
-
-.dark .paper-title,
-.dark .paper-outcomes-head {
-  border-bottom-color: #4b5563;
-}
-
-.dark .paper-outcomes {
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: inset 0 0 0 1px #374151;
-}
-
-.dark .paper-outcomes-head {
-  color: #e5c78d;
-}
-
-.dark .enote-page-footer {
-  color: #9ca3af;
-  background: #1f2937;
-  border-top-color: #374151;
-}
-
-.prose {
-  line-height: 1.8;
-  text-align: justify;
-}
-
-.prose :deep(p) {
-  margin-bottom: 1em;
-  text-align: justify;
-}
-
-.prose :deep(h1),
-.prose :deep(h2),
-.prose :deep(h3),
-.prose :deep(h4),
-.prose :deep(h5),
-.prose :deep(h6) {
-  margin-top: 1.5em;
-  margin-bottom: 0.5em;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.dark .prose :deep(h1),
-.dark .prose :deep(h2),
-.dark .prose :deep(h3),
-.dark .prose :deep(h4),
-.dark .prose :deep(h5),
-.dark .prose :deep(h6) {
-  color: #f9fafb;
-}
-
-.prose :deep(ul),
-.prose :deep(ol) {
-  margin-bottom: 1em;
-  padding-left: 1.5em;
-}
-
-.prose :deep(li) {
-  margin-bottom: 0.25em;
-}
-
-.prose :deep(blockquote) {
-  border-left: 4px solid #6366f1;
-  padding-left: 1em;
-  margin: 1em 0;
-  color: #6b7280;
-  font-style: italic;
-}
-
-.dark .prose :deep(blockquote) {
-  color: #9ca3af;
-}
-
-.prose :deep(code) {
-  background: #f3f4f6;
-  padding: 0.125em 0.25em;
-  border-radius: 0.25em;
-  font-size: 0.875em;
-  color: #1f2937;
-}
-
-.dark .prose :deep(code) {
-  background: #374151;
-  color: #f9fafb;
-}
-
-.prose :deep(pre) {
-  background: #1f2937;
-  color: #f9fafb;
-  padding: 1em;
-  border-radius: 0.5em;
-  overflow-x: auto;
-  margin: 1em 0;
-}
-
-.prose :deep(pre code) {
-  background: transparent;
-  padding: 0;
-  color: inherit;
-}
-
-.prose :deep(figure) {
-  margin: 0;
-}
-
-.prose :deep(table) {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 1em 0;
-}
-
-.prose :deep(th),
-.prose :deep(td) {
-  border: 1px solid #e5e7eb;
-  padding: 0.5em 0.75em;
-  text-align: left;
-  vertical-align: top;
-}
-
-.dark .prose :deep(th),
-.dark .prose :deep(td) {
-  border-color: #4b5563;
-}
-
-.prose :deep(th) {
-  background: #f9fafb;
-  font-weight: 600;
-}
-
-.dark .prose :deep(th) {
-  background: #374151;
-}
-
-.prose :deep(th p),
-.prose :deep(td p) {
-  margin-bottom: 0;
-  text-align: left;
-}
-
-.prose :deep(img) {
-  max-width: 100%;
-  height: auto;
-  border-radius: 8px;
-  margin: 1em 0;
-}
-
-.prose :deep(video.enote-video) {
-  max-width: 100%;
-  border-radius: 8px;
-  margin: 1em 0;
-  background: #000;
-}
-
-.prose :deep(iframe) {
-  max-width: 100%;
-  border-radius: 8px;
-  margin: 1em 0;
-}
-
-.prose :deep(.yt-embed) {
-  display: block;
-  position: relative;
-  width: 100%;
-  max-width: 640px;
-  aspect-ratio: 16 / 9;
-  margin: 1em 0;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #000;
-}
-
-.prose :deep(.yt-embed iframe) {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  margin: 0;
-}
-
-/* What the teacher's editor (CKEditor) produces beyond plain typography - its stylesheet isn't
-   loaded here, so the reader shows these the way the editor did: highlighter and pen colours,
-   to-do lists, side/aligned/resized images with captions, and captioned tables. Font colour,
-   size, family, alignment and indents arrive as inline styles and need nothing. */
-.prose :deep(mark.marker-yellow) { background-color: #fdfd77; color: inherit; }
-.prose :deep(mark.marker-green) { background-color: #62f962; color: inherit; }
-.prose :deep(mark.marker-pink) { background-color: #fc7899; color: inherit; }
-.prose :deep(mark.marker-blue) { background-color: #72ccfd; color: inherit; }
-.dark .prose :deep(mark[class^='marker-']) { color: #111827; }
-.prose :deep(mark.pen-red) { background-color: transparent; color: #e71313; }
-.prose :deep(mark.pen-green) { background-color: transparent; color: #128a00; }
-.dark .prose :deep(mark.pen-red) { color: #f87171; }
-.dark .prose :deep(mark.pen-green) { color: #4ade80; }
-
-.prose :deep(sub),
-.prose :deep(sup) {
-  font-size: 75%;
-  line-height: 0;
-  position: relative;
-}
-.prose :deep(sub) { bottom: -0.25em; vertical-align: baseline; }
-.prose :deep(sup) { top: -0.5em; vertical-align: baseline; }
-
-.prose :deep(ul.todo-list) {
-  list-style: none;
-  padding-left: 0;
-}
-.prose :deep(ul.todo-list li) {
-  padding-left: 0;
-}
-.prose :deep(ul.todo-list li::before),
-.prose :deep(ul.todo-list li::marker) {
-  content: none;
-}
-.prose :deep(.todo-list__label) {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.5em;
-}
-.prose :deep(.todo-list__label input[type='checkbox']) {
-  margin: 0;
-  pointer-events: none;
-}
-
-.prose :deep(figure.image) {
-  display: table;
-  clear: both;
-  margin: 1em auto;
-  text-align: center;
-}
-.prose :deep(figure.image img) {
-  display: block;
-  margin: 0 auto;
-}
-.prose :deep(figure.image_resized img) {
-  width: 100%;
-}
-.prose :deep(figure.image figcaption),
-.prose :deep(figure.table figcaption),
-.prose :deep(table caption) {
-  caption-side: bottom;
-  padding: 0.4em;
-  font-size: 0.8em;
-  color: #6b7280;
-  text-align: center;
-}
-.prose :deep(figure.image figcaption) {
-  display: table-caption;
-}
-.prose :deep(.image-style-side),
-.prose :deep(.image-style-align-right) {
-  float: right;
-  margin: 0.25em 0 1em 1.5em;
-  max-width: 50%;
-}
-.prose :deep(.image-style-align-left) {
-  float: left;
-  margin: 0.25em 1.5em 1em 0;
-  max-width: 50%;
-}
-.prose :deep(.image-style-block-align-left) { margin-left: 0; margin-right: auto; }
-.prose :deep(.image-style-block-align-right) { margin-left: auto; margin-right: 0; }
-.prose :deep(img.image-style-align-center) { display: block; margin-left: auto; margin-right: auto; }
-.prose :deep(figure.table) {
-  display: table;
-  margin: 1em auto;
-}
-.prose :deep(figure.table > table) {
-  width: 100%;
-  height: 100%;
-}
-@media (max-width: 640px) {
-  .prose :deep(.image-style-side),
-  .prose :deep(.image-style-align-left),
-  .prose :deep(.image-style-align-right) {
-    float: none;
-    max-width: 100%;
-    margin: 1em auto;
-  }
+/* The page's sheet, scaled to the page (fitPages sets the zoom and the gap above it) */
+.enote-flip-page .enote-sheet {
+  zoom: var(--enote-zoom, 1);
+  margin: var(--enote-vgap, 0px) auto 0;
 }
 
 /* AI Tutor walkthrough: a soft highlighter glow plus a dashed underline that "draws" itself

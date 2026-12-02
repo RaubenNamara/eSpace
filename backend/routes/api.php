@@ -510,6 +510,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/enotes/pages/{pageId}/narration', 'eSpace\App\Controllers\Teacher\ENoteController@generatePageNarration');
         Router::post('/enotes/topics/{topic_id}/pages', 'eSpace\App\Controllers\Teacher\ENoteController@createPage');
         Router::put('/enotes/pages/{id}', 'eSpace\App\Controllers\Teacher\ENoteController@updatePage');
+        Router::put('/enotes/pages/{id}/lab', 'eSpace\App\Controllers\Teacher\ENoteController@setPageLab');
         Router::delete('/enotes/pages/{id}', 'eSpace\App\Controllers\Teacher\ENoteController@deletePage');
         Router::post('/enotes/pages/{id}/duplicate', 'eSpace\App\Controllers\Teacher\ENoteController@duplicatePage');
         Router::post('/enotes/topics/{topic_id}/reorder', 'eSpace\App\Controllers\Teacher\ENoteController@reorderPages');

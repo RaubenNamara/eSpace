@@ -63,7 +63,10 @@ const SRC_ATTR_RE = /\ssrc="(\/uploads\/[^"]*)"/gi
  */
 export function resolveContentAssetUrls(html: string): string {
   if (!html || !html.includes('/uploads/')) return html || ''
-  return html.replace(SRC_ATTR_RE, (_match, path) => ` src="${resolveAssetUrl(path)}"`)
+  // Pictures saved while Tusome lived under /eSpace/ ("/eSpace/uploads/...") are served from
+  // /uploads/ now - the old address loads nothing (on the dev server it even returns the app's page)
+  const current = html.replace(/(\ssrc=")\/eSpace(\/uploads\/)/gi, '$1$2')
+  return current.replace(SRC_ATTR_RE, (_match, path) => ` src="${resolveAssetUrl(path)}"`)
 }
 
 const IMG_TAG_RE = /<img(?:(?!loading=)[^>])*>/gi
