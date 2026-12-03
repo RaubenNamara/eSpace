@@ -67,7 +67,7 @@ export const HUBS: Record<string, Hub[]> = {
         { path: '/student/academic-history', label: 'Academic History', icon: 'AcademicCapIcon' },
         { path: '/student/achievements', label: 'Achievements', icon: 'TrophyIcon' },
         { path: '/student/my-path', label: 'My path', icon: 'BriefcaseIcon' },
-        { path: '/student/report-card', label: 'Report card', icon: 'ClipboardListIcon', gate: 'report_cards' }
+        { path: '/student/report-card', label: 'My reports', icon: 'ClipboardListIcon', gate: 'report_cards' }
       ],
       also: ['/student/reports', '/student/constructs']
     },
@@ -107,7 +107,7 @@ export const HUBS: Record<string, Hub[]> = {
         { path: '/teacher/coverage', label: 'Coverage', icon: 'ChartBarIcon' },
         { path: '/teacher/scheme', label: 'Scheme of work', icon: 'ClipboardListIcon' },
         { path: '/teacher/early-warning', label: 'Early warning', icon: 'BellAlertIcon' },
-        { path: '/teacher/report-cards', label: 'Report cards', icon: 'ClipboardListIcon', gate: 'report_cards' }
+        { path: '/teacher/report-cards', label: 'Released reports', icon: 'ClipboardListIcon', gate: 'report_cards' }
       ],
       also: ['/teacher/reports']
     },
@@ -150,6 +150,7 @@ export const HUBS: Record<string, Hub[]> = {
       key: 'insights', label: 'Insights', icon: 'ChartIcon',
       tabs: [
         { path: '/hod/term-report', label: 'Term report', icon: 'ClipboardListIcon' },
+        { path: '/hod/report-cards', label: 'Released reports', icon: 'ClipboardListIcon', gate: 'report_cards' },
         { path: '/hod/analytics', label: 'Analytics', icon: 'ChartIcon' },
         { path: '/hod/early-warning', label: 'Early warning', icon: 'BellAlertIcon' },
         { path: '/hod/charts', label: 'Engagement', icon: 'ChartBarIcon' }

@@ -417,6 +417,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'subjects', redirect: '/hod/dashboard' },
       { path: 'reports', redirect: '/hod/dashboard' },
       { path: 'term-report', name: 'HODTermReport', component: () => import('../pages/hod/TermReport.vue') },
+      { path: 'report-cards', name: 'HODReportCards', component: () => import('../pages/teacher/ReportCards.vue') },
       { path: 'approvals', redirect: '/hod/dashboard' },
       { path: 'library', name: 'HODLibrary', component: HODLibrary },
       { path: 'enotes', name: 'HODENotes', component: HODENotes },

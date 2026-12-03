@@ -21,15 +21,11 @@
 
     <!-- ============================= One learner, any report ============================= -->
     <section class="mb-10">
-      <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-1">Find a learner</h2>
-      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Search any learner in the school to open or print their report card, their LOA, AOI or EOC report, or their marks for a term or the whole year.</p>
+      <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-1">Student Competency Reports</h2>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Choose the year, term and class to list its learners, or search any learner by name, to open or print their report card, their LOA, AOI or EOC report, or their yearly report.</p>
 
       <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
         <div class="flex flex-wrap items-end gap-4">
-          <div class="flex-1 min-w-[220px]">
-            <label for="find-learner" class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Learner</label>
-            <input id="find-learner" v-model="fQuery" type="search" autocomplete="off" placeholder="Name or admission number..." class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm">
-          </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Academic Year</label>
             <select v-model="fYearId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[140px]">
@@ -42,23 +38,38 @@
               <option v-for="t in fTerms" :key="t.id" :value="t.id">{{ t.name }}{{ t.is_current ? ' (Current)' : '' }}</option>
             </select>
           </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Class</label>
+            <select v-model="fClassId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[170px]">
+              <option :value="null">Choose a class</option>
+              <option v-for="cls in classes" :key="cls.id" :value="cls.id">{{ cls.name }}{{ cls.stream_name ? ` - ${cls.stream_name}` : '' }}</option>
+            </select>
+          </div>
+          <form class="flex-1 min-w-[260px] flex items-end gap-2" @submit.prevent="runFind">
+            <div class="flex-1">
+              <label for="find-learner" class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Learner <span class="font-normal">(optional)</span></label>
+              <input id="find-learner" v-model="fQuery" type="search" autocomplete="off" :placeholder="fClassId ? 'Search this class by name or admission number...' : 'Name or admission number...'" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm">
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-50" :disabled="fSearching || (!fClassId && fQuery.trim().length < 2)">{{ fSearching ? 'Searching…' : 'Search' }}</button>
+          </form>
         </div>
 
         <p v-if="fError" class="mt-3 text-sm text-red-600 dark:text-red-400">{{ fError }}</p>
-        <p v-if="fQuery.trim().length >= 2 && !fSearching && !fResults.length" class="mt-4 text-sm text-gray-400">No learner matches "{{ fQuery.trim() }}".</p>
-        <p v-else-if="fSearching && !fResults.length" class="mt-4 text-sm text-gray-400">Searching…</p>
+        <p v-if="fSearching && !fResults.length" class="mt-4 text-sm text-gray-400">Searching…</p>
+        <p v-else-if="fSearched && !fResults.length" class="mt-4 text-sm text-gray-400">{{ fQuery.trim().length >= 2 ? `No learner matches "${fQuery.trim()}"${fClassId ? ' in this class' : ''}.` : 'No learners in this class.' }}</p>
+        <p v-else-if="!fSearched" class="mt-4 text-sm text-gray-400">Choose a class to list its learners, or type a name and press Search.</p>
+        <p v-else-if="fResults.length" class="mt-4 text-xs text-gray-500 dark:text-gray-400">{{ fResults.length }} learner{{ fResults.length === 1 ? '' : 's' }}</p>
 
-        <ul v-if="fResults.length" class="mt-4 divide-y divide-gray-100 dark:divide-gray-700 border-t border-gray-100 dark:border-gray-700">
+        <ul v-if="fResults.length" class="mt-2 divide-y divide-gray-100 dark:divide-gray-700 border-t border-gray-100 dark:border-gray-700">
           <li v-for="l in fResults" :key="l.id" class="py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <div class="min-w-0 flex-1 basis-48">
               <p class="font-semibold text-gray-900 dark:text-white">{{ l.first_name }} {{ l.last_name }}</p>
               <p class="text-xs text-gray-500 dark:text-gray-400">{{ l.admission_number }}<template v-if="l.class_name"> &middot; {{ l.class_name }}{{ l.stream_name ? ` ${l.stream_name}` : '' }}</template></p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" class="find-btn find-btn-main" :disabled="!fTermId || !!fOpening" @click="openFound(l, 'card')">{{ fOpening === `${l.id}:card` ? 'Opening…' : 'Report card' }}</button>
-              <button v-for="cat in (['LOA', 'AOI', 'EOC'] as const)" :key="cat" type="button" class="find-btn" :disabled="!fTermId || !!fOpening" :title="CATEGORY_SHORT_LABELS[cat]" @click="openFound(l, cat)">{{ fOpening === `${l.id}:${cat}` ? '…' : cat }}</button>
-              <button type="button" class="find-btn" :disabled="!fTermId || !!fOpening" @click="openFound(l, 'marks-term')">{{ fOpening === `${l.id}:marks-term` ? 'Opening…' : 'Marks · term' }}</button>
-              <button type="button" class="find-btn" :disabled="!fYearId || !!fOpening" @click="openFound(l, 'marks-year')">{{ fOpening === `${l.id}:marks-year` ? 'Opening…' : 'Marks · whole year' }}</button>
+              <button type="button" class="find-btn" :class="{ 'find-btn-done': l.term_marks }" :disabled="!fTermId || !!fOpening" @click="openFound(l, 'card')">{{ fOpening === `${l.id}:card` ? 'Opening…' : 'Report card' }}</button>
+              <button v-for="cat in (['LOA', 'AOI', 'EOC'] as const)" :key="cat" type="button" class="find-btn" :class="{ 'find-btn-done': l.done?.includes(cat) }" :disabled="!fTermId || !!fOpening" :title="l.done?.includes(cat) ? `${CATEGORY_SHORT_LABELS[cat]}: has marked work this term` : CATEGORY_SHORT_LABELS[cat]" @click="openFound(l, cat)">{{ fOpening === `${l.id}:${cat}` ? '…' : cat }}</button>
+              <button type="button" class="find-btn" :class="{ 'find-btn-done': l.year_done }" :disabled="!fYearId || !!fOpening" @click="openFound(l, 'marks-year')">{{ fOpening === `${l.id}:marks-year` ? 'Opening…' : 'Yearly' }}</button>
             </div>
           </li>
         </ul>
@@ -71,7 +82,8 @@
     </section>
 
     <!-- ============================= Student Competency Reports (LOA/AOI/EOC) ============================= -->
-    <div class="mb-10">
+    <!-- hidden on request (2026-12-03): "Find a learner" opens these reports now -->
+    <div v-if="showCompetencySection" class="mb-10">
       <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-1">Student Competency Reports</h2>
       <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">One student, one term, three reports - Learning Outcome Assessment (LOA), Activity of Integration (AOI), and Elements of Construct (EOC).</p>
 
@@ -227,61 +239,111 @@
       </div>
 
       <!-- Category Detail (view/print/download) -->
-      <ReportViewer v-if="detail" :title="`${detail.student.first_name} ${detail.student.last_name} · ${detail.category} report · ${detail.term.name}`" :filename="detailFilenameFor(detail)" :version="detail" @close="detail = null">
-        <CompetencyDetailReport :report="detail" />
-      </ReportViewer>
     </div>
 
-    <!-- ============================= Existing summative Report Cards (unchanged) ============================= -->
-    <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-1">Report Cards</h2>
-    <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Every learner has a card each term, with every subject they take. Until you generate it, it is provisional: grades from returned marks, subjects without marks shown as not yet assessed.</p>
+    <!-- LOA / AOI / EOC report opened from "Student Competency Reports" -->
+    <ReportViewer v-if="detail" :title="`${detail.student.first_name} ${detail.student.last_name} · ${detail.category} report · ${detail.term.name}`" :filename="detailFilenameFor(detail)" :version="detail" @close="detail = null">
+      <CompetencyDetailReport :report="detail" />
+    </ReportViewer>
 
-    <!-- Who besides the admins sees report cards - the super admin decides -->
-    <section v-if="visibility" class="mb-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3">
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div class="min-w-0 flex-1 basis-56">
-          <p class="text-sm font-bold text-gray-900 dark:text-white">Who can see report cards</p>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ visibility.can_change ? 'Admins always can. Turn on the others when the cards are ready.' : 'Only the super admin can change this.' }}</p>
+    <!-- ============================= Existing summative Report Cards (unchanged) ============================= -->
+
+    <!-- Which reports students, teachers and HODs can see: released by kind, term and who for -->
+    <section class="mb-6 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+      <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+        <div class="min-w-0">
+          <h2 class="text-base font-bold text-gray-900 dark:text-white">Release reports</h2>
+          <p class="text-xs text-gray-500 dark:text-gray-400">Admins always see every report. Choose which reports students, teachers and HODs can see, for {{ releaseTermLabel || 'the term chosen above' }}. Students are told when a report is released to them. Teachers and HODs see only learners in their department.</p>
         </div>
-        <label v-for="w in VIS" :key="w.key" class="inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200" :class="visibility.can_change ? 'cursor-pointer' : 'opacity-70'">
-          <button type="button" role="switch" :aria-checked="visibility[w.key]" :disabled="!visibility.can_change || savingVis" class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors disabled:cursor-not-allowed" :class="visibility[w.key] ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'" @click="toggleVisibility(w.key)">
-            <span class="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform" :class="visibility[w.key] ? 'translate-x-5' : ''"></span>
+        <label v-if="visibility" class="inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200" :class="visibility.can_change ? 'cursor-pointer' : 'opacity-70'">
+          <button type="button" role="switch" :aria-checked="visibility.parents" :disabled="!visibility.can_change || savingVis" class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors disabled:cursor-not-allowed" :class="visibility.parents ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'" @click="toggleVisibility('parents')">
+            <span class="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform" :class="visibility.parents ? 'translate-x-5' : ''"></span>
           </button>
-          <span><b>{{ w.label }}</b><span class="block text-[11px] text-gray-500 dark:text-gray-400">{{ w.hint }}</span></span>
+          <span><b>Parents</b><span class="block text-[11px] text-gray-500 dark:text-gray-400">report card on the parent page</span></span>
         </label>
+      </div>
+
+      <div class="grid gap-3 md:grid-cols-3">
+        <fieldset class="rel-box">
+          <legend class="rel-legend">1. Who can see them</legend>
+          <label v-for="a in AUDIENCES" :key="a" class="rel-check"><input v-model="relAudiences" type="checkbox" :value="a"> {{ AUDIENCE_LABEL[a] }}</label>
+        </fieldset>
+        <fieldset class="rel-box">
+          <legend class="rel-legend">2. Which reports</legend>
+          <label class="rel-check font-semibold"><input type="checkbox" :checked="relTypes.length === REPORT_TYPES.length" @change="relTypes = ($event.target as HTMLInputElement).checked ? [...REPORT_TYPES] : []"> All five</label>
+          <label v-for="t in REPORT_TYPES" :key="t" class="rel-check"><input v-model="relTypes" type="checkbox" :value="t"> {{ t === 'card' ? 'Report card' : t === 'yearly' ? `Yearly report${releaseYearLabel ? ` (${releaseYearLabel})` : ''}` : `${t} report` }}</label>
+        </fieldset>
+        <fieldset class="rel-box">
+          <legend class="rel-legend">3. For whom</legend>
+          <label class="rel-check"><input v-model="relScope" type="radio" value="school"> The whole school</label>
+          <label class="rel-check"><input v-model="relScope" type="radio" value="class"> A class</label>
+          <select v-if="relScope === 'class'" v-model="relClassId" class="ml-6 mt-1 px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+            <option :value="null">Choose a class</option>
+            <option v-for="cls in classes" :key="cls.id" :value="cls.id">{{ cls.name }}{{ cls.stream_name ? ` - ${cls.stream_name}` : '' }}</option>
+          </select>
+          <label class="rel-check"><input v-model="relScope" type="radio" value="student"> One learner</label>
+          <div v-if="relScope === 'student'" class="ml-6 mt-1">
+            <p v-if="relStudent" class="text-sm text-gray-800 dark:text-gray-200"><b>{{ relStudent.first_name }} {{ relStudent.last_name }}</b> <span class="text-xs text-gray-500">{{ relStudent.admission_number }}</span> <button type="button" class="ml-1 text-xs text-indigo-600 hover:underline" @click="relStudent = null">change</button></p>
+            <template v-else>
+              <input v-model="relQuery" type="search" placeholder="Name or admission number..." class="w-full px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+              <ul v-if="relMatches.length" class="mt-1 max-h-40 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
+                <li v-for="m in relMatches" :key="m.id"><button type="button" class="w-full text-left px-2 py-1.5 text-sm hover:bg-indigo-50 dark:hover:bg-indigo-950/40" @click="relStudent = m; relQuery = ''; relMatches = []">{{ m.first_name }} {{ m.last_name }} <span class="text-xs text-gray-500">{{ m.admission_number }}{{ m.class_name ? ` · ${m.class_name}${m.stream_name ? ` ${m.stream_name}` : ''}` : '' }}</span></button></li>
+              </ul>
+            </template>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-50" :disabled="!canRelease || releasing" @click="doRelease">{{ releasing ? 'Releasing…' : 'Release' }}</button>
+        <p class="text-xs text-gray-600 dark:text-gray-300">{{ releaseSummary }}</p>
+      </div>
+      <p v-if="relError" class="mt-2 text-sm text-red-600 dark:text-red-400">{{ relError }}</p>
+
+      <!-- what is released now -->
+      <div class="mt-4 border-t border-gray-100 dark:border-gray-700 pt-3">
+        <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">Released now ({{ releases.length }})</p>
+        <p v-if="!releases.length" class="text-sm text-gray-500 dark:text-gray-400">Nothing yet: only admins can see reports.</p>
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead><tr class="text-left text-xs text-gray-500 dark:text-gray-400"><th class="py-1 pr-3">Who</th><th class="py-1 pr-3">Report</th><th class="py-1 pr-3">For</th><th class="py-1 pr-3">Term / year</th><th class="py-1 pr-3">Released</th><th></th></tr></thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+              <tr v-for="r in releases" :key="r.id">
+                <td class="py-1.5 pr-3 text-gray-900 dark:text-white">{{ AUDIENCE_LABEL[r.audience] }}</td>
+                <td class="py-1.5 pr-3 text-gray-900 dark:text-white">{{ r.report_type === 'card' ? 'Report card' : r.report_type === 'yearly' ? 'Yearly' : r.report_type }}</td>
+                <td class="py-1.5 pr-3 text-gray-700 dark:text-gray-300">{{ r.student_id ? `${r.student_name} (${r.admission_number})` : r.class_id ? `${r.class_name}${r.stream_name ? ` ${r.stream_name}` : ''}` : 'Whole school' }}</td>
+                <td class="py-1.5 pr-3 text-gray-700 dark:text-gray-300">{{ r.report_type === 'yearly' ? (r.year_name || 'Every year') : r.term_name ? `${r.term_name}${r.term_year ? ` ${r.term_year}` : ''}` : 'Every term' }}</td>
+                <td class="py-1.5 pr-3 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ shortWhen(r.created_at) }}</td>
+                <td class="py-1.5 text-right"><button type="button" class="px-2 py-1 rounded-md text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/30 disabled:opacity-50" :disabled="withdrawingId === r.id" @click="withdraw(r)">{{ withdrawingId === r.id ? '…' : 'Withdraw' }}</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <!-- Filters -->
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 mb-6">
-      <div class="flex flex-wrap items-end gap-4">
-        <div>
-          <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Term</label>
-          <select v-model="selectedTermId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[220px]">
-            <option :value="null">Select term...</option>
-            <option v-for="term in terms" :key="term.id" :value="term.id">
-              {{ term.name }}{{ term.academic_year ? ` - ${term.academic_year}` : '' }}{{ term.is_current ? ' (Current)' : '' }}
-            </option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Class</label>
-          <select v-model="selectedClassId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[220px]">
-            <option :value="null">All classes</option>
-            <option v-for="cls in classes" :key="cls.id" :value="cls.id">
-              {{ cls.name }}{{ cls.stream_name ? ` - ${cls.stream_name}` : '' }}
-            </option>
-          </select>
-        </div>
-        <button
-          v-if="selectedClassId"
-          :disabled="bulkDownloading || students.length === 0"
-          @click="downloadClassPdf"
-          class="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {{ bulkDownloading ? `Preparing (${bulkProgress}/${students.length})...` : `Download Class PDF (${students.length})` }}
-        </button>
-      </div>
+
+    <!-- The whole class's report cards (the class and term chosen above): one PDF to print, or one file per learner -->
+    <div v-if="selectedClassId && selectedTermId" class="mb-4 flex flex-wrap items-center justify-end gap-3">
+      <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300" title="A learner whose report ends on the front of a sheet gets a blank back, so no two learners share a sheet when printed on both sides">
+        <input v-model="ownSheets" type="checkbox" class="rounded border-gray-300 text-indigo-600">
+        Each learner on their own sheets (double-sided printing)
+      </label>
+      <button
+        :disabled="bulkDownloading || students.length === 0"
+        @click="downloadClassPdf('one')"
+        class="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {{ bulkDownloading ? `Preparing (${bulkProgress}/${students.length})...` : `Download Class PDF (${students.length})` }}
+      </button>
+      <button
+        :disabled="bulkDownloading || students.length === 0"
+        @click="downloadClassPdf('separate')"
+        class="px-4 py-2 text-sm font-medium rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-gray-800 text-indigo-700 dark:text-indigo-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 disabled:opacity-50 disabled:cursor-not-allowed"
+        title="A ZIP with one PDF per learner"
+      >
+        One PDF per learner (ZIP)
+      </button>
     </div>
 
     <!-- A whole class at once: what is still missing first, then every card made in one go -->
@@ -339,6 +401,8 @@
       </div>
     </section>
 
+    <!-- the old per-student report card list, hidden on request (2026-12-03): Student Competency Reports lists the learners now -->
+    <template v-if="showCardList">
     <div v-if="error" class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 mb-6 text-red-600 dark:text-red-400 text-sm">
       {{ error }}
     </div>
@@ -405,6 +469,8 @@
       </div>
     </div>
 
+    </template>
+
     <!-- Report card (view/print/download) -->
     <ReportViewer v-if="activeReport" :title="`${activeReport.student.first_name} ${activeReport.student.last_name} · Report card · ${activeReport.term.name}`" :filename="filenameFor(activeReport)" :version="activeReport.id + ':' + activeReport.student.id + ':' + activeReport.term.id" @close="activeReport = null">
       <ReportCard
@@ -426,6 +492,7 @@
 import { gradeBg } from '@/utils/grades'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { useToastStore } from '@/stores/toast'
 import axios from 'axios'
 import ReportCard from '@/components/reportcard/ReportCard.vue'
 import CompetencyDetailReport from '@/components/reportcard/CompetencyDetailReport.vue'
@@ -433,6 +500,9 @@ import MarksReport from '@/components/reportcard/MarksReport.vue'
 import ReportViewer from '@/components/reportcard/ReportViewer.vue'
 import MasteryOverviewCard from '@/components/dashboard/MasteryOverviewCard.vue'
 import { captureElement, buildPdfFromCanvases, sanitizeFilename, withLightMode } from '@/utils/reportCardPdf'
+import { zipFiles } from '@/utils/zipFiles'
+import { REPORT_TYPES, REPORT_AUDIENCE_LABEL, type ReportType, type ReportAudience } from '@/utils/reportReleases'
+import { downloadBlob } from '@/utils/downloadBlob'
 import type {
   ReportCard as ReportCardType, ReportCardStudentEntry,
   CompetencyCategory, CompetencyListStudent, CompetencyOverview, CompetencyDetailReport as CompetencyDetailReportType,
@@ -554,8 +624,10 @@ const detailFilenameFor = (r: CompetencyDetailReportType) =>
   sanitizeFilename(`${r.student.first_name}_${r.student.last_name}_${r.term.name}_${r.category}`) + '_Report.pdf'
 
 
+const toast = useToastStore()
+
 // --- One learner, any report: search the whole school, then open what is wanted --------------
-interface FoundLearner { id: number; first_name: string; last_name: string; admission_number: string; class_id: number | null; class_name: string | null; stream_name: string | null }
+interface FoundLearner { id: number; first_name: string; last_name: string; admission_number: string; class_id: number | null; class_name: string | null; stream_name: string | null; done?: string[]; term_marks?: boolean; year_done?: boolean }
 const fQuery = ref('')
 const fResults = ref<FoundLearner[]>([])
 const fSearching = ref(false)
@@ -568,24 +640,40 @@ watch(fYearId, () => {
   if (!fTerms.value.some(t => t.id === fTermId.value)) fTermId.value = (fTerms.value.find(t => t.is_current) ?? fTerms.value[fTerms.value.length - 1])?.id ?? null
 })
 
+const fClassId = ref<number | null>(null)
+const fSearched = ref(false)
 let fTimer: ReturnType<typeof setTimeout> | undefined
 let fSeq = 0
+/** list the chosen class's learners and/or those matching the search text */
+const runFind = async () => {
+  clearTimeout(fTimer)
+  const text = fQuery.value.trim()
+  if (text.length < 2 && !fClassId.value) { fResults.value = []; fSearched.value = false; fSearching.value = false; return }
+  const seq = ++fSeq
+  fSearching.value = true
+  try {
+    const params: Record<string, string | number> = {}
+    if (text.length >= 2) params.q = text
+    if (fClassId.value) params.class_id = fClassId.value
+    if (fTermId.value) params.term_id = fTermId.value
+    if (fYearId.value) params.year_id = fYearId.value
+    const res = await axios.get(`${API_BASE}/reports/find-learners`, { params })
+    if (seq === fSeq) fResults.value = res.data.data.learners
+  } catch {
+    if (seq === fSeq) fResults.value = []
+  } finally {
+    if (seq === fSeq) { fSearching.value = false; fSearched.value = true }
+  }
+}
+// choosing a class lists it at once; typing still searches by itself after a short pause
+watch(fClassId, () => runFind())
+// a new term or year changes which reports have work in them
+watch([fTermId, fYearId], () => { if (fSearched.value) runFind() })
 watch(fQuery, (q) => {
   clearTimeout(fTimer)
   const text = q.trim()
-  if (text.length < 2) { fResults.value = []; fSearching.value = false; return }
-  fSearching.value = true
-  fTimer = setTimeout(async () => {
-    const seq = ++fSeq
-    try {
-      const res = await axios.get(`${API_BASE}/reports/find-learners`, { params: { q: text } })
-      if (seq === fSeq) fResults.value = res.data.data.learners
-    } catch {
-      if (seq === fSeq) fResults.value = []
-    } finally {
-      if (seq === fSeq) fSearching.value = false
-    }
-  }, 300)
+  if (text.length > 0 && text.length < 2) return
+  fTimer = setTimeout(runFind, 400)
 })
 
 /** the current term (and its year) as the finder's starting point */
@@ -598,6 +686,9 @@ const pickFinderTerm = () => {
 }
 
 const marksReport = ref<MarksReportType | null>(null)
+// the old Student Competency Reports block, hidden: "Find a learner" opens LOA / AOI / EOC now
+const showCompetencySection = ref(false)
+const showCardList = ref(false)
 
 const openFound = async (l: FoundLearner, what: 'card' | CompetencyCategory | 'marks-term' | 'marks-year') => {
   fOpening.value = `${l.id}:${what}`
@@ -730,6 +821,8 @@ const loadStudents = async () => {
   }
 }
 
+// the class-wide report card tools follow the term and class chosen in Student Competency Reports
+watch([fTermId, fClassId], ([t, c]) => { selectedTermId.value = t; selectedClassId.value = c })
 watch([selectedTermId, selectedClassId], () => {
   if (batch.value.running) batch.value.stop = true
   batch.value = { running: false, done: false, stop: false, stopped: false, at: 0, total: 0, made: 0, current: '', skipped: [] }
@@ -801,7 +894,13 @@ const downloadSingle = async (student: ReportCardStudentEntry) => {
   }
 }
 
-const downloadClassPdf = async () => {
+/**
+ * The whole class's report cards. 'one': one PDF to print, every learner starting on a new page
+ * (and, with ownSheets, on a new sheet when printed on both sides). 'separate': a ZIP with one PDF
+ * per learner, each its own file to print or send on its own.
+ */
+const ownSheets = ref(true)
+const downloadClassPdf = async (mode: 'one' | 'separate' = 'one') => {
   if (!selectedTermId.value) return
   const targets = students.value
   if (targets.length === 0) {
@@ -815,6 +914,7 @@ const downloadClassPdf = async () => {
 
   try {
     const canvases: HTMLCanvasElement[] = []
+    const files: { name: string; data: Uint8Array<ArrayBuffer> }[] = []
     await withLightMode(async () => {
       for (const student of targets) {
         const res = await axios.get(`${API_BASE}/report-cards/${student.id}/${selectedTermId.value}`)
@@ -822,21 +922,29 @@ const downloadClassPdf = async () => {
         await nextTick()
         await new Promise(r => setTimeout(r, 80))
         if (bulkCardRef.value?.rootEl) {
-          canvases.push(await captureElement(bulkCardRef.value.rootEl))
+          const canvas = await captureElement(bulkCardRef.value.rootEl)
+          if (mode === 'separate') {
+            const r = res.data.data
+            const name = `${sanitizeFilename(`${r.student.last_name}_${r.student.first_name}_${r.student.admission_number || ''}_${r.term.name}`)}_ReportCard.pdf`
+            files.push({ name, data: new Uint8Array(buildPdfFromCanvases([canvas]).output('arraybuffer')) })
+          } else {
+            canvases.push(canvas)
+          }
         }
         bulkProgress.value++
       }
     })
 
-    if (canvases.length > 0) {
-      const cls = classes.value.find(c => c.id === selectedClassId.value)
-      const term = terms.value.find(t => t.id === selectedTermId.value)
-      const name = sanitizeFilename(`${cls?.name || 'Class'}_${term?.name || 'Term'}_ReportCards`)
-      const pdf = buildPdfFromCanvases(canvases)
-      pdf.save(`${name}.pdf`)
+    const cls = classes.value.find(c => c.id === selectedClassId.value)
+    const term = terms.value.find(t => t.id === selectedTermId.value)
+    const name = sanitizeFilename(`${cls?.name || 'Class'}${cls?.stream_name ? `_${cls.stream_name}` : ''}_${term?.name || 'Term'}_ReportCards`)
+    if (mode === 'separate' && files.length) {
+      downloadBlob(zipFiles(files), `${name}.zip`)
+    } else if (canvases.length) {
+      buildPdfFromCanvases(canvases, { ownSheets: ownSheets.value }).save(`${name}.pdf`)
     }
   } catch (err: any) {
-    error.value = 'Failed to prepare class PDF'
+    error.value = 'Failed to prepare the class report cards'
   } finally {
     bulkReport.value = null
     bulkDownloading.value = false
@@ -844,13 +952,8 @@ const downloadClassPdf = async () => {
   }
 }
 
-// --- who besides the admins sees report cards (super admin only) ----------------------------
-type Who = 'students' | 'teachers' | 'parents'
-const VIS: { key: Who; label: string; hint: string }[] = [
-  { key: 'students', label: 'Students', hint: 'their own card' },
-  { key: 'teachers', label: 'Teachers', hint: 'learners they teach' },
-  { key: 'parents', label: 'Parents', hint: 'on the parent page' }
-]
+// --- who besides the admins sees report cards (admins choose) ---------------------------------
+type Who = 'students' | 'teachers' | 'hods' | 'parents'
 const visibility = ref<(Record<Who, boolean> & { can_change: boolean }) | null>(null)
 const savingVis = ref(false)
 const loadVisibility = async () => {
@@ -866,12 +969,95 @@ const toggleVisibility = async (who: Who) => {
   try {
     const res = await axios.put(`${API_BASE}/report-cards/visibility`, { [who]: next })
     visibility.value = res.data.data
+    const n = Number(res.data.data?.announced || 0)
+    if (n) toast.success(`Students can see their report cards now. ${n} learner${n === 1 ? ' was' : 's were'} told their card is ready.`)
   } catch (err: any) {
     error.value = err.response?.data?.message || 'Could not save who can see report cards'
   } finally {
     savingVis.value = false
   }
 }
+
+// --- Release reports to students, teachers and HODs (ReportRelease) ----------------------------
+interface ReleaseRow { id: number; audience: ReportAudience; report_type: ReportType; term_id: number | null; class_id: number | null; student_id: number | null; created_at: string; term_name: string | null; term_year: string | null; year_name: string | null; class_name: string | null; stream_name: string | null; student_name: string | null; admission_number: string | null }
+const AUDIENCES: ReportAudience[] = ['students', 'teachers', 'hods']
+const AUDIENCE_LABEL = REPORT_AUDIENCE_LABEL
+const releases = ref<ReleaseRow[]>([])
+const relAudiences = ref<ReportAudience[]>(['students'])
+const relTypes = ref<ReportType[]>(['card'])
+const relScope = ref<'school' | 'class' | 'student'>('class')
+const relClassId = ref<number | null>(null)
+const relStudent = ref<FoundLearner | null>(null)
+const relQuery = ref('')
+const relMatches = ref<FoundLearner[]>([])
+const releasing = ref(false)
+const relError = ref('')
+const withdrawingId = ref<number | null>(null)
+// the term is the one chosen in Student Competency Reports; a class chosen there is the default here
+watch(fClassId, c => { if (c) relClassId.value = c })
+const releaseTerm = computed(() => fTerms.value.find(t => t.id === fTermId.value) || null)
+const releaseYearLabel = computed(() => academicYears.value.find(y => y.id === fYearId.value)?.name || '')
+const releaseTermLabel = computed(() => releaseTerm.value ? `${releaseTerm.value.name} ${releaseYearLabel.value}`.trim() : '')
+const canRelease = computed(() => !!fTermId.value && relAudiences.value.length > 0 && relTypes.value.length > 0
+  && (relScope.value === 'school' || (relScope.value === 'class' && !!relClassId.value) || (relScope.value === 'student' && !!relStudent.value)))
+const releaseSummary = computed(() => {
+  if (!canRelease.value) return 'Choose who, which reports and for whom.'
+  const who = relAudiences.value.map(a => AUDIENCE_LABEL[a]).join(', ')
+  const what = relTypes.value.map(t => (t === 'card' ? 'report card' : t === 'yearly' ? 'yearly report' : `${t}`)).join(', ')
+  const cls = classes.value.find(c => c.id === relClassId.value)
+  const forWhom = relScope.value === 'school' ? 'the whole school' : relScope.value === 'class' ? `${cls?.name || 'the class'}${cls?.stream_name ? ` ${cls.stream_name}` : ''}` : `${relStudent.value!.first_name} ${relStudent.value!.last_name}`
+  return `${who} will see the ${what} of ${forWhom}, ${releaseTermLabel.value}.`
+})
+let relTimer: ReturnType<typeof setTimeout> | undefined
+watch(relQuery, q => {
+  clearTimeout(relTimer)
+  if (q.trim().length < 2) { relMatches.value = []; return }
+  relTimer = setTimeout(async () => {
+    try {
+      const res = await axios.get(`${API_BASE}/reports/find-learners`, { params: { q: q.trim() } })
+      relMatches.value = res.data.data.learners
+    } catch { relMatches.value = [] }
+  }, 300)
+})
+const loadReleases = async () => {
+  try {
+    const res = await axios.get(`${API_BASE}/report-releases`)
+    releases.value = res.data.data.releases
+  } catch { releases.value = [] }
+}
+const doRelease = async () => {
+  if (!canRelease.value) return
+  releasing.value = true
+  relError.value = ''
+  try {
+    const res = await axios.post(`${API_BASE}/report-releases`, {
+      audiences: relAudiences.value,
+      types: relTypes.value,
+      term_id: fTermId.value,
+      class_id: relScope.value === 'class' ? relClassId.value : null,
+      student_id: relScope.value === 'student' ? relStudent.value?.id : null,
+    })
+    const d = res.data.data
+    releases.value = d.releases
+    toast.success(d.added ? `Released${d.told ? `. ${d.told} learner${d.told === 1 ? ' was' : 's were'} told.` : '.'}` : 'That was already released.')
+  } catch (err: any) {
+    relError.value = err.response?.data?.message || 'Could not release the reports'
+  } finally {
+    releasing.value = false
+  }
+}
+const withdraw = async (r: ReleaseRow) => {
+  withdrawingId.value = r.id
+  try {
+    const res = await axios.delete(`${API_BASE}/report-releases/${r.id}`)
+    releases.value = res.data.data.releases
+  } catch (err: any) {
+    relError.value = err.response?.data?.message || 'Could not withdraw it'
+  } finally {
+    withdrawingId.value = null
+  }
+}
+const shortWhen = (s: string) => new Date(s.replace(' ', 'T')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 const handleEscape = (e: KeyboardEvent) => {
   if (e.key === 'Escape') {
@@ -898,11 +1084,18 @@ watch(reportTab, async t => {
 
 onMounted(async () => {
   window.addEventListener('keydown', handleEscape)
-  await Promise.all([loadTerms(), loadClasses(), loadAcademicYears(), loadVisibility()])
+  await Promise.all([loadTerms(), loadClasses(), loadAcademicYears(), loadVisibility(), loadReleases()])
   pickFinderTerm()
   const q = new URLSearchParams(window.location.search)
-  if (Number(q.get('term_id'))) selectedTermId.value = Number(q.get('term_id'))
-  if (Number(q.get('class_id'))) selectedClassId.value = Number(q.get('class_id'))
+  const qTerm = Number(q.get('term_id'))
+  if (qTerm) {
+    const y = academicYears.value.find(y => y.terms.some(t => t.id === qTerm))
+    if (y) { fYearId.value = y.id; await nextTick() }
+    fTermId.value = qTerm
+  }
+  if (Number(q.get('class_id'))) fClassId.value = Number(q.get('class_id'))
+  selectedTermId.value = fTermId.value
+  selectedClassId.value = fClassId.value
   await loadStudents()
 })
 
@@ -917,15 +1110,22 @@ onUnmounted(() => {
   font-size: 12px;
   font-weight: 600;
   border-radius: 8px;
-  border: 1px solid #c7d2fe;
-  color: #3730a3;
+  border: 1px solid #d1d5db;
+  color: #1f2937;
   background: #fff;
 }
-.find-btn:hover:not(:disabled) { background: #eef2ff; }
+.find-btn:hover:not(:disabled) { background: #f9fafb; }
 .find-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.find-btn-main { background: #4f46e5; border-color: #4f46e5; color: #fff; }
-.find-btn-main:hover:not(:disabled) { background: #4338ca; }
-.dark .find-btn { background: #1f2937; border-color: #4338ca; color: #c7d2fe; }
-.dark .find-btn:hover:not(:disabled) { background: rgb(67 56 202 / 0.25); }
-.dark .find-btn-main { background: #4f46e5; color: #fff; }
+/* the learner has marked work for this report */
+.find-btn-done { border-color: #86efac; }
+.rel-box { border: 1px solid #e5e7eb; border-radius: 0.75rem; padding: 0.6rem 0.8rem 0.7rem; }
+.rel-legend { padding: 0 0.3rem; font-size: 12px; font-weight: 700; color: #374151; }
+.rel-check { display: flex; align-items: center; gap: 0.45rem; font-size: 13px; color: #1f2937; padding: 2px 0; cursor: pointer; }
+.dark .rel-box { border-color: #374151; }
+.dark .rel-legend { color: #d1d5db; }
+.dark .rel-check { color: #e5e7eb; }
+.find-btn-done:hover:not(:disabled) { background: #f0fdf4; }
+.dark .find-btn { background: #1f2937; border-color: #4b5563; color: #e5e7eb; }
+.dark .find-btn:hover:not(:disabled) { background: #374151; }
+.dark .find-btn-done { border-color: #15803d; }
 </style>

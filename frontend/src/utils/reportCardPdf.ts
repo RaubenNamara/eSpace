@@ -103,8 +103,8 @@ function sliceCanvas(src: HTMLCanvasElement, from: number, to: number): HTMLCanv
   return c
 }
 
-/** Adds one captured report: on one page if it (nearly) fits, else across as many as it needs */
-function addCanvas(pdf: jsPDF, canvas: HTMLCanvasElement, isFirst: boolean): void {
+/** Adds one captured report: on one page if it (nearly) fits, else across as many as it needs. Returns its page count. */
+function addCanvas(pdf: jsPDF, canvas: HTMLCanvasElement, isFirst: boolean): number {
   const pageW = pdf.internal.pageSize.getWidth()
   const pageH = pdf.internal.pageSize.getHeight()
   const maxW = pageW - PAGE_MARGIN_PT * 2
@@ -122,7 +122,7 @@ function addCanvas(pdf: jsPDF, canvas: HTMLCanvasElement, isFirst: boolean): voi
     }
     if (!isFirst) pdf.addPage()
     pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (pageW - w) / 2, PAGE_MARGIN_PT, w, h)
-    return
+    return 1
   }
 
   // Several pages at full width, leaving room for the running line
@@ -156,11 +156,19 @@ function addCanvas(pdf: jsPDF, canvas: HTMLCanvasElement, isFirst: boolean): voi
     if (title) pdf.text(title, PAGE_MARGIN_PT, y)
     pdf.text(`Page ${i + 1} of ${pages}`, pageW - PAGE_MARGIN_PT, y, { align: 'right' })
   }
+  return pages
 }
 
-export function buildPdfFromCanvases(canvases: HTMLCanvasElement[]): jsPDF {
+/**
+ * One PDF of several reports, each starting on a new page. With `ownSheets`, a report that ends on
+ * the front of a sheet gets a blank back, so printed on both sides no two learners share a sheet.
+ */
+export function buildPdfFromCanvases(canvases: HTMLCanvasElement[], opts: { ownSheets?: boolean } = {}): jsPDF {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' })
-  canvases.forEach((canvas, i) => addCanvas(pdf, canvas, i === 0))
+  canvases.forEach((canvas, i) => {
+    const pages = addCanvas(pdf, canvas, i === 0)
+    if (opts.ownSheets && pages % 2 === 1 && i < canvases.length - 1) pdf.addPage()
+  })
   return pdf
 }
 

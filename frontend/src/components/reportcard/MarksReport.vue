@@ -15,7 +15,7 @@
         :class-name="report.class_name"
         :stream-name="report.stream_name"
         :class-level="report.class_level"
-        :title="isYear ? 'Marks Report · Whole Year' : 'Marks Report'"
+        :title="isYear ? 'End of Year Report' : 'Marks Report'"
         :subtitle="subtitle"
         :period="isYear ? yearName : report.title.replace(' · ', ' ')"
         :period-label="isYear ? 'Year' : 'Term'"
@@ -27,8 +27,16 @@
         ]"
       />
 
+      <!-- The year in plain words, for the parent -->
+      <div v-if="isYear && parentNotes.length" class="pdf-keep parent-box mt-5">
+        <p class="parent-title">The year at a glance</p>
+        <ul class="parent-list">
+          <li v-for="(n, i) in parentNotes" :key="i"><b>{{ n.label }}</b> {{ n.text }}</li>
+        </ul>
+      </div>
+
       <!-- Subject summary -->
-      <p class="rc-band">Subject Summary</p>
+      <p class="rc-band">{{ isYear ? 'Subject by Subject, Term by Term' : 'Subject Summary' }}</p>
       <div class="rc-frame">
         <div class="overflow-x-auto">
           <table class="w-full text-xs sm:text-sm border-collapse">
@@ -38,6 +46,7 @@
                 <template v-if="isYear">
                   <th v-for="t in report.terms" :key="t.id" class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">{{ t.name }}</th>
                   <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Year Av. %</th>
+                  <th v-if="report.terms.length > 1" class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Progress</th>
                 </template>
                 <template v-else>
                   <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Marks</th>
@@ -45,7 +54,7 @@
                 </template>
                 <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Av. Weight (/{{ report.max_weight }})</th>
                 <th class="border border-indigo-600 px-2 py-2 text-center">Grade</th>
-                <th v-if="!isYear" class="border border-indigo-600 px-3 py-2 text-left min-w-[160px]">Remark</th>
+                <th class="border border-indigo-600 px-3 py-2 text-left" :class="isYear ? 'min-w-[110px]' : 'min-w-[160px]'">Remark</th>
                 <th class="border border-indigo-600 px-2 py-2 text-center">Tr</th>
               </tr>
             </thead>
@@ -56,30 +65,37 @@
                   <td v-for="t in report.terms" :key="t.id" class="rc-cell px-2 py-2 text-center whitespace-nowrap">
                     <template v-if="s.terms[t.id]?.avg_pct != null">
                       <span class="tabular-nums" :class="scoreClass(s.terms[t.id].avg_pct)">{{ s.terms[t.id].avg_pct }}%</span>
-                      <span class="block text-[10px] text-gray-500 dark:text-gray-400">
-                        {{ s.terms[t.id].grade || '-' }}<span v-if="!s.terms[t.id].graded && s.terms[t.id].missed" class="text-rose-700 dark:text-rose-300"> &middot; missed {{ s.terms[t.id].missed }}</span>
-                      </span>
+                      <span v-if="!s.terms[t.id].graded && s.terms[t.id].missed" class="block text-[10px] text-rose-700 dark:text-rose-300">missed {{ s.terms[t.id].missed }}</span>
                     </template>
                     <span v-else class="text-gray-400">-</span>
                   </td>
                   <td class="rc-cell px-2 py-2 text-center tabular-nums" :class="scoreClass(s.year?.avg_pct ?? null)">{{ s.year ? `${s.year.avg_pct}%` : '-' }}</td>
-                  <td class="rc-cell px-2 py-2 text-center font-semibold text-gray-900 dark:text-white">{{ s.year ? s.year.avg_weight : '-' }}</td>
-                  <td class="rc-cell px-2 py-2 text-center">
-                    <span v-if="s.year" class="grade-badge font-bold text-white shadow-sm print-color-exact" :class="gradeBg(s.year.grade)">{{ s.year.grade }}</span>
+                  <td v-if="report.terms.length > 1" class="rc-cell px-2 py-2 text-center whitespace-nowrap text-[11px]">
+                    <template v-if="progressOf(s) !== null">
+                      <span v-if="progressOf(s)! >= 3" class="font-semibold text-emerald-700 dark:text-emerald-300">&#9650; {{ progressOf(s) }}%</span>
+                      <span v-else-if="progressOf(s)! <= -3" class="font-semibold text-gray-700 dark:text-gray-300">&#9660; {{ -progressOf(s)! }}%</span>
+                      <span v-else class="text-gray-500 dark:text-gray-400">steady</span>
+                    </template>
                     <span v-else class="text-gray-400">-</span>
                   </td>
+                  <td class="rc-cell px-2 py-2 text-center font-semibold text-gray-900 dark:text-white">{{ s.year ? s.year.avg_weight : '-' }}</td>
+                  <td class="rc-cell px-2 py-2 text-center">
+                    <span v-if="s.year" class="font-semibold text-gray-900 dark:text-white">{{ s.year.grade }}</span>
+                    <span v-else class="text-gray-400">-</span>
+                  </td>
+                  <td class="rc-cell px-3 py-2 text-gray-700 dark:text-gray-300">{{ s.year ? (LEVEL[s.year.grade] || '-') : '-' }}</td>
                 </template>
                 <template v-else>
                   <td class="rc-cell px-2 py-2 text-center tabular-nums text-gray-700 dark:text-gray-300">{{ termOf(s).count || '-' }}</td>
                   <td class="rc-cell px-2 py-2 text-center tabular-nums" :class="scoreClass(termOf(s).avg_pct)">{{ termOf(s).avg_pct !== null ? `${termOf(s).avg_pct}%` : '-' }}</td>
                   <td class="rc-cell px-2 py-2 text-center font-semibold text-gray-900 dark:text-white">{{ termOf(s).graded ? termOf(s).avg_weight : '-' }}</td>
                   <td class="rc-cell px-2 py-2 text-center">
-                    <span v-if="termOf(s).graded && termOf(s).grade" class="grade-badge font-bold text-white shadow-sm print-color-exact" :class="gradeBg(termOf(s).grade)">{{ termOf(s).grade }}</span>
-                    <span v-else-if="termOf(s).missed" class="text-[11px] font-bold uppercase text-rose-700 dark:text-rose-300 leading-tight">Not<br>graded</span>
+                    <span v-if="termOf(s).graded && termOf(s).grade" class="font-semibold text-gray-900 dark:text-white">{{ termOf(s).grade }}</span>
+                    <span v-else-if="termOf(s).missed" class="text-[10px] font-semibold text-rose-700 dark:text-rose-300 leading-tight whitespace-nowrap">Not graded</span>
                     <span v-else class="text-gray-400">-</span>
                   </td>
                   <td class="rc-cell px-3 py-2" :class="termOf(s).missed ? 'text-rose-700 dark:text-rose-300' : 'text-gray-600 dark:text-gray-300'">
-                    <template v-if="termOf(s).missed"><b>Missed {{ termOf(s).missed }}</b> &middot; not graded until every assessment is done</template>
+                    <template v-if="termOf(s).missed"><b>Missed {{ termOf(s).missed }} assessment{{ termOf(s).missed === 1 ? '' : 's' }}</b></template>
                     <template v-else-if="termOf(s).grade">{{ LEVEL[termOf(s).grade!] || '-' }}</template>
                     <template v-else><span class="italic text-gray-500 dark:text-gray-400">Not yet assessed this term</span></template>
                   </td>
@@ -87,7 +103,7 @@
                 <td class="rc-cell px-2 py-2 text-center text-gray-500 dark:text-gray-400">{{ s.teacher_initials || '-' }}</td>
               </tr>
               <tr v-if="!report.subjects.length">
-                <td :colspan="isYear ? report.terms.length + 5 : 7" class="rc-cell px-3 py-8 text-center italic text-gray-500 dark:text-gray-400">No subjects on record for this {{ isYear ? 'year' : 'term' }}.</td>
+                <td :colspan="isYear ? report.terms.length + (report.terms.length > 1 ? 7 : 6) : 7" class="rc-cell px-3 py-8 text-center italic text-gray-500 dark:text-gray-400">No subjects on record for this {{ isYear ? 'year' : 'term' }}.</td>
               </tr>
             </tbody>
           </table>
@@ -138,43 +154,50 @@
           <table class="w-full text-xs sm:text-sm border-collapse">
             <thead>
               <tr class="bg-indigo-500 text-white print-color-exact">
-                <th class="border border-indigo-600 px-2 py-1.5 text-left whitespace-nowrap">Date</th>
-                <th v-if="isYear" class="border border-indigo-600 px-2 py-1.5 text-left whitespace-nowrap">Term</th>
-                <th class="border border-indigo-600 px-2 py-1.5 text-left">Assessment</th>
-                <th class="border border-indigo-600 px-2 py-1.5 text-center whitespace-nowrap">Type</th>
-                <th class="border border-indigo-600 px-2 py-1.5 text-center whitespace-nowrap">Score</th>
-                <th class="border border-indigo-600 px-2 py-1.5 text-center whitespace-nowrap">%</th>
-                <th class="border border-indigo-600 px-2 py-1.5 text-center whitespace-nowrap">Result</th>
+                <th rowspan="2" class="border border-indigo-600 px-2 py-1.5 text-left whitespace-nowrap">Date</th>
+                <th v-if="isYear" rowspan="2" class="border border-indigo-600 px-2 py-1.5 text-left whitespace-nowrap">Term</th>
+                <th colspan="2" class="border border-indigo-600 px-2 py-1 text-center">Assessment</th>
+                <th rowspan="2" class="border border-indigo-600 px-2 py-1.5 text-center whitespace-nowrap">Type</th>
+                <th rowspan="2" class="border border-indigo-600 px-2 py-1.5 text-center whitespace-nowrap">Score</th>
+                <th rowspan="2" class="border border-indigo-600 px-2 py-1.5 text-center whitespace-nowrap">%</th>
+                <th rowspan="2" class="border border-indigo-600 px-2 py-1.5 text-left whitespace-nowrap">Remark</th>
+              </tr>
+              <tr class="bg-indigo-600 text-white text-[11px] print-color-exact">
+                <th class="border border-indigo-700 px-2 py-1 text-left font-semibold">Subject</th>
+                <th class="border border-indigo-700 px-2 py-1 text-left font-semibold">Topic</th>
               </tr>
             </thead>
             <tbody>
               <template v-for="s in subjectsWithMarks" :key="s.subject_id">
-                <tr>
-                  <td :colspan="isYear ? 7 : 6" class="rc-cell rc-group px-3 py-1.5 text-xs uppercase tracking-wide">
-                    {{ s.subject_name }}
-                    <span class="font-normal normal-case tracking-normal text-gray-600 dark:text-gray-300">&middot; {{ doneIn(s) }} mark{{ doneIn(s) === 1 ? '' : 's' }}{{ s.items.length > doneIn(s) ? `, ${s.items.length - doneIn(s)} missed` : '' }}{{ avgOf(s) !== null ? ` · average ${avgOf(s)}%` : '' }}</span>
-                  </td>
-                </tr>
                 <tr v-for="(r, i) in s.items" :key="i">
                   <td class="rc-cell px-2 py-1 whitespace-nowrap text-gray-600 dark:text-gray-400 tabular-nums">{{ shortDate(r.date) }}</td>
                   <td v-if="isYear" class="rc-cell px-2 py-1 whitespace-nowrap text-gray-600 dark:text-gray-400">{{ termName(r.term_id) }}</td>
-                  <td class="rc-cell px-2 py-1 text-gray-800 dark:text-gray-200">{{ r.title }}</td>
+                  <td v-if="i === 0" :rowspan="s.items.length" class="rc-cell rc-subject px-2 py-1 align-top">
+                    <span class="block font-semibold text-gray-900 dark:text-white whitespace-nowrap">{{ s.subject_name }}</span>
+                    <span class="block text-[10px] leading-snug text-gray-500 dark:text-gray-400">{{ doneIn(s) }} assessment{{ doneIn(s) === 1 ? '' : 's' }} done{{ s.items.length > doneIn(s) ? `, ${s.items.length - doneIn(s)} missed` : '' }}<template v-if="avgOf(s) !== null"><br>average score {{ avgOf(s) }}%</template></span>
+                  </td>
+                  <td class="rc-cell px-2 py-1 text-[11.5px] leading-snug text-gray-800 dark:text-gray-200">
+                    <template v-if="r.topic">
+                      <span class="block">{{ listCase(r.topic) }}</span>
+                    </template>
+                    <span v-else class="italic text-gray-600 dark:text-gray-400">{{ r.title }}</span>
+                  </td>
                   <td class="rc-cell px-2 py-1 text-center whitespace-nowrap text-gray-600 dark:text-gray-400">{{ r.kind }}</td>
                   <td class="rc-cell px-2 py-1 text-center whitespace-nowrap tabular-nums text-gray-700 dark:text-gray-300">{{ r.score !== null && r.out_of ? `${+r.score.toFixed(1)}/${+r.out_of.toFixed(1)}` : '-' }}</td>
                   <td class="rc-cell px-2 py-1 text-center tabular-nums" :class="scoreClass(r.percentage)">{{ r.percentage !== null ? `${r.percentage}%` : '-' }}</td>
-                  <td class="rc-cell px-2 py-1 text-center whitespace-nowrap font-semibold" :class="r.percentage !== null && r.percentage >= report.pass_from ? 'text-gray-900 dark:text-white' : 'text-rose-700 dark:text-rose-300'">
-                    {{ r.missed || r.percentage === null ? 'Missed' : r.percentage >= report.pass_from ? 'Passed' : 'Failed' }}
+                  <td class="rc-cell px-2 py-1 whitespace-nowrap" :class="r.missed || r.percentage === null ? 'font-semibold text-rose-700 dark:text-rose-300' : 'text-gray-700 dark:text-gray-300'">
+                    {{ r.missed || r.percentage === null ? 'Missed' : levelOfPct(r.percentage) }}
                   </td>
                 </tr>
               </template>
               <tr v-if="!subjectsWithMarks.length">
-                <td :colspan="isYear ? 7 : 6" class="rc-cell px-3 py-8 text-center italic text-gray-500 dark:text-gray-400">No marks recorded for this {{ isYear ? 'year' : 'term' }} yet.</td>
+                <td :colspan="isYear ? 8 : 7" class="rc-cell px-3 py-8 text-center italic text-gray-500 dark:text-gray-400">No marks recorded for this {{ isYear ? 'year' : 'term' }} yet.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
-      <p class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">Passed: {{ report.pass_from }}% or more. Online work counts once it is marked and returned; paper exams once their marks are entered.</p>
+      <p class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">Remark: the level each mark reaches (80% or more Exceptional, 70% Outstanding, 60% Satisfactory, 50% Basic, below 50% Elementary). Online work counts once it is marked and returned. Exams (written in class, with the marks typed in by the teacher) count once their marks are entered.</p>
 
       <!-- Definitions & Result Key -->
       <div class="pdf-keep grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 text-[11px] sm:text-xs">
@@ -183,6 +206,7 @@
           <p><strong class="text-gray-800 dark:text-gray-200">Weight:</strong> a 1-{{ report.max_weight }} competency rating derived from the score on each assessment{{ report.class_level ? ` (${report.class_level} scale)` : '' }}.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Av. Weight:</strong> the average of a subject's assessment weights{{ isYear ? ' over the whole year' : '' }}, as on the report card.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Not graded:</strong> a subject with a missed assessment in the term is not graded on that term's report card.</p>
+          <p v-if="isYear && report.terms.length > 1"><strong class="text-gray-800 dark:text-gray-200">Progress:</strong> how the subject's average moved from the first term with marks to the latest one: &#9650; up, &#9660; down. A change of less than 3% is shown as steady.</p>
         </div>
         <div class="border-2 border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden self-start">
           <table class="w-full text-[11px] sm:text-xs border-collapse">
@@ -214,11 +238,13 @@
 </template>
 
 <script setup lang="ts">
-import { gradeBg } from '@/utils/grades'
 import { ref, computed } from 'vue'
 import type { MarksReport, MarksReportSubject, MarksReportTermResult } from '@/types/reportCard'
 import { resolveAssetUrl } from '@/utils/url'
 import ReportHeader from './ReportHeader.vue'
+import { sentenceCase } from '@/utils/grades'
+// "AIR; ENVIRONMENT AND POLLUTION" -> "Air; Environment and pollution"
+const listCase = (s: string) => s.split('; ').map(sentenceCase).join('; ')
 
 const props = defineProps<{ report: MarksReport }>()
 
@@ -266,7 +292,50 @@ const RESULT_KEYS: Record<number, { range: string; level: string; grade: string 
 }
 const resultKey = computed(() => RESULT_KEYS[props.report.max_weight] || RESULT_KEYS[5])
 
-const scoreClass = (v: number | null) => (v === null ? 'text-gray-400' : v < 50 ? 'font-semibold text-rose-700 dark:text-rose-300' : 'font-semibold text-gray-900 dark:text-white')
+// The new curriculum has no "failed": every mark gets the level it reaches (the score bands of
+// ReportCardGradingService::getPerformanceLevel, as on the LOA / AOI / EOC reports)
+const levelOfPct = (p: number) => (p >= 80 ? 'Exceptional' : p >= 70 ? 'Outstanding' : p >= 60 ? 'Satisfactory' : p >= 50 ? 'Basic' : 'Elementary')
+
+// a subject's move from the first term with marks to the latest one, in percentage points
+const progressOf = (s: MarksReportSubject): number | null => {
+  const pcts = props.report.terms.map(t => s.terms[t.id]?.avg_pct).filter((v): v is number => v !== null && v !== undefined)
+  return pcts.length >= 2 ? Math.round((pcts[pcts.length - 1] - pcts[0]) * 10) / 10 : null
+}
+
+// The year told the way a parent asks about it, from the figures on this report only
+const learnerFirst = computed(() => {
+  const n = String(props.report.student.first_name || '').trim()
+  return n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : 'The learner'
+})
+const parentNotes = computed(() => {
+  const r = props.report
+  const out: { label: string; text: string }[] = []
+  if (r.summary.performance_level) {
+    out.push({ label: 'Overall:', text: `${learnerFirst.value} worked at the ${r.summary.performance_level} level over the year${r.summary.avg_weight !== null ? ` (average weight ${r.summary.avg_weight} of ${r.max_weight})` : ''}.` })
+  }
+  const weighed = r.terms.filter(t => t.overall_avg_weight !== null)
+  if (weighed.length >= 2) {
+    const a = weighed[0], b = weighed[weighed.length - 1]
+    const d = (b.overall_avg_weight as number) - (a.overall_avg_weight as number)
+    out.push({
+      label: 'Across the terms:',
+      text: d >= 0.1
+        ? `improved from ${a.overall_avg_weight} in ${a.name} to ${b.overall_avg_weight} in ${b.name}. Well done; keep it up.`
+        : d <= -0.1
+          ? `went from ${a.overall_avg_weight} in ${a.name} to ${b.overall_avg_weight} in ${b.name}. More revision at home and talking with the teachers will help.`
+          : `stayed steady, about ${b.overall_avg_weight} each term.`,
+    })
+  }
+  const withYear = r.subjects.filter(s => s.year)
+  const best = [...withYear].sort((x, y) => y.year!.avg_pct - x.year!.avg_pct).slice(0, 2).filter(s => s.year!.avg_pct >= 50)
+  if (best.length) out.push({ label: 'Strongest:', text: `${best.map(s => `${s.subject_name} (${s.year!.avg_pct}%)`).join(' and ')}.` })
+  const support = withYear.filter(s => s.year!.grade === 'D' || s.year!.grade === 'E').sort((x, y) => x.year!.avg_pct - y.year!.avg_pct).slice(0, 3)
+  if (support.length) out.push({ label: 'Needs more support:', text: `${support.map(s => `${s.subject_name} (${s.year!.avg_pct}%)`).join(', ')}. Regular revision of the notes and asking the teacher about what is not clear will help.` })
+  if (r.summary.missed > 0) out.push({ label: 'Missed work:', text: `${r.summary.missed} assessment${r.summary.missed === 1 ? ' was' : 's were'} missed this year. Every assessment must be done for a subject to be graded.` })
+  return out
+})
+
+const scoreClass = (v: number | null) => (v === null ? 'text-gray-400' : 'font-semibold text-gray-900 dark:text-white')
 const shortDate = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '-')
 const formatDate = (s: string) => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 // the running line on every PDF page
@@ -277,3 +346,14 @@ defineExpose({ rootEl })
 </script>
 
 <style scoped src="./reportShared.css"></style>
+<style scoped>
+/* the parent's summary: flat colours, no gradients */
+.parent-box { border: 2px solid #c7d2fe; background: #f5f7ff; border-radius: 0.75rem; padding: 0.75rem 1rem; }
+.parent-title { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #3730a3; margin-bottom: 0.35rem; }
+.parent-list { display: grid; gap: 0.25rem; font-size: 12px; color: #374151; line-height: 1.45; }
+.parent-list b { color: #111827; }
+.dark .parent-box { border-color: #3730a3; background: rgb(30 27 75 / 0.35); }
+.dark .parent-title { color: #c7d2fe; }
+.dark .parent-list { color: #d1d5db; }
+.dark .parent-list b { color: #fff; }
+</style>

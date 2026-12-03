@@ -241,6 +241,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
 
         // Report Cards (CBC assessment report - own reports only, read-only)
         Router::get('/report-cards/access', 'eSpace\App\Controllers\Student\ReportCardController@access');
+        Router::get('/report-cards/latest', 'eSpace\App\Controllers\Student\ReportCardController@latest');
         Router::get('/report-cards/terms', 'eSpace\App\Controllers\Student\ReportCardController@listTerms');
         Router::get('/report-cards', 'eSpace\App\Controllers\Student\ReportCardController@index');
         Router::get('/report-cards/{termId}', 'eSpace\App\Controllers\Student\ReportCardController@show');
@@ -814,6 +815,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/enotes/{id}', 'eSpace\App\Controllers\HOD\ENoteController@show');
 
         // Report Cards (CBC assessment report - read-only, department-scoped)
+        Router::get('/report-cards/access', 'eSpace\App\Controllers\HOD\ReportCardController@access');
+        Router::get('/report-cards/learners', 'eSpace\App\Controllers\HOD\ReportCardController@learners');
         Router::get('/report-cards/terms', 'eSpace\App\Controllers\HOD\ReportCardController@listTerms');
         Router::get('/report-cards/students', 'eSpace\App\Controllers\HOD\ReportCardController@listStudents');
         Router::get('/report-cards/{studentId}/{termId}', 'eSpace\App\Controllers\HOD\ReportCardController@show');
@@ -1141,6 +1144,9 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/reports/students', 'eSpace\App\Controllers\Admin\ReportCardController@listCompetencyStudents');
         Router::get('/reports/find-learners', 'eSpace\App\Controllers\Admin\ReportCardController@findLearners');
         Router::get('/reports/students/{studentId}/marks', 'eSpace\App\Controllers\Admin\ReportCardController@marks');
+        Router::get('/report-releases', 'eSpace\App\Controllers\Admin\ReportCardController@releases');
+        Router::post('/report-releases', 'eSpace\App\Controllers\Admin\ReportCardController@release');
+        Router::delete('/report-releases/{id}', 'eSpace\App\Controllers\Admin\ReportCardController@withdrawRelease');
         Router::get('/reports/students/{studentId}/terms/{termId}/categories/{category}', 'eSpace\App\Controllers\Admin\ReportCardController@competencyDetail');
         Router::get('/reports/students/{studentId}/terms/{termId}', 'eSpace\App\Controllers\Admin\ReportCardController@competencyOverview');
 

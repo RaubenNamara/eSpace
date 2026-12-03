@@ -35,6 +35,9 @@ export interface ReportCardSubject {
   graded?: boolean
   /** the assessments missed (titles) */
   missed?: string[]
+  /** average % of this term's marked work, and of the term before's (Progress) */
+  avg_pct?: number | null
+  prev_avg_pct?: number | null
 }
 
 /** One subject's term on Tusome (ReportCardView::activity) */
@@ -109,6 +112,8 @@ export interface ReportCardVirtualLabResult {
 
 export interface ReportCard {
   id: number
+  /** the term the Progress column compares with */
+  previous_term?: string | null
   awards: ReportCardAward[]
   student: {
     id: number
@@ -150,7 +155,7 @@ export interface ReportCard {
   subjects: ReportCardSubject[]
   virtual_lab: ReportCardVirtualLabResult[]
   /** the learning outcomes assessed in the term, topic by topic, each with its descriptor */
-  topic_descriptors?: { subject_id: number; subject_name: string; topic_name: string; descriptor_text: string; percentage: number; status: string }[]
+  topic_descriptors?: { subject_id: number; subject_name: string; category?: 'LOA' | 'AOI' | 'EOC'; topic_name: string; descriptor_text: string; percentage: number; status: string }[]
 }
 
 // --- Class-wide LOA/AOI/EOC summary (Phase F) ------------------------------------------------
@@ -296,6 +301,9 @@ export interface MarksReportItem {
   out_of: number | null
   percentage: number | null
   missed: boolean
+  /** the curriculum topic(s) and theme(s) it was set on, when linked */
+  topic?: string | null
+  theme?: string | null
 }
 
 export interface MarksReportTermResult {
@@ -305,6 +313,8 @@ export interface MarksReportTermResult {
   avg_weight: number | null
   grade: string | null
   graded: boolean
+  /** the subject's average % in the term before this one */
+  prev_avg_pct?: number | null
 }
 
 export interface MarksReportSubject {
@@ -325,7 +335,7 @@ export interface MarksReport {
   class_level: string | null
   max_weight: number
   school: SchoolSettings | null
-  terms: { id: number; name: string; academic_year: string | null; overall_avg_weight: number | null; performance_level: string | null; graded_subjects: number }[]
+  terms: { id: number; name: string; academic_year: string | null; overall_avg_weight: number | null; performance_level: string | null; graded_subjects: number; previous_term?: string | null }[]
   subjects: MarksReportSubject[]
   summary: { assessments: number; missed: number; avg_pct: number | null; avg_weight: number | null; performance_level: string | null; grade: string | null }
   pass_from: number

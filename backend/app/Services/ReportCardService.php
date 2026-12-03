@@ -52,7 +52,10 @@ class ReportCardService
      */
     public function generateFullReport(int $studentId, int $termId, int $actorId, string $actorRole, bool $force = false): array
     {
-        return $this->withLock($studentId, $termId, fn() => $this->doGenerateReport($studentId, $termId, $actorId, $actorRole, $force, null));
+        $report = $this->withLock($studentId, $termId, fn() => $this->doGenerateReport($studentId, $termId, $actorId, $actorRole, $force, null));
+        // the learner hears their card is ready (once a term, and only when students may see cards)
+        ReportCardView::announceReady($studentId, $termId);
+        return $report;
     }
 
     /**

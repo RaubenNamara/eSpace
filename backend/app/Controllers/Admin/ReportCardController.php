@@ -258,11 +258,11 @@ class ReportCardController extends Controller
             $this->unauthorized();
             return;
         }
-        $this->success(ReportCardView::visibility() + ['can_change' => $this->getCurrentUserRole() === 'super_admin']);
+        $this->success(ReportCardView::visibility() + ['can_change' => in_array($this->getCurrentUserRole(), ['admin', 'super_admin'], true)]);
     }
 
     /**
-     * PUT /admin/report-cards/visibility {students?, teachers?, parents?} - super admin only
+     * PUT /admin/report-cards/visibility {students?, teachers?, hods?, parents?} - admins
      */
     public function updateVisibility(): void
     {
@@ -270,13 +270,13 @@ class ReportCardController extends Controller
             $this->unauthorized();
             return;
         }
-        if ($this->getCurrentUserRole() !== 'super_admin') {
-            $this->forbidden('Only the super admin can choose who sees report cards');
+        if (!in_array($this->getCurrentUserRole(), ['admin', 'super_admin'], true)) {
+            $this->forbidden('Only an admin can choose who sees report cards');
             return;
         }
         $set = [];
         $params = [];
-        foreach (['students', 'teachers', 'parents'] as $who) {
+        foreach (['students', 'teachers', 'hods', 'parents'] as $who) {
             $v = $this->input($who);
             if ($v !== null) {
                 $set[] = "report_cards_{$who} = ?";
@@ -331,7 +331,7 @@ class ReportCardController extends Controller
     }
 
     /**
-     * GET /admin/reports/find-learners?q= - learners across the whole school by name or admission
+     * GET /admin/reports/find-learners?q=&class_id= - learners across the whole school by name or admission
      * number (up to 20), so one learner's reports can be opened without picking their class first
      */
     public function findLearners(): void
@@ -341,21 +341,71 @@ class ReportCardController extends Controller
             return;
         }
         $q = trim((string) $this->query('q', ''));
-        if (mb_strlen($q) < 2) {
+        $classId = (int) $this->query('class_id', 0);
+        // a class on its own lists all its learners; a search needs 2 or more characters
+        if (mb_strlen($q) < 2 && !$classId) {
             $this->success(['learners' => []]);
             return;
         }
-        $like = '%' . addcslashes($q, '%_\\') . '%';
+        $where = ['s.deleted_at IS NULL'];
+        $args = [];
+        if ($classId) {
+            $where[] = 's.class_id = ?';
+            $args[] = $classId;
+        }
+        if (mb_strlen($q) >= 2) {
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $where[] = "(s.admission_number LIKE ? OR CONCAT(s.first_name, ' ', s.last_name) LIKE ? OR CONCAT(s.last_name, ' ', s.first_name) LIKE ?)";
+            array_push($args, $like, $like, $like);
+        }
+        $args[] = $q;
         $stmt = $this->getDb()->prepare(
             "SELECT s.id, s.first_name, s.last_name, s.admission_number, s.class_id, c.name AS class_name, c.stream_name
              FROM students s LEFT JOIN classes c ON c.id = s.class_id
-             WHERE s.deleted_at IS NULL
-               AND (s.admission_number LIKE ? OR CONCAT(s.first_name, ' ', s.last_name) LIKE ? OR CONCAT(s.last_name, ' ', s.first_name) LIKE ?)
+             WHERE " . implode(' AND ', $where) . "
              ORDER BY (s.admission_number = ?) DESC, s.first_name, s.last_name
-             LIMIT 20"
+             LIMIT " . ($classId ? 500 : 20)
         );
-        $stmt->execute([$like, $like, $like, $q]);
+        $stmt->execute($args);
+        $rows = $stmt->fetchAll();
+
+        // Which reports have something in them: LOA / AOI / EOC work marked in the chosen term
+        // (graded or returned, as the competency reports count it), and marked work in the year
+        $termId = (int) $this->query('term_id', 0);
+        $yearId = (int) $this->query('year_id', 0);
+        $cats = [];
+        $termMarks = [];
+        $yearDone = [];
+        if ($rows && ($termId || $yearId)) {
+            $ids = array_map(fn($r) => (int) $r['id'], $rows);
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $db = $this->getDb();
+            if ($termId) {
+                $q2 = $db->prepare(
+                    "SELECT DISTINCT s.student_id, a.assessment_category
+                     FROM assignment_submissions s INNER JOIN assignments a ON a.id = s.assignment_id
+                     WHERE s.student_id IN ({$in}) AND a.term_id = ? AND a.status = 'published' AND a.deleted_at IS NULL
+                       AND a.assessment_category IN ('LOA', 'AOI', 'EOC') AND s.deleted_at IS NULL AND s.status IN ('graded', 'returned')"
+                );
+                $q2->execute([...$ids, $termId]);
+                foreach ($q2->fetchAll() as $c) {
+                    $cats[(int) $c['student_id']][] = $c['assessment_category'];
+                }
+            }
+            // the Marks reports' own rule (ReportCardView): returned work with a score whose date
+            // falls in the term, and exam marks entered for the term
+            if ($termId) {
+                $termMarks = $this->learnersWithMarks($ids, [$termId]);
+            }
+            if ($yearId) {
+                $yearDone = $this->learnersWithMarks($ids, \eSpace\App\Services\MarksReportService::termsOfYear($yearId));
+            }
+        }
+
         $this->success(['learners' => array_map(fn($r) => [
+            'done' => $cats[(int) $r['id']] ?? [],
+            'term_marks' => $termMarks[(int) $r['id']] ?? false,
+            'year_done' => $yearDone[(int) $r['id']] ?? false,
             'id' => (int) $r['id'],
             'first_name' => $r['first_name'],
             'last_name' => $r['last_name'],
@@ -363,7 +413,49 @@ class ReportCardController extends Controller
             'class_id' => $r['class_id'] !== null ? (int) $r['class_id'] : null,
             'class_name' => $r['class_name'],
             'stream_name' => $r['stream_name'],
-        ], $stmt->fetchAll())]);
+        ], $rows)]);
+    }
+
+    /**
+     * Learners (of $ids) with at least one mark in the given terms, counted as the Marks report
+     * and report card count them. @param int[] $ids @param int[] $termIds @return array<int, true>
+     */
+    private function learnersWithMarks(array $ids, array $termIds): array
+    {
+        if (!$ids || !$termIds) {
+            return [];
+        }
+        $db = $this->getDb();
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $tin = implode(',', array_fill(0, count($termIds), '?'));
+        $out = [];
+        $stmt = $db->prepare(
+            "SELECT DISTINCT sb.student_id
+             FROM assignment_submissions sb
+             INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
+             INNER JOIN terms t ON t.id IN ({$tin})
+                AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN CONCAT(t.start_date, ' 00:00:00') AND CONCAT(t.end_date, ' 23:59:59')
+             WHERE sb.student_id IN ({$in}) AND sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.percentage IS NOT NULL"
+        );
+        $stmt->execute([...$termIds, ...$ids]);
+        foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $sid) {
+            $out[(int) $sid] = true;
+        }
+        try {
+            $stmt = $db->prepare(
+                "SELECT DISTINCT pas.student_id
+                 FROM physical_assessment_scores pas
+                 INNER JOIN physical_assessments pa ON pa.id = pas.physical_assessment_id AND pa.deleted_at IS NULL
+                 WHERE pas.student_id IN ({$in}) AND pa.term_id IN ({$tin}) AND pas.score IS NOT NULL AND pa.subject_id IS NOT NULL"
+            );
+            $stmt->execute([...$ids, ...$termIds]);
+            foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $sid) {
+                $out[(int) $sid] = true;
+            }
+        } catch (\PDOException $e) {
+            // no exams table here
+        }
+        return $out;
     }
 
     /**
@@ -528,75 +620,88 @@ class ReportCardController extends Controller
             $this->unauthorized();
             return;
         }
-
-        $studentId = (int) $studentId;
-        $termId = (int) $termId;
         $category = strtoupper((string) $category);
-
         if (!in_array($category, ['LOA', 'AOI', 'EOC'], true)) {
             $this->validationError(['category' => 'category must be LOA, AOI or EOC']);
             return;
         }
+        try {
+            $this->success(\eSpace\App\Services\StudentReport::competency((int) $studentId, (int) $termId, $category));
+        } catch (RuntimeException $e) {
+            $this->notFound($e->getMessage());
+        }
+    }
 
-        $db = $this->getDb();
-        $stmt = $db->prepare(
-            "SELECT s.id, s.first_name, s.last_name, s.admission_number, s.class_id, s.profile_photo, s.gender, s.lin,
-                    c.name AS class_name, c.stream_name, c.level AS class_level,
-                    t.name AS term_name, ay.name AS academic_year_name
-             FROM students s
-             LEFT JOIN classes c ON s.class_id = c.id
-             INNER JOIN terms t ON t.id = :term_id
-             LEFT JOIN academic_years ay ON t.academic_year_id = ay.id
-             WHERE s.id = :student_id AND s.deleted_at IS NULL"
-        );
-        $stmt->execute(['student_id' => $studentId, 'term_id' => $termId]);
-        $student = $stmt->fetch();
+    // --- Releases: which reports are open to students, teachers and HODs (migration 179) ----------
 
-        if (!$student || !$student['class_id']) {
-            $this->notFound('Student not found or has no class assigned');
+    /** GET /admin/report-releases */
+    public function releases(): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
             return;
         }
+        $this->success(['releases' => \eSpace\App\Services\ReportRelease::all()]);
+    }
 
-        $classLevel = $student['class_level'];
-        $service = new CompetencyReportService();
+    /**
+     * POST /admin/report-releases {audiences: [students|teachers|hods], types: [card|LOA|AOI|EOC|yearly],
+     *   term_id, class_id?, student_id?} - open those reports; students among the audiences are told
+     */
+    public function release(): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $role = (string) $this->getCurrentUserRole();
+        if (!in_array($role, ['admin', 'super_admin'], true)) {
+            $this->forbidden('Only an admin can release reports');
+            return;
+        }
+        $audiences = array_values(array_intersect(\eSpace\App\Services\ReportRelease::AUDIENCES, (array) ($this->input('audiences') ?? [])));
+        $types = array_values(array_intersect(\eSpace\App\Services\ReportRelease::TYPES, (array) ($this->input('types') ?? [])));
+        $termId = (int) ($this->input('term_id') ?? 0);
+        $classId = (int) ($this->input('class_id') ?? 0) ?: null;
+        $studentId = (int) ($this->input('student_id') ?? 0) ?: null;
+        $errors = [];
+        if (!$audiences) {
+            $errors['audiences'] = 'Choose who can see them';
+        }
+        if (!$types) {
+            $errors['types'] = 'Choose at least one report';
+        }
+        if (!$termId) {
+            $errors['term_id'] = 'Choose a term';
+        }
+        if ($errors) {
+            $this->validationError($errors);
+            return;
+        }
+        if ($studentId) {
+            $classId = null; // one learner wherever they are
+        }
+        try {
+            $r = \eSpace\App\Services\ReportRelease::release($audiences, $types, $termId, $classId, $studentId, (int) ($_SESSION['user_id'] ?? 0), $role);
+        } catch (RuntimeException $e) {
+            $this->notFound($e->getMessage());
+            return;
+        }
+        $this->success($r + ['releases' => \eSpace\App\Services\ReportRelease::all()], $r['added'] ? 'Released' : 'Already released');
+    }
 
-        // one row per topic with its descriptor sentence (name-first, per the reporting spec)
-        $rows = $service->detailRowsWithDescriptors($studentId, $termId, $category, $student['first_name']);
-
-        $summary = $service->calculateStudentCategoryAverage($studentId, $termId, $category);
-        $overallLevel = $summary['percentage'] !== null ? ReportCardGradingService::getPerformanceLevel($summary['percentage']) : null;
-
-        $school = $db->query('SELECT * FROM school_settings WHERE id = 1')->fetch() ?: null;
-
-        $this->success([
-            'student' => [
-                'id' => (int) $student['id'],
-                'first_name' => $student['first_name'],
-                'last_name' => $student['last_name'],
-                'admission_number' => $student['admission_number'],
-                'class_name' => $student['class_name'],
-                'stream_name' => $student['stream_name'],
-                'profile_photo' => $student['profile_photo'],
-                'gender' => $student['gender'],
-                'lin' => $student['lin'],
-            ],
-            'term' => ['id' => $termId, 'name' => $student['term_name'], 'academic_year' => $student['academic_year_name']],
-            'category' => $category,
-            'class_level' => $classLevel,
-            'max_weight' => ReportCardGradingService::maxWeightForClassLevel($classLevel),
-            'available' => $summary['count'] > 0,
-            'summary' => [
-                'assessment_count' => $summary['count'],
-                'percentage' => $summary['percentage'],
-                'status' => $overallLevel['status'] ?? null,
-                'performance_descriptor' => $overallLevel['descriptor'] ?? null,
-                'weight' => $summary['percentage'] !== null ? ReportCardGradingService::convertToWeight($summary['percentage'], $classLevel) : null,
-                'total_marks_sum' => $summary['total_marks_sum'],
-                'total_score_sum' => $summary['total_score_sum'],
-            ],
-            'rows' => $rows,
-            'school' => $school,
-            'generated_at' => date('c'),
-        ]);
+    /** DELETE /admin/report-releases/{id} - withdraw one */
+    public function withdrawRelease($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        if (!in_array((string) $this->getCurrentUserRole(), ['admin', 'super_admin'], true)) {
+            $this->forbidden('Only an admin can withdraw reports');
+            return;
+        }
+        \eSpace\App\Services\ReportRelease::withdraw((int) $id);
+        $this->success(['releases' => \eSpace\App\Services\ReportRelease::all()], 'Withdrawn');
     }
 }

@@ -54,6 +54,7 @@ class MarksReportService
                 'overall_avg_weight' => $card['overall_avg_weight'] ?: null,
                 'performance_level' => $card['performance_level'],
                 'graded_subjects' => (int) ($card['graded_subjects'] ?? 0),
+                'previous_term' => $card['previous_term'] ?? null,
             ];
             $record = $card['activity']['record'] ?? [];
             foreach ($card['subjects'] as $s) {
@@ -75,6 +76,7 @@ class MarksReportService
                     'avg_weight' => $assessed ? (float) $s['avg_weight'] : null,
                     'grade' => $assessed ? $s['grade'] : null,
                     'graded' => (bool) ($s['graded'] ?? false),
+                    'prev_avg_pct' => $s['prev_avg_pct'] ?? null,
                 ];
                 foreach ($items as $it) {
                     $subjects[$sid]['items'][] = [
@@ -86,6 +88,8 @@ class MarksReportService
                         'out_of' => $it['out_of'],
                         'percentage' => $it['percentage'],
                         'missed' => !empty($it['missed']),
+                        'topic' => $it['topic'] ?? null,
+                        'theme' => $it['theme'] ?? null,
                     ];
                 }
             }

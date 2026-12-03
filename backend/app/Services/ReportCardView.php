@@ -23,24 +23,31 @@ final class ReportCardView
     /** A piece of marked work counts as passed from this percentage */
     public const PASS_FROM = 50.0;
 
+    /** An assessment's curriculum topics and themes (its linked topics, else its eNote topic), for the marks record. Needs the assignment as `a`. */
+    private const TOPIC_COLUMNS = "(SELECT GROUP_CONCAT(DISTINCT ct.topic ORDER BY ct.topic SEPARATOR '; ') FROM assignment_curriculum_topics act
+                 INNER JOIN enote_curriculum_topics ct ON ct.id = act.curriculum_topic_id AND ct.deleted_at IS NULL WHERE act.assignment_id = a.id) AS topic_names,
+            (SELECT GROUP_CONCAT(DISTINCT ct.theme_branch ORDER BY ct.theme_branch SEPARATOR '; ') FROM assignment_curriculum_topics act
+                 INNER JOIN enote_curriculum_topics ct ON ct.id = act.curriculum_topic_id AND ct.deleted_at IS NULL WHERE act.assignment_id = a.id) AS theme_names,
+            (SELECT et.title FROM enote_topics et WHERE et.id = a.enote_topic_id AND et.deleted_at IS NULL) AS enote_topic";
+
     private static function db()
     {
         return \eSpace\Config\Database::getInstance();
     }
 
-    /** Who besides the admins may see report cards (school_settings, migration 160) */
+    /** Who besides the admins may see report cards (school_settings, migrations 160 and 178) */
     public static function visibility(): array
     {
         try {
-            $row = self::db()->query(
-                'SELECT report_cards_students, report_cards_teachers, report_cards_parents FROM school_settings WHERE id = 1'
-            )->fetch();
+            // SELECT * so a missing column (a migration not run yet) just reads as "off"
+            $row = self::db()->query('SELECT * FROM school_settings WHERE id = 1')->fetch() ?: null;
         } catch (\PDOException $e) {
-            $row = null; // migration 160 not run yet: nobody else sees them
+            $row = null;
         }
         return [
             'students' => (bool) ($row['report_cards_students'] ?? false),
             'teachers' => (bool) ($row['report_cards_teachers'] ?? false),
+            'hods' => (bool) ($row['report_cards_hods'] ?? false),
             'parents' => (bool) ($row['report_cards_parents'] ?? false),
         ];
     }
@@ -48,6 +55,51 @@ final class ReportCardView
     public static function allowed(string $who): bool
     {
         return self::visibility()[$who] ?? false;
+    }
+
+    /**
+     * Tell a learner their card for a term is ready once it is made - only when the report card is
+     * released to them (ReportRelease), and not when they were already told about it (on release).
+     */
+    public static function announceReady(int $studentId, int $termId): void
+    {
+        if (!ReportRelease::covers('students', 'card', $studentId, $termId)) {
+            return;
+        }
+        $db = self::db();
+        try {
+            $stmt = $db->prepare(
+                "SELECT rc.id, t.name AS term_name, ay.name AS academic_year
+                 FROM report_cards rc INNER JOIN terms t ON t.id = rc.term_id LEFT JOIN academic_years ay ON ay.id = t.academic_year_id
+                 WHERE rc.student_id = ? AND rc.term_id = ? AND EXISTS (SELECT 1 FROM report_card_subjects s WHERE s.report_card_id = rc.id)"
+            );
+            $stmt->execute([$studentId, $termId]);
+            $card = $stmt->fetch();
+            if (!$card) {
+                return;
+            }
+            $stmt = $db->prepare(
+                "SELECT 1 FROM notifications WHERE user_id = ? AND user_role = 'student'
+                   AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.term_id')) = ?
+                   AND (type = 'report_card_ready' OR (type = 'report_ready' AND JSON_CONTAINS(JSON_EXTRACT(data, '$.types'), '\"card\"')))
+                 LIMIT 1"
+            );
+            $stmt->execute([$studentId, (string) $termId]);
+            if ($stmt->fetchColumn()) {
+                return;
+            }
+            $term = trim($card['term_name'] . ' ' . ($card['academic_year'] ?? ''));
+            (new NotificationService())->notify(
+                $studentId,
+                'student',
+                'report_ready',
+                'Congratulations! Your report card is ready',
+                "Your {$term} report card has been generated. Tap here to open it.",
+                ['term_id' => $termId, 'types' => ['card'], 'report_card_id' => (int) $card['id']]
+            );
+        } catch (\Throwable $e) {
+            error_log('Report card notice: ' . $e->getMessage()); // a notice must never stop a card
+        }
     }
 
     /**
@@ -174,27 +226,56 @@ final class ReportCardView
         unset($s);
         foreach ($missed as $subjectId => $list) {
             foreach ($list as $m) {
-                $card['activity']['record'][] = ['subject_id' => $subjectId, 'title' => $m['title'], 'kind' => $m['kind'], 'date' => $m['date'], 'score' => null, 'out_of' => null, 'percentage' => null, 'missed' => true];
+                $card['activity']['record'][] = ['subject_id' => $subjectId, 'title' => $m['title'], 'kind' => $m['kind'], 'date' => $m['date'], 'score' => null, 'out_of' => null, 'percentage' => null, 'missed' => true, 'topic' => $m['topic'] ?? null, 'theme' => $m['theme'] ?? null];
             }
         }
         usort($card['activity']['record'], fn($x, $y) => strcmp((string) $x['date'], (string) $y['date']));
         $card['activity']['missed_count'] = array_sum(array_map('count', $missed));
         self::overall($card);
 
-        // The learning outcomes assessed this term, topic by topic, each with its descriptor
-        // sentence (as on the LOA report)
-        try {
-            $card['topic_descriptors'] = array_map(fn($r) => [
-                'subject_id' => $r['subject_id'],
-                'subject_name' => $r['subject_name'],
-                'topic_name' => $r['topic_name'],
-                'descriptor_text' => $r['descriptor_text'],
-                'percentage' => $r['percentage'],
-                'status' => $r['status'],
-            ], (new CompetencyReportService())->detailRowsWithDescriptors($studentId, $termId, 'LOA', (string) $card['student']['first_name']));
-        } catch (\Throwable $e) {
-            $card['topic_descriptors'] = [];
+        // Progress: each subject's average score on this term's marked work against the same
+        // subject's average in the term before (any class), the way the Marks report averages it
+        $now = self::subjectAverages($card['activity']['record'] ?? []);
+        $prevTerm = self::previousTerm($term['start_date']);
+        $before = $prevTerm ? self::subjectAveragesInTerm($studentId, $prevTerm) : [];
+        $card['previous_term'] = $prevTerm ? $prevTerm['name'] : null;
+        foreach ($card['subjects'] as &$s) {
+            $sid = (int) $s['subject_id'];
+            $s['avg_pct'] = $now[$sid] ?? null;
+            $s['prev_avg_pct'] = $before[$sid] ?? null;
         }
+        unset($s);
+
+        // Every topic assessed this term in one table: the LOA, AOI and EOC work topic by topic, each
+        // with its descriptor sentence (the rows of the LOA, AOI and EOC reports), by subject, then
+        // LOA / AOI / EOC, then topic
+        $topics = [];
+        $service = new CompetencyReportService();
+        foreach (['LOA', 'AOI', 'EOC'] as $order => $category) {
+            try {
+                foreach ($service->detailRowsWithDescriptors($studentId, $termId, $category, (string) $card['student']['first_name']) as $r) {
+                    $topics[] = [
+                        'subject_id' => $r['subject_id'],
+                        'subject_name' => $r['subject_name'],
+                        'category' => $category,
+                        'topic_name' => $r['topic_name'],
+                        'descriptor_text' => $r['descriptor_text'],
+                        'percentage' => $r['percentage'],
+                        'status' => $r['status'],
+                        '_order' => $order,
+                    ];
+                }
+            } catch (\Throwable $e) {
+                // that kind of work just doesn't show
+            }
+        }
+        usort($topics, fn($a, $b) => strcasecmp((string) $a['subject_name'], (string) $b['subject_name'])
+            ?: $a['_order'] <=> $b['_order']
+            ?: strcasecmp((string) $a['topic_name'], (string) $b['topic_name']));
+        $card['topic_descriptors'] = array_map(function ($t) {
+            unset($t['_order']);
+            return $t;
+        }, $topics);
 
         // Comments written from the results wherever the card has none of its own yet (a
         // provisional card, or a made one whose AI comment failed); a saved comment always wins
@@ -224,7 +305,7 @@ final class ReportCardView
         $out = [];
         $deadline = "COALESCE(a.deadline_at, IF(TIME(a.due_date) = '00:00:00', a.due_date + INTERVAL 1 DAY, a.due_date))";
         $stmt = $db->prepare(
-            "SELECT a.subject_id, a.title, a.assessment_category, DATE(COALESCE(a.deadline_at, a.due_date)) AS day
+            "SELECT a.subject_id, a.title, a.assessment_category, DATE(COALESCE(a.deadline_at, a.due_date)) AS day, " . self::TOPIC_COLUMNS . "
              FROM assignments a INNER JOIN subjects s ON s.id = a.subject_id
              WHERE a.deleted_at IS NULL AND a.status = 'published'
                AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?
@@ -236,13 +317,14 @@ final class ReportCardView
         );
         $stmt->execute([$from, $to, $studentId, $studentId, $studentId]);
         foreach ($stmt->fetchAll() as $r) {
-            $out[(int) $r['subject_id']][] = ['title' => $r['title'], 'kind' => $r['assessment_category'] ?: 'Online', 'date' => (string) $r['day']];
+            $out[(int) $r['subject_id']][] = ['title' => $r['title'], 'kind' => $r['assessment_category'] ?: 'Online', 'date' => (string) $r['day'], 'topic' => $r['topic_names'] ?: ($r['enote_topic'] ?: null), 'theme' => $r['theme_names'] ?: null];
         }
 
         $stmt = $db->prepare(
-            "SELECT pa.subject_id, pa.title, pa.exam_date
+            "SELECT pa.subject_id, pa.title, pa.exam_date, pct.topic AS topic_name, pct.theme_branch AS theme_name
              FROM physical_assessments pa
              INNER JOIN students st ON st.id = ? AND st.class_id = pa.class_id
+             LEFT JOIN enote_curriculum_topics pct ON pct.id = pa.curriculum_topic_id AND pct.deleted_at IS NULL
              WHERE pa.term_id = ? AND pa.include_on_report = 1 AND pa.deleted_at IS NULL AND pa.exam_date <= CURDATE()
                AND EXISTS (SELECT 1 FROM physical_assessment_scores x WHERE x.physical_assessment_id = pa.id AND x.score IS NOT NULL)
                AND NOT EXISTS (SELECT 1 FROM physical_assessment_scores y WHERE y.physical_assessment_id = pa.id AND y.student_id = st.id AND y.score IS NOT NULL)"
@@ -250,7 +332,7 @@ final class ReportCardView
         try {
             $stmt->execute([$studentId, $termId]);
             foreach ($stmt->fetchAll() as $r) {
-                $out[(int) $r['subject_id']][] = ['title' => $r['title'], 'kind' => 'Paper exam', 'date' => (string) $r['exam_date']];
+                $out[(int) $r['subject_id']][] = ['title' => $r['title'], 'kind' => 'Exam', 'date' => (string) $r['exam_date'], 'topic' => $r['topic_name'] ?: null, 'theme' => $r['theme_name'] ?: null];
             }
         } catch (\PDOException $e) {
             // no paper exams table here
@@ -259,6 +341,76 @@ final class ReportCardView
     }
 
     /** The overall result from the graded subjects only (a subject with missed work doesn't count) */
+    /** @param array<int, array<string, mixed>> $record @return array<int, float> subject id => average % of the marks done */
+    private static function subjectAverages(array $record): array
+    {
+        $sum = [];
+        foreach ($record as $r) {
+            if (!empty($r['missed']) || $r['percentage'] === null) {
+                continue;
+            }
+            $sum[(int) $r['subject_id']][] = (float) $r['percentage'];
+        }
+        return array_map(fn($v) => round(array_sum($v) / count($v), 1), $sum);
+    }
+
+    /** The term that started last before $startDate, or null. @return array{id: int, name: string, start_date: string, end_date: string}|null */
+    private static function previousTerm(string $startDate): ?array
+    {
+        $stmt = self::db()->prepare('SELECT id, name, start_date, end_date FROM terms WHERE deleted_at IS NULL AND start_date < ? ORDER BY start_date DESC LIMIT 1');
+        $stmt->execute([$startDate]);
+        $t = $stmt->fetch();
+        return $t ? ['id' => (int) $t['id'], 'name' => (string) $t['name'], 'start_date' => (string) $t['start_date'], 'end_date' => (string) $t['end_date']] : null;
+    }
+
+    /**
+     * The learner's average score for a term: the mean of their subject averages on the term's marked
+     * work (the Progress figures of the card), or null with nothing marked. The dashboard's
+     * congratulations is pitched by it.
+     */
+    public static function termAveragePct(int $studentId, int $termId): ?float
+    {
+        $stmt = self::db()->prepare('SELECT id, name, start_date, end_date FROM terms WHERE id = ? AND deleted_at IS NULL');
+        $stmt->execute([$termId]);
+        $t = $stmt->fetch();
+        if (!$t) {
+            return null;
+        }
+        $avgs = self::subjectAveragesInTerm($studentId, ['id' => (int) $t['id'], 'name' => (string) $t['name'], 'start_date' => (string) $t['start_date'], 'end_date' => (string) $t['end_date']]);
+        return $avgs ? round(array_sum($avgs) / count($avgs), 1) : null;
+    }
+
+    /** A term's marked work by subject (online returned + exam marks), as in activity()'s record. @return array<int, float> */
+    private static function subjectAveragesInTerm(int $studentId, array $term): array
+    {
+        $db = self::db();
+        $stmt = $db->prepare(
+            "SELECT a.subject_id, sb.percentage
+             FROM assignment_submissions sb
+             INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
+             WHERE sb.student_id = ? AND sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.percentage IS NOT NULL
+               AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?"
+        );
+        $stmt->execute([$studentId, $term['start_date'] . ' 00:00:00', $term['end_date'] . ' 23:59:59']);
+        $rows = array_map(fn($r) => ['subject_id' => $r['subject_id'], 'percentage' => (int) round((float) $r['percentage'])], $stmt->fetchAll());
+        try {
+            $stmt = $db->prepare(
+                "SELECT pa.subject_id, pa.max_score, pas.score
+                 FROM physical_assessment_scores pas
+                 INNER JOIN physical_assessments pa ON pa.id = pas.physical_assessment_id AND pa.deleted_at IS NULL
+                 WHERE pas.student_id = ? AND pa.term_id = ? AND pas.score IS NOT NULL AND pa.subject_id IS NOT NULL"
+            );
+            $stmt->execute([$studentId, $term['id']]);
+            foreach ($stmt->fetchAll() as $r) {
+                $max = (float) $r['max_score'];
+                $rows[] = ['subject_id' => $r['subject_id'], 'percentage' => (int) round($max > 0 ? ((float) $r['score'] / $max) * 100 : 0)];
+            }
+        } catch (\PDOException $e) {
+            // no exams table here
+        }
+        return self::subjectAverages($rows);
+    }
+
     private static function overall(array &$card): void
     {
         $maxWeight = (int) $card['max_weight'];
@@ -629,7 +781,7 @@ final class ReportCardView
         // Marked work (released) in the term: passed / failed, and the LOA / AOI / EOC averages
         $stmt = $db->prepare(
             "SELECT a.id, a.subject_id, a.title, a.assessment_category, sb.percentage, sb.total_score, a.total_marks,
-                    COALESCE(a.due_date, a.published_at, a.created_at) AS on_date
+                    COALESCE(a.due_date, a.published_at, a.created_at) AS on_date, " . self::TOPIC_COLUMNS . "
              FROM assignment_submissions sb
              INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
              WHERE sb.student_id = ? AND sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.percentage IS NOT NULL
@@ -671,11 +823,14 @@ final class ReportCardView
             'score' => $m['total_score'] !== null ? (float) $m['total_score'] : null,
             'out_of' => $m['total_marks'] !== null ? (float) $m['total_marks'] : null,
             'percentage' => (int) round((float) $m['percentage']),
+            'topic' => $m['topic_names'] ?: ($m['enote_topic'] ?: null),
+            'theme' => $m['theme_names'] ?: null,
         ], $marked);
         $stmt = $db->prepare(
-            "SELECT pa.subject_id, pa.title, pa.exam_date, pa.max_score, pas.score
+            "SELECT pa.subject_id, pa.title, pa.exam_date, pa.max_score, pas.score, pct.topic AS topic_name, pct.theme_branch AS theme_name
              FROM physical_assessment_scores pas
              INNER JOIN physical_assessments pa ON pa.id = pas.physical_assessment_id AND pa.deleted_at IS NULL
+             LEFT JOIN enote_curriculum_topics pct ON pct.id = pa.curriculum_topic_id AND pct.deleted_at IS NULL
              WHERE pas.student_id = ? AND pa.term_id = ? AND pas.score IS NOT NULL AND pa.subject_id IS NOT NULL"
         );
         $stmt->execute([$studentId, $termId]);
@@ -685,7 +840,7 @@ final class ReportCardView
             $id = (int) $r['subject_id'];
             $row($id);
             $bySubject[$id][$pct >= self::PASS_FROM ? 'passed' : 'failed']++;
-            $record[] = ['subject_id' => $id, 'title' => $r['title'], 'kind' => 'Paper exam', 'date' => (string) $r['exam_date'], 'score' => (float) $r['score'], 'out_of' => $max, 'percentage' => (int) round($pct)];
+            $record[] = ['subject_id' => $id, 'title' => $r['title'], 'kind' => 'Exam', 'date' => (string) $r['exam_date'], 'score' => (float) $r['score'], 'out_of' => $max, 'percentage' => (int) round($pct), 'topic' => $r['topic_name'] ?: null, 'theme' => $r['theme_name'] ?: null];
         }
         usort($record, fn($x, $y) => strcmp($x['date'], $y['date']));
 
