@@ -158,7 +158,7 @@ class ReportCardController extends Controller
             "SELECT a.id, a.title, a.subject_id, s.name AS subject_name, s.department_id, COALESCE(a.deadline_at, a.due_date) AS deadline
              FROM assignments a JOIN subjects s ON s.id = a.subject_id
              WHERE a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
-               AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN :start AND :end
+               AND " . ReportCardView::termClause((int) $term['id'], ':start', ':end') . "
                AND (a.class_id = :cid OR a.class_group_name = :cname
                     OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = :cid2))
              ORDER BY s.name, a.due_date"
@@ -434,7 +434,7 @@ class ReportCardController extends Controller
              FROM assignment_submissions sb
              INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
              INNER JOIN terms t ON t.id IN ({$tin})
-                AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN CONCAT(t.start_date, ' 00:00:00') AND CONCAT(t.end_date, ' 23:59:59')
+                AND (a.term_id = t.id OR (a.term_id IS NULL AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN CONCAT(t.start_date, ' 00:00:00') AND CONCAT(t.end_date, ' 23:59:59')))
              WHERE sb.student_id IN ({$in}) AND sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.percentage IS NOT NULL"
         );
         $stmt->execute([...$termIds, ...$ids]);

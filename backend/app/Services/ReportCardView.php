@@ -308,7 +308,7 @@ final class ReportCardView
             "SELECT a.subject_id, a.title, a.assessment_category, DATE(COALESCE(a.deadline_at, a.due_date)) AS day, " . self::TOPIC_COLUMNS . "
              FROM assignments a INNER JOIN subjects s ON s.id = a.subject_id
              WHERE a.deleted_at IS NULL AND a.status = 'published'
-               AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?
+               AND " . self::termClause($termId, '?', '?') . "
                AND {$deadline} IS NOT NULL AND {$deadline} <= NOW()
                AND NOT EXISTS (SELECT 1 FROM assignment_submissions sb WHERE sb.assignment_id = a.id AND sb.student_id = ?
                                AND sb.deleted_at IS NULL AND sb.status <> 'in_progress')
@@ -338,6 +338,18 @@ final class ReportCardView
             // no paper exams table here
         }
         return $out;
+    }
+
+    /**
+     * SQL for "assessment a belongs to this term": the term the teacher chose for it (assignments.term_id),
+     * and only for work with no term, its due date (else publish / create date) inside the term's dates.
+     * Teachers often set term work after the term's end date or with a due date in the next year, so the
+     * dates alone lost it (the LOA / AOI / EOC reports already go by term_id). $from / $to are the SQL
+     * placeholders (or expressions) for the term's start and end.
+     */
+    public static function termClause(int $termId, string $from = '?', string $to = '?', string $a = 'a'): string
+    {
+        return "({$a}.term_id = {$termId} OR ({$a}.term_id IS NULL AND COALESCE({$a}.due_date, {$a}.published_at, {$a}.created_at) BETWEEN {$from} AND {$to}))";
     }
 
     /** The overall result from the graded subjects only (a subject with missed work doesn't count) */
@@ -389,7 +401,7 @@ final class ReportCardView
              FROM assignment_submissions sb
              INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
              WHERE sb.student_id = ? AND sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.percentage IS NOT NULL
-               AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?"
+               AND " . self::termClause((int) $term['id'], '?', '?') . ""
         );
         $stmt->execute([$studentId, $term['start_date'] . ' 00:00:00', $term['end_date'] . ' 23:59:59']);
         $rows = array_map(fn($r) => ['subject_id' => $r['subject_id'], 'percentage' => (int) round((float) $r['percentage'])], $stmt->fetchAll());
@@ -510,7 +522,7 @@ final class ReportCardView
              INNER JOIN assignments a ON a.id = sb.assignment_id
              WHERE sb.student_id = ? AND sb.status = 'returned' AND sb.deleted_at IS NULL AND sb.percentage IS NOT NULL
                AND a.status = 'published' AND a.subject_id IS NOT NULL AND a.deleted_at IS NULL
-               AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?
+               AND " . self::termClause($termId, '?', '?') . "
              ORDER BY a.subject_id, COALESCE(a.due_date, a.published_at)"
         );
         $stmt->execute([$studentId, $from, $to]);
@@ -601,7 +613,7 @@ final class ReportCardView
              INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
              INNER JOIN teachers t ON t.id = a.teacher_id
              WHERE sb.student_id = ? AND sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.percentage IS NOT NULL
-               AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?
+               AND " . self::termClause($termId, '?', '?') . "
              GROUP BY a.subject_id, t.id, t.first_name, t.last_name"
         );
         $stmt->execute([$studentId, $from, $to]);
@@ -730,7 +742,7 @@ final class ReportCardView
                  GROUP BY assignment_id
              ) sb ON sb.assignment_id = a.id
              WHERE a.deleted_at IS NULL AND a.status = 'published'
-               AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?
+               AND " . self::termClause($termId, '?', '?') . "
                AND (sb.assignment_id IS NOT NULL OR {$deadline} IS NULL OR {$deadline} <= NOW())
                AND " . AssignmentAccess::clause() . "
              GROUP BY a.subject_id"
@@ -785,7 +797,7 @@ final class ReportCardView
              FROM assignment_submissions sb
              INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
              WHERE sb.student_id = ? AND sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.percentage IS NOT NULL
-               AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?
+               AND " . self::termClause($termId, '?', '?') . "
              ORDER BY sb.percentage ASC"
         );
         $stmt->execute([$studentId, $from, $to]);
@@ -852,7 +864,7 @@ final class ReportCardView
              INNER JOIN assignments a ON a.id = alo.assignment_id AND a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
              INNER JOIN assignment_submissions sb ON sb.assignment_id = a.id AND sb.student_id = ? AND sb.deleted_at IS NULL
                     AND sb.status = 'returned' AND sb.percentage IS NOT NULL
-             WHERE COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?
+             WHERE " . self::termClause($termId, '?', '?') . "
              GROUP BY a.subject_id, elo.id, elo.learning_outcome
              ORDER BY pct ASC"
         );
