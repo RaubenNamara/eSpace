@@ -46,7 +46,9 @@
         >
 
         <div class="flex justify-end gap-3">
+          <!-- an empty cancelLabel makes it a plain message with one button -->
           <button
+            v-if="confirmStore.options.cancelLabel"
             @click="confirmStore.resolve(false)"
             class="btn-secondary"
           >
