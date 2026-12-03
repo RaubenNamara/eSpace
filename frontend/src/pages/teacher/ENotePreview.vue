@@ -1,8 +1,8 @@
 <template>
-  <!-- On a desktop the app's header (4rem) and the page padding (2 x 1.5rem) are still showing
+  <!-- On a desktop the app's header (4rem) and the page padding (2 x 0.5rem) are still showing
        outside Read Mode, so the reader takes what's left of the screen rather than a full screen's
        height - otherwise the whole page runs past the bottom and the Previous/Next bar with it. -->
-  <div class="flex flex-col bg-[#4a4b50] dark:bg-gray-950" :class="readMode ? 'h-screen' : 'h-screen lg:h-[calc(100vh-7rem)]'">
+  <div class="flex flex-col bg-[#4a4b50] dark:bg-gray-950" :class="readMode ? 'h-screen' : headerHidden ? 'h-screen lg:h-[calc(100vh-1rem)]' : 'h-screen lg:h-[calc(100vh-5rem)]'">
     <!-- Header - hidden entirely in Read Mode (replaced by floating overlay controls), and also
          auto-collapses while the reader scrolls down through a page's content, reappearing on
          scroll-up - same idea as the app shell's own header (MainLayout.vue), applied here so
@@ -11,8 +11,8 @@
          slid-away header. -->
     <div
       v-if="!readMode"
-      class="relative z-20 mx-2 sm:mx-3 mt-2 bg-[#f8f0dc]/95 dark:bg-gray-800/95 backdrop-blur ring-1 ring-[#ecdfbd] dark:ring-gray-700 shadow-xl shadow-black/20 rounded-2xl px-3 sm:px-4 flex items-center justify-between gap-2 flex-shrink-0 transition-[max-height,padding,opacity,margin] duration-300"
-      :class="headerHidden ? 'max-h-0 !py-0 !mt-0 opacity-0 overflow-hidden' : 'max-h-24 py-1.5 sm:py-2 opacity-100 overflow-visible'">
+      class="relative z-20 mx-2 sm:mx-3 mt-1.5 bg-[#f8f0dc]/95 dark:bg-gray-800/95 backdrop-blur ring-1 ring-[#ecdfbd] dark:ring-gray-700 shadow-xl shadow-black/20 rounded-2xl px-3 sm:px-4 flex items-center justify-between gap-2 flex-shrink-0 transition-[max-height,padding,opacity,margin] duration-300"
+      :class="headerHidden ? 'max-h-0 !py-0 !mt-0 opacity-0 overflow-hidden' : 'max-h-24 py-1 opacity-100 overflow-visible'">
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           @click="goBack"
@@ -37,10 +37,11 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
           </svg>
         </div>
-        <div class="min-w-0">
-          <h1 class="text-sm sm:text-lg font-bold text-[#061a55] dark:text-white truncate leading-tight">{{ topic?.title }}</h1>
-          <div class="flex items-center gap-2 mt-0.5">
-            <span class="text-xs sm:text-sm text-[#6b5a35] dark:text-gray-300 truncate">{{ topic?.subject_name }}</span>
+        <!-- title and subject on one line, so the bar stays slim and the book gets the room -->
+        <div class="min-w-0 flex items-baseline gap-2">
+          <h1 class="text-sm sm:text-base font-bold text-[#061a55] dark:text-white truncate leading-tight">{{ topic?.title }}</h1>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <span class="text-xs text-[#6b5a35] dark:text-gray-300 truncate">{{ topic?.subject_name }}</span>
             <span v-if="isPreviewMode" class="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#ecdfbd] dark:bg-gray-700 text-[#6b5a35] dark:text-gray-200">
               Preview
             </span>
@@ -59,7 +60,8 @@
         <!-- AI Tutor: lives entirely in the header now, as a trigger + dropdown panel (same
              pattern as the Voice panel on the right), instead of an inline block in the reading
              area - keeps that whole vertical space free for the notes themselves. -->
-        <div v-if="isStudentMode && currentPage" class="relative flex-shrink-0">
+        <!-- (hidden for now: SHOW_AI_TUTOR; the Voice button below takes its place) -->
+        <div v-if="SHOW_AI_TUTOR && isStudentMode && currentPage" class="relative flex-shrink-0">
           <button
             @click="onTutorHeaderClick"
             class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white dark:bg-gray-700 ring-1 ring-[#ecdfbd] dark:ring-gray-600 hover:bg-[#fff8e8] dark:hover:bg-gray-600 text-[#061a55] dark:text-white text-xs font-medium rounded-lg transition-colors"
@@ -92,6 +94,22 @@
             />
           </div>
         </div>
+        <!-- Voice: the page read aloud in the AI voice the teacher chose ("Enable AI Voice").
+             Shown only once the teacher has enabled one; a tap plays or pauses this page, and
+             at the end of a page the book turns and the next page carries on. -->
+        <button
+          v-if="narrationAudioUrl"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white dark:bg-gray-700 ring-1 ring-[#ecdfbd] dark:ring-gray-600 hover:bg-[#fff8e8] dark:hover:bg-gray-600 text-[#061a55] dark:text-white text-xs font-medium rounded-lg transition-colors flex-shrink-0"
+          :class="{ '!bg-[#061a55] !text-white dark:!bg-white dark:!text-[#061a55]': narrationPlaying }"
+          :title="narrationPlaying ? 'Pause the voice' : 'Read this page aloud'"
+          :aria-pressed="narrationPlaying"
+          @click="toggleNarration"
+        >
+          <svg v-if="narrationPlaying" class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"></path></svg>
+          <svg v-else class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5L6 9H2v6h4l5 4V5z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.54 8.46a5 5 0 010 7.07M18.36 5.64a9 9 0 010 12.73"></path></svg>
+          <span>Voice</span>
+        </button>
       </div>
 
       <!-- Reading progress in the bar itself, as in the eLibrary reader (phones and Read Mode keep the row below) -->
@@ -528,24 +546,18 @@
             <!-- Read-aloud + AI tutor controls for whichever page is open right now - kept
                  outside the book itself since it's the reader's current position that's live,
                  not a specific page object being turned. -->
-            <div v-if="narrationAudioUrl" class="mx-3 mt-2 mb-2 lg:mx-0 lg:mt-0 lg:mb-3 flex-shrink-0">
-              <p class="text-xs font-medium text-indigo-600 dark:text-indigo-400 mb-1.5 flex items-center gap-1">
-                <AppIcon name="speaker" class="w-4 h-4" /><span>Read Aloud</span>
-              </p>
-              <div class="flex items-center gap-3 px-4 py-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800">
-                <svg class="w-5 h-5 text-indigo-600 dark:text-indigo-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-14 0m7 7v3m-3 0h6M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3z"></path>
-                </svg>
-                <audio
-                  :key="narrationAudioUrl"
-                  :src="narrationAudioUrl"
-                  :autoplay="autoplayNarration"
-                  controls
-                  class="flex-1 h-9"
-                  @ended="onNarrationEnded"
-                ></audio>
-              </div>
-            </div>
+            <!-- The page's voice (the bar's Voice button plays and pauses it) -->
+            <audio
+              v-if="narrationAudioUrl"
+              ref="narrationAudioRef"
+              :key="narrationAudioUrl"
+              :src="narrationAudioUrl"
+              :autoplay="autoplayNarration"
+              class="hidden"
+              @play="narrationPlaying = true"
+              @pause="narrationPlaying = false"
+              @ended="narrationPlaying = false; onNarrationEnded()"
+            ></audio>
 
             <!-- The book: drag a page corner to curl it, like heyzine.com/flip-book. Every page
                  renders up front (StPageFlip needs them all present to turn between), but only
@@ -1095,6 +1107,7 @@ import BookFlipbook from '@/components/common/BookFlipbook.vue'
 import { ENOTE_PAGE_W, ENOTE_PAGE_H, ENOTE_MAX_READER_ZOOM, hasMeaningfulPageTitle, cleanOutcomes } from '@/utils/enotePage'
 import { parseCoverDesign } from '@/utils/enoteCover'
 import UnfoldingNote from '@/components/common/UnfoldingNote.vue'
+import { readerChromeHidden } from '@/composables/useReaderChrome'
 import { takePrefetchedTopic } from '@/utils/enotePrefetch'
 import { useSummaryColor, isSummaryColor, type SummaryColor } from '@/composables/useSummaryColor'
 
@@ -1245,12 +1258,12 @@ const MIN_PLAUSIBLE_CONTAINER_SIZE = 50
 // width changes or the height changes for real (rotating the phone, entering Read Mode).
 const HEIGHT_CHANGE_TO_RESIZE = 140
 
-const updateDynamicAspect = () => {
+const updateDynamicAspect = (force = false) => {
   const el = bookWrapRef.value
   if (!el || el.clientWidth < MIN_PLAUSIBLE_CONTAINER_SIZE || el.clientHeight < MIN_PLAUSIBLE_CONTAINER_SIZE) return
   const widthChanged = el.clientWidth !== dynamicPageWidth.value
   const heightJump = Math.abs(el.clientHeight - dynamicPageHeight.value)
-  if (!widthChanged && heightJump < HEIGHT_CHANGE_TO_RESIZE) return
+  if (!widthChanged && heightJump < (force ? 4 : HEIGHT_CHANGE_TO_RESIZE)) return
   dynamicPageWidth.value = el.clientWidth
   dynamicPageHeight.value = el.clientHeight
 }
@@ -1261,6 +1274,7 @@ const updateDynamicAspect = () => {
 // so a long page's scrolling and the text selection follow). On a big screen it is scaled up to
 // ENOTE_MAX_READER_ZOOM and centred, with wider margins, rather than drawn with huge writing.
 const PAGE_SIDE_ROOM = 12
+let zoomWithBars = 0
 // the smallest scale of a page's writing: 11pt text at about 11.5px on laptops and 13.5px on phones
 const MIN_READ_ZOOM = 0.8
 const MIN_READ_ZOOM_PHONE = 0.93
@@ -1281,8 +1295,13 @@ function fitPages(_onlyShown = false): void {
   // the sheet is drawn at that size and made narrower to fit the page instead - its writing wraps
   // into shorter lines and a page that then runs longer scrolls, as on a web page.
   const minZoom = window.innerWidth < 640 ? MIN_READ_ZOOM_PHONE : MIN_READ_ZOOM
-  const zoom = Math.max(fit, minZoom)
-  const narrowed = fit < minZoom
+  // while the bars are tucked away (a page scrolled down) the writing keeps the size it had,
+  // so it doesn't jump bigger mid-read; the taller page just shows more of it
+  const own = Math.max(fit, minZoom)
+  const keep = headerHidden.value && zoomWithBars > 0
+  if (!keep) zoomWithBars = own
+  const zoom = keep ? Math.min(zoomWithBars, own) : own
+  const narrowed = w / zoom < ENOTE_PAGE_W - 0.5
   sheetZoom.value = Math.floor(zoom * 1000) / 1000
   wrap.style.setProperty('--enote-zoom', String(Math.floor(zoom * 1000) / 1000))
   if (narrowed) {
@@ -1293,6 +1312,12 @@ function fitPages(_onlyShown = false): void {
     return
   }
   wrap.style.removeProperty('--enote-page-w')
+  if (keep) {
+    // the sheet runs down the taller paper, its footer line at the foot of the page
+    wrap.style.setProperty('--enote-page-h', `${Math.max(ENOTE_PAGE_H, Math.floor(h / zoom))}px`)
+    wrap.style.setProperty('--enote-vgap', '0px')
+    return
+  }
   wrap.style.removeProperty('--enote-page-h')
   // the space left above a sheet drawn smaller than its page, so it sits in the middle of the paper
   // (where the page's width limits the sheet - a phone held upright - the writing starts at the top
@@ -1552,6 +1577,21 @@ const narrationAudioUrl = computed(() => {
 })
 
 const showVoicePanel = ref(false)
+// the AI Tutor button is hidden for now (its code stays); the Voice button stands in its place
+const SHOW_AI_TUTOR = false
+const narrationAudioRef = ref<HTMLAudioElement | null>(null)
+const narrationPlaying = ref(false)
+watch(narrationAudioUrl, () => { narrationPlaying.value = false })
+function toggleNarration(): void {
+  const audio = narrationAudioRef.value
+  if (!audio) return
+  if (audio.paused) {
+    // carrying on through the pages once started, as the old player did at a page's end
+    void audio.play().catch(() => { narrationPlaying.value = false })
+  } else {
+    audio.pause()
+  }
+}
 const voiceBusy = ref(false)
 const voiceError = ref('')
 const voiceProgress = ref({ done: 0, total: 0 })
@@ -2100,23 +2140,32 @@ const onReadModeKeydown = (e: KeyboardEvent) => {
 // when its content runs long (see the "overflow-y: auto" rule in this file's <style>), and native
 // `scroll` events don't bubble, so this listens in the capture phase on `document` (same trick
 // already used for `hideBrokenImages` below) rather than needing a handler wired to every page.
-const HEADER_SHOW_THRESHOLD_PX = 80
+// (any page that scrolls at all tucks the bars away once it is scrolled down a little)
+const HEADER_SHOW_THRESHOLD_PX = 10
 const headerHidden = ref(false)
 let lastPageScrollTop = 0
 let lastPageScrollTarget: EventTarget | null = null
 
+let chromeSettlingUntil = 0
 const handlePageScroll = (e: Event) => {
   const target = e.target as HTMLElement
   if (!target.classList?.contains('enote-flip-page')) return
+  // the book being resized as the bars go or come back moves pages' scroll positions by itself:
+  // that is not the reader scrolling
+  if (Date.now() < chromeSettlingUntil) {
+    lastPageScrollTarget = target
+    lastPageScrollTop = target.scrollTop
+    return
+  }
 
   const currentTop = target.scrollTop
   // Just started scrolling a *different* page (e.g. right after a flip) - its scrollTop resets
   // to near 0 regardless of where the reader left off on the last one, which would otherwise
   // read as a big upward jump and force the header back open on every single page turn.
+  // (so a different page is measured from its own top, and its first scroll already counts)
   if (target !== lastPageScrollTarget) {
     lastPageScrollTarget = target
-    lastPageScrollTop = currentTop
-    return
+    lastPageScrollTop = 0
   }
 
   if (currentTop < HEADER_SHOW_THRESHOLD_PX) {
@@ -2128,6 +2177,23 @@ const handlePageScroll = (e: Event) => {
   }
   lastPageScrollTop = currentTop
 }
+
+// A page that stops scrolling once the bars are gone (the taller page holds it all) can't be
+// scrolled back up - so scrolling up with the mouse anywhere over the book brings the bars back
+const onBookWheel = (e: WheelEvent) => {
+  if (e.deltaY < 0 && headerHidden.value && Date.now() >= chromeSettlingUntil) {
+    const page = (e.target as HTMLElement).closest?.('.enote-flip-page') as HTMLElement | null
+    if (!page || page.scrollTop <= HEADER_SHOW_THRESHOLD_PX) headerHidden.value = false
+  }
+}
+
+// The bars going (or coming back) hand their room to the book (or take it back): the app's top bar
+// too (MainLayout), then the book is fitted to the new height once the bars have moved
+watch(headerHidden, hidden => {
+  readerChromeHidden.value = hidden
+  chromeSettlingUntil = Date.now() + 900
+  setTimeout(() => updateDynamicAspect(true), 350)
+})
 
 const editTopic = () => {
   router.push(`/teacher/enotes/builder/${topicId.value}`)
@@ -2273,10 +2339,12 @@ onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreenChange)
   document.addEventListener('keydown', onReadModeKeydown)
   document.addEventListener('scroll', handlePageScroll, true)
+  document.addEventListener('wheel', onBookWheel, { passive: true })
   mq?.addEventListener('change', handleAspectMqChange)
 })
 
 onBeforeUnmount(() => {
+  readerChromeHidden.value = false
   if (completionTimer) clearTimeout(completionTimer)
   document.removeEventListener('error', hideBrokenImages, true)
   document.removeEventListener('load', onPictureLoaded, true)
@@ -2285,6 +2353,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   document.removeEventListener('keydown', onReadModeKeydown)
   document.removeEventListener('scroll', handlePageScroll, true)
+  document.removeEventListener('wheel', onBookWheel)
   mq?.removeEventListener('change', handleAspectMqChange)
   bookWrapResizeObserver?.disconnect()
   if (fitTimer) clearTimeout(fitTimer)

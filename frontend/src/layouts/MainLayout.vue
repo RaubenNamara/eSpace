@@ -159,7 +159,7 @@
         ref="headerEl"
         v-if="!shouldHideAppChrome && !isFullScreenChat"
         class="print:hidden bg-white dark:bg-gray-800 shadow-sm sticky top-0 z-40 transition-transform duration-300"
-        :class="[{ '-translate-y-full': headerHidden }, isImmersiveReader ? 'hidden lg:block' : '']"
+        :class="[{ '-translate-y-full': headerHidden }, isImmersiveReader ? (readerChromeHidden ? 'hidden' : 'hidden lg:block') : '']"
       >
         <div class="flex items-center justify-between px-3 sm:px-6 py-2.5 sm:py-3">
           <div class="flex items-center gap-2 flex-shrink-0">
@@ -491,7 +491,7 @@
         </div>
       </nav>
 
-      <main class="flex-1 print:!p-0" :class="[shouldHideAppChrome || isFullScreenChat ? 'p-0' : (isImmersiveReader ? 'p-0 lg:p-6' : 'p-4 sm:p-6'), showStudentTabs ? 'pb-24 lg:pb-6' : '']">
+      <main class="flex-1 print:!p-0" :class="[shouldHideAppChrome || isFullScreenChat ? 'p-0' : (isImmersiveReader ? 'p-0 lg:p-2' : 'p-4 sm:p-6'), showStudentTabs ? 'pb-24 lg:pb-6' : '']">
         <!-- A visitor in the demo school (the website's "Try Tusome") -->
         <div v-if="inDemo" class="print:hidden mb-4 rounded-2xl border border-gold-300 bg-gold-50 dark:bg-gold-400/10 dark:border-gold-400/30 px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-800 dark:text-gray-100">
           <span class="flex-1 min-w-[14rem]"><b>You're in the Tusome demo school.</b> The learners and teachers are made up, and anything you change is wiped at the end of the week.</span>
@@ -583,6 +583,7 @@
 
 <script setup lang="ts">
 import { usePersistedRef } from '@/composables/usePersistedRef'
+import { readerChromeHidden } from '@/composables/useReaderChrome'
 import { usePublicationsAccess } from '@/composables/usePublicationsAccess'
 import { useReportCardAccess } from '@/composables/useReportCardAccess'
 import Wordmark from '@/components/brand/Wordmark.vue'
