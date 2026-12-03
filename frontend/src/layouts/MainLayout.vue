@@ -150,8 +150,12 @@
 
     <!-- Main Content -->
     <div
-      class="print:!ml-0 min-h-screen flex flex-col transition-all duration-300 ml-0"
-      :class="shouldHideAppChrome || isFullScreenChat ? '' : { 'lg:ml-[248px]': sidebarOpen && !sidebarCollapsed, 'lg:ml-[88px]': sidebarOpen && sidebarCollapsed }"
+      class="print:!ml-0 min-h-screen flex flex-col ml-0"
+      :class="[
+        shouldHideAppChrome || isFullScreenChat ? '' : { 'lg:ml-[248px]': sidebarOpen && !sidebarCollapsed, 'lg:ml-[88px]': sidebarOpen && sidebarCollapsed },
+        /* no slide on the eNotes reader: the book would slide across as Read Mode opens */
+        isImmersiveReader ? '' : 'transition-all duration-300',
+      ]"
     >
       <!-- Top Bar - hides on scroll-down and reappears on scroll-up (like the Landing header),
            so it doesn't permanently eat vertical space on long pages. -->

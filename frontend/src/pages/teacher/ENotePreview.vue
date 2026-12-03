@@ -2108,12 +2108,16 @@ const readModeStore = useReadModeStore()
 const enterReadMode = () => {
   readMode.value = true
   readModeStore.enter()
+  // the book takes its new size before the screen is drawn again (not a frame later), so it
+  // doesn't jump across and then grow
+  void nextTick(() => updateDynamicAspect(true))
   document.documentElement.requestFullscreen?.().catch(() => {})
 }
 
 const exitReadMode = () => {
   readMode.value = false
   readModeStore.exit()
+  void nextTick(() => updateDynamicAspect(true))
   if (document.fullscreenElement) {
     document.exitFullscreen().catch(() => {})
   }
@@ -2192,10 +2196,10 @@ const onBookWheel = (e: WheelEvent) => {
 watch(headerHidden, hidden => {
   readerChromeHidden.value = hidden
   chromeSettlingUntil = Date.now() + 900
-  // the bars go at once (no slide), and the book takes the new height in the same frame, so it is
-  // never left drawn at its old size with an empty band below it
-  void nextTick(() => requestAnimationFrame(() => updateDynamicAspect(true)))
-})
+  // the bars go at once (no slide), and the book takes the new height before the next paint, so
+  // it is never drawn at its old size with an empty band below it
+  void nextTick(() => updateDynamicAspect(true))
+}, { flush: 'sync' })
 
 const editTopic = () => {
   router.push(`/teacher/enotes/builder/${topicId.value}`)
