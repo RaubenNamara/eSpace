@@ -1259,18 +1259,26 @@ const updateDynamicAspect = () => {
 // The book keeps the sheet's shape, and the sheet is scaled to the page page-flip draws (CSS zoom,
 // so a long page's scrolling and the text selection follow). On a big screen it is scaled up to
 // ENOTE_MAX_READER_ZOOM and centred, with wider margins, rather than drawn with huge writing.
+const PAGE_SIDE_ROOM = 12
 function fitPages(_onlyShown = false): void {
   const wrap = bookWrapRef.value
   if (!wrap) return
   const shown = Array.from(wrap.querySelectorAll<HTMLElement>('.enote-flip-page')).find(el => el.clientHeight >= MIN_PLAUSIBLE_CONTAINER_SIZE)
   if (!shown) return
-  const w = shown.offsetWidth
+  // clientWidth: a long page's scrollbar takes its room (every page keeps that room, see the
+  // styles), so the sheet is never drawn under it with its writing cut off at the edge
+  // and a little paper is kept free on each side, clear of the book's edge and the spine's shadow
+  const w = shown.clientWidth - 2 * PAGE_SIDE_ROOM
   const h = shown.offsetHeight
   const zoom = Math.min(w / ENOTE_PAGE_W, h / ENOTE_PAGE_H, ENOTE_MAX_READER_ZOOM)
   if (!(zoom > 0)) return
+  sheetZoom.value = Math.floor(zoom * 1000) / 1000
   wrap.style.setProperty('--enote-zoom', String(Math.floor(zoom * 1000) / 1000))
   // the space left above a sheet drawn smaller than its page, so it sits in the middle of the paper
-  wrap.style.setProperty('--enote-vgap', `${Math.max(0, Math.floor((h / zoom - ENOTE_PAGE_H) / 2))}px`)
+  // (where the page's width limits the sheet - a phone held upright - the writing starts at the top
+  // of the paper instead, as in a document, and the free paper is below it)
+  const widthBound = w / ENOTE_PAGE_W < h / ENOTE_PAGE_H
+  wrap.style.setProperty('--enote-vgap', widthBound ? '0px' : `${Math.max(0, Math.floor((h / zoom - ENOTE_PAGE_H) / 2))}px`)
 }
 
 let fitTimer: ReturnType<typeof setTimeout> | null = null
@@ -1287,11 +1295,10 @@ function scheduleFit(delay = 120, onlyShown = false): void {
   }, delay)
 }
 
-// The book has the sheet's own shape (see fitPages): page-flip's "stretch" sizing fits it to the
-// space, single page or two-page spread, with room around it where the space has another shape
-// Read Mode: the paper fills the whole screen; the page's writing (its sheet) keeps its size and
-// place, centred on the wider paper (see fitPages), so its lines and page end don't change
-const readFill = computed(() => readMode.value && dynamicPageWidth.value >= MIN_PLAUSIBLE_CONTAINER_SIZE && dynamicPageHeight.value >= MIN_PLAUSIBLE_CONTAINER_SIZE)
+// The book's paper fills the space it is given (Read Mode or not, every screen): the page's writing
+// (its sheet) keeps its size and place, centred on the paper, so its lines and page end don't change
+const sheetZoom = ref(1)
+const readFill = computed(() => dynamicPageWidth.value >= MIN_PLAUSIBLE_CONTAINER_SIZE && dynamicPageHeight.value >= MIN_PLAUSIBLE_CONTAINER_SIZE)
 const effectivePageWidth = computed(() => (readFill.value
   ? Math.round(bookOrientation.value === 'portrait' ? dynamicPageWidth.value : dynamicPageWidth.value / 2)
   : ENOTE_PAGE_W))
@@ -1667,19 +1674,22 @@ const readCount = computed(() => (isStudentMode.value ? Math.min(pagesReached.va
 // The pages on show (one, or two side by side) and where each one's summary tab sits: under its
 // own page - the book fills the frame, so the spine is the middle
 const NOTE_GAP = '0.75rem'
+// the summary tabs sit just above the page's footer line (its Explain it back and Lab buttons),
+// now that the paper runs down to the foot of the frame: the frame's padding + the footer's 30px
+const noteBottom = computed(() => `${Math.round(10 + 30 * sheetZoom.value + 6)}px`)
 const summarySlots = computed(() => {
   const index = currentPage.value ? pages.value.findIndex(p => p.id === currentPage.value!.id) : -1
   if (index < 0) return []
   const right = pages.value[index + 1]
   if (bookOrientation.value !== 'landscape' || !right) {
-    return [{ page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: NOTE_GAP } }]
+    return [{ page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: NOTE_GAP, bottom: noteBottom.value } }]
   }
   // the left page's tab in its bottom-left corner, the right page's in its bottom-right corner
   // (its note opening from there too), as in the eLibrary
   const alignRight = { display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }
   return [
-    { page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: `calc(50% + ${NOTE_GAP})` } },
-    { page: right, number: index + 2, style: { left: `calc(50% + ${NOTE_GAP})`, right: NOTE_GAP, ...alignRight } },
+    { page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: `calc(50% + ${NOTE_GAP})`, bottom: noteBottom.value } },
+    { page: right, number: index + 2, style: { left: `calc(50% + ${NOTE_GAP})`, right: NOTE_GAP, bottom: noteBottom.value, ...alignRight } },
   ]
 })
 
@@ -2368,6 +2378,9 @@ onBeforeUnmount(() => {
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
+  /* every page keeps the room of a (thin) scrollbar, long page or not, so all pages are fitted alike */
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
   box-sizing: border-box;
   /* a page's layout is its own: fitting one page (its zoom, then measuring it) re-lays out just that
      page, not the whole book and the app around it */
