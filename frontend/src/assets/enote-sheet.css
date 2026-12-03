@@ -266,9 +266,9 @@
   border-top-color: #374151;
 }
 
-/* line spacing a little over Word's single spacing (it was 1.8, then 1.5, then 1.2) */
+/* line spacing a little over Word's single spacing (it was 1.8, then 1.5, then 1.2, then 1.35) */
 html .enote-doc {
-  line-height: 1.35;
+  line-height: 1.45;
   text-align: justify;
 }
 
