@@ -7,6 +7,7 @@ namespace eSpace\App\Controllers\Admin;
 use eSpace\App\Controllers\Controller;
 use eSpace\App\Services\SubmissionScriptService;
 use eSpace\App\Services\AssignmentPreviewService;
+use eSpace\App\Services\AdminAssessmentManager;
 
 /**
  * Admin Assignment Controller
@@ -55,6 +56,10 @@ class AssignmentController extends Controller
         $whereClause = implode(' AND ', $where);
 
         $sql = "SELECT a.id, a.title, a.status, a.due_date, a.total_marks, a.category,
+                       a.open_at, a.allow_late_submission, COALESCE(a.deadline_at, a.due_date) AS deadline,
+                       -- whether its students can see it now (the server's clock, not the browser's)
+                       (a.open_at IS NOT NULL AND a.open_at > NOW()) AS not_open_yet,
+                       (COALESCE(a.deadline_at, a.due_date) IS NOT NULL AND COALESCE(a.deadline_at, a.due_date) < NOW()) AS past_deadline,
                        s.name as subject_name, c.name as class_name, c.stream_name as class_stream_name,
                        a.class_group_name,
                        -- every stream it is set for: its own class plus any extra ticked streams
@@ -76,8 +81,61 @@ class AssignmentController extends Controller
 
         $stmt = $db->prepare($sql);
         $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+        foreach ($rows as &$r) {
+            $r['visibility'] = AdminAssessmentManager::visibility((string) $r['status'], (bool) $r['not_open_yet'], (bool) $r['past_deadline'], (bool) $r['allow_late_submission']);
+            unset($r['not_open_yet'], $r['past_deadline']);
+        }
+        unset($r);
 
-        $this->success(['assignments' => $stmt->fetchAll()]);
+        $this->success(['assignments' => $rows]);
+    }
+
+    /**
+     * Where an assessment went, whether its students can see it now, and each student's place
+     * with it (handed in, started, opened, not opened).
+     * GET /admin/assignments/{id}/monitor
+     */
+    public function monitor($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $data = (new AdminAssessmentManager())->monitor((int) $id);
+        if ($data === null) {
+            $this->notFound('Assessment not found');
+            return;
+        }
+        $this->success($data);
+    }
+
+    /**
+     * The admin changes an assessment's title, instructions, opening time, deadline (moved or
+     * removed), late work, total or pass mark. The teacher is told what changed.
+     * PUT /admin/assignments/{id}
+     */
+    public function update($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $allowed = ['title', 'instructions', 'open_at', 'due_date', 'allow_late_submission', 'total_marks', 'pass_mark'];
+        $input = array_intersect_key((array) $this->input(), array_flip($allowed));
+        $adminId = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
+        [$ok, $result, $changed] = (new AdminAssessmentManager())->update((int) $id, $input, $adminId);
+        if (!$ok) {
+            if ($result === 'not_found') {
+                $this->notFound('Assessment not found');
+            } elseif (is_array($result)) {
+                $this->validationError($result);
+            } else {
+                $this->error('Could not save the changes', 500);
+            }
+            return;
+        }
+        $this->success(['changed' => $changed], $changed ? 'Saved: ' . implode(', ', $changed) : 'Nothing changed');
     }
 
     private function hasRemovedColumn($db): bool

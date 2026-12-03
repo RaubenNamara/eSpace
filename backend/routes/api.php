@@ -920,6 +920,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/assignments/{id}/submissions/{submissionId}', 'eSpace\App\Controllers\Admin\AssignmentController@submissionDetail');
         Router::post('/assignments/{id}/submissions/{submissionId}/return', 'eSpace\App\Controllers\Admin\AssignmentController@returnScript');
         Router::delete('/assignments/{id}', 'eSpace\App\Controllers\Admin\AssignmentController@delete');
+        Router::get('/assignments/{id}/monitor', 'eSpace\App\Controllers\Admin\AssignmentController@monitor');
+        Router::put('/assignments/{id}', 'eSpace\App\Controllers\Admin\AssignmentController@update');
 
         // Users
         Router::get('/users', 'eSpace\App\Controllers\Admin\UserController@index');

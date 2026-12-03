@@ -20,7 +20,7 @@
             class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
           >
         </div>
-        <select v-model="statusFilter" @change="loadAssignments" aria-label="Status" class="w-full sm:w-auto py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white">
+        <select v-model="statusFilter" @change="loadAssignments()"aria-label="Status" class="w-full sm:w-auto py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white">
           <option value="">All Status</option>
           <option value="draft">Draft</option>
           <option value="published">Published</option>
@@ -128,6 +128,16 @@
                       <span class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[10px] font-bold text-indigo-700 ring-1 ring-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-300 dark:ring-indigo-800">{{ initials(a.teacher_name) }}</span>
                       <span class="truncate text-xs text-gray-600 dark:text-gray-300">{{ a.teacher_name }}<template v-if="a.department_name"> · {{ a.department_name }}</template></span>
                     </div>
+                    <!-- whether its class's students can see it right now -->
+                    <button
+                      type="button"
+                      class="mt-2 self-start inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold hover:ring-1 hover:ring-current"
+                      :class="visTone(a.visibility)"
+                      :title="visTitle(a)"
+                      @click="openManage(a, 'students')"
+                    >
+                      <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ visShort(a) }}
+                    </button>
 
                     <dl class="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-gray-50 px-3 py-2 text-xs dark:bg-gray-800/70">
                       <div class="min-w-0" :title="isWholeClass(a) ? 'All streams' : 'Streams'">
@@ -163,6 +173,15 @@
                       </RouterLink>
                       <button
                         type="button"
+                        class="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs font-semibold hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors whitespace-nowrap"
+                        title="Who can see it, who opened it and who handed it in; change its dates and marks"
+                        @click="openManage(a, 'students')"
+                      >
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        Manage
+                      </button>
+                      <button
+                        type="button"
                         class="flex-shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
                         :disabled="deletingId === a.id"
                         :title="deletingId === a.id ? 'Deleting…' : 'Delete'"
@@ -180,6 +199,15 @@
         </div>
       </div>
     </div>
+
+    <AssessmentManageModal
+      v-if="managing"
+      :key="managing.id"
+      :assessment-id="managing.id"
+      :start-tab="managing.tab"
+      @close="managing = null"
+      @saved="loadAssignments(true)"
+    />
   </div>
 </template>
 
@@ -187,6 +215,7 @@
 import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatStrip, { type StatItem } from '@/components/ui/StatStrip.vue'
+import AssessmentManageModal from '@/components/admin/AssessmentManageModal.vue'
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { useConfirmStore } from '@/stores/confirm'
@@ -208,9 +237,46 @@ interface AssignmentRow {
   department_name: string | null
   teacher_name: string
   submissions_count: number
+  open_at: string | null
+  deadline: string | null
+  allow_late_submission: number | boolean
+  /** what its students can do now: draft | archived | scheduled | open | late | closed */
+  visibility: string
 }
 
 const API_BASE = '/api/admin'
+
+// ---- The Manage window (students' progress, dates and marks) ----
+const managing = ref<{ id: number; tab: 'students' | 'settings' } | null>(null)
+const openManage = (a: AssignmentRow, tab: 'students' | 'settings') => { managing.value = { id: a.id, tab } }
+
+// ---- Whether students can see it (decided by the server's clock) ----
+const whenShort = (s: string | null) => {
+  if (!s) return ''
+  const [d, t = ''] = s.split(' ')
+  const [y, m, day] = d.split('-').map(Number)
+  const x = new Date(y, m - 1, day)
+  return `${x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(y !== new Date().getFullYear() ? { year: 'numeric' } : {}) })}${t ? ', ' + t.slice(0, 5) : ''}`
+}
+const visShort = (a: AssignmentRow) => ({
+  open: 'Open to students',
+  late: 'Past deadline, late work accepted',
+  closed: 'Closed to students',
+  scheduled: `Opens ${whenShort(a.open_at)}`,
+  archived: 'Archived',
+}[a.visibility] || 'Not visible to students')
+const visTitle = (a: AssignmentRow) => ({
+  open: a.deadline ? `Students can see and do it until ${whenShort(a.deadline)}` : 'Students can see and do it; no deadline',
+  late: `The deadline (${whenShort(a.deadline)}) has passed, but students can still hand it in`,
+  closed: `The deadline (${whenShort(a.deadline)}) has passed and late work is not accepted`,
+  scheduled: `Students cannot see it until ${whenShort(a.open_at)}`,
+}[a.visibility] || 'Not published: students cannot see it') + '. Click to see who opened it and who handed it in.'
+const visTone = (v: string) => ({
+  open: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+  late: 'bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300',
+  scheduled: 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+  closed: 'bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300',
+}[v] || 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300')
 
 const confirmDialog = useConfirmStore()
 const toast = useToastStore()
@@ -406,8 +472,9 @@ const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-const loadAssignments = async () => {
-  loading.value = true
+const loadAssignments = async (quiet = false) => {
+  // after a save in the Manage window: refresh without the page jumping back to a spinner
+  if (quiet !== true) loading.value = true
   try {
     const params: Record<string, string> = {}
     if (statusFilter.value) params.status = statusFilter.value

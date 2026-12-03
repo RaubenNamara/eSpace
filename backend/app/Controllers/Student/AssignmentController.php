@@ -256,6 +256,8 @@ class AssignmentController extends Controller
                 $this->notFound('Assignment not found or access denied');
                 return;
             }
+            // the admin's "opened but not handed in" list
+            \eSpace\App\Utils\AssignmentViews::record($this->pdo, (int) $assignmentId, (int) $studentId);
             // the marking rubric is for teachers
             unset($assignment['rubric']);
             // work deleted by the teacher to be done again: the redo date is this learner's deadline
