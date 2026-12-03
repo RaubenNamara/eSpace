@@ -1261,6 +1261,9 @@ const updateDynamicAspect = () => {
 // so a long page's scrolling and the text selection follow). On a big screen it is scaled up to
 // ENOTE_MAX_READER_ZOOM and centred, with wider margins, rather than drawn with huge writing.
 const PAGE_SIDE_ROOM = 12
+// the smallest scale of a page's writing: 11pt text at about 11.5px on laptops and 13.5px on phones
+const MIN_READ_ZOOM = 0.8
+const MIN_READ_ZOOM_PHONE = 0.93
 function fitPages(_onlyShown = false): void {
   const wrap = bookWrapRef.value
   if (!wrap) return
@@ -1271,10 +1274,26 @@ function fitPages(_onlyShown = false): void {
   // and a little paper is kept free on each side, clear of the book's edge and the spine's shadow
   const w = shown.clientWidth - 2 * PAGE_SIDE_ROOM
   const h = shown.offsetHeight
-  const zoom = Math.min(w / ENOTE_PAGE_W, h / ENOTE_PAGE_H, ENOTE_MAX_READER_ZOOM)
-  if (!(zoom > 0)) return
+  const fit = Math.min(w / ENOTE_PAGE_W, h / ENOTE_PAGE_H, ENOTE_MAX_READER_ZOOM)
+  if (!(fit > 0)) return
+  // Readable writing first: the whole page is never shrunk below MIN_READ_ZOOM (so its 11pt text
+  // stays a normal reading size). Where it would have to be (a phone, a laptop's two-page spread),
+  // the sheet is drawn at that size and made narrower to fit the page instead - its writing wraps
+  // into shorter lines and a page that then runs longer scrolls, as on a web page.
+  const minZoom = window.innerWidth < 640 ? MIN_READ_ZOOM_PHONE : MIN_READ_ZOOM
+  const zoom = Math.max(fit, minZoom)
+  const narrowed = fit < minZoom
   sheetZoom.value = Math.floor(zoom * 1000) / 1000
   wrap.style.setProperty('--enote-zoom', String(Math.floor(zoom * 1000) / 1000))
+  if (narrowed) {
+    wrap.style.setProperty('--enote-page-w', `${Math.floor(w / zoom)}px`)
+    // the paper's full height, so the footer line still sits at the foot of the page
+    wrap.style.setProperty('--enote-page-h', `${Math.floor(h / zoom)}px`)
+    wrap.style.setProperty('--enote-vgap', '0px')
+    return
+  }
+  wrap.style.removeProperty('--enote-page-w')
+  wrap.style.removeProperty('--enote-page-h')
   // the space left above a sheet drawn smaller than its page, so it sits in the middle of the paper
   // (where the page's width limits the sheet - a phone held upright - the writing starts at the top
   // of the paper instead, as in a document, and the free paper is below it)
