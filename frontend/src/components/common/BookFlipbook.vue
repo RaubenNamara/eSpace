@@ -597,6 +597,27 @@ watch(() => props.preferSinglePage, () => nextTick(rebuild))
 // after things settle avoids that outright, rather than trying to reason about the interleaving.
 watch(() => [props.pageWidth, props.pageHeight], ([w, h]) => {
   if (!w || !h || w <= 0 || h <= 0) return
+  // html mode: the book is re-shaped where it stands - page-flip's settings object is the one its
+  // layout reads, so a new page size plus update() re-lays it out with no rebuild. A rebuild
+  // (everything torn down and made again) is what made the book shake whenever its space changed
+  // (the bars tucking away on scroll, going into Read Mode).
+  if (flip && props.mode === 'html') {
+    if (pageSizeRebuildTimer) { clearTimeout(pageSizeRebuildTimer); pageSizeRebuildTimer = null }
+    const settings = (flip as any).getSettings() as { width: number; height: number }
+    settings.width = w
+    settings.height = h
+    // after the DOM update, so the host already has its new size when page-flip measures it
+    nextTick(() => {
+      if (!flip) return
+      // page-flip sets its frame's height from the page shape only when the orientation changes
+      // (setOrientationStyle) - so it is set again here, which also re-lays the book out
+      const ui = (flip as any).getUI?.()
+      if (ui?.setOrientationStyle) ui.setOrientationStyle(flip.getOrientation())
+      else flip.update()
+      measureSoon()
+    })
+    return
+  }
   if (pageSizeRebuildTimer) clearTimeout(pageSizeRebuildTimer)
   pageSizeRebuildTimer = setTimeout(rebuild, 50)
 })
@@ -727,7 +748,8 @@ defineExpose({ flipNext, flipPrev, turnToPage, getCurrentPageIndex, rebuild, set
     0 2px 4px rgba(0, 0, 0, 0.25),
     0 18px 28px -6px rgba(0, 0, 0, 0.45),
     0 34px 60px -18px rgba(0, 0, 0, 0.5);
-  transition: left 0.3s ease, width 0.3s ease;
+  /* no slide: when the book's space changes (Read Mode, the bars tucking away) the board is
+     already where the pages are, rather than catching up with them */
 }
 
 .dark .book-board {
@@ -758,7 +780,6 @@ defineExpose({ flipNext, flipPrev, turnToPage, getCurrentPageIndex, rebuild, set
   z-index: 5;
   pointer-events: none;
   background: repeating-linear-gradient(to right, #f5f1e6 0 1px, #d8d0bc 1px 2px);
-  transition: width 0.4s ease, left 0.4s ease;
 }
 
 .page-stack--left {
