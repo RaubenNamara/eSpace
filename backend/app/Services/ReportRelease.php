@@ -142,7 +142,7 @@ final class ReportRelease
                      FROM assignment_submissions sb
                      INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
                      WHERE sb.student_id IN ({$in}) AND sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.percentage IS NOT NULL
-                       AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?"
+                       AND " . ReportCardView::termClause($termId, '?', '?') . ""
                 );
                 $rows->execute([$term['start_date'] . ' 00:00:00', $term['end_date'] . ' 23:59:59']);
                 foreach ($rows->fetchAll() as $r) {
