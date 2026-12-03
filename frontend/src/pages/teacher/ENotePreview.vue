@@ -796,23 +796,23 @@
                over the bottom of the book (the negative top margin cancels its own height, so the
                book runs down to the bottom of the screen) and sticks there however far the reader
                scrolls, so turning the page is always in reach. -->
-          <div v-if="!readMode && !topicLoading" class="self-center w-fit mx-auto flex items-center justify-center gap-3 sm:gap-5 flex-shrink-0 -mt-[46px] mb-2 px-2 py-1 rounded-full bg-white/95 dark:bg-gray-800/95 backdrop-blur shadow-xl shadow-black/20 ring-1 ring-black/5 dark:ring-white/10 sticky bottom-2 z-30">
+          <div v-if="!readMode && !topicLoading" class="self-center w-fit mx-auto flex items-center justify-center gap-2 sm:gap-3 flex-shrink-0 -mt-[36px] mb-2 px-1 py-1 rounded-full bg-white/95 dark:bg-gray-800/95 backdrop-blur shadow-xl shadow-black/20 ring-1 ring-black/5 dark:ring-white/10 sticky bottom-2 z-30">
             <button
               @click="handlePrevious"
               :disabled="!hasPreviousPage"
-              class="flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               <span aria-hidden="true">‹</span>
               <span>Prev</span>
             </button>
-            <span class="text-xs sm:text-sm text-gray-600 dark:text-gray-300 min-w-[100px] text-center tabular-nums">Page {{ currentPageNumber }} of {{ pages.length }}</span>
+            <span class="text-[11px] text-gray-600 dark:text-gray-300 min-w-[80px] text-center tabular-nums">Page {{ currentPageNumber }} of {{ pages.length }}</span>
 
 
             <button
               v-if="!(isStudentMode && !hasNextPage)"
               @click="handleNext"
               :disabled="!hasNextPage"
-              class="flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               <span>Next</span>
               <span aria-hidden="true">›</span>
@@ -1678,18 +1678,19 @@ const NOTE_GAP = '0.75rem'
 // the summary tabs sit just above the page's footer line (its Explain it back and Lab buttons),
 // now that the paper runs down to the foot of the frame: the frame's padding + the footer's 30px
 const noteBottom = computed(() => `${Math.round(10 + 30 * sheetZoom.value + 6)}px`)
-const centred = { display: 'flex', flexDirection: 'column', alignItems: 'center' }
 const summarySlots = computed(() => {
   const index = currentPage.value ? pages.value.findIndex(p => p.id === currentPage.value!.id) : -1
   if (index < 0) return []
   const right = pages.value[index + 1]
   if (bookOrientation.value !== 'landscape' || !right) {
-    return [{ page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: NOTE_GAP, bottom: noteBottom.value, ...centred } }]
+    return [{ page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: NOTE_GAP, bottom: noteBottom.value } }]
   }
-  // each page's small tab at the middle of that page's foot (its note opening from there too)
+  // the left page's small tab at the far left of its foot, the right page's at the far right
+  // (its note opening from there too)
+  const alignRight = { display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }
   return [
-    { page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: `calc(50% + ${NOTE_GAP})`, bottom: noteBottom.value, ...centred } },
-    { page: right, number: index + 2, style: { left: `calc(50% + ${NOTE_GAP})`, right: NOTE_GAP, bottom: noteBottom.value, ...centred } },
+    { page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: `calc(50% + ${NOTE_GAP})`, bottom: noteBottom.value } },
+    { page: right, number: index + 2, style: { left: `calc(50% + ${NOTE_GAP})`, right: NOTE_GAP, bottom: noteBottom.value, ...alignRight } },
   ]
 })
 
