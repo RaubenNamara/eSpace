@@ -29,3 +29,25 @@ export const gradeHex = (grade?: string | null) => (grade ? GRADE_HEX[grade] || 
 
 /** The top grades earn the gold seal */
 export const isHonours = (grade?: string | null) => grade === 'A' || grade === 'B'
+
+/** "ENVIRONMENT AND POLLUTION" / "Atomic and Electronic Structure" -> "Environment and pollution" (report topic column). */
+export function sentenceCase(s: string | null | undefined): string {
+  const t = (s ?? '').trim().toLowerCase()
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''
+}
+
+/**
+ * A subject's progress for a parent: this average against an earlier one, in percentage points.
+ * A move of less than 3 points is "steady". Null when either average is missing.
+ */
+export function progressBetween(now: number | null | undefined, before: number | null | undefined): { dir: 'up' | 'down' | 'steady'; points: number } | null {
+  if (now === null || now === undefined || before === null || before === undefined) return null
+  const d = Math.round((now - before) * 10) / 10
+  return { dir: d >= 3 ? 'up' : d <= -3 ? 'down' : 'steady', points: Math.abs(d) }
+}
+
+/** The hover text of a progress cell: "52% this term, 47% in Term 2". */
+export function progressTitle(now: number | null | undefined, before: number | null | undefined, beforeName?: string | null): string | undefined {
+  if (now === null || now === undefined) return undefined
+  return `${now}% this term${before !== null && before !== undefined ? `, ${before}% in ${beforeName || 'the term before'}` : ', nothing to compare with from the term before'}`
+}

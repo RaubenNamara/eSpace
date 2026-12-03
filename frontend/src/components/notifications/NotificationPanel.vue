@@ -109,6 +109,10 @@ function routeForNotification(n: NotificationItem): { path: string; query?: Reco
       return { path: `${base}/publications`, query: { open: String(data.publication_id || '') } }
     case 'privacy_report':
       return { path: '/admin/privacy-reports' }
+    case 'report_card_ready':
+      return { path: '/student/report-card', query: { term: String(data.term_id || '') } }
+    case 'report_ready':
+      return { path: '/student/report-card', query: { term: String(data.term_id || ''), type: String((data.types || [])[0] || 'card') } }
     case 'new_library_resource':
       return { path: `${base}/library` }
     case 'new_item_bank_resource':

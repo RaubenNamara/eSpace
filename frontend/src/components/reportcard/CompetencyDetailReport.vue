@@ -48,11 +48,11 @@
               <template v-else>
                 <tr v-for="(row, idx) in report.rows" :key="`${row.subject_id}-${row.topic_id}`">
                   <td v-if="subjectRowSpan(idx) > 0" :rowspan="subjectRowSpan(idx)" class="rc-cell rc-subject px-3 py-2 font-medium text-gray-900 dark:text-white whitespace-nowrap align-top">{{ row.subject_name }}</td>
-                  <td class="rc-cell px-3 py-2 text-gray-700 dark:text-gray-300">{{ row.topic_name }}</td>
-                  <td class="rc-cell px-3 py-2 text-gray-600 dark:text-gray-300">{{ row.descriptor_text }}</td>
+                  <td class="rc-cell px-3 py-2 text-[11.5px] leading-snug text-gray-700 dark:text-gray-300">{{ sentenceCase(row.topic_name) }}</td>
+                  <td class="rc-cell px-3 py-2 text-[11.5px] leading-snug italic text-gray-600 dark:text-gray-300">{{ row.descriptor_text }}</td>
                   <td class="rc-cell px-2 py-2 text-center tabular-nums whitespace-nowrap" :class="scoreClass(row.percentage)">{{ row.percentage }}%</td>
                   <td class="rc-cell px-2 py-2 text-center">
-                    <span class="grade-badge font-bold text-white shadow-sm print-color-exact" :class="gradeBg(row.status)">{{ row.status }}</span>
+                    <span class="font-semibold text-gray-900 dark:text-white">{{ row.status }}</span>
                   </td>
                 </tr>
               </template>
@@ -108,10 +108,10 @@
 </template>
 
 <script setup lang="ts">
-import { gradeBg } from '@/utils/grades'
 import { ref, computed } from 'vue'
 import type { CompetencyDetailReport } from '@/types/reportCard'
 import { resolveAssetUrl } from '@/utils/url'
+import { sentenceCase } from '@/utils/grades'
 import ReportHeader from './ReportHeader.vue'
 
 const props = defineProps<{ report: CompetencyDetailReport }>()
@@ -151,7 +151,7 @@ const STATUS_KEY = [
 
 const termLabel = computed(() => `${props.report.term.name}${props.report.term.academic_year ? ` · ${props.report.term.academic_year}` : ''}`)
 const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-const scoreClass = (v: number | null) => (v === null ? 'text-gray-400' : v < 50 ? 'font-semibold text-rose-700 dark:text-rose-300' : 'font-semibold text-gray-900 dark:text-white')
+const scoreClass = (v: number | null) => (v === null ? 'text-gray-400' : 'font-semibold text-gray-900 dark:text-white')
 // the running line on every PDF page
 const pdfTitle = computed(() => `${props.report.student.first_name} ${props.report.student.last_name} · ${props.report.category} · ${termLabel.value.replace(' · ', ' ')} · ${props.report.school?.school_name || ''}`)
 

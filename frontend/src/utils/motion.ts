@@ -257,7 +257,8 @@ function star(ctx: CanvasRenderingContext2D, r: number) {
 }
 
 /** Gold stars and blue and cream paper from the top: something worth celebrating */
-export function confetti(count = 140) {
+// zIndex: above a pop-up when one is open (the report celebration sits at 1000)
+export function confetti(count = 140, zIndex = 80) {
   if (calm()) return
   const pieces: Piece[] = Array.from({ length: count }, () => ({
     x: Math.random() * window.innerWidth,
@@ -274,7 +275,7 @@ export function confetti(count = 140) {
   canvas.setAttribute('aria-hidden', 'true')
   canvas.width = window.innerWidth
   canvas.height = window.innerHeight
-  canvas.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:80'
+  canvas.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:${zIndex}`
   document.body.appendChild(canvas)
   const ctx = canvas.getContext('2d')!
   const started = performance.now()

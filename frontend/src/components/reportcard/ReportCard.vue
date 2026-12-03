@@ -90,7 +90,7 @@
       </div>
 
       <!-- Subjects table -->
-      <p class="rc-band">Assessed Items</p>
+      <p class="rc-band">Assessed Items Summary</p>
       <div class="rc-frame">
         <div class="overflow-x-auto">
           <table class="w-full text-xs sm:text-sm border-collapse">
@@ -100,7 +100,8 @@
                 <th v-for="n in maxConstructs" :key="n" class="border border-indigo-600 px-2 py-2 text-center font-semibold whitespace-nowrap">C{{ n }}<template v-if="columnTotal(n - 1) !== null">/{{ fmt(columnTotal(n - 1)!) }}</template><span v-if="columnPhysical(n - 1) === 'all'" class="col-note">(Physical)</span></th>
                 <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Av. Weight (/{{ report.max_weight }})</th>
                 <th class="border border-indigo-600 px-2 py-2 text-center">Grade</th>
-                <th class="border border-indigo-600 px-3 py-2 text-left min-w-[220px]">Descriptor / Remark</th>
+                <th class="border border-indigo-600 px-3 py-2 text-left">Remark</th>
+                <th class="border border-indigo-600 px-2 py-2 text-center">Progress</th>
                 <th class="border border-indigo-600 px-2 py-2 text-center">Tr</th>
               </tr>
             </thead>
@@ -109,7 +110,7 @@
                 <td class="rc-cell px-3 py-2 font-medium text-gray-900 dark:text-white whitespace-nowrap">
                   {{ subject.subject_name }}
                 </td>
-                <td v-if="subject.assessed === false" :colspan="maxConstructs + 3" class="rc-cell px-3 py-2 text-center" :class="subject.missed?.length ? 'text-rose-700 dark:text-rose-300' : 'italic text-gray-500 dark:text-gray-400'">
+                <td v-if="subject.assessed === false" :colspan="maxConstructs + 4" class="rc-cell px-3 py-2 text-center" :class="subject.missed?.length ? 'text-rose-700 dark:text-rose-300' : 'italic text-gray-500 dark:text-gray-400'">
                   <template v-if="subject.missed?.length"><b>Not graded</b> &middot; missed {{ subject.missed.join(', ') }}</template>
                   <template v-else>Not yet assessed this term</template>
                 </td>
@@ -125,21 +126,28 @@
                   {{ subject.graded === false ? '-' : subject.avg_weight }}
                 </td>
                 <td class="rc-cell px-2 py-2 text-center">
-                  <span v-if="subject.graded === false" class="text-[11px] font-bold uppercase text-rose-700 dark:text-rose-300 leading-tight">Not<br>graded</span>
-                  <span v-else class="grade-badge font-bold text-white shadow-sm print-color-exact" :class="gradeBg(subject.grade)">
+                  <span v-if="subject.graded === false" class="text-[10px] font-semibold text-rose-700 dark:text-rose-300 leading-tight whitespace-nowrap">Not graded</span>
+                  <span v-else class="font-semibold text-gray-900 dark:text-white">
                     {{ subject.grade || '-' }}
                   </span>
                 </td>
                 <td class="rc-cell px-3 py-2" :class="subject.graded === false ? 'text-rose-700 dark:text-rose-300' : 'text-gray-600 dark:text-gray-300'">
                   <template v-if="subject.graded === false && subject.missed?.length">
-                    <b>Missed {{ subject.missed.length }} assessment{{ subject.missed.length === 1 ? '' : 's' }}:</b> {{ subject.missed.join(', ') }}. Not graded until every assessment is done.
+                    <b>Missed {{ subject.missed.length }} assessment{{ subject.missed.length === 1 ? '' : 's' }}</b>
                   </template>
                   <template v-else>
-                    <!-- the level reached (Exceptional ... Elementary); a finalised card's written remark after it -->
+                    <!-- the level reached (Exceptional ... Elementary) only: the topic-by-topic descriptors are further down -->
                     <b v-if="subject.grade && GRADE_LEVEL[subject.grade]" class="text-gray-900 dark:text-white">{{ GRADE_LEVEL[subject.grade] }}</b>
-                    <template v-if="subject.descriptor_text"><template v-if="subject.grade && GRADE_LEVEL[subject.grade]"> &middot; </template>{{ subject.descriptor_text }}</template>
-                    <template v-else-if="!subject.grade">-</template>
+                    <template v-else>-</template>
                   </template>
+                </td>
+                <td class="rc-cell px-2 py-2 text-center whitespace-nowrap text-[11px]" :title="progressTitle(subject.avg_pct, subject.prev_avg_pct, report.previous_term)">
+                  <template v-if="progressBetween(subject.avg_pct, subject.prev_avg_pct)">
+                    <span v-if="progressBetween(subject.avg_pct, subject.prev_avg_pct)!.dir === 'up'" class="font-semibold text-emerald-700 dark:text-emerald-300">&#9650; {{ progressBetween(subject.avg_pct, subject.prev_avg_pct)!.points }}%</span>
+                    <span v-else-if="progressBetween(subject.avg_pct, subject.prev_avg_pct)!.dir === 'down'" class="font-semibold text-gray-700 dark:text-gray-300">&#9660; {{ progressBetween(subject.avg_pct, subject.prev_avg_pct)!.points }}%</span>
+                    <span v-else class="text-gray-500 dark:text-gray-400">steady</span>
+                  </template>
+                  <span v-else class="text-gray-400">-</span>
                 </td>
                 </template>
                 <td class="rc-cell px-2 py-2 text-center text-gray-500 dark:text-gray-400" :title="subject.teacher_name || undefined">
@@ -147,7 +155,7 @@
                 </td>
               </tr>
               <tr v-if="report.subjects.length === 0">
-                <td :colspan="maxConstructs + 5" class="rc-cell px-3 py-8 text-center text-gray-400">
+                <td :colspan="maxConstructs + 6" class="rc-cell px-3 py-8 text-center text-gray-400">
                   No subjects on record for this term yet.
                 </td>
               </tr>
@@ -155,51 +163,6 @@
           </table>
         </div>
       </div>
-
-      <!-- Competency Report (LOA / AOI / EOC) -->
-      <template v-if="subjectsWithCompetencies.length > 0">
-        <p class="rc-band">Competency Report</p>
-        <div class="rc-frame">
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs sm:text-sm border-collapse">
-              <thead>
-                <tr class="bg-indigo-500 text-white print-color-exact">
-                  <th class="border border-indigo-600 px-3 py-2 text-left whitespace-nowrap">Subject / Report</th>
-                  <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Average %</th>
-                  <th class="border border-indigo-600 px-2 py-2 text-center">Status</th>
-                  <th class="border border-indigo-600 px-3 py-2 text-left min-w-[260px]">Descriptor</th>
-                  <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Weight (/{{ report.max_weight }})</th>
-                </tr>
-              </thead>
-              <tbody>
-                <template v-for="subject in subjectsWithCompetencies" :key="subject.subject_id">
-                  <tr v-for="(c, ci) in subject.competencies" :key="subject.subject_id + '-' + c.category" :class="ci % 2 === 1 ? 'bg-gray-50 dark:bg-gray-900/30' : ''">
-                    <td class="rc-cell px-3 py-2 font-medium text-gray-900 dark:text-white whitespace-nowrap">
-                      <template v-if="ci === 0">{{ subject.subject_name }}</template>
-                      <span class="block text-[11px] font-normal text-gray-500 dark:text-gray-400">{{ categoryLabel(c.category) }}</span>
-                    </td>
-                    <td class="rc-cell px-2 py-2 text-center font-semibold text-gray-900 dark:text-white">
-                      {{ c.percentage }}%
-                    </td>
-                    <td class="rc-cell px-2 py-2 text-center">
-                      <span class="grade-badge font-bold text-white shadow-sm print-color-exact" :class="gradeBg(c.status)">
-                        {{ c.status }}
-                      </span>
-                      <div class="text-[10px] text-gray-500 dark:text-gray-500 mt-0.5">{{ c.performance_descriptor }}</div>
-                    </td>
-                    <td class="rc-cell px-3 py-2 text-gray-600 dark:text-gray-300">
-                      {{ c.descriptor_text }}
-                    </td>
-                    <td class="rc-cell px-2 py-2 text-center font-semibold text-gray-900 dark:text-white">
-                      {{ c.weight }}
-                    </td>
-                  </tr>
-                </template>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </template>
 
       <!-- Totals bar -->
       <div class="totals-bar mt-4 print-color-exact text-white text-xs sm:text-sm rounded-xl px-5 py-3 flex flex-wrap items-center gap-x-8 gap-y-2 shadow-sm">
@@ -241,8 +204,8 @@
                 <tr class="bg-indigo-600 text-white text-[11px] print-color-exact">
                   <th class="border border-indigo-700 px-3 py-1 text-left font-semibold">Subject</th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Done</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Passed</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Failed</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Achieved</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Not yet</th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">On time</th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="Learning Outcome Assessments">LOA</th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="Activities of Integration">AOI</th>
@@ -256,7 +219,7 @@
                   <td class="rc-cell px-3 py-1.5 font-medium text-gray-900 dark:text-white whitespace-nowrap">{{ row.name }}</td>
                   <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.set ? `${row.handed_in} of ${row.set}` : '-' }}</td>
                   <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.passed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.passed || '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.failed ? 'font-semibold text-rose-700 dark:text-rose-300' : 'text-gray-400'">{{ row.failed || '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.failed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.failed || '-' }}</td>
                   <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.handed_in ? `${Math.round((row.on_time / row.handed_in) * 100)}%` : '-' }}</td>
                   <td v-for="k in (['loa', 'aoi', 'eoc'] as const)" :key="k" class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="scoreClass(row[k])">{{ row[k] !== null ? `${row[k]}%` : '-' }}</td>
                   <td class="rc-cell px-2 py-1.5">
@@ -272,19 +235,36 @@
             </table>
           </div>
         </div>
-        <p class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">Passed: {{ report.activity.pass_from }}% or more on marked work. Notes read: how much of every eNote topic open to the learner has been read (unopened topics count as 0%).</p>
+        <p class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">Achieved: {{ report.activity.pass_from }}% or more on marked work; Not yet: below {{ report.activity.pass_from }}%, still working towards it. Notes read: how much of every eNote topic open to the learner has been read (unopened topics count as 0%).</p>
 
         <!-- Strengths and where to improve -->
         <div class="pdf-keep mt-4">
           <div class="focus-box focus-weak print-color-exact">
-            <p class="focus-title">Needs attention</p>
-            <p v-if="weakPoints.length" class="focus-intro">Where {{ learnerFirst }} needs to improve, and what will help:</p>
-            <ul v-if="weakPoints.length" class="focus-list">
-              <li v-for="(w, i) in weakPoints" :key="i">
-                <span class="focus-pct" :class="{ 'focus-missed': w.pct < 0 }">{{ w.pct < 0 ? 'Missed' : `${w.pct}%` }}</span>
-                <span><b>{{ w.subject }}</b> &middot; {{ w.text }}</span>
-              </li>
-            </ul>
+            <p class="focus-title">{{ weakPoints.length && weakPoints.every(w => w.onTrack) ? 'Keep going' : 'Needs attention' }}</p>
+            <p v-if="weakPoints.length" class="focus-intro">{{ learnerFirst }}, here is how you are doing on these, what to do next, and how it will help you:</p>
+            <table v-if="weakPoints.length" class="focus-table">
+              <thead>
+                <tr>
+                  <th class="w-[1%]">Subject</th>
+                  <th class="w-[1%] text-center">Score</th>
+                  <th>How you are doing</th>
+                  <th>What to do</th>
+                  <th>What will improve</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(w, i) in weakPoints" :key="i">
+                  <td class="whitespace-nowrap font-bold">{{ w.subject }}</td>
+                  <td class="text-center whitespace-nowrap">
+                    <span class="focus-pct" :class="{ 'focus-missed': w.pct < 0, 'focus-ok': w.onTrack }">{{ w.pct < 0 ? 'Missed' : `${w.pct}%` }}</span>
+                    <span class="focus-chip" :class="w.onTrack ? 'focus-chip-ok' : 'focus-chip-weak'">{{ w.onTrack ? 'On track' : 'Needs attention' }}</span>
+                  </td>
+                  <td>{{ w.need }}</td>
+                  <td>{{ w.todo }}</td>
+                  <td class="focus-gain">{{ w.gain }}</td>
+                </tr>
+              </tbody>
+            </table>
             <p v-else class="focus-empty">{{ hasMarks ? 'Nothing below the mark in the work marked so far.' : 'Fills in as marked work comes back.' }}</p>
           </div>
         </div>
@@ -298,6 +278,7 @@
                 <thead>
                   <tr class="bg-indigo-500 text-white print-color-exact">
                     <th class="border border-indigo-600 px-3 py-2 text-left whitespace-nowrap">Subject</th>
+                    <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Type</th>
                     <th class="border border-indigo-600 px-3 py-2 text-left">Topic</th>
                     <th class="border border-indigo-600 px-3 py-2 text-left min-w-[220px]">Descriptor / Remark</th>
                     <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Score</th>
@@ -307,11 +288,12 @@
                 <tbody>
                   <tr v-for="(r, idx) in report.topic_descriptors" :key="`${r.subject_id}-${idx}`">
                     <td v-if="topicRowSpan(idx) > 0" :rowspan="topicRowSpan(idx)" class="rc-cell rc-subject px-3 py-2 font-medium text-gray-900 dark:text-white whitespace-nowrap align-top">{{ r.subject_name }}</td>
-                    <td class="rc-cell px-3 py-2 text-gray-700 dark:text-gray-300">{{ r.topic_name }}</td>
-                    <td class="rc-cell px-3 py-2 text-gray-600 dark:text-gray-300">{{ r.descriptor_text }}</td>
+                    <td class="rc-cell px-2 py-2 text-center text-[11px] font-semibold whitespace-nowrap text-gray-700 dark:text-gray-300" :title="r.category ? CATEGORY_NAME[r.category] : undefined">{{ r.category || 'LOA' }}</td>
+                    <td class="rc-cell px-3 py-2 text-[11.5px] leading-snug text-gray-700 dark:text-gray-300">{{ sentenceCase(r.topic_name) }}</td>
+                    <td class="rc-cell px-3 py-2 text-[11.5px] leading-snug italic text-gray-600 dark:text-gray-300">{{ r.descriptor_text }}</td>
                     <td class="rc-cell px-2 py-2 text-center tabular-nums whitespace-nowrap" :class="scoreClass(r.percentage)">{{ +Number(r.percentage).toFixed(1) }}%</td>
                     <td class="rc-cell px-2 py-2 text-center">
-                      <span class="grade-badge font-bold text-white shadow-sm print-color-exact" :class="gradeBg(r.status)">{{ r.status }}</span>
+                      <span class="font-semibold text-gray-900 dark:text-white">{{ r.status }}</span>
                     </td>
                   </tr>
                 </tbody>
@@ -375,8 +357,10 @@
         <div class="border-2 border-gray-300 dark:border-gray-700 rounded-xl p-4 space-y-2 text-gray-600 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/40">
           <p class="text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wide mb-1">Definitions</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Construct:</strong> an assessed item (assignment) contributing to a subject's grade.</p>
+          <p v-if="report.topic_descriptors?.length"><strong class="text-gray-800 dark:text-gray-200">Type:</strong> in Topics &amp; Descriptors, LOA is a Learning Outcome Assessment, AOI an Activity of Integration and EOC an End of Cycle assessment.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Weight:</strong> a 1-{{ report.max_weight }} competency rating derived from the score on that item{{ report.class_level ? ` (${report.class_level} scale)` : '' }}.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Av. Weight:</strong> the average of a subject's construct weights.</p>
+          <p><strong class="text-gray-800 dark:text-gray-200">Progress:</strong> the subject's average score this term against {{ report.previous_term || 'the term before' }}: &#9650; up, &#9660; down. A change of less than 3% is shown as steady.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Not graded:</strong> a subject is graded only when every assessment due in it was done. One missed and it is not graded, and the overall result counts only the graded subjects.</p>
         </div>
         <div class="border-2 border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden self-start">
@@ -435,13 +419,13 @@
 </template>
 
 <script setup lang="ts">
-import { gradeBg } from '@/utils/grades'
 import BadgeIcon from '@/components/common/BadgeIcon.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import { computed, ref, watch, onMounted } from 'vue'
 import QRCode from 'qrcode'
 import type { ReportCard } from '@/types/reportCard'
 import { resolveAssetUrl } from '@/utils/url'
+import { sentenceCase, progressBetween, progressTitle } from '@/utils/grades'
 
 const props = defineProps<{
   report: ReportCard
@@ -528,19 +512,6 @@ const RESULT_KEYS: Record<number, { range: string; level: string; grade: string;
 const resultKey = computed(() => RESULT_KEYS[props.report.max_weight] || RESULT_KEYS[5])
 
 
-// Only subjects with at least one LOA/AOI/EOC-tagged assessment get a competency row - subjects
-// with only legacy/untagged assignments keep showing solely in the constructs table above.
-const subjectsWithCompetencies = computed(() => props.report.subjects.filter(s => s.competencies.length > 0))
-
-const categoryLabel = (category: string) => {
-  const labels: Record<string, string> = {
-    LOA: 'LOA — Learning Outcome',
-    AOI: 'AOI — Area of Integration',
-    EOC: 'EOC — End of Cycle',
-  }
-  return labels[category] || category
-}
-
 const awardColor = (badgeType: string) => {
   const colors: Record<string, string> = {
     platinum: 'bg-cyan-600',
@@ -574,6 +545,9 @@ const activityRows = computed(() => {
   return props.report.subjects.map(s => ({ ...blank, ...by.get(s.subject_id), subject_id: s.subject_id, name: s.subject_name }))
 })
 
+// the Type column of the topics table, spelled out on hover
+const CATEGORY_NAME: Record<string, string> = { LOA: 'Learning Outcome Assessment', AOI: 'Activity of Integration', EOC: 'End of Cycle' }
+
 // a subject's name once, spanning its topics' rows
 const topicRowSpan = (idx: number): number => {
   const rows = props.report.topic_descriptors ?? []
@@ -584,9 +558,9 @@ const topicRowSpan = (idx: number): number => {
 }
 
 const subjectName = (id: number) => props.report.subjects.find(s => s.subject_id === id)?.subject_name || 'Subject'
-const scoreClass = (v: number | null) => (v === null ? 'text-gray-400' : v < 50 ? 'font-semibold text-rose-700 dark:text-rose-300' : v >= 75 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300')
+const scoreClass = (v: number | null) => (v === null ? 'text-gray-400' : v >= 75 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300')
 
-// The figures a parent asks first: sign-ins, work done, passed and failed, notes read
+// The figures a parent asks first: sign-ins, work done, achieved and not yet, notes read
 const glance = computed(() => {
   const a = props.report.activity
   if (!a) return []
@@ -594,8 +568,8 @@ const glance = computed(() => {
   const out: { label: string; value: string | number; note?: string; bar?: number; tone?: string }[] = [
     { label: 'Sign-ins', value: props.report.login_count, note: `on ${a.days_active} day${a.days_active === 1 ? '' : 's'}` },
     { label: 'Work done', value: t.set ? `${t.handed_in}/${t.set}` : '0', note: t.handed_in ? `${Math.round((t.on_time / t.handed_in) * 100)}% on time` : 'none handed in yet' },
-    { label: 'Passed', value: t.passed, note: `${a.pass_from}% or more`, tone: t.passed ? 'tone-good' : '' },
-    { label: 'Failed', value: t.failed, note: `below ${a.pass_from}%`, tone: t.failed ? 'tone-bad' : '' },
+    { label: 'Achieved', value: t.passed, note: `${a.pass_from}% or more`, tone: t.passed ? 'tone-good' : '' },
+    { label: 'Not yet', value: t.failed, note: `below ${a.pass_from}%` },
     { label: 'Notes read', value: a.notes_percent !== null ? `${a.notes_percent}%` : '-', note: t.notes_topics ? `of ${t.notes_topics} topic${t.notes_topics === 1 ? '' : 's'}` : 'no notes yet', bar: a.notes_percent ?? 0 },
     { label: 'Live classes', value: t.live_attended, note: 'joined' },
     { label: 'Revision', value: a.revision_days, note: 'days' }
@@ -604,59 +578,84 @@ const glance = computed(() => {
 })
 
 const hasMarks = computed(() => (props.report.activity?.totals.returned ?? 0) > 0)
-type Point = { subject: string; kind: string; text: string; pct: number; key: string }
+type Point = { subject: string; kind: string; pct: number; key: string; need: string; todo: string; gain: string; onTrack?: boolean }
 
-// The learner as a parent reads about them: "Nakato", and he / she / they
+// The learner's first name, as the report speaks to them: "Nakato"
 const learnerFirst = computed(() => {
   const n = String(props.report.student.first_name || '').trim()
   return n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : 'The learner'
 })
-const pronoun = computed(() => {
-  const g = String(props.report.student.gender || '').toLowerCase()
-  return g === 'male' ? { he: 'he', him: 'him' } : g === 'female' ? { he: 'she', him: 'her' } : { he: 'they', him: 'them' }
-})
 /** an outcome as a parent reads it: "understand the meaning of physics" stays a "to ..." phrase */
 const asPhrase = (t: string) => t.trim().replace(/[.;\s]+$/, '').replace(/^(the learner|learners?|students?)\s+(should\s+|will\s+)?(be able to\s+)?/i, '').replace(/^./, c => c.toLowerCase())
-/** how hard the advice pushes: very low, low, just under the pass mark */
+/** how hard the advice pushes: very low, low, just under the expected level */
 const band = (pct: number) => (pct < 35 ? 'low' : pct < 45 ? 'mid' : 'near')
 
 // Weakest first, each written as advice a parent can act on: missed work, learning outcomes not
-// yet achieved, AOI tasks below the pass mark, and subjects whose LOA / AOI / EOC average is below it
+// yet achieved, AOI tasks below the expected level, and subjects whose LOA / AOI / EOC average is below it
 const weakPoints = computed<Point[]>(() => {
   const a = props.report.activity
   if (!a) return []
   const pass = a.pass_from
-  const { he, him } = pronoun.value
-  const He = he.charAt(0).toUpperCase() + he.slice(1)
-  const missed: Point[] = (a.record ?? []).filter(r => r.percentage === null).map(r => ({
-    subject: subjectName(r.subject_id), kind: '', pct: -1, key: `m|${r.title}`,
-    text: `Missed "${r.title}". ${He} must do every assessment, on time, for the subject to be graded; please make sure ${he} catches up.`,
-  }))
-  const outcome = (pct: number, lo: string) => ({
-    low: `Has not yet understood how to ${lo}. ${He} needs extra help: revise the notes, ask the teacher, and practise until it is clear.`,
-    mid: `Needs to work hard to ${lo}. Revising the notes and researching more on this topic will help.`,
-    near: `Is close but needs more practice to ${lo}.`,
-  })[band(pct)]
-  const averages: Record<'loa' | 'aoi' | 'eoc', (pct: number) => string> = {
-    loa: pct => pct < 45
-      ? `Class exercises are below the pass mark. ${He} needs to revise the notes after every lesson and ask about what is not understood.`
-      : `Class exercises are just below the pass mark. More revision of the notes will lift them.`,
-    aoi: () => `Needs more practice in using what is learnt in class to solve real-life tasks (activities of integration). Encourage ${him} to research and to discuss these tasks.`,
-    eoc: pct => pct < 45
-      ? `End-of-topic tests are weak. ${He} needs to revise each topic fully and practise past questions.`
-      : `End-of-topic tests are just below the pass mark. Regular revision of each topic will help.`,
+  const missed: Point[] = (a.record ?? []).filter(r => r.percentage === null).map(r => {
+    const subject = subjectName(r.subject_id)
+    return {
+      subject, kind: 'Missed', pct: -1, key: `m|${r.title}`,
+      need: `You missed "${r.title}".`,
+      todo: `Ask your ${subject} teacher how to make it up, and do every assessment on time from now on.`,
+      gain: `${subject} gets a grade on your report, and the work counts towards your marks.`,
+    }
+  })
+  // 49% and below needs attention; 50% and up is on track, just not yet at the top, so it is cheered on
+  const outcome = (pct: number, lo: string): Pick<Point, 'need' | 'todo' | 'gain' | 'onTrack'> => pct >= pass
+    ? {
+        onTrack: true,
+        need: `You are on track to ${lo}. Good progress!`,
+        todo: 'Keep going: revise this topic now and then, and try harder questions on it.',
+        gain: `You will master how to ${lo}, and your ${pct}% can climb to ${pct < 75 ? 75 : 90}% or more.`,
+      }
+    : {
+        onTrack: false,
+        need: band(pct) === 'near' ? `You are close to being able to ${lo}.` : `You are not yet able to ${lo}.`,
+        todo: ({
+          low: 'Revise the notes on this topic, ask your teacher to explain it again, and practise until it is clear.',
+          mid: 'Revise the notes, read more about this topic, then try the practice questions again.',
+          near: 'A little more practice: re-read the notes on this topic and redo the exercises.',
+        })[band(pct)],
+        gain: `You will be able to ${lo}, and your ${pct}% can rise to ${pass}% or more.`,
+      }
+  const averages: Record<'loa' | 'aoi' | 'eoc', (pct: number, subject: string) => Pick<Point, 'need' | 'todo' | 'gain'>> = {
+    loa: (pct, subject) => ({
+      need: `Your class exercises in ${subject} average ${pct}%, below the expected ${pass}%.`,
+      todo: pct < 45 ? 'Revise your notes after every lesson, and ask about anything you did not understand before the next lesson.' : 'Revise your notes after each lesson and redo the exercises you got wrong.',
+      gain: `You understand each lesson before the next one, and your class exercises reach ${pass}% or more.`,
+    }),
+    aoi: (pct, subject) => ({
+      need: `Your activities of integration in ${subject} average ${pct}%, below the expected ${pass}%.`,
+      todo: 'Practise using what you learn in class to solve real-life tasks. Discuss them with classmates and your teacher.',
+      gain: 'You can use what you learn to solve real problems, and your AOI average goes up.',
+    }),
+    eoc: (pct, subject) => ({
+      need: `Your end-of-topic tests in ${subject} average ${pct}%, below the expected ${pass}%.`,
+      todo: pct < 45 ? 'Revise each topic fully before its test and practise past questions.' : 'Revise each topic regularly and practise past questions.',
+      gain: `Better test scores and a higher grade in ${subject}.`,
+    }),
   }
   const pts: Point[] = [
-    ...a.outcomes.filter(o => !o.achieved).map(o => ({ subject: subjectName(o.subject_id), kind: 'LO', pct: o.percentage, key: `lo|${o.outcome.trim().toLowerCase()}`, text: outcome(o.percentage, asPhrase(o.outcome)) })),
-    ...a.aoi_tasks.filter(x => x.percentage < pass).map(x => ({ subject: subjectName(x.subject_id), kind: 'AOI', pct: x.percentage, key: `aoi|${x.title}`, text: `Scored low in "${x.title}". ${He} needs more practice applying what is learnt to real-life situations.` })),
+    ...a.outcomes.filter(o => !o.achieved).map(o => ({ subject: subjectName(o.subject_id), kind: 'LO', pct: o.percentage, key: `lo|${o.outcome.trim().toLowerCase()}`, ...outcome(o.percentage, asPhrase(o.outcome)) })),
+    ...a.aoi_tasks.filter(x => x.percentage < pass).map(x => ({
+      subject: subjectName(x.subject_id), kind: 'AOI', pct: x.percentage, key: `aoi|${x.title}`,
+      need: `Your score in the task "${x.title}" is low.`,
+      todo: 'Practise applying what you learn to real-life situations, and ask your teacher to go over this task with you.',
+      gain: `You handle tasks like this with confidence, and your score can rise to ${pass}% or more.`,
+    })),
     // a subject's AOI average adds nothing where one of its AOI tasks is already listed
     ...a.subjects.flatMap(sub => (['loa', 'aoi', 'eoc'] as const).filter(k => sub[k] !== null && (sub[k] as number) < pass
       && !(k === 'aoi' && a.aoi_tasks.some(x => x.subject_id === sub.subject_id && x.percentage < pass)))
-      .map(k => ({ subject: subjectName(sub.subject_id), kind: k.toUpperCase(), pct: sub[k] as number, key: `avg|${k}`, text: averages[k](sub[k] as number) })))
+      .map(k => ({ subject: subjectName(sub.subject_id), kind: k.toUpperCase(), pct: sub[k] as number, key: `avg|${k}`, ...averages[k](sub[k] as number, subjectName(sub.subject_id)) })))
   ]
   // weakest first, and each point once (the curriculum can hold the same outcome twice)
   const seen = new Set<string>()
-  const once = pts.sort((x, y) => x.pct - y.pct).filter(p => {
+  const once = pts.sort((x, y) => Number(!!x.onTrack) - Number(!!y.onTrack) || x.pct - y.pct).filter(p => {
     const key = `${p.subject}|${p.key}`
     if (seen.has(key)) return false
     seen.add(key)
@@ -967,6 +966,83 @@ watch(() => props.report, (r) => {
   min-width: 38px;
   font-size: 10px;
   text-transform: uppercase;
+}
+.focus-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #374151;
+  background: #ffffff;
+}
+.focus-table th {
+  background: #fde2e6;
+  color: #9f1239;
+  text-align: left;
+  font-weight: 700;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 5px 8px;
+  border: 1px solid #f5c2c9;
+}
+.focus-table td {
+  padding: 5px 8px;
+  border: 1px solid #f5c2c9;
+  vertical-align: top;
+}
+.focus-table .focus-pct {
+  width: auto;
+  text-align: center;
+}
+.focus-table .focus-ok {
+  color: #047857;
+}
+.focus-chip {
+  display: block;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.focus-chip-weak {
+  background: #ffe4e6;
+  color: #9f1239;
+}
+.focus-chip-ok {
+  background: #d1fae5;
+  color: #065f46;
+}
+.dark .focus-chip-weak {
+  background: rgb(190 18 60 / 0.25);
+  color: #fda4af;
+}
+.dark .focus-chip-ok {
+  background: rgb(16 185 129 / 0.2);
+  color: #6ee7b7;
+}
+.dark .focus-table .focus-ok {
+  color: #6ee7b7;
+}
+.focus-gain {
+  color: #065f46;
+}
+.dark .focus-table {
+  color: #d1d5db;
+  background: transparent;
+}
+.dark .focus-table th {
+  background: rgb(190 18 60 / 0.2);
+  color: #fda4af;
+  border-color: rgb(190 18 60 / 0.4);
+}
+.dark .focus-table td {
+  border-color: rgb(190 18 60 / 0.4);
+}
+.dark .focus-gain {
+  color: #6ee7b7;
 }
 .focus-intro {
   font-size: 11px;

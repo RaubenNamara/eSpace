@@ -362,6 +362,8 @@ class WebPushService
             'ict_lab_task' => $base . '/ict-lab',
             'new_publication' => $base . '/publications?open=' . (int) ($data['publication_id'] ?? 0),
             'privacy_report' => '/admin/privacy-reports',
+            'report_card_ready' => '/student/report-card?term=' . (int) ($data['term_id'] ?? 0),
+            'report_ready' => '/student/report-card?term=' . (int) ($data['term_id'] ?? 0) . '&type=' . rawurlencode((string) ($data['types'][0] ?? 'card')),
             default => $base . '/dashboard',
         };
     }

@@ -9,6 +9,8 @@ use eSpace\App\Services\CompetencyReportService;
 use eSpace\App\Services\PerformanceReportService;
 use eSpace\App\Services\ReportCardService;
 use eSpace\App\Services\ReportCardView;
+use eSpace\App\Services\ReportRelease;
+use eSpace\App\Services\StudentReport;
 use RuntimeException;
 
 /**
@@ -145,7 +147,7 @@ class ReportCardController extends Controller
     }
 
     /**
-     * GET /teacher/report-cards/{studentId}/{termId}
+     * GET /teacher/report-cards/{studentId}/{termId}?type=card|LOA|AOI|EOC|yearly
      */
     public function show($studentId, $termId): void
     {
@@ -159,23 +161,50 @@ class ReportCardController extends Controller
             $this->error('Teacher not found', 403);
             return;
         }
-        if (!ReportCardView::allowed('teachers')) {
-            $this->forbidden('Report cards are not open to teachers yet');
+        $type = self::reportType((string) $this->query('type', 'card'));
+        if (!$type) {
+            $this->validationError(['type' => 'Unknown report']);
             return;
         }
         $studentId = (int) $studentId;
         $classId = $this->getStudentClassId($studentId);
         $isClassTeacher = $classId !== null && $this->isClassTeacher((int) $teacherId, $classId);
-        if (!$isClassTeacher && !$this->teaches((int) $teacherId, $studentId)) {
-            $this->forbidden('You can open the report cards of learners you teach, or of your class');
+        if (!$isClassTeacher && !$this->teaches((int) $teacherId, $studentId) && !$this->sharesDepartment((int) $teacherId, $studentId)) {
+            $this->forbidden('You can open the report cards of learners in your department, or of your class');
+            return;
+        }
+
+        if (!ReportRelease::covers('teachers', $type, $studentId, (int) $termId)) {
+            $this->forbidden('That report has not been released to teachers');
             return;
         }
 
         try {
-            $this->success(ReportCardView::build($studentId, (int) $termId) + ['can_comment' => $isClassTeacher]);
+            $report = StudentReport::build($type, $studentId, (int) $termId);
+            $this->success($type === 'card' ? $report + ['can_comment' => $isClassTeacher] : $report);
         } catch (RuntimeException $e) {
             $this->error($e->getMessage(), 404);
         }
+    }
+
+    /** "loa" / "card" / "Yearly" -> the report type, or null */
+    private static function reportType(string $t): ?string
+    {
+        $t = trim($t) ?: 'card';
+        $t = in_array(strtoupper($t), ['LOA', 'AOI', 'EOC'], true) ? strtoupper($t) : strtolower($t);
+        return in_array($t, ReportRelease::TYPES, true) ? $t : null;
+    }
+
+    /** Whether the learner is enrolled in one of the teacher's departments */
+    private function sharesDepartment(int $teacherId, int $studentId): bool
+    {
+        $stmt = $this->getDb()->prepare(
+            "SELECT 1 FROM student_department_enrollments sde
+             INNER JOIN teacher_department_assignments tda ON tda.department_id = sde.department_id AND tda.teacher_id = ? AND tda.deleted_at IS NULL
+             WHERE sde.student_id = ? AND sde.deleted_at IS NULL LIMIT 1"
+        );
+        $stmt->execute([$teacherId, $studentId]);
+        return (bool) $stmt->fetchColumn();
     }
 
     /** Whether the teacher teaches the learner (an active teacher enrolment) */
@@ -195,13 +224,13 @@ class ReportCardController extends Controller
             $this->unauthorized();
             return;
         }
-        $this->success(['allowed' => ReportCardView::allowed('teachers')]);
+        $this->success(['allowed' => ReportRelease::anyFor('teachers')]);
     }
 
     /**
      * GET /teacher/report-cards/learners?term_id=
-     * The learners whose cards this teacher can open: the ones they teach, and the whole of any
-     * class they are class teacher of. With the terms, and whether each card is made yet.
+     * The learners whose cards this teacher can open: every learner in their departments, the ones
+     * they teach, and the whole of any class they are class teacher of. With the terms, and whether each card is made yet.
      */
     public function learners(): void
     {
@@ -214,8 +243,8 @@ class ReportCardController extends Controller
             $this->error('Teacher not found', 403);
             return;
         }
-        if (!ReportCardView::allowed('teachers')) {
-            $this->forbidden('Report cards are not open to teachers yet');
+        if (!ReportRelease::anyFor('teachers')) {
+            $this->forbidden('No reports have been released to teachers yet');
             return;
         }
         $db = $this->getDb();
@@ -244,10 +273,13 @@ class ReportCardController extends Controller
              LEFT JOIN classes c ON c.id = s.class_id
              WHERE s.deleted_at IS NULL
                AND (c.class_teacher_id = :t2
-                    OR EXISTS (SELECT 1 FROM student_teacher_enrollments ste WHERE ste.student_id = s.id AND ste.teacher_id = :t3 AND ste.status = 'active'))
+                    OR EXISTS (SELECT 1 FROM student_teacher_enrollments ste WHERE ste.student_id = s.id AND ste.teacher_id = :t3 AND ste.status = 'active')
+                    OR EXISTS (SELECT 1 FROM student_department_enrollments sde
+                               INNER JOIN teacher_department_assignments tda ON tda.department_id = sde.department_id AND tda.teacher_id = :t4 AND tda.deleted_at IS NULL
+                               WHERE sde.student_id = s.id AND sde.deleted_at IS NULL))
              ORDER BY c.name, c.stream_name, s.first_name, s.last_name"
         );
-        $stmt->execute(['t1' => $teacherId, 't2' => $teacherId, 't3' => $teacherId, 'term' => $termId]);
+        $stmt->execute(['t1' => $teacherId, 't2' => $teacherId, 't3' => $teacherId, 't4' => $teacherId, 'term' => $termId]);
         $learners = array_map(fn($r) => [
             'id' => (int) $r['id'],
             'name' => trim($r['first_name'] . ' ' . $r['last_name']),
@@ -258,6 +290,9 @@ class ReportCardController extends Controller
             'made' => (bool) $r['made'],
         ], $stmt->fetchAll());
 
+        // only the learners with something released to teachers for this term, and what
+        $open = ReportRelease::typesFor('teachers', array_column($learners, 'id'), $termId);
+        $learners = array_values(array_filter(array_map(fn($l) => $l + ['types' => $open[$l['id']] ?? []], $learners), fn($l) => $l['types']));
         $this->success(['terms' => $terms, 'term_id' => $termId, 'learners' => $learners]);
     }
 

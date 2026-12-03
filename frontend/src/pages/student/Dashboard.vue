@@ -25,6 +25,25 @@
 
     <NoticesTicker role="student" />
 
+    <!-- Reports just released to the learner: the celebration plays once (pitched by the term average),
+         and the banner stays until the report is opened or closed -->
+    <ReportCelebration v-if="readyCard && throwFlowers" :name="greetingName" :average="readyCard.average_pct ?? null" :report-label="readyCard.types.length > 1 ? 'reports' : (readyNames[0] || 'report')" :period="readyPeriod" @open="openReadyReport" @close="throwFlowers = false" />
+    <template v-if="readyCard && !readyDismissed">
+      <div class="mb-4 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/20 px-4 py-3.5 flex flex-wrap items-center gap-3" role="status">
+        <span class="w-10 h-10 flex-shrink-0 rounded-full bg-emerald-500 text-white flex items-center justify-center" aria-hidden="true">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+        </span>
+        <div class="min-w-0 flex-1 basis-56">
+          <p class="font-semibold text-gray-900 dark:text-white">{{ readyLow ? 'Your report is here' : 'Congratulations' }}{{ greetingName ? `, ${greetingName}` : '' }}! {{ readyTitle }}</p>
+          <p class="text-sm text-gray-600 dark:text-gray-300">{{ readyLine }}</p>
+        </div>
+        <RouterLink v-if="readyCard.term_id" :to="{ path: '/student/report-card', query: { term: String(readyCard.term_id), type: readyCard.types[0] } }" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold" @click="markReadySeen">{{ readyCard.types.length > 1 ? 'Open my reports' : `Open my ${readyNames[0]}` }}</RouterLink>
+        <button type="button" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-white/60 dark:hover:bg-gray-800" aria-label="Close" @click="markReadySeen">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+    </template>
+
     <div v-if="error" class="mb-4 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-800 dark:text-red-200">{{ error }}</div>
 
     <!-- Two columns on a wide screen. On a phone the columns dissolve (display: contents) so the
@@ -190,6 +209,8 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import axios from 'axios'
 import AppIcon from '@/components/common/AppIcon.vue'
 import NoticesTicker from '@/components/dashboard/NoticesTicker.vue'
+import ReportCelebration from '@/components/reportcard/ReportCelebration.vue'
+import { useRouter } from 'vue-router'
 import GeneralPerformance from '@/components/dashboard/GeneralPerformance.vue'
 import DaySky, { type DayPeriod } from '@/components/dashboard/DaySky.vue'
 import SubjectMonogram from '@/components/dashboard/SubjectMonogram.vue'
@@ -396,10 +417,66 @@ const loadDashboard = async (silent = false) => {
   }
 }
 
+// --- Reports just released to the learner (ReportRelease) ---------------------------------------
+// Remembered on this device by release: the flowers fall the first time it shows, the banner stays
+// until the learner opens the report or closes it.
+interface ReadyRelease { release_id: number; term_id: number | null; term_name: string | null; academic_year: string | null; types: ('card' | 'LOA' | 'AOI' | 'EOC' | 'yearly')[]; released_at: string; average_pct?: number | null }
+const NAMES: Record<string, string> = { card: 'report card', LOA: 'LOA report', AOI: 'AOI report', EOC: 'EOC report', yearly: 'yearly report' }
+const readyCard = ref<ReadyRelease | null>(null)
+const readyDismissed = ref(false)
+const throwFlowers = ref(false)
+const readyKey = (c: ReadyRelease) => `tusome-reports-${authStore.user?.id ?? 0}-${c.release_id}`
+const greetingName = computed(() => {
+  const u = authStore.user as any
+  const n = String(u?.first_name || '').trim()
+  return n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : ''
+})
+const readyNames = computed(() => (readyCard.value?.types ?? []).map(t => NAMES[t]))
+const readyTitle = computed(() => readyNames.value.length > 1 ? 'Your reports are ready.' : `Your ${readyNames.value[0] || 'report'} is ready.`)
+const readyLine = computed(() => {
+  const c = readyCard.value
+  if (!c) return ''
+  const n = readyNames.value
+  const list = n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0]
+  const when = c.types.every(t => t === 'yearly') ? (c.academic_year || '') : `${c.term_name || ''}${c.academic_year ? ` ${c.academic_year}` : ''}`
+  return `Your ${when.trim()} ${list} ${n.length > 1 ? 'are' : 'is'} ready to view.`.replace(/\s+/g, ' ')
+})
+const readyPeriod = computed(() => {
+  const c = readyCard.value
+  if (!c) return ''
+  return (c.types.every(t => t === 'yearly') ? (c.academic_year || '') : `${c.term_name || ''}${c.academic_year ? ` ${c.academic_year}` : ''}`).trim()
+})
+// below 50%: the banner says "here" rather than "congratulations"
+const readyLow = computed(() => readyCard.value?.average_pct != null && readyCard.value.average_pct < 50)
+const router = useRouter()
+const openReadyReport = () => {
+  const c = readyCard.value
+  throwFlowers.value = false
+  if (!c?.term_id) return
+  markReadySeen()
+  router.push({ path: '/student/report-card', query: { term: String(c.term_id), type: c.types[0] } })
+}
+const loadReadyCard = async () => {
+  try {
+    const res = await axios.get('/api/student/report-cards/latest')
+    const c: ReadyRelease | null = res.data?.data?.release ?? null
+    if (!c || !c.types.length) { readyCard.value = null; return }
+    const state = localStorage.getItem(readyKey(c))
+    readyDismissed.value = state === 'seen'
+    if (!state) { throwFlowers.value = true; localStorage.setItem(readyKey(c), 'celebrated') }
+    readyCard.value = c
+  } catch { readyCard.value = null }
+}
+const markReadySeen = () => {
+  if (readyCard.value) localStorage.setItem(readyKey(readyCard.value), 'seen')
+  readyDismissed.value = true
+}
+
 useLiveRefresh(() => { loadDashboard(true); loadSteps() })
 onMounted(() => {
   loadDashboard()
   loadSteps()
+  loadReadyCard()
   axios.get('/api/student/classes').then(r => { classes.value = r.data.data || [] }).catch(() => {}).finally(() => { classesLoaded.value = true })
   axios.get('/api/student/enotes/topics').then(r => { topics.value = r.data.data.topics || [] }).catch(() => {}).finally(() => { topicsLoaded.value = true })
 })
