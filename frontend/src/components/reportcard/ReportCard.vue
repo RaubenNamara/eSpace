@@ -141,10 +141,10 @@
                     <template v-else>-</template>
                   </template>
                 </td>
-                <td class="rc-cell px-2 py-2 text-center whitespace-nowrap text-[11px]" :title="progressTitle(subject.avg_pct, subject.prev_avg_pct, report.previous_term)">
-                  <template v-if="progressBetween(subject.avg_pct, subject.prev_avg_pct)">
-                    <span v-if="progressBetween(subject.avg_pct, subject.prev_avg_pct)!.dir === 'up'" class="font-semibold text-emerald-700 dark:text-emerald-300">&#9650; {{ progressBetween(subject.avg_pct, subject.prev_avg_pct)!.points }}%</span>
-                    <span v-else-if="progressBetween(subject.avg_pct, subject.prev_avg_pct)!.dir === 'down'" class="font-semibold text-gray-700 dark:text-gray-300">&#9660; {{ progressBetween(subject.avg_pct, subject.prev_avg_pct)!.points }}%</span>
+                <td class="rc-cell px-2 py-2 text-center whitespace-nowrap text-[11px]" :title="rowProgress(subject)?.title">
+                  <template v-if="rowProgress(subject)">
+                    <span v-if="rowProgress(subject)!.dir === 'up'" class="font-semibold text-emerald-700 dark:text-emerald-300">&#9650; {{ rowProgress(subject)!.points }}%</span>
+                    <span v-else-if="rowProgress(subject)!.dir === 'down'" class="font-semibold text-gray-700 dark:text-gray-300">&#9660; {{ rowProgress(subject)!.points }}%</span>
                     <span v-else class="text-gray-500 dark:text-gray-400">steady</span>
                   </template>
                   <span v-else class="text-gray-400">-</span>
@@ -257,7 +257,6 @@
                   <td class="whitespace-nowrap font-bold">{{ w.subject }}</td>
                   <td class="text-center whitespace-nowrap">
                     <span class="focus-pct" :class="{ 'focus-missed': w.pct < 0, 'focus-ok': w.onTrack }">{{ w.pct < 0 ? 'Missed' : `${w.pct}%` }}</span>
-                    <span class="focus-chip" :class="w.onTrack ? 'focus-chip-ok' : 'focus-chip-weak'">{{ w.onTrack ? 'On track' : 'Needs attention' }}</span>
                   </td>
                   <td>{{ w.need }}</td>
                   <td>{{ w.todo }}</td>
@@ -303,25 +302,6 @@
         </template>
       </template>
 
-      <!-- Awards & Achievements -->
-      <div v-if="report.awards && report.awards.length > 0" class="mt-5">
-        <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">Awards &amp; Achievements</p>
-        <div class="flex flex-wrap gap-2">
-          <span
-            v-for="award in report.awards"
-            :key="award.id"
-            class="award-pill px-3 py-1.5 rounded-full text-xs font-medium text-white print-color-exact"
-            :class="awardColor(award.badge_type)"
-          >
-            <span class="award-pill-icon"><BadgeIcon :type="award.badge_type" class="w-4 h-4" /></span>
-            <span>{{ award.award_title }}</span>
-            <span v-if="award.average !== null" class="opacity-80">&middot; {{ award.average }}%</span>
-            <span v-else-if="award.score !== null" class="opacity-80">&middot; {{ award.score }}%</span>
-            <span v-if="award.subject_name" class="opacity-80">&middot; {{ award.subject_name }}</span>
-          </span>
-        </div>
-      </div>
-
       <!-- Virtual Lab Performance -->
       <div v-if="report.virtual_lab && report.virtual_lab.length > 0" class="mt-5">
         <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">Virtual Lab Performance</p>
@@ -360,7 +340,7 @@
           <p v-if="report.topic_descriptors?.length"><strong class="text-gray-800 dark:text-gray-200">Type:</strong> in Topics &amp; Descriptors, LOA is a Learning Outcome Assessment, AOI an Activity of Integration and EOC an End of Cycle assessment.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Weight:</strong> a 1-{{ report.max_weight }} competency rating derived from the score on that item{{ report.class_level ? ` (${report.class_level} scale)` : '' }}.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Av. Weight:</strong> the average of a subject's construct weights.</p>
-          <p><strong class="text-gray-800 dark:text-gray-200">Progress:</strong> the subject's average score this term against {{ report.previous_term || 'the term before' }}: &#9650; up, &#9660; down. A change of less than 3% is shown as steady.</p>
+          <p><strong class="text-gray-800 dark:text-gray-200">Progress:</strong> the latest mark in the subject (its last C column) against the marks before it this term; with only one mark, the term's average against {{ report.previous_term || 'the term before' }}. &#9650; up, &#9660; down; a change of less than 3% is shown as steady.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Not graded:</strong> a subject is graded only when every assessment due in it was done. One missed and it is not graded, and the overall result counts only the graded subjects.</p>
         </div>
         <div class="border-2 border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden self-start">
@@ -409,6 +389,16 @@
         </div>
       </div>
 
+      <!-- The performance medal, by the term's performance level -->
+      <div v-if="report.performance_level" class="pdf-keep medal-row print-color-exact">
+        <ReportMedal :level="report.performance_level" :size="110" class="flex-shrink-0" />
+        <div class="min-w-0">
+          <p class="medal-kicker">Performance award &middot; {{ report.term?.name }} {{ report.term?.academic_year || '' }}</p>
+          <p class="medal-title">{{ report.performance_level }}</p>
+          <p class="medal-line">{{ medalLine }}</p>
+        </div>
+      </div>
+
       <!-- Footer -->
       <div class="flex flex-wrap items-center justify-between gap-2 mt-6 pt-3 border-t-2 border-dashed border-gray-300 dark:border-gray-600 text-[11px] text-gray-500 dark:text-gray-500">
         <span>{{ report.status === 'provisional' ? `As at ${asAt}` : `Generated ${formatDate(report.generated_at)}` }}</span>
@@ -419,13 +409,14 @@
 </template>
 
 <script setup lang="ts">
-import BadgeIcon from '@/components/common/BadgeIcon.vue'
+import ReportMedal from './ReportMedal.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import { computed, ref, watch, onMounted } from 'vue'
 import QRCode from 'qrcode'
 import type { ReportCard } from '@/types/reportCard'
 import { resolveAssetUrl } from '@/utils/url'
 import { sentenceCase, progressBetween, progressTitle } from '@/utils/grades'
+import type { ReportCardSubject } from '@/types/reportCard'
 
 const props = defineProps<{
   report: ReportCard
@@ -459,6 +450,23 @@ onMounted(async () => {
   }
 })
 
+// Progress, from the marks in the row's C columns: the latest one against the average of those before
+// it this term. A subject with a single mark compares the term's average with the term before.
+const rowProgress = (subject: ReportCardSubject): { dir: 'up' | 'down' | 'steady'; points: number; title: string } | null => {
+  const pcts = (subject.constructs || [])
+    .filter(c => Number(c.score_total) > 0 && c.score_obtained !== null && c.score_obtained !== undefined)
+    .map(c => Math.round((Number(c.score_obtained) / Number(c.score_total)) * 1000) / 10)
+  if (pcts.length >= 2) {
+    const latest = pcts[pcts.length - 1]
+    const earlier = pcts.slice(0, -1)
+    const before = Math.round((earlier.reduce((a, b) => a + b, 0) / earlier.length) * 10) / 10
+    const p = progressBetween(latest, before)!
+    const cols = earlier.length === 1 ? 'C1' : `C1-C${earlier.length}`
+    return { ...p, title: `Latest mark (C${pcts.length}) ${latest}% against ${before}% in ${cols}` }
+  }
+  const p = progressBetween(subject.avg_pct, subject.prev_avg_pct)
+  return p ? { ...p, title: progressTitle(subject.avg_pct, subject.prev_avg_pct, props.report.previous_term) || '' } : null
+}
 const maxConstructs = computed(() => {
   const max = Math.max(0, ...props.report.subjects.map(s => s.constructs.length))
   return Math.max(max, 1)
@@ -512,16 +520,15 @@ const RESULT_KEYS: Record<number, { range: string; level: string; grade: string;
 const resultKey = computed(() => RESULT_KEYS[props.report.max_weight] || RESULT_KEYS[5])
 
 
-const awardColor = (badgeType: string) => {
-  const colors: Record<string, string> = {
-    platinum: 'bg-cyan-600',
-    gold: 'bg-amber-600',
-    silver: 'bg-gray-500',
-    bronze: 'bg-orange-600',
-    special: 'bg-purple-600',
-  }
-  return colors[badgeType] || 'bg-gray-500'
+// the line beside the medal, by performance level
+const MEDAL_LINES: Record<string, string> = {
+  exceptional: 'Gold medal. An exceptional term: top of the scale in the work assessed. Keep shining!',
+  outstanding: 'Silver medal. Outstanding work this term. A little more takes you to gold.',
+  satisfactory: 'Bronze medal. Satisfactory work this term, a good base to build on.',
+  basic: 'Blue medal. Basic level this term. Steady practice will lift you higher.',
+  elementary: 'Green medal. Elementary level this term. Every step forward counts, keep growing.',
 }
+const medalLine = computed(() => MEDAL_LINES[String(props.report.performance_level || '').trim().toLowerCase()] || 'Awarded for the performance level this term.')
 
 const formatDate = (dateString: string | null) => (dateString ? new Date(dateString.replace(' ', 'T')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '-')
 const logoFailed = ref(false)
@@ -1223,6 +1230,48 @@ watch(() => props.report, (r) => {
   text-align: center;
 }
 
+.medal-row {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1.5px solid #e5d3a1;
+  background: #fffdf5;
+}
+.dark .medal-row {
+  border-color: rgb(180 140 40 / 0.45);
+  background: rgb(180 140 40 / 0.08);
+}
+.medal-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #92400e;
+}
+.dark .medal-kicker {
+  color: #fcd34d;
+}
+.medal-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 20px;
+  font-weight: 800;
+  color: #1e293b;
+  line-height: 1.2;
+}
+.dark .medal-title {
+  color: #ffffff;
+}
+.medal-line {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #475569;
+}
+.dark .medal-line {
+  color: #cbd5e1;
+}
 .award-pill {
   display: inline-block;
   line-height: 1.6;
