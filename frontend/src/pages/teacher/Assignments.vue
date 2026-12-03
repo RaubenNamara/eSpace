@@ -22,6 +22,8 @@
       <StatStrip v-model="viewFilter" :items="statItems" hide-when-empty />
     </PageHeader>
 
+    <WorkScopeSwitch v-model="view" mine-label="My assessments" />
+    <div v-show="view === 'mine'">
     <Skeleton v-if="loading && !assignments.length" variant="list" :count="5" />
 
     <div v-else-if="error && !assignments.length" class="flex items-start gap-3 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/20 p-4">
@@ -138,6 +140,17 @@
         </section>
       </template>
     </template>
+    </div>
+
+    <!-- Colleagues' published assessments in this department: open the student preview only -->
+    <DepartmentWork
+      v-if="view === 'department'"
+      :items="deptItems"
+      :loading="deptLoading"
+      noun="assessments"
+      open-label="Preview"
+      @open="previewAsStudent(($event as DeptRow).id)"
+    />
 
     <!-- Duplicate to other classes / streams -->
     <div v-if="dup.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" @click.self="dup.open = false">
@@ -184,7 +197,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive } from 'vue'
+import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import type { Assignment } from '@/types'
@@ -196,6 +209,8 @@ import Skeleton from '@/components/ui/Skeleton.vue'
 import ActionMenu, { type ActionItem } from '@/components/ui/ActionMenu.vue'
 import PickerDropdown, { type PickerOption } from '@/components/common/PickerDropdown.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
+import WorkScopeSwitch from '@/components/teacher/WorkScopeSwitch.vue'
+import DepartmentWork, { type DeptItem } from '@/components/teacher/DepartmentWork.vue'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
 import { useBulkSelection } from '@/composables/useBulkSelection'
@@ -503,4 +518,43 @@ const deleteAssignment = async (assignment: Row) => {
 }
 
 onMounted(loadAssignments)
+
+// ---- My assessments | Department: colleagues' published assessments in this department, view
+// only (the student preview; never edit, submissions or marking - Teacher\AssignmentController
+// index ?scope=department and preview)
+type DeptRow = { id: number; title: string; owner_name?: string; subject_name?: string; class_name?: string; stream_name?: string; class_group_name?: string; question_count?: number | string; total_marks?: number | string; status: string }
+const view = ref<'mine' | 'department'>('mine')
+const deptRows = ref<DeptRow[]>([])
+const deptLoading = ref(false)
+const deptLoaded = ref(false)
+const loadDepartmentWork = async () => {
+  deptLoading.value = true
+  try {
+    deptRows.value = (await axios.get(`${API_BASE}/teacher/assignments`, { params: { scope: 'department' } })).data.data || []
+    deptLoaded.value = true
+  } catch (e: any) {
+    toast.error(e.response?.data?.message || "Couldn't load your department's assessments")
+  } finally {
+    deptLoading.value = false
+  }
+}
+const deptItems = computed<DeptItem[]>(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return deptRows.value
+    .filter(r => !q || `${r.title} ${r.owner_name || ''} ${r.subject_name || ''}`.toLowerCase().includes(q))
+    .map(r => {
+      const cls = r.class_group_name ? `${r.class_group_name} (all streams)` : r.class_name ? `${r.class_name}${r.stream_name ? `-${r.stream_name}` : ''}` : 'All classes'
+      const qs = n(r.question_count)
+      return {
+        id: r.id,
+        title: r.title,
+        owner: r.owner_name || 'A colleague',
+        detail: [r.subject_name, cls, `${qs} ${qs === 1 ? 'question' : 'questions'}`, `${n(r.total_marks)} ${n(r.total_marks) === 1 ? 'mark' : 'marks'}`].filter(Boolean).join(' · '),
+        status: r.status,
+        canEdit: false,
+        raw: r
+      }
+    })
+})
+watch(view, v => { if (v === 'department' && !deptLoaded.value) loadDepartmentWork() })
 </script>
