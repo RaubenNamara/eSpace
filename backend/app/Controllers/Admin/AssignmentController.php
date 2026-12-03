@@ -121,7 +121,7 @@ class AssignmentController extends Controller
             $this->unauthorized();
             return;
         }
-        $allowed = ['title', 'instructions', 'open_at', 'due_date', 'allow_late_submission', 'total_marks', 'pass_mark'];
+        $allowed = ['title', 'instructions', 'open_at', 'due_date', 'allow_late_submission', 'total_marks', 'pass_mark', 'question_marks'];
         $input = array_intersect_key((array) $this->input(), array_flip($allowed));
         $adminId = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
         [$ok, $result, $changed] = (new AdminAssessmentManager())->update((int) $id, $input, $adminId);

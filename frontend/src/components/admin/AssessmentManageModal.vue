@@ -121,8 +121,8 @@
                 <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Total marks</label>
                 <input v-model="form.total_marks" type="number" min="1" max="999" step="0.5" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
                 <p class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
-                  The questions add up to {{ fmtNum(data.assignment.question_marks) }}.<template v-if="data.assignment.highest_score !== null"> Highest score so far: {{ fmtNum(data.assignment.highest_score) }}.</template>
-                  Marked scripts' percentages are worked out again from the new total.
+                  <template v-if="data.assignment.highest_score !== null">Highest score so far: {{ fmtNum(data.assignment.highest_score) }}. </template>
+                  Changing it changes each question's marks by the same ratio, and marked scripts' percentages are worked out again.
                 </p>
                 <p v-if="errors.total_marks" class="mt-1 text-xs text-red-600">{{ errors.total_marks }}</p>
               </div>
@@ -133,7 +133,29 @@
               </div>
             </div>
 
-            <p class="text-[11px] text-gray-500 dark:text-gray-400">The teacher who set it gets a notice saying what the school office changed. The questions themselves are edited by the teacher in their builder.</p>
+            <!-- What students (and every preview) see on each question -->
+            <div v-if="data.questions.length" class="rounded-xl border border-gray-200 dark:border-gray-700">
+              <div class="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-gray-100 dark:border-gray-700">
+                <p class="text-xs font-semibold text-gray-700 dark:text-gray-300 flex-1">Marks for each question</p>
+                <span class="text-[11px] font-semibold" :class="qSumMatches ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'">
+                  Add up to {{ fmtNum(qSum) }} of {{ fmtNum(Number(form.total_marks) || 0) }}
+                </span>
+                <button type="button" class="px-2 py-1 text-[11px] font-semibold rounded-lg border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30" @click="shareTotal">Share the total among the questions</button>
+              </div>
+              <ul class="max-h-56 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
+                <li v-for="qn in data.questions" :key="qn.id" class="flex items-center gap-3 px-3 py-1.5">
+                  <span class="w-12 flex-shrink-0 text-xs font-bold text-gray-700 dark:text-gray-200">Q{{ qn.label }}</span>
+                  <span class="flex-1 min-w-0 truncate text-xs text-gray-500 dark:text-gray-400" :title="qn.text">{{ qn.text || 'No wording' }}</span>
+                  <input v-model="qMarks[qn.id]" type="number" min="0" max="999" step="0.5" :aria-label="`Marks for question ${qn.label}`" class="w-20 px-2 py-1 text-sm text-right rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+                </li>
+              </ul>
+              <p v-if="!qSumMatches" class="px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300 border-t border-gray-100 dark:border-gray-700">
+                The questions do not add up to the total. That is right for a paper like "answer any 2 of 3"; otherwise press "Share the total among the questions".
+              </p>
+              <p v-if="errors.question_marks" class="px-3 pb-2 text-xs text-red-600">{{ errors.question_marks }}</p>
+            </div>
+
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">Students and every preview (admin, HOD, teacher) show these marks and the deadline as soon as you save. The teacher who set it gets a notice saying what the school office changed. The wording of the questions is edited by the teacher in their builder.</p>
 
             <div class="flex justify-end gap-2 pt-1">
               <button type="button" class="px-4 py-2 text-sm font-semibold rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700" @click="fillForm">Undo changes</button>
@@ -147,7 +169,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import axios from 'axios'
 import { useToastStore } from '@/stores/toast'
 
@@ -186,6 +208,7 @@ interface Monitor {
     visibility: string
     server_now: string
   }
+  questions: { id: number; label: string; text: string; marks: number }[]
   learners: Learner[]
   views_tracked: boolean
 }
@@ -286,9 +309,40 @@ const learnerWhen = (l: Learner) => {
 const form = reactive({ title: '', instructions: '', open_at: '', due_date: '', allow_late_submission: false, total_marks: '' as string | number, pass_mark: '' as string | number })
 const errors = reactive<Record<string, string>>({})
 const saving = ref(false)
+
+// ---- each question's marks ----
+const qMarks = reactive<Record<number, string | number>>({})
+const r2 = (n: number) => Math.round(n * 100) / 100
+const qSum = computed(() => r2((data.value?.questions || []).reduce((t, q) => t + (Number(qMarks[q.id]) || 0), 0)))
+const qSumMatches = computed(() => Math.abs(qSum.value - (Number(form.total_marks) || 0)) < 0.001)
+// a new total moves every question's marks by the same ratio (as the server does), so what is
+// shown is what will be saved
+let lastTotal = 0
+watch(() => form.total_marks, nv => {
+  const n = Number(nv)
+  if (n > 0 && lastTotal > 0 && n !== lastTotal) {
+    for (const q of data.value?.questions || []) qMarks[q.id] = r2((Number(qMarks[q.id]) || 0) * n / lastTotal)
+  }
+  if (n > 0) lastTotal = n
+})
+/** the total shared among the questions in their present proportions (equally if all are 0) */
+const shareTotal = () => {
+  const qs = data.value?.questions || []
+  const total = Number(form.total_marks) || 0
+  if (!qs.length || total <= 0) return
+  const sum = qs.reduce((t, q) => t + (Number(qMarks[q.id]) || 0), 0)
+  const next = qs.map(q => r2(sum > 0 ? (Number(qMarks[q.id]) || 0) * total / sum : total / qs.length))
+  const diff = r2(total - next.reduce((t, x) => t + x, 0))
+  if (diff !== 0) { const i = next.indexOf(Math.max(...next)); next[i] = r2(next[i] + diff) }
+  qs.forEach((q, i) => { qMarks[q.id] = next[i] })
+}
+
 function fillForm() {
   const a = data.value?.assignment
   if (!a) return
+  Object.keys(qMarks).forEach(k => delete qMarks[Number(k)])
+  for (const q of data.value!.questions || []) qMarks[q.id] = q.marks
+  lastTotal = a.total_marks // (set first: filling the form below is then no change of total)
   form.title = a.title
   form.instructions = a.instructions || ''
   form.open_at = toInput(a.open_at)
@@ -320,6 +374,7 @@ const save = async () => {
       allow_late_submission: form.allow_late_submission,
       total_marks: form.total_marks,
       pass_mark: form.pass_mark,
+      question_marks: Object.fromEntries((data.value.questions || []).map(q => [q.id, qMarks[q.id]])),
     })
     toast.success(res.data?.message || 'Saved')
     emit('saved')

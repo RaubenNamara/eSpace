@@ -96,6 +96,7 @@ class AdminAssessmentManager
                 'visibility' => self::visibility($a['status'], (bool) $a['not_open_yet'], (bool) $a['past_deadline'], (bool) $a['allow_late_submission']),
                 'server_now' => $a['server_now'],
             ],
+            'questions' => $this->questionList($id),
             'learners' => $a['subject_id'] ? $this->learners($id) : [],
             'views_tracked' => AssignmentViews::available($db),
         ];
@@ -264,18 +265,37 @@ class AdminAssessmentManager
         if ($errors) {
             return [false, $errors, []];
         }
-        if (!$set) {
+        // Each question's own marks (what students and every preview show on the question): set
+        // one by one by the admin, or, with a new total and nothing set, scaled by the same ratio
+        $questionMarks = $this->questionMarksFromInput($id, $in['question_marks'] ?? null, $errors);
+        if ($errors) {
+            return [false, $errors, []];
+        }
+        if ($questionMarks === null && isset($set['total_marks']) && (float) $cur['total_marks'] > 0) {
+            $questionMarks = $this->scaledQuestionMarks($id, $total / (float) $cur['total_marks']);
+        }
+        if ($questionMarks) {
+            $changed[] = 'question marks';
+        }
+        if (!$set && !$questionMarks) {
             return [true, 'Nothing changed', []];
         }
 
         $db->beginTransaction();
         try {
-            $cols = [];
-            foreach ($set as $k => $v) {
-                $cols[] = "$k = :$k";
+            if ($set) {
+                $cols = [];
+                foreach ($set as $k => $v) {
+                    $cols[] = "$k = :$k";
+                }
+                $set['id'] = $id;
+                $db->prepare('UPDATE assignments SET ' . implode(', ', $cols) . ', updated_at = NOW() WHERE id = :id')->execute($set);
+            } else {
+                $db->prepare('UPDATE assignments SET updated_at = NOW() WHERE id = ?')->execute([$id]);
             }
-            $set['id'] = $id;
-            $db->prepare('UPDATE assignments SET ' . implode(', ', $cols) . ', updated_at = NOW() WHERE id = :id')->execute($set);
+            if ($questionMarks) {
+                $this->saveQuestionMarks($id, $questionMarks);
+            }
 
             if (isset($set['total_marks'])) {
                 $rows = $db->prepare('SELECT id, total_score FROM assignment_submissions WHERE assignment_id = ? AND deleted_at IS NULL AND total_score IS NOT NULL');
@@ -303,6 +323,121 @@ class AdminAssessmentManager
             error_log('Admin assessment change notice: ' . $e->getMessage());
         }
         return [true, 'Saved', $changed];
+    }
+
+    /**
+     * The questions whose marks can be set (a question with parts is set through its parts), in
+     * paper order, numbered as on the paper ("2", "3 (b)") with the start of their wording.
+     */
+    private function questionList(int $id): array
+    {
+        $stmt = $this->db()->prepare(
+            "SELECT id, parent_question_id, question_text, marks FROM assignment_questions
+             WHERE assignment_id = ? AND deleted_at IS NULL ORDER BY display_order, id"
+        );
+        $stmt->execute([$id]);
+        $rows = $stmt->fetchAll();
+        $children = [];
+        foreach ($rows as $r) {
+            if ($r['parent_question_id']) $children[(int) $r['parent_question_id']][] = $r;
+        }
+        $snippet = function ($html) {
+            $t = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $html), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+            return mb_strlen($t) > 90 ? mb_substr($t, 0, 90) . '...' : $t;
+        };
+        $out = [];
+        $n = 0;
+        foreach ($rows as $r) {
+            if ($r['parent_question_id']) continue;
+            $n++;
+            $parts = $children[(int) $r['id']] ?? [];
+            if (!$parts) {
+                $out[] = ['id' => (int) $r['id'], 'label' => (string) $n, 'text' => $snippet($r['question_text']), 'marks' => (float) $r['marks']];
+                continue;
+            }
+            foreach ($parts as $i => $p) {
+                $out[] = ['id' => (int) $p['id'], 'label' => $n . ' (' . chr(97 + ($i % 26)) . ')', 'text' => $snippet($p['question_text']), 'marks' => (float) $p['marks']];
+            }
+        }
+        return $out;
+    }
+
+    /** The leaf questions (a question with parts counts through its parts), in paper order */
+    private function leafQuestions(int $id): array
+    {
+        $stmt = $this->db()->prepare(
+            "SELECT q.id, q.marks FROM assignment_questions q
+             WHERE q.assignment_id = ? AND q.deleted_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM assignment_questions ch WHERE ch.parent_question_id = q.id AND ch.deleted_at IS NULL)
+             ORDER BY COALESCE(q.parent_question_id, q.id), q.display_order, q.id"
+        );
+        $stmt->execute([$id]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * The admin's marks per question ({question id: marks}, leaf questions of this assessment
+     * only), keeping only real changes; null when none were sent.
+     */
+    private function questionMarksFromInput(int $id, $raw, array &$errors): ?array
+    {
+        if (!is_array($raw) || !$raw) return null;
+        $current = [];
+        foreach ($this->leafQuestions($id) as $q) {
+            $current[(int) $q['id']] = (float) $q['marks'];
+        }
+        $out = [];
+        foreach ($raw as $qid => $m) {
+            $qid = (int) $qid;
+            if (!array_key_exists($qid, $current)) continue;
+            if (!is_numeric($m) || (float) $m < 0 || (float) $m > 999) {
+                $errors['question_marks'] = 'Each question needs marks between 0 and 999';
+                return null;
+            }
+            $m = round((float) $m, 2);
+            if (abs($m - $current[$qid]) > 0.001) $out[$qid] = $m;
+        }
+        return $out ?: null;
+    }
+
+    /**
+     * Every question's marks times the ratio of the new total to the old one, to 2 decimals. When
+     * the questions added up to the old total, the rounding goes on the biggest one so they add up
+     * to the new total exactly.
+     */
+    private function scaledQuestionMarks(int $id, float $ratio): ?array
+    {
+        $leaves = $this->leafQuestions($id);
+        if (!$leaves || abs($ratio - 1) < 0.0001) return null;
+        $oldSum = array_sum(array_map(fn ($q) => (float) $q['marks'], $leaves));
+        $new = [];
+        foreach ($leaves as $q) {
+            $new[(int) $q['id']] = round((float) $q['marks'] * $ratio, 2);
+        }
+        $target = round($oldSum * $ratio, 2);
+        $diff = round($target - array_sum($new), 2);
+        if ($oldSum > 0 && abs($diff) > 0 && abs($diff) < 0.05 * count($new)) {
+            $biggest = array_keys($new, max($new))[0];
+            $new[$biggest] = round($new[$biggest] + $diff, 2);
+        }
+        return $new;
+    }
+
+    /** Saves marks on leaf questions; a question with parts then carries the sum of its parts */
+    private function saveQuestionMarks(int $id, array $marks): void
+    {
+        $db = $this->db();
+        $upd = $db->prepare('UPDATE assignment_questions SET marks = ?, updated_at = NOW() WHERE id = ? AND assignment_id = ?');
+        foreach ($marks as $qid => $m) {
+            $upd->execute([$m, (int) $qid, $id]);
+        }
+        $db->prepare(
+            "UPDATE assignment_questions p
+             JOIN (SELECT parent_question_id AS pid, SUM(marks) AS s FROM assignment_questions
+                   WHERE assignment_id = ? AND parent_question_id IS NOT NULL AND deleted_at IS NULL GROUP BY parent_question_id) c ON c.pid = p.id
+             SET p.marks = c.s, p.updated_at = NOW()
+             WHERE p.assignment_id = ?"
+        )->execute([$id, $id]);
     }
 
     /** '' / null -> null; a date-time string -> 'Y-m-d H:i:s'; anything else -> false */
