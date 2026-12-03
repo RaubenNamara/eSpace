@@ -58,6 +58,23 @@ class AssignmentController extends Controller
         return $stmt->fetch() !== false;
     }
 
+    /**
+     * A colleague's published assessment in this teacher's active department (its subject's
+     * department). Only lets the teacher open the student preview - the Department list on the
+     * Assessments page; every other route still needs ownership.
+     */
+    private function isDepartmentColleaguesPublished(int $assignmentId, int $teacherId): bool
+    {
+        $departmentId = (int) $this->getActiveDepartmentId();
+        if (!$departmentId) return false;
+        $stmt = $this->getDb()->prepare(
+            "SELECT 1 FROM assignments a JOIN subjects s ON s.id = a.subject_id
+             WHERE a.id = ? AND a.teacher_id <> ? AND a.status = 'published' AND a.deleted_at IS NULL AND s.department_id = ?"
+        );
+        $stmt->execute([$assignmentId, $teacherId, $departmentId]);
+        return $stmt->fetch() !== false;
+    }
+
     /** The assignment's current subject_id, for re-validating an enote_topic_id link in update() when subject_id itself isn't part of this same request. */
     private function getAssignmentSubjectId($db, int $assignmentId): ?int
     {
@@ -624,7 +641,37 @@ class AssignmentController extends Controller
         }
 
         $db = $this->getDb();
-        
+
+        // ?scope=department: the published assessments of the other teachers in this teacher's
+        // (active) department. View only: they can open the student preview (see preview()),
+        // never edit, see the submissions or mark.
+        if ($this->query('scope', '') === 'department') {
+            $departmentId = (int) $this->getActiveDepartmentId();
+            if (!$departmentId) {
+                $this->success([]);
+                return;
+            }
+            $stmt = $db->prepare(
+                "SELECT a.id, a.title, a.status, a.type, a.category, a.assessment_category, a.total_marks,
+                        a.class_group_name, a.open_at, a.due_date, a.deadline_at, a.published_at, a.created_at,
+                        a.subject_id, s.name AS subject_name, c.name AS class_name, c.stream_name AS stream_name,
+                        TRIM(CONCAT(COALESCE(t.first_name, ''), ' ', COALESCE(t.last_name, ''))) AS owner_name,
+                        (SELECT COUNT(*) FROM assignment_questions q
+                         WHERE q.assignment_id = a.id AND q.deleted_at IS NULL AND q.parent_question_id IS NULL) AS question_count
+                 FROM assignments a
+                 JOIN subjects s ON s.id = a.subject_id
+                 LEFT JOIN classes c ON c.id = a.class_id
+                 LEFT JOIN teachers t ON t.id = a.teacher_id
+                 WHERE s.department_id = :department_id AND a.teacher_id <> :teacher_id
+                   AND a.status = 'published' AND a.deleted_at IS NULL
+                 ORDER BY COALESCE(a.published_at, a.created_at) DESC
+                 LIMIT 500"
+            );
+            $stmt->execute(['department_id' => $departmentId, 'teacher_id' => $teacherId]);
+            $this->success($stmt->fetchAll());
+            return;
+        }
+
         $sql = "SELECT a.*,
                 s.name as subject_name,
                 c.name as class_name,
@@ -776,7 +823,7 @@ class AssignmentController extends Controller
 
         $assignmentId = (int) $this->routeParam('id');
 
-        if (!$this->verifyAssignmentOwnership($assignmentId, $teacherId)) {
+        if (!$this->verifyAssignmentOwnership($assignmentId, $teacherId) && !$this->isDepartmentColleaguesPublished($assignmentId, $teacherId)) {
             $this->forbidden('You do not have permission to access this assignment');
             return;
         }
