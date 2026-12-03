@@ -18,6 +18,11 @@ final class ReportRelease
     public const AUDIENCES = ['students', 'teachers', 'hods'];
     public const TYPES = ['card', 'LOA', 'AOI', 'EOC', 'yearly'];
     public const LABELS = ['card' => 'report card', 'LOA' => 'LOA report', 'AOI' => 'AOI report', 'EOC' => 'EOC report', 'yearly' => 'yearly report'];
+    /** A learner has a report card for a term only with marks in at least this many subjects in it */
+    public const MIN_SUBJECTS_FOR_CARD = 5;
+
+    /** @var array<string, int> "termId:studentId" => subjects with marks (one request) */
+    private static array $markedCache = [];
 
     private static function db()
     {
@@ -84,6 +89,86 @@ final class ReportRelease
             if ($types) {
                 $out[$sid] = array_values(array_filter(self::TYPES, fn($t) => isset($types[$t])));
             }
+        }
+        // no report card for a learner with marks in fewer than MIN_SUBJECTS_FOR_CARD subjects that term
+        $withCard = array_keys(array_filter($out, fn($t) => in_array('card', $t, true)));
+        if ($withCard) {
+            $marked = self::subjectsMarked($withCard, $termId);
+            foreach ($withCard as $sid) {
+                if (($marked[$sid] ?? 0) < self::MIN_SUBJECTS_FOR_CARD) {
+                    $out[$sid] = array_values(array_filter($out[$sid], fn($t) => $t !== 'card'));
+                    if (!$out[$sid]) {
+                        unset($out[$sid]);
+                    }
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * How many subjects each learner has marks in for a term: online work handed back (marked) in
+     * the term's dates, and paper exam marks of the term.
+     *
+     * @param int[] $studentIds
+     * @return array<int, int>
+     */
+    public static function subjectsMarked(array $studentIds, int $termId): array
+    {
+        $out = [];
+        $ask = [];
+        foreach ($studentIds as $sid) {
+            $key = "{$termId}:{$sid}";
+            if (isset(self::$markedCache[$key])) {
+                $out[$sid] = self::$markedCache[$key];
+            } else {
+                $ask[] = (int) $sid;
+                $out[$sid] = 0;
+            }
+        }
+        if (!$ask) {
+            return $out;
+        }
+        $db = self::db();
+        $stmt = $db->prepare('SELECT start_date, end_date FROM terms WHERE id = ?');
+        $stmt->execute([$termId]);
+        $term = $stmt->fetch();
+        if ($term) {
+            $subjects = [];
+            foreach (array_chunk($ask, 500) as $chunk) {
+                $in = implode(',', $chunk);
+                $rows = $db->prepare(
+                    "SELECT DISTINCT sb.student_id, a.subject_id
+                     FROM assignment_submissions sb
+                     INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL AND a.status = 'published' AND a.subject_id IS NOT NULL
+                     WHERE sb.student_id IN ({$in}) AND sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.percentage IS NOT NULL
+                       AND COALESCE(a.due_date, a.published_at, a.created_at) BETWEEN ? AND ?"
+                );
+                $rows->execute([$term['start_date'] . ' 00:00:00', $term['end_date'] . ' 23:59:59']);
+                foreach ($rows->fetchAll() as $r) {
+                    $subjects[(int) $r['student_id']][(int) $r['subject_id']] = true;
+                }
+                try {
+                    $rows = $db->prepare(
+                        "SELECT DISTINCT pas.student_id, pa.subject_id
+                         FROM physical_assessment_scores pas
+                         INNER JOIN physical_assessments pa ON pa.id = pas.physical_assessment_id AND pa.deleted_at IS NULL
+                         WHERE pas.student_id IN ({$in}) AND pa.term_id = ? AND pas.score IS NOT NULL AND pa.subject_id IS NOT NULL"
+                    );
+                    $rows->execute([$termId]);
+                    foreach ($rows->fetchAll() as $r) {
+                        $subjects[(int) $r['student_id']][(int) $r['subject_id']] = true;
+                    }
+                } catch (\PDOException $e) {
+                    // no paper exams table here
+                }
+            }
+            foreach ($ask as $sid) {
+                $out[$sid] = count($subjects[$sid] ?? []);
+            }
+        }
+        foreach ($ask as $sid) {
+            self::$markedCache["{$termId}:{$sid}"] = $out[$sid];
         }
         return $out;
     }
@@ -206,18 +291,26 @@ final class ReportRelease
 
         $told = 0;
         if ($newForStudents) {
-            $names = array_map(fn($t) => self::LABELS[$t], $newForStudents);
-            $what = count($names) > 1 ? implode(', ', array_slice($names, 0, -1)) . ' and ' . end($names) : $names[0];
-            // "Term 3 2026 report card and AOI report"; the yearly report on its own: "2026 yearly report"
-            $termLabel = $newForStudents === ['yearly'] ? (string) ($term['year_name'] ?? '') : trim($term['name'] . ' ' . ($term['year_name'] ?? ''));
-            $title = count($names) > 1 ? 'Congratulations! Your reports are ready' : 'Congratulations! Your ' . $names[0] . ' is ready';
-            $message = trim("Your {$termLabel}") . " {$what} " . (count($names) > 1 ? 'are' : 'is') . ' ready. Tap here to open ' . (count($names) > 1 ? 'them' : 'it') . '.';
             $notifier = new NotificationService();
-            foreach (self::studentsReached($classId, $studentId) as $sid) {
+            $reached = self::studentsReached($classId, $studentId);
+            // the report card goes only to learners with marks in enough subjects; a learner left
+            // with nothing new gets no notice
+            $marked = in_array('card', $newForStudents, true) ? self::subjectsMarked($reached, $termId) : [];
+            foreach ($reached as $sid) {
+                $theirs = array_values(array_filter($newForStudents, fn($t) => $t !== 'card' || ($marked[$sid] ?? 0) >= self::MIN_SUBJECTS_FOR_CARD));
+                if (!$theirs) {
+                    continue;
+                }
+                $names = array_map(fn($t) => self::LABELS[$t], $theirs);
+                $what = count($names) > 1 ? implode(', ', array_slice($names, 0, -1)) . ' and ' . end($names) : $names[0];
+                // "Term 3 2026 report card and AOI report"; the yearly report on its own: "2026 yearly report"
+                $termLabel = $theirs === ['yearly'] ? (string) ($term['year_name'] ?? '') : trim($term['name'] . ' ' . ($term['year_name'] ?? ''));
+                $title = count($names) > 1 ? 'Congratulations! Your reports are ready' : 'Congratulations! Your ' . $names[0] . ' is ready';
+                $message = trim("Your {$termLabel}") . " {$what} " . (count($names) > 1 ? 'are' : 'is') . ' ready. Tap here to open ' . (count($names) > 1 ? 'them' : 'it') . '.';
                 try {
                     $notifier->notify($sid, 'student', 'report_ready', $title, $message, [
                         'term_id' => $termId,
-                        'types' => $newForStudents,
+                        'types' => $theirs,
                         'release_ids' => $releaseIds,
                     ]);
                     $told++;
@@ -285,6 +378,13 @@ final class ReportRelease
             $t = $stmt->fetch();
             $termId = $t ? (int) $t['id'] : null;
             $top['term_name'] = $t['name'] ?? null;
+        }
+        // no report card without marks in enough subjects: nothing to celebrate if that was all
+        if (isset($types['card']) && (!$termId || (self::subjectsMarked([$studentId], $termId)[$studentId] ?? 0) < self::MIN_SUBJECTS_FOR_CARD)) {
+            unset($types['card']);
+        }
+        if (!$types) {
+            return null;
         }
         return [
             'release_id' => (int) $top['id'],
