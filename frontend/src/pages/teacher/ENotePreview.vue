@@ -755,6 +755,7 @@
                 v-for="slot in summarySlots"
                 :key="slot.page.id"
                 floating
+                compact
                 show-add
                 :style="slot.style"
                 :model-value="pageNotes[slot.page.id] || ''"
@@ -766,7 +767,7 @@
                 :status="pageNoteStatus[slot.page.id]"
                 :heading="`Summary · p. ${slot.number}`"
                 tab-label="My summary"
-                add-label="Add my summary"
+                add-label="Summarise"
                 @input="onPageNoteInput(slot.page.id)"
               />
             </template>
@@ -1677,19 +1678,18 @@ const NOTE_GAP = '0.75rem'
 // the summary tabs sit just above the page's footer line (its Explain it back and Lab buttons),
 // now that the paper runs down to the foot of the frame: the frame's padding + the footer's 30px
 const noteBottom = computed(() => `${Math.round(10 + 30 * sheetZoom.value + 6)}px`)
+const centred = { display: 'flex', flexDirection: 'column', alignItems: 'center' }
 const summarySlots = computed(() => {
   const index = currentPage.value ? pages.value.findIndex(p => p.id === currentPage.value!.id) : -1
   if (index < 0) return []
   const right = pages.value[index + 1]
   if (bookOrientation.value !== 'landscape' || !right) {
-    return [{ page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: NOTE_GAP, bottom: noteBottom.value } }]
+    return [{ page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: NOTE_GAP, bottom: noteBottom.value, ...centred } }]
   }
-  // the left page's tab in its bottom-left corner, the right page's in its bottom-right corner
-  // (its note opening from there too), as in the eLibrary
-  const alignRight = { display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }
+  // each page's small tab at the middle of that page's foot (its note opening from there too)
   return [
-    { page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: `calc(50% + ${NOTE_GAP})`, bottom: noteBottom.value } },
-    { page: right, number: index + 2, style: { left: `calc(50% + ${NOTE_GAP})`, right: NOTE_GAP, bottom: noteBottom.value, ...alignRight } },
+    { page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: `calc(50% + ${NOTE_GAP})`, bottom: noteBottom.value, ...centred } },
+    { page: right, number: index + 2, style: { left: `calc(50% + ${NOTE_GAP})`, right: NOTE_GAP, bottom: noteBottom.value, ...centred } },
   ]
 })
 

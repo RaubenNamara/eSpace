@@ -19,22 +19,22 @@
       <button
         v-if="!open && (hasText || showAdd)"
         type="button"
-        class="note-tab pointer-events-auto inline-flex items-center gap-2 pl-1.5 py-1.5 rounded-full shadow-lg ring-1 ring-black/5 dark:ring-white/10 text-xs font-semibold hover:shadow-xl hover:-translate-y-0.5 transition-all"
-        :class="[hasText ? 'bg-white/95 dark:bg-gray-800/95 text-gray-700 dark:text-gray-100' : 'bg-white/80 dark:bg-gray-800/80 text-gray-500 dark:text-gray-400', iconOnly ? 'pr-1.5' : 'pr-3']"
+        class="note-tab pointer-events-auto inline-flex items-center rounded-full shadow-lg ring-1 ring-black/5 dark:ring-white/10 font-semibold hover:shadow-xl hover:-translate-y-0.5 transition-all"
+        :class="[hasText ? 'bg-white/95 dark:bg-gray-800/95 text-gray-700 dark:text-gray-100' : 'bg-white/80 dark:bg-gray-800/80 text-gray-500 dark:text-gray-400', compact ? 'gap-1.5 pl-1 py-1 text-[11px]' : 'gap-2 pl-1.5 py-1.5 text-xs', iconOnly ? (compact ? 'pr-1' : 'pr-1.5') : (compact ? 'pr-2.5' : 'pr-3')]"
         :title="hasText ? 'Open my note on this page' : 'Write a note on this page'"
         @click="emit('update:open', true)"
       >
         <span
-          class="note-tab-icon w-7 h-7 rounded-md flex items-center justify-center shadow-sm"
-          :class="hasText ? [style.swatch, 'has-note'] : 'bg-gray-100 dark:bg-gray-700 border border-dashed border-gray-300 dark:border-gray-600'"
+          class="note-tab-icon rounded-md flex items-center justify-center shadow-sm"
+          :class="[hasText ? [style.swatch, 'has-note'] : 'bg-gray-100 dark:bg-gray-700 border border-dashed border-gray-300 dark:border-gray-600', compact ? 'w-5 h-5' : 'w-7 h-7']"
         >
-          <svg class="w-4 h-4" :class="hasText ? 'text-white drop-shadow' : 'text-gray-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg :class="[compact ? 'w-3 h-3' : 'w-4 h-4', hasText ? 'text-white drop-shadow' : 'text-gray-400']" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path v-if="hasText" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
             <path v-else stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14M5 12h14"></path>
           </svg>
         </span>
         <span v-if="!iconOnly">{{ hasText ? tabLabel : addLabel }}</span>
-        <svg v-if="!iconOnly" class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg v-if="!iconOnly && !compact" class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
         </svg>
       </button>
@@ -103,6 +103,8 @@ const props = withDefaults(defineProps<{
   heading?: string
   // Over the book (eLibrary / Item Bank) rather than in the page's own flow (eNotes)
   floating?: boolean
+  // A small tab, the size of the reader's Prev / Next buttons (the eNotes reader)
+  compact?: boolean
   // Fixed to a corner of the screen, so it stays in view however far the page is scrolled
   pinned?: boolean
   // Show an "Add my note" tab on pages that have no note yet
@@ -113,6 +115,7 @@ const props = withDefaults(defineProps<{
   status: 'idle',
   heading: 'My Note',
   floating: false,
+  compact: false,
   pinned: false,
   showAdd: false,
   tabLabel: 'My note',
