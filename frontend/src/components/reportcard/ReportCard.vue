@@ -340,8 +340,6 @@
           <p v-if="report.topic_descriptors?.length"><strong class="text-gray-800 dark:text-gray-200">Type:</strong> in Topics &amp; Descriptors, LOA is a Learning Outcome Assessment, AOI an Activity of Integration and EOC an End of Cycle assessment.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Weight:</strong> a 1-{{ report.max_weight }} competency rating derived from the score on that item{{ report.class_level ? ` (${report.class_level} scale)` : '' }}.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Av. Weight:</strong> the average of a subject's construct weights.</p>
-          <p><strong class="text-gray-800 dark:text-gray-200">Progress:</strong> the latest mark in the subject (its last C column) against the marks before it this term; with only one mark, the term's average against {{ report.previous_term || 'the term before' }}. &#9650; up, &#9660; down; a change of less than 3% is shown as steady.</p>
-          <p><strong class="text-gray-800 dark:text-gray-200">Not graded:</strong> a subject is graded only when every assessment due in it was done. One missed and it is not graded, and the overall result counts only the graded subjects.</p>
         </div>
         <div class="border-2 border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden self-start">
           <table class="w-full text-[11px] sm:text-xs border-collapse">
