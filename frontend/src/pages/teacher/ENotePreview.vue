@@ -11,7 +11,7 @@
          slid-away header. -->
     <div
       v-if="!readMode"
-      class="relative z-20 mx-2 sm:mx-3 mt-1.5 bg-[#f8f0dc]/95 dark:bg-gray-800/95 backdrop-blur ring-1 ring-[#ecdfbd] dark:ring-gray-700 shadow-xl shadow-black/20 rounded-2xl px-3 sm:px-4 flex items-center justify-between gap-2 flex-shrink-0 transition-[max-height,padding,opacity,margin] duration-300"
+      class="relative z-20 mx-2 sm:mx-3 mt-1.5 bg-[#f8f0dc]/95 dark:bg-gray-800/95 backdrop-blur ring-1 ring-[#ecdfbd] dark:ring-gray-700 shadow-xl shadow-black/20 rounded-2xl px-3 sm:px-4 flex items-center justify-between gap-2 flex-shrink-0"
       :class="headerHidden ? 'max-h-0 !py-0 !mt-0 opacity-0 overflow-hidden' : 'max-h-24 py-1 opacity-100 overflow-visible'">
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
@@ -2192,7 +2192,9 @@ const onBookWheel = (e: WheelEvent) => {
 watch(headerHidden, hidden => {
   readerChromeHidden.value = hidden
   chromeSettlingUntil = Date.now() + 900
-  setTimeout(() => updateDynamicAspect(true), 350)
+  // the bars go at once (no slide), and the book takes the new height in the same frame, so it is
+  // never left drawn at its old size with an empty band below it
+  void nextTick(() => requestAnimationFrame(() => updateDynamicAspect(true)))
 })
 
 const editTopic = () => {
