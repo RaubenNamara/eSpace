@@ -1196,7 +1196,10 @@
                     v-model.number="subQ.marks"
                     type="number"
                     min="1"
+                    required
+                    :aria-label="`Marks for sub-question ${index + 1}`"
                     class="w-20 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm"
+                    :class="!(Number(subQ.marks) >= 1) ? 'border-red-400 ring-1 ring-red-300 dark:border-red-500' : ''"
                   >
                 </div>
               </div>
@@ -1212,10 +1215,13 @@
                 v-model.number="questionForm.marks"
                 type="number"
                 min="1"
+                required
                 :max="remainingMarksBudget"
                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
-                placeholder="Set marks for this scenario"
+                :class="!(Number(questionForm.marks) >= 1) ? 'border-red-400 ring-1 ring-red-300 dark:border-red-500' : ''"
+                placeholder="Type the marks"
               >
+              <p v-if="!(Number(questionForm.marks) >= 1)" class="text-xs font-medium text-red-600 dark:text-red-400 mt-1">Type the marks for this question.</p>
               <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{{ remainingMarksBudget }} of 100 marks available across this assessment.</p>
             </div>
           </div>
@@ -1237,9 +1243,12 @@
                 v-model.number="questionForm.marks"
                 type="number"
                 min="1"
+                required
                 :max="remainingMarksBudget"
                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
+                :class="!(Number(questionForm.marks) >= 1) ? 'border-red-400 ring-1 ring-red-300 dark:border-red-500' : ''"
               >
+              <p v-if="!(Number(questionForm.marks) >= 1)" class="text-xs font-medium text-red-600 dark:text-red-400 mt-1">Type the marks for this question.</p>
               <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{{ remainingMarksBudget }} of 100 marks available across this assessment.</p>
             </div>
           </div>
@@ -1915,7 +1924,7 @@ const questionForm = ref<QuestionForm>({
   scenario_description: '',
   scenario_image: '',
   scenario_text: '',
-  marks: 1,
+  marks: 0, // typed by the teacher (required)
   display_order: 0,
   allow_drawing: false,
   options: [] as QuestionOption[],
@@ -2607,7 +2616,7 @@ const openAddQuestionForGroup = (group: { curriculum_topic_id: number | null; le
     scenario_description: '',
     scenario_image: '',
     scenario_text: '',
-    marks: 1,
+    marks: 0, // typed by the teacher (required)
     display_order: 0,
     allow_drawing: false,
     options: [] as QuestionOption[],
@@ -2730,7 +2739,7 @@ const closeQuestionModal = () => {
     scenario_description: '',
     scenario_image: '',
     scenario_text: '',
-    marks: 1,
+    marks: 0, // typed by the teacher (required)
     display_order: 0,
     allow_drawing: false,
     options: [] as QuestionOption[],
@@ -2816,7 +2825,7 @@ const addSubQuestion = () => {
   questionForm.value.sub_questions.push({
     id: Date.now(),
     question_text: '',
-    marks: 1,
+    marks: 0, // typed by the teacher (required)
     display_order: questionForm.value.sub_questions.length
   })
 }
@@ -2850,6 +2859,17 @@ const moveSubQuestionDown = (index: number) => {
 // "Save & add another": how many were added without closing, and the body to scroll back up
 const addedInRow = ref(0)
 const questionModalBody = ref<HTMLElement | null>(null)
+// Saving a question before its marks are typed: a pop-up says so, then the empty marks box is
+// ready to type in
+const marksMissing = async (message = 'This question has no marks yet. Type the marks for this question, then save it.') => {
+  await confirmDialog.open({ title: 'Type the marks', message, confirmLabel: 'OK', cancelLabel: '' })
+  await nextTick()
+  const box = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=number][required]'))
+    .find(el => !(Number(el.value) >= 1))
+  box?.focus()
+  box?.select()
+}
+
 const saveQuestion = async (addAnother = false) => {
   // For scenario questions, validate sub-questions if they exist
   if (questionForm.value.question_type === 'scenario') {
@@ -2859,28 +2879,40 @@ const saveQuestion = async (addAnother = false) => {
     }
     // Sub-questions are now optional - only validate if they exist
     if (questionForm.value.sub_questions && questionForm.value.sub_questions.length > 0) {
-      if (questionForm.value.sub_questions.some(sq => !sq.question_text || sq.marks < 1)) {
-        showToast('error', 'Please fill in all sub-question text and marks')
+      if (questionForm.value.sub_questions.some(sq => !(Number(sq.marks) >= 1))) {
+        await marksMissing('Every sub-question needs its marks. Type the marks for each one before saving.')
+        return
+      }
+      if (questionForm.value.sub_questions.some(sq => !sq.question_text)) {
+        showToast('error', 'Please fill in the text of every sub-question')
         return
       }
     } else {
       // If no sub-questions, require marks to be set
-      if (!questionForm.value.marks || questionForm.value.marks < 1) {
-        showToast('error', 'Please set marks for this question')
+      if (!(Number(questionForm.value.marks) >= 1)) {
+        await marksMissing()
         return
       }
     }
   } else if (questionForm.value.practical_app) {
-    if (!questionForm.value.question_text || questionForm.value.marks < 1) {
-      showToast('error', 'Write the task learners must do, and set marks')
+    if (!questionForm.value.question_text) {
+      showToast('error', 'Write the task learners must do')
+      return
+    }
+    if (!(Number(questionForm.value.marks) >= 1)) {
+      await marksMissing()
       return
     }
     questionForm.value.attachment_path = ''
     questionForm.value.attachment_type = 'none'
     questionForm.value.allow_drawing = false
   } else {
-    if ((!questionForm.value.question_text && !hasQuestionPdf.value) || questionForm.value.marks < 1) {
-      showToast('error', 'Please fill in the question text, or upload a PDF, and set marks')
+    if (!questionForm.value.question_text && !hasQuestionPdf.value) {
+      showToast('error', 'Please fill in the question text, or upload a PDF')
+      return
+    }
+    if (!(Number(questionForm.value.marks) >= 1)) {
+      await marksMissing()
       return
     }
   }
