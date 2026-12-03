@@ -572,7 +572,7 @@
             <div
               ref="bookWrapRef"
               class="h-full"
-              :class="zoomLevel > MIN_ZOOM ? 'overflow-auto' : 'overflow-hidden'"
+              :class="[zoomLevel > MIN_ZOOM ? 'overflow-auto' : 'overflow-hidden', bookSettling ? 'opacity-0' : 'opacity-100 transition-opacity duration-200']"
             >
               <div
                 class="w-full h-full flex items-center justify-center transition-transform duration-200"
@@ -1286,8 +1286,14 @@ function fitPages(_onlyShown = false): void {
   // clientWidth: a long page's scrollbar takes its room (every page keeps that room, see the
   // styles), so the sheet is never drawn under it with its writing cut off at the edge
   // and a little paper is kept free on each side, clear of the book's edge and the spine's shadow
-  const w = shown.clientWidth - 2 * PAGE_SIDE_ROOM
-  const h = shown.offsetHeight
+  // The page's size: where the book fills its space (always, once measured) it is known from that
+  // space, so the writing is fitted in the same moment as the book is resized rather than a moment
+  // later (which showed as the writing zooming after the book had changed size)
+  const gutter = shown.offsetWidth - shown.clientWidth
+  const pageW = readFill.value ? effectivePageWidth.value : shown.offsetWidth
+  const pageH = readFill.value ? effectivePageHeight.value : shown.offsetHeight
+  const w = pageW - gutter - 2 * PAGE_SIDE_ROOM
+  const h = pageH
   const fit = Math.min(w / ENOTE_PAGE_W, h / ENOTE_PAGE_H, ENOTE_MAX_READER_ZOOM)
   if (!(fit > 0)) return
   // Readable writing first: the whole page is never shrunk below MIN_READ_ZOOM (so its 11pt text
@@ -2105,19 +2111,39 @@ const toggleFullscreen = () => {
 const readMode = ref(false)
 const readModeStore = useReadModeStore()
 
+// Going into (or out of) Read Mode changes the book's space twice - the reader's layout, then the
+// browser going full screen a moment later - so the book is hidden for that moment and shown once
+// at its final size (a short fade), rather than seen resizing (it looked like shaking/zooming)
+const bookSettling = ref(false)
+let settleToken = 0
+async function settleBook(fullscreenChange: Promise<unknown>): Promise<void> {
+  const token = ++settleToken
+  bookSettling.value = true
+  await Promise.race([fullscreenChange, new Promise(res => setTimeout(res, 600))])
+  // the window's last resize after full screen
+  await new Promise(res => setTimeout(res, 60))
+  if (token !== settleToken) return
+  await nextTick()
+  updateDynamicAspect(true)
+  await nextTick()
+  fitPages()
+  await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)))
+  if (token === settleToken) bookSettling.value = false
+}
+const fullscreenChanged = () => new Promise(res => document.addEventListener('fullscreenchange', res, { once: true }))
+
 const enterReadMode = () => {
   readMode.value = true
   readModeStore.enter()
-  // the book takes its new size before the screen is drawn again (not a frame later), so it
-  // doesn't jump across and then grow
-  void nextTick(() => updateDynamicAspect(true))
+  const changed = fullscreenChanged()
+  void settleBook(changed)
   document.documentElement.requestFullscreen?.().catch(() => {})
 }
 
 const exitReadMode = () => {
   readMode.value = false
   readModeStore.exit()
-  void nextTick(() => updateDynamicAspect(true))
+  void settleBook(document.fullscreenElement ? fullscreenChanged() : Promise.resolve())
   if (document.fullscreenElement) {
     document.exitFullscreen().catch(() => {})
   }
@@ -2308,6 +2334,8 @@ watch(bookWrapRef, (el) => {
 
 // The book is (re)built, resized, or its pages change: fit them all again
 watch(() => [pages.value, effectivePageWidth.value, effectivePageHeight.value, bookOrientation.value, orientationKnown.value, preferSinglePage.value, outcomesOpen.value, readMode.value], () => scheduleFit(250))
+// the book's new size and its writing's new scale go on screen together (see fitPages)
+watch(() => [effectivePageWidth.value, effectivePageHeight.value, bookOrientation.value], () => fitPages(), { flush: 'post' })
 // a picture finishing loading makes its page taller
 const onBookContentLoad = (e: Event) => { if ((e.target as HTMLElement)?.tagName === 'IMG') scheduleFit(300) }
 watch(bookWrapRef, (el, old) => {
