@@ -47,6 +47,8 @@ export interface ReportTeacher {
   topics: ReportTopic[]
   /** scripts handed in on their assessments and still waiting to be marked, now */
   unmarked: number
+  /** assessments published in the period */
+  published?: number
   things_done: number
   score: number
   percent: number
@@ -98,16 +100,14 @@ const tallyOf = (t: ReportTeacher, ...types: string[]) =>
  */
 export const SUMMARY_COLUMNS: { key: string; short: string; long: string; always?: boolean; value: (t: ReportTeacher) => number }[] = [
   { key: 'signins', short: 'Logins', long: 'Times signed in', always: true, value: t => t.signins },
-  { key: 'assessments', short: 'Assess. set', long: 'Assessments set', always: true, value: t => tallyOf(t, 'assignment_created') },
-  { key: 'published', short: 'Assess. published', long: 'Assessments published later', value: t => tallyOf(t, 'assignment_published') },
-  { key: 'topics', short: 'Topics covered', long: 'Curriculum topics ticked as taught, or in published eNotes, assessments and practicals', always: true, value: t => t.topics.length },
+  { key: 'published', short: 'Assess. published', long: 'Assessments published', always: true, value: t => t.published ?? 0 },
+  { key: 'topics', short: 'Topics covered', long: 'Curriculum topics in published eNotes, assessments and practicals', always: true, value: t => t.topics.length },
   { key: 'marked', short: 'Scripts marked', long: 'Scripts marked', always: true, value: t => tallyOf(t, 'scripts_marked') },
   { key: 'unmarked', short: 'Unmarked scripts', long: 'Handed in, still waiting to be marked (now)', always: true, value: t => t.unmarked },
-  { key: 'enotes_pub', short: 'eNotes published', long: 'eNotes published', value: t => tallyOf(t, 'enote_published') },
   { key: 'edits', short: 'eNote page edits', long: 'eNote page edits', value: t => tallyOf(t, 'enote_pages_edited') },
   { key: 'item_bank', short: 'Item bank qns', long: 'Item bank questions added', always: true, value: t => tallyOf(t, 'questions_added') },
-  { key: 'books', short: 'Books posted', long: 'eLibrary books uploaded', always: true, value: t => tallyOf(t, 'book_uploaded') },
-  { key: 'live', short: 'Live classes', long: 'Live classes scheduled or held', always: true, value: t => tallyOf(t, 'live_class_scheduled', 'live_class_held') },
+  { key: 'books', short: 'Books', long: 'eLibrary books uploaded', always: true, value: t => tallyOf(t, 'book_uploaded') },
+  { key: 'live', short: 'Live', long: 'Live classes scheduled or held', always: true, value: t => tallyOf(t, 'live_class_scheduled', 'live_class_held') },
   { key: 'quizzes', short: 'Live quizzes', long: 'Live quizzes run', value: t => tallyOf(t, 'live_quiz_run') },
   { key: 'videos', short: 'Videos', long: 'Videos added', value: t => tallyOf(t, 'video_added') },
   { key: 'labs', short: 'Labs set', long: 'Virtual labs set', value: t => tallyOf(t, 'virtual_lab_set') },
@@ -139,8 +139,11 @@ const MUTED: RGB = [100, 116, 139]
 const FAINT: RGB = [148, 163, 184]
 const LINE: RGB = [226, 232, 240]
 const SOFT: RGB = [248, 250, 252]
-const BRAND: RGB = [30, 27, 75] // deep indigo band
-const BRAND_SOFT: RGB = [199, 210, 254]
+const BRAND: RGB = [253, 246, 227] // cream band
+const BRAND_SOFT: RGB = [146, 100, 30] // warm brown for small text on the cream
+const BRAND_INK: RGB = [55, 40, 15]
+const BRAND_LINE: RGB = [230, 208, 150]
+const CELL_LINE: RGB = [203, 213, 225]
 const ACCENT: RGB = [79, 70, 229]
 
 const W = 210
@@ -219,6 +222,72 @@ export function workSummary(t: ReportTeacher): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+/** short headings for each kind of work, in the small table under each teacher */
+const CELL_LABELS: Record<string, string> = {
+  assignment_created: 'Asmt set',
+  assignment_published: 'Asmt pub.',
+  scripts_marked: 'Marked',
+  virtual_lab_graded: 'Labs grd.',
+  enote_created: 'eNotes',
+  enote_published: 'eNotes pub.',
+  enote_pages_edited: 'Pg edits',
+  video_added: 'Videos',
+  live_class_scheduled: 'Live sch.',
+  live_class_held: 'Live held',
+  live_quiz_run: 'Quizzes',
+  virtual_lab_set: 'Labs set',
+  questions_added: 'Q-bank',
+  book_uploaded: 'Books',
+  topic_taught: 'Taught',
+  questions_answered: 'Qns ans.',
+  physical_assessment_created: 'Pract.',
+  physical_marks_entered: 'Pract. mks',
+  attendance_updated: 'Register',
+}
+
+export interface WorkCell { label: string; value: string; title: string; warn?: boolean; percent?: number }
+
+/**
+ * What a teacher did as a small table: an abbreviated heading over each figure
+ * ("Asmt set 7 | Marked 75 | Pg edits 117 | Topics 10 | Logins 40/5d | Unmarked 51").
+ */
+export function workCells(t: ReportTeacher, period: ReportPeriod = 'day'): WorkCell[] {
+  const byType = new Map<string, number>()
+  t.activities.forEach(a => byType.set(a.type, (byType.get(a.type) || 0) + a.count))
+  // eNotes show as Topics covered (published work only), not as cells of their own
+  byType.delete('enote_created')
+  byType.delete('enote_published')
+  // not shown: assessments set (published ones are) and Scheme ticks
+  byType.delete('assignment_created')
+  byType.delete('topic_taught')
+  // virtual labs always have a cell, even at 0
+  if (!byType.has('virtual_lab_set')) byType.set('virtual_lab_set', 0)
+  // published assessments come from the period's count (published straight away or later), as in the summary
+  byType.delete('assignment_published')
+  if (t.published) byType.set('assignment_published', t.published)
+  const order = Object.keys(CELL_LABELS)
+  const rank = (type: string) => (order.includes(type) ? order.indexOf(type) : order.length)
+  const cells: WorkCell[] = [...byType.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([type, n]) => ({
+    label: CELL_LABELS[type] || type.replace(/_/g, ' '),
+    value: String(n),
+    title: workSummary({ ...t, activities: [{ type, label: '', title: null, count: n, at: '' }] }),
+  }))
+  if (t.topics.length) cells.push({ label: 'Topics', value: String(t.topics.length), title: 'Topics covered in published eNotes, assessments and practicals' })
+  const logins = !t.signins
+    ? '-'
+    : period === 'day'
+      ? `${t.signins} (${asDate(t.first_signin!).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })})`
+      : `${t.signins}/${t.days_signed_in}d`
+  cells.push({ label: 'Logins', value: logins, title: signinLine(t, period) })
+  // unmarked scripts sit next to the marked ones
+  if (t.unmarked) {
+    const at = cells.findIndex(c => c.label === CELL_LABELS.scripts_marked)
+    cells.splice(at < 0 ? 0 : at + 1, 0, { label: 'Unmarked', value: String(t.unmarked), title: 'Scripts waiting to be marked (now)', warn: true })
+  }
+  cells.push({ label: 'Score', value: `${t.percent}%`, title: 'Top teacher of the period = 100%', percent: t.percent })
+  return cells
+}
+
 /** Shortens text with "..." until it fits the width (mm) at the current font. */
 function fit(doc: jsPDF, text: string, width: number): string {
   if (doc.getTextWidth(text) <= width) return text
@@ -284,7 +353,7 @@ export function buildTeacherActivityPdf(
   // ---- header band on the first page, a slim strip on the others
   fill(BRAND)
   doc.rect(0, 0, W, 25, 'F')
-  fill(ACCENT)
+  fill(BRAND_LINE)
   doc.rect(0, 25, W, 0.9, 'F')
   let x = M
   if (opts.logo) {
@@ -301,7 +370,7 @@ export function buildTeacherActivityPdf(
   doc.text(title.toUpperCase(), x, 9, { charSpace: 0.3 })
   const room = W - x - 66
   let size = 11.5
-  font('bold', size, [255, 255, 255])
+  font('bold', size, BRAND_INK)
   while (size > 8 && doc.getTextWidth(school.toUpperCase()) > room) {
     size -= 0.5
     doc.setFontSize(size)
@@ -309,7 +378,7 @@ export function buildTeacherActivityPdf(
   doc.text(fit(doc, school.toUpperCase(), room), x, 14.3)
   font('normal', 7, BRAND_SOFT)
   doc.text(fit(doc, clean(opts.scope), room), x, 19)
-  font('bold', 8.5, [255, 255, 255])
+  font('bold', 8.5, BRAND_INK)
   const dayLines = doc.splitTextToSize(day, 58) as string[]
   doc.text(dayLines, W - M, 13, { align: 'right' })
   y = 33
@@ -317,7 +386,9 @@ export function buildTeacherActivityPdf(
   const smallHeader = (pw = W) => {
     fill(BRAND)
     doc.rect(0, 0, pw, 11, 'F')
-    font('bold', 8.5, [255, 255, 255])
+    fill(BRAND_LINE)
+    doc.rect(0, 11, pw, 0.6, 'F')
+    font('bold', 8.5, BRAND_INK)
     doc.text(fit(doc, `${school}  ·  ${title}`, 120), M, 7.2)
     font('normal', 8.5, BRAND_SOFT)
     doc.text(day, pw - M, 7.2, { align: 'right' })
@@ -361,59 +432,87 @@ export function buildTeacherActivityPdf(
   doc.text('Teachers who did work', M, y)
   y += 5
 
-  const cols = { rank: M, name: M + 9, bar: M + 64, nums: M + 100 }
-  const numW = (W - M - cols.nums) / COLUMNS.length
-  const tableHead = () => {
-    fill(BRAND)
-    doc.roundedRect(M, y, W - 2 * M, 7, 1.5, 1.5, 'F')
-    font('bold', 6.6, [255, 255, 255])
-    doc.text('#', cols.rank + 3, y + 4.7)
-    doc.text('TEACHER', cols.name, y + 4.7)
-    doc.text('PERCENTAGE', cols.bar, y + 4.7)
-    COLUMNS.forEach((c, i) => doc.text(c.short, cols.nums + numW * i + numW / 2, y + 4.7, { align: 'center' }))
-    y += 8
-  }
-  tableHead()
+  const cols = { rank: M, name: M + 9 }
+  draw(LINE)
+  doc.setLineWidth(0.3)
+  doc.line(M, y, W - M, y)
+  y += 1
   if (!ranked.length) {
     font('normal', 9, MUTED)
     doc.text(`No teacher did any work on Tusome this ${noun}.`, M + 2, y + 5)
     y += 10
   }
   ranked.forEach((t, i) => {
-    const summary = clean(`${workSummary(t)}.${t.topics.length ? ` Topics covered: ${t.topics.length}.` : ''} ${signinLine(t, period)}.${t.unmarked ? ` ${t.unmarked} script${t.unmarked === 1 ? '' : 's'} waiting to be marked.` : ''}`)
-    font('normal', 7.2, MUTED)
-    const lines = (doc.splitTextToSize(summary, W - M - cols.name - 2) as string[]).slice(0, 2)
-    const rowH = 9 + lines.length * 3.3
+    // the small table of what they did: cells wrap onto a second line when they don't fit
+    const cells = workCells(t, period)
+    const room = W - M - cols.name - 1
+    const sized = cells.map(c => {
+      font('normal', 6.6)
+      const lw = doc.getTextWidth(clean(c.label))
+      font('bold', 9)
+      const vw = doc.getTextWidth(clean(c.value))
+      return { ...c, w: Math.max(11, lw, vw + (c.percent !== undefined ? 12 : 0)) + 3.5 }
+    })
+    const cellLines: (typeof sized)[] = [[]]
+    let used = 0
+    sized.forEach(c => {
+      if (used + c.w > room && cellLines[cellLines.length - 1].length) {
+        cellLines.push([])
+        used = 0
+      }
+      cellLines[cellLines.length - 1].push(c)
+      used += c.w
+    })
+    const CELL_H = 8.6
+    const rowH = 12 + cellLines.length * (CELL_H + 1)
     if (y + rowH > H - FOOT - 4) {
       doc.addPage()
       smallHeader()
-      tableHead()
     }
     const tone = percentTone(t.percent)
     if (i % 2 === 0) {
       fill(SOFT)
       doc.rect(M, y, W - 2 * M, rowH, 'F')
     }
-    font('bold', 8.5, t.rank! <= 3 ? ACCENT : MUTED)
-    doc.text(String(t.rank), cols.rank + 3, y + 5)
-    font('bold', 8.5, INK)
-    doc.text(fit(doc, clean(t.name) + (t.is_hod ? ' (HOD)' : ''), cols.bar - cols.name - 3), cols.name, y + 4.2)
-    font('normal', 7, MUTED)
-    doc.text(fit(doc, clean(t.department) || 'No department', cols.bar - cols.name - 3), cols.name, y + 7.4)
-    const bw = 24
-    fill([226, 232, 240])
-    doc.roundedRect(cols.bar, y + 3.3, bw, 2, 1, 1, 'F')
-    fill(tone.rgb)
-    doc.roundedRect(cols.bar, y + 3.3, Math.max(2, bw * t.percent / 100), 2, 1, 1, 'F')
-    font('bold', 8.5, tone.rgb)
-    doc.text(`${t.percent}%`, cols.bar + bw + 2, y + 5.1)
-    COLUMNS.forEach((c, j) => {
-      const v = c.key === 'signins' ? t.signins : t.counts[c.key]
-      font(v ? 'bold' : 'normal', 8.5, v ? INK : FAINT)
-      doc.text(v ? String(v) : '-', cols.nums + numW * j + numW / 2, y + 5.2, { align: 'center' })
-    })
+    font('bold', 9, t.rank! <= 3 ? ACCENT : MUTED)
+    doc.text(String(t.rank), cols.rank + 3, y + 5.2)
+    // name and department on one line
+    const nameRoom = W - M - 3 - cols.name
+    font('bold', 9, INK)
+    const nm = fit(doc, clean(t.name) + (t.is_hod ? ' (HOD)' : ''), nameRoom * 0.7)
+    doc.text(nm, cols.name, y + 5.2)
+    const nmW = doc.getTextWidth(nm)
     font('normal', 7.2, MUTED)
-    doc.text(lines, cols.name, y + 11)
+    doc.text(fit(doc, clean(t.department) || 'No department', nameRoom - nmW - 3), cols.name + nmW + 2.5, y + 5.2)
+    doc.setLineWidth(0.2)
+    cellLines.forEach((line, li) => {
+      let cx = cols.name
+      const cy = y + 8.4 + li * (CELL_H + 1)
+      line.forEach(c => {
+        draw(CELL_LINE)
+        fill([255, 255, 255])
+        doc.rect(cx, cy, c.w, CELL_H, 'FD')
+        fill(BRAND)
+        doc.rect(cx, cy, c.w, 3.5, 'FD')
+        font('bold', 6.6, BRAND_INK)
+        doc.text(clean(c.label), cx + c.w / 2, cy + 2.55, { align: 'center' })
+        if (c.percent !== undefined) {
+          // the score: a small bar and the percentage, inside the cell
+          const bw = 10
+          const bx = cx + 1.8
+          fill([226, 232, 240])
+          doc.roundedRect(bx, cy + 5.75, bw, 0.6, 0.3, 0.3, 'F')
+          fill(tone.rgb)
+          doc.roundedRect(bx, cy + 5.75, Math.max(0.6, bw * c.percent / 100), 0.6, 0.3, 0.3, 'F')
+          font('bold', 9, tone.rgb)
+          doc.text(clean(c.value), cx + c.w - 1.8, cy + 7.2, { align: 'right' })
+        } else {
+          font('bold', 9, c.warn ? [225, 29, 72] : INK)
+          doc.text(clean(c.value), cx + c.w / 2, cy + 7.2, { align: 'center' })
+        }
+        cx += c.w
+      })
+    })
     y += rowH
   })
   draw(LINE)
@@ -468,9 +567,9 @@ export function buildTeacherActivityPdf(
     const head = () => {
       fill(BRAND)
       doc.roundedRect(M, y, LW - 2 * M, headH, 1.5, 1.5, 'F')
-      font('bold', 6.6, [255, 255, 255])
+      font('bold', 6.6, BRAND_INK)
       doc.text('TEACHER', M + 2, y + 6.8)
-      font('bold', 5.8, [255, 255, 255])
+      font('bold', 5.8, BRAND_INK)
       sCols.forEach((c, i) => {
         const ls = (doc.splitTextToSize(c.short, cw - 1.2) as string[]).slice(0, 3)
         const top = y + headH / 2 - (ls.length * 2.3) / 2 + 1.7
@@ -514,9 +613,9 @@ export function buildTeacherActivityPdf(
       newPage()
       head()
     }
-    fill(BRAND_SOFT)
+    fill([246, 233, 200])
     doc.rect(M, y, LW - 2 * M, rowH, 'F')
-    font('bold', 7.6, BRAND)
+    font('bold', 7.6, BRAND_INK)
     doc.text(`Total (${people.length} teacher${people.length === 1 ? '' : 's'})`, M + 2, y + 4.9)
     sCols.forEach((c, i) => cell(people.reduce((sum, t) => sum + c.value(t), 0), i, true))
     y += rowH + 4

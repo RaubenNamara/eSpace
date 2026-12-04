@@ -69,18 +69,18 @@
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <p class="font-semibold text-gray-900 dark:text-white">{{ t.name }}<span v-if="t.is_hod" class="ml-1.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">HOD</span> <span class="text-xs font-normal text-gray-500 dark:text-gray-400">{{ t.department }}</span></p>
-                <div class="ml-auto flex items-center gap-2 w-40">
-                  <div class="flex-1 h-2 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
-                    <div class="h-full rounded-full" :style="{ width: `${Math.max(3, t.percent)}%`, background: percentTone(t.percent).css }"></div>
+              </div>
+              <!-- what they did, as a small table: a short heading over each figure -->
+              <div class="mt-1.5 inline-flex flex-wrap rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden">
+                <div v-for="(c, ci) in workCells(t, period)" :key="ci" class="text-center border-r last:border-r-0 border-gray-200 dark:border-gray-700 min-w-[3.5rem]" :title="c.title">
+                  <div class="px-2 py-0.5 text-[10px] font-semibold text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/60 border-b border-gray-200 dark:border-gray-700 whitespace-nowrap">{{ c.label }}</div>
+                  <div v-if="c.percent !== undefined" class="px-2 py-0.5 flex items-center gap-1.5">
+                    <span class="w-10 h-[3px] rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden"><span class="block h-full rounded-full" :style="{ width: `${Math.max(4, c.percent)}%`, background: percentTone(c.percent).css }"></span></span>
+                    <span class="text-sm font-bold tabular-nums" :style="{ color: percentTone(c.percent).css }">{{ c.value }}</span>
                   </div>
-                  <span class="w-10 text-right text-sm font-bold tabular-nums" :style="{ color: percentTone(t.percent).css }">{{ t.percent }}%</span>
+                  <div v-else class="px-2 py-0.5 text-sm font-bold tabular-nums" :class="c.warn ? 'text-rose-600 dark:text-rose-400' : 'text-gray-900 dark:text-white'">{{ c.value }}</div>
                 </div>
               </div>
-              <p class="text-sm text-gray-600 dark:text-gray-300 mt-0.5">{{ workSummary(t) }}.</p>
-              <p v-if="t.topics.length" class="text-sm text-gray-600 dark:text-gray-300 mt-0.5">Topics covered: <span class="font-semibold">{{ t.topics.length }}</span></p>
-              <p class="text-xs text-gray-400 mt-1">
-                {{ signinLine(t, period) }}<template v-if="t.unmarked"> · <span class="text-rose-600 dark:text-rose-400 font-semibold">{{ t.unmarked }} script{{ t.unmarked === 1 ? '' : 's' }} waiting to be marked</span></template>
-              </p>
             </div>
           </li>
         </ol>
@@ -130,7 +130,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import { resolveAssetUrl } from '@/utils/url'
 import { useToastStore } from '@/stores/toast'
 import {
-  buildTeacherActivityPdf, loadImage, percentTone, workSummary, summaryColumns, percentNote, periodLong, periodNoun, reportTitle, signinLine,
+  buildTeacherActivityPdf, loadImage, percentTone, summaryColumns, percentNote, periodLong, periodNoun, reportTitle, workCells,
   type ReportData, type ReportPeriod, type ReportTeacher, type ReportTotals, type ReportCounts,
 } from '@/utils/teacherActivityPdf'
 
