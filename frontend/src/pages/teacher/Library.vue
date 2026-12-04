@@ -591,11 +591,21 @@ const bookForm = ref<LibraryBookForm>({
   file: null
 })
 
+// The cards count what is on screen: the open class and the department / subject / search
+// filters (not the status - each card is a status)
+const statBase = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return books.value.filter(b =>
+    (!subjectFilter.value || b.subject_id === parseInt(subjectFilter.value)) &&
+    (!departmentFilter.value || String(b.department_id) === departmentFilter.value) &&
+    (!q || [b.title, b.author, b.description].some(t => (t || '').toLowerCase().includes(q))) &&
+    (activeClassName.value === ALL || classOf(b) === activeClassName.value))
+})
 const stats = computed(() => ({
-  total: books.value.length,
-  draft: books.value.filter(b => b.status === 'draft').length,
-  published: books.value.filter(b => b.status === 'published').length,
-  archived: books.value.filter(b => b.status === 'archived').length
+  total: statBase.value.length,
+  draft: statBase.value.filter(b => b.status === 'draft').length,
+  published: statBase.value.filter(b => b.status === 'published').length,
+  archived: statBase.value.filter(b => b.status === 'archived').length
 }))
 
 const statItems = computed<StatItem[]>(() => [

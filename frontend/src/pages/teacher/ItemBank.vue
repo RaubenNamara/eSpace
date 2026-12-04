@@ -498,11 +498,21 @@ const onFormDepartmentChange = () => {
   resourceForm.value.classTarget = { scope: 'department', class_id: null, class_group_name: null }
 }
 
+// The cards count what is on screen: the open class and the department / subject / search
+// filters (not the status - each card is a status)
+const statBase = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return resources.value.filter(r =>
+    (!subjectFilter.value || r.subject_id === parseInt(subjectFilter.value)) &&
+    (!departmentFilter.value || String(r.department_id) === departmentFilter.value) &&
+    (!q || [r.title, r.description].some(t => (t || '').toLowerCase().includes(q))) &&
+    (activeClassName.value === ALL || classOf(r) === activeClassName.value))
+})
 const stats = computed(() => ({
-  total: resources.value.length,
-  draft: resources.value.filter(r => r.status === 'draft').length,
-  published: resources.value.filter(r => r.status === 'published').length,
-  archived: resources.value.filter(r => r.status === 'archived').length
+  total: statBase.value.length,
+  draft: statBase.value.filter(r => r.status === 'draft').length,
+  published: statBase.value.filter(r => r.status === 'published').length,
+  archived: statBase.value.filter(r => r.status === 'archived').length
 }))
 
 const statItems = computed<StatItem[]>(() => [
