@@ -224,6 +224,23 @@ final class ReportCardView
             $s['graded'] = ($s['assessed'] ?? false) && !$list;
         }
         unset($s);
+        // Only subjects with assessments are on the card: marks, or work set and missed. A subject
+        // the learner takes but in which nothing was assessed this term is left off.
+        $card['subjects'] = array_values(array_filter($card['subjects'], fn($s) => ($s['assessed'] ?? false) || !empty($s['missed'])));
+        // a paper exam the class sat but this learner has no mark for: set, not done
+        foreach ($missed as $subjectId => $list) {
+            $exams = count(array_filter($list, fn($m) => ($m['kind'] ?? '') === 'Exam'));
+            if (!$exams) {
+                continue;
+            }
+            foreach ($card['activity']['subjects'] as &$a) {
+                if ((int) $a['subject_id'] === (int) $subjectId) {
+                    $a['set'] += $exams;
+                }
+            }
+            unset($a);
+            $card['activity']['totals']['set'] += $exams;
+        }
         foreach ($missed as $subjectId => $list) {
             foreach ($list as $m) {
                 $card['activity']['record'][] = ['subject_id' => $subjectId, 'title' => $m['title'], 'kind' => $m['kind'], 'date' => $m['date'], 'score' => null, 'out_of' => null, 'percentage' => null, 'missed' => true, 'topic' => $m['topic'] ?? null, 'theme' => $m['theme'] ?? null];
@@ -720,7 +737,8 @@ final class ReportCardView
         $bySubject = [];
         $row = function (int $id) use (&$bySubject) {
             $bySubject[$id] ??= ['subject_id' => $id, 'set' => 0, 'handed_in' => 0, 'on_time' => 0, 'returned' => 0, 'average' => null, 'topics_read' => 0, 'topics_finished' => 0, 'reading_minutes' => 0, 'live_attended' => 0,
-            'passed' => 0, 'failed' => 0, 'loa' => null, 'aoi' => null, 'eoc' => null, 'notes_topics' => 0, 'notes_percent' => null];
+            'passed' => 0, 'failed' => 0, 'loa' => null, 'aoi' => null, 'eoc' => null, 'notes_topics' => 0, 'notes_percent' => null,
+            'books_read' => 0, 'labs_ict' => 0, 'labs_science' => 0];
         };
 
         // Work set for the learner in the term, the same rule as their Assessments page
@@ -852,6 +870,11 @@ final class ReportCardView
             $id = (int) $r['subject_id'];
             $row($id);
             $bySubject[$id][$pct >= self::PASS_FROM ? 'passed' : 'failed']++;
+            // a paper exam is work set and done too, so Done matches Achieved + Not yet
+            $bySubject[$id]['set']++;
+            $bySubject[$id]['handed_in']++;
+            $bySubject[$id]['on_time']++;
+            $bySubject[$id]['returned']++;
             $record[] = ['subject_id' => $id, 'title' => $r['title'], 'kind' => 'Exam', 'date' => (string) $r['exam_date'], 'score' => (float) $r['score'], 'out_of' => $max, 'percentage' => (int) round($pct), 'topic' => $r['topic_name'] ?: null, 'theme' => $r['theme_name'] ?: null];
         }
         usort($record, fn($x, $y) => strcmp($x['date'], $y['date']));
@@ -900,6 +923,69 @@ final class ReportCardView
             $notesPctSum += (float) $r['pct_sum'];
         }
 
+        // Library books read in the term (opened in the reader), by the book's subject; the total
+        // also counts books with no subject
+        $booksTotal = 0;
+        try {
+            $stmt = $db->prepare(
+                "SELECT b.subject_id, COUNT(DISTINCT lp.book_id) AS n
+                 FROM library_progress lp INNER JOIN library_books b ON b.id = lp.book_id
+                 WHERE lp.student_id = ? AND COALESCE(lp.last_read_at, lp.updated_at) BETWEEN ? AND ?
+                 GROUP BY b.subject_id"
+            );
+            $stmt->execute([$studentId, $from, $to]);
+            foreach ($stmt->fetchAll() as $r) {
+                $booksTotal += (int) $r['n'];
+                if ($r['subject_id'] !== null) {
+                    $row((int) $r['subject_id']);
+                    $bySubject[(int) $r['subject_id']]['books_read'] = (int) $r['n'];
+                }
+            }
+        } catch (\PDOException $e) {
+            $booksTotal = 0;
+        }
+
+        // Science labs: the Virtual Lab experiments attempted in the term, by subject
+        $scienceLabs = 0;
+        try {
+            $stmt = $db->prepare(
+                "SELECT COALESCE(vla.subject_id, e.subject_id) AS subject_id, COUNT(DISTINCT vla.experiment_id) AS n
+                 FROM virtual_lab_attempts at
+                 INNER JOIN virtual_lab_assignments vla ON vla.id = at.assignment_id
+                 INNER JOIN virtual_lab_experiments e ON e.id = vla.experiment_id
+                 WHERE at.student_id = ? AND COALESCE(at.started_at, at.created_at) BETWEEN ? AND ?
+                 GROUP BY COALESCE(vla.subject_id, e.subject_id)"
+            );
+            $stmt->execute([$studentId, $from, $to]);
+            foreach ($stmt->fetchAll() as $r) {
+                $scienceLabs += (int) $r['n'];
+                if ($r['subject_id'] !== null) {
+                    $row((int) $r['subject_id']);
+                    $bySubject[(int) $r['subject_id']]['labs_science'] = (int) $r['n'];
+                }
+            }
+        } catch (\PDOException $e) {
+            $scienceLabs = 0;
+        }
+
+        // ICT labs: the ICT Lab practicals attempted in the term (they carry no subject: they go
+        // on the ICT row)
+        $ictLabs = 0;
+        try {
+            $stmt = $db->prepare('SELECT COUNT(DISTINCT activity_key) FROM ict_lab_attempts WHERE student_id = ? AND completed_at BETWEEN ? AND ?');
+            $stmt->execute([$studentId, $from, $to]);
+            $ictLabs = (int) $stmt->fetchColumn();
+            if ($ictLabs) {
+                $ids = $db->query("SELECT id FROM subjects WHERE UPPER(TRIM(name)) = 'ICT' OR UPPER(TRIM(code)) = 'ICT' OR name LIKE '%computer%'")->fetchAll(\PDO::FETCH_COLUMN);
+                foreach ($ids as $ictId) {
+                    $row((int) $ictId);
+                    $bySubject[(int) $ictId]['labs_ict'] = $ictLabs;
+                }
+            }
+        } catch (\PDOException $e) {
+            $ictLabs = 0;
+        }
+
         $stmt = $db->prepare('SELECT COUNT(DISTINCT DATE(logged_in_at)) FROM student_logins WHERE student_id = ? AND logged_in_at BETWEEN ? AND ?');
         $stmt->execute([$studentId, $from, $to]);
         $daysActive = (int) $stmt->fetchColumn();
@@ -934,6 +1020,9 @@ final class ReportCardView
                 'passed' => $sum('passed'),
                 'failed' => $sum('failed'),
                 'notes_topics' => $notesTopics,
+                'books_read' => $booksTotal,
+                'labs_ict' => $ictLabs,
+                'labs_science' => $scienceLabs,
             ],
             'notes_percent' => $notesTopics ? (int) round($notesPctSum / $notesTopics) : null,
             'pass_from' => (int) self::PASS_FROM,

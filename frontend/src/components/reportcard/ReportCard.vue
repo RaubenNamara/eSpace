@@ -89,6 +89,136 @@
         </div>
       </div>
 
+      <!-- The learning outcomes assessed this term, topic by topic, with what the learner can do -->
+      <template v-if="report.activity && report.topic_descriptors?.length">
+        <p class="rc-band">Assessed Items &middot; Topics &amp; Descriptors</p>
+        <div class="rc-frame">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr class="bg-indigo-500 text-white print-color-exact">
+                  <th class="border border-indigo-600 px-3 py-2 text-left whitespace-nowrap">Subject</th>
+                  <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Type</th>
+                  <th class="border border-indigo-600 px-3 py-2 text-left">Topic</th>
+                  <th class="border border-indigo-600 px-3 py-2 text-left min-w-[220px]">Descriptor / Remark</th>
+                  <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Score</th>
+                  <th class="border border-indigo-600 px-2 py-2 text-center">Grade</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(r, idx) in report.topic_descriptors" :key="`${r.subject_id}-${idx}`">
+                  <td v-if="topicRowSpan(idx) > 0" :rowspan="topicRowSpan(idx)" class="rc-cell rc-subject px-3 py-2 font-medium text-gray-900 dark:text-white whitespace-nowrap align-top">{{ r.subject_name }}</td>
+                  <td class="rc-cell px-2 py-2 text-center text-[11px] font-semibold whitespace-nowrap text-gray-700 dark:text-gray-300" :title="r.category ? CATEGORY_NAME[r.category] : undefined">{{ r.category || 'LOA' }}</td>
+                  <td class="rc-cell px-3 py-2 text-[11.5px] leading-snug text-gray-700 dark:text-gray-300">{{ sentenceCase(r.topic_name) }}</td>
+                  <td class="rc-cell px-3 py-2 text-[11.5px] leading-snug italic text-gray-600 dark:text-gray-300">{{ r.descriptor_text }}</td>
+                  <td class="rc-cell px-2 py-2 text-center tabular-nums whitespace-nowrap" :class="scoreClass(r.percentage)">{{ +Number(r.percentage).toFixed(1) }}%</td>
+                  <td class="rc-cell px-2 py-2 text-center">
+                    <span class="font-semibold text-gray-900 dark:text-white">{{ r.status }}</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+
+      <!-- ===================== The learning record on Tusome ===================== -->
+      <template v-if="report.activity">
+
+        <!-- At a glance -->
+        <div class="glance mt-5">
+          <div v-for="g in glance" :key="g.label" class="glance-cell" :class="g.tone">
+            <span class="glance-num">{{ g.value }}</span>
+            <span class="glance-label">{{ g.label }}</span>
+            <span v-if="g.note" class="glance-note">{{ g.note }}</span>
+            <span v-if="g.bar !== undefined" class="glance-bar"><i :style="{ width: `${g.bar}%` }"></i></span>
+          </div>
+        </div>
+
+        <!-- Assessment statistics, subject by subject -->
+        <p class="rc-band">Assessment Statistics</p>
+        <div class="rc-frame">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr class="bg-indigo-500 text-white print-color-exact">
+                  <th class="border border-indigo-600 px-3 py-1"></th>
+                  <th colspan="3" class="border border-indigo-600 px-2 py-1 text-center">Assessments</th>
+                  <th colspan="3" class="border border-indigo-600 px-2 py-1 text-center">Average by type</th>
+                </tr>
+                <tr class="bg-indigo-600 text-white text-[11px] print-color-exact">
+                  <th class="border border-indigo-700 px-3 py-1 text-left font-semibold">Subject</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Done</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Achieved</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Not yet</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="Learning Outcome Assessments">LOA</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="Activities of Integration">AOI</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="End of Cycle">EOC</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(row, idx) in activityRows" :key="row.subject_id" :class="idx % 2 === 1 ? 'bg-gray-50 dark:bg-gray-900/30' : ''">
+                  <td class="rc-cell px-3 py-1.5 font-medium text-gray-900 dark:text-white whitespace-nowrap">{{ row.name }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.set ? `${row.handed_in} of ${row.set}` : '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.passed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.passed || '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.failed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.failed || '-' }}</td>
+                  <td v-for="k in (['loa', 'aoi', 'eoc'] as const)" :key="k" class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="scoreClass(row[k])">{{ row[k] !== null ? `${row[k]}%` : '-' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- On Tusome: the learning done on Tusome, subject by subject, with the term's totals -->
+        <p class="rc-band">On Tusome</p>
+        <div class="rc-frame">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr class="bg-indigo-500 text-white print-color-exact">
+                  <th colspan="3" class="border border-indigo-600 px-3 py-1"></th>
+                  <th colspan="2" class="border border-indigo-600 px-2 py-1 text-center">Labs attempted</th>
+                  <th class="border border-indigo-600 px-2 py-1"></th>
+                </tr>
+                <tr class="bg-indigo-600 text-white text-[11px] print-color-exact">
+                  <th class="border border-indigo-700 px-3 py-1 text-left font-semibold">Subject</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold whitespace-nowrap min-w-[7.5rem]">Notes read</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold whitespace-nowrap">Books read</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">ICT</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Science</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold whitespace-nowrap">Live classes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(row, idx) in activityRows" :key="row.subject_id" :class="idx % 2 === 1 ? 'bg-gray-50 dark:bg-gray-900/30' : ''">
+                  <td class="rc-cell px-3 py-1.5 font-medium text-gray-900 dark:text-white whitespace-nowrap">{{ row.name }}</td>
+                  <td class="rc-cell px-2 py-1.5">
+                    <span v-if="row.notes_topics" class="flex items-center gap-1.5">
+                      <span class="meter flex-1"><i :style="{ width: `${row.notes_percent ?? 0}%` }"></i></span>
+                      <span class="w-9 text-right text-[11px] tabular-nums text-gray-700 dark:text-gray-300">{{ row.notes_percent ?? 0 }}%</span>
+                    </span>
+                    <span v-else class="block text-center text-gray-400">no notes yet</span>
+                  </td>
+                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.books_read || '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.labs_ict || '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.labs_science || '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.live_attended || '-' }}</td>
+                </tr>
+                <tr class="font-semibold bg-indigo-50/70 dark:bg-indigo-900/20">
+                  <td class="rc-cell px-3 py-1.5 text-gray-900 dark:text-white">Total</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.notes_percent !== null ? `${report.activity.notes_percent}%` : '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.totals.books_read || '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.totals.labs_ict || '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.totals.labs_science || '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.totals.live_attended || '-' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </template>
+
       <!-- Subjects table -->
       <p class="rc-band">Assessed Items Summary</p>
       <div class="rc-frame">
@@ -176,67 +306,7 @@
         {{ notGraded }} subject{{ notGraded === 1 ? ' is' : 's are' }} not graded because of missed assessments, so the overall result counts only the {{ report.graded_subjects ?? 0 }} graded.
       </p>
 
-      <!-- ===================== The learning record on Tusome ===================== -->
       <template v-if="report.activity">
-
-        <!-- At a glance -->
-        <div class="glance mt-5">
-          <div v-for="g in glance" :key="g.label" class="glance-cell" :class="g.tone">
-            <span class="glance-num">{{ g.value }}</span>
-            <span class="glance-label">{{ g.label }}</span>
-            <span v-if="g.note" class="glance-note">{{ g.note }}</span>
-            <span v-if="g.bar !== undefined" class="glance-bar"><i :style="{ width: `${g.bar}%` }"></i></span>
-          </div>
-        </div>
-
-        <!-- Subject by subject -->
-        <p class="rc-band">Subject by Subject</p>
-        <div class="rc-frame">
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs sm:text-sm border-collapse">
-              <thead>
-                <tr class="bg-indigo-500 text-white print-color-exact">
-                  <th class="border border-indigo-600 px-3 py-1"></th>
-                  <th colspan="4" class="border border-indigo-600 px-2 py-1 text-center">Assessments</th>
-                  <th colspan="3" class="border border-indigo-600 px-2 py-1 text-center">Average by type</th>
-                  <th colspan="2" class="border border-indigo-600 px-2 py-1 text-center">On Tusome</th>
-                </tr>
-                <tr class="bg-indigo-600 text-white text-[11px] print-color-exact">
-                  <th class="border border-indigo-700 px-3 py-1 text-left font-semibold">Subject</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Done</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Achieved</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Not yet</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">On time</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="Learning Outcome Assessments">LOA</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="Activities of Integration">AOI</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="End of Cycle">EOC</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold whitespace-nowrap min-w-[7.5rem]">Notes read</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold whitespace-nowrap">Live classes</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(row, idx) in activityRows" :key="row.subject_id" :class="idx % 2 === 1 ? 'bg-gray-50 dark:bg-gray-900/30' : ''">
-                  <td class="rc-cell px-3 py-1.5 font-medium text-gray-900 dark:text-white whitespace-nowrap">{{ row.name }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.set ? `${row.handed_in} of ${row.set}` : '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.passed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.passed || '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.failed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.failed || '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.handed_in ? `${Math.round((row.on_time / row.handed_in) * 100)}%` : '-' }}</td>
-                  <td v-for="k in (['loa', 'aoi', 'eoc'] as const)" :key="k" class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="scoreClass(row[k])">{{ row[k] !== null ? `${row[k]}%` : '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5">
-                    <span v-if="row.notes_topics" class="flex items-center gap-1.5">
-                      <span class="meter flex-1"><i :style="{ width: `${row.notes_percent ?? 0}%` }"></i></span>
-                      <span class="w-9 text-right text-[11px] tabular-nums text-gray-700 dark:text-gray-300">{{ row.notes_percent ?? 0 }}%</span>
-                    </span>
-                    <span v-else class="block text-center text-gray-400">no notes yet</span>
-                  </td>
-                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.live_attended || '-' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <p class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">Achieved: {{ report.activity.pass_from }}% or more on marked work; Not yet: below {{ report.activity.pass_from }}%, still working towards it. Notes read: how much of every eNote topic open to the learner has been read (unopened topics count as 0%).</p>
-
         <!-- Strengths and where to improve -->
         <div class="pdf-keep mt-4">
           <div class="focus-box focus-weak print-color-exact">
@@ -267,39 +337,6 @@
             <p v-else class="focus-empty">{{ hasMarks ? 'Nothing below the mark in the work marked so far.' : 'Fills in as marked work comes back.' }}</p>
           </div>
         </div>
-
-        <!-- The learning outcomes assessed this term, topic by topic, with what the learner can do -->
-        <template v-if="report.topic_descriptors?.length">
-          <p class="rc-band">Assessed Items &middot; Topics &amp; Descriptors</p>
-          <div class="rc-frame">
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs sm:text-sm border-collapse">
-                <thead>
-                  <tr class="bg-indigo-500 text-white print-color-exact">
-                    <th class="border border-indigo-600 px-3 py-2 text-left whitespace-nowrap">Subject</th>
-                    <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Type</th>
-                    <th class="border border-indigo-600 px-3 py-2 text-left">Topic</th>
-                    <th class="border border-indigo-600 px-3 py-2 text-left min-w-[220px]">Descriptor / Remark</th>
-                    <th class="border border-indigo-600 px-2 py-2 text-center whitespace-nowrap">Score</th>
-                    <th class="border border-indigo-600 px-2 py-2 text-center">Grade</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(r, idx) in report.topic_descriptors" :key="`${r.subject_id}-${idx}`">
-                    <td v-if="topicRowSpan(idx) > 0" :rowspan="topicRowSpan(idx)" class="rc-cell rc-subject px-3 py-2 font-medium text-gray-900 dark:text-white whitespace-nowrap align-top">{{ r.subject_name }}</td>
-                    <td class="rc-cell px-2 py-2 text-center text-[11px] font-semibold whitespace-nowrap text-gray-700 dark:text-gray-300" :title="r.category ? CATEGORY_NAME[r.category] : undefined">{{ r.category || 'LOA' }}</td>
-                    <td class="rc-cell px-3 py-2 text-[11.5px] leading-snug text-gray-700 dark:text-gray-300">{{ sentenceCase(r.topic_name) }}</td>
-                    <td class="rc-cell px-3 py-2 text-[11.5px] leading-snug italic text-gray-600 dark:text-gray-300">{{ r.descriptor_text }}</td>
-                    <td class="rc-cell px-2 py-2 text-center tabular-nums whitespace-nowrap" :class="scoreClass(r.percentage)">{{ +Number(r.percentage).toFixed(1) }}%</td>
-                    <td class="rc-cell px-2 py-2 text-center">
-                      <span class="font-semibold text-gray-900 dark:text-white">{{ r.status }}</span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </template>
       </template>
 
       <!-- Virtual Lab Performance -->
@@ -546,7 +583,7 @@ const schoolInitials = computed(() => (props.report.school?.school_name || 'Scho
 // Subject by subject on Tusome, in the same order as the grades table; every subject keeps its row
 const activityRows = computed(() => {
   const by = new Map((props.report.activity?.subjects ?? []).map(a => [a.subject_id, a]))
-  const blank = { set: 0, handed_in: 0, on_time: 0, returned: 0, average: null as number | null, topics_read: 0, topics_finished: 0, reading_minutes: 0, live_attended: 0, passed: 0, failed: 0, loa: null as number | null, aoi: null as number | null, eoc: null as number | null, notes_topics: 0, notes_percent: null as number | null }
+  const blank = { set: 0, handed_in: 0, on_time: 0, returned: 0, average: null as number | null, topics_read: 0, topics_finished: 0, reading_minutes: 0, live_attended: 0, passed: 0, failed: 0, loa: null as number | null, aoi: null as number | null, eoc: null as number | null, notes_topics: 0, notes_percent: null as number | null, books_read: 0, labs_ict: 0, labs_science: 0 }
   return props.report.subjects.map(s => ({ ...blank, ...by.get(s.subject_id), subject_id: s.subject_id, name: s.subject_name }))
 })
 

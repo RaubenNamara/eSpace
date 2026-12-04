@@ -59,6 +59,12 @@ export interface ReportCardSubjectActivity {
   eoc: number | null
   notes_topics: number
   notes_percent: number | null
+  /** library books opened in the term */
+  books_read?: number
+  /** ICT Lab practicals attempted in the term (on the ICT row) */
+  labs_ict?: number
+  /** Virtual Lab (science) experiments attempted in the term */
+  labs_science?: number
 }
 
 export interface ReportCardActivity {
