@@ -1429,6 +1429,26 @@ class AssignmentController extends Controller
             return;
         }
 
+        $result = $this->publishById($assignmentId);
+        if (!empty($result['errors'])) {
+            $this->validationError($result['errors'], 'This assessment cannot be published yet');
+            return;
+        }
+        if (!empty($result['failed'])) {
+            $this->serverError('Failed to publish assignment');
+            return;
+        }
+        $this->success([], 'Assignment published successfully');
+    }
+
+    /**
+     * Publish an assessment, whoever asks (its teacher, or an admin publishing a draft the teacher
+     * left): the LOA/AOI/EOC curriculum must be complete, then it is published and every learner
+     * it is for is told once. Sends no response itself. Returns ['errors' => [...]] when it can't
+     * be published yet, ['failed' => true] on a database error, otherwise ['ok' => true].
+     */
+    public function publishById(int $assignmentId): array
+    {
         $db = $this->getDb();
 
         $categoryStmt = $db->prepare('SELECT assessment_category FROM assignments WHERE id = :id');
@@ -1438,8 +1458,7 @@ class AssignmentController extends Controller
         if ($assessmentCategory !== null) {
             $curriculumErrors = $this->validateCurriculumCompleteness($assignmentId, $assessmentCategory);
             if (!empty($curriculumErrors)) {
-                $this->validationError($curriculumErrors, 'This assessment cannot be published yet');
-                return;
+                return ['errors' => $curriculumErrors];
             }
         }
 
@@ -1489,12 +1508,11 @@ class AssignmentController extends Controller
                 }
             }
 
-            $this->success([],'Assignment published successfully');
-
+            return ['ok' => true];
         } catch (Exception $e) {
             Database::rollback();
             error_log('Assignment publish failed: ' . $e->getMessage());
-            $this->serverError('Failed to publish assignment');
+            return ['failed' => true];
         }
     }
 

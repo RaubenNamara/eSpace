@@ -179,6 +179,60 @@ class AssignmentController extends Controller
     }
 
     /**
+     * Publish a teacher's assessment left in draft: the same checks and student notices as when
+     * the teacher publishes it themselves (Teacher\AssignmentController::publishById), and the
+     * teacher is told an admin published it.
+     * POST /admin/assignments/{id}/publish
+     */
+    public function publish($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+
+        $db = $this->getDb();
+        $stmt = $db->prepare('SELECT id, title, status, teacher_id FROM assignments WHERE id = ? AND deleted_at IS NULL');
+        $stmt->execute([(int) $id]);
+        $assignment = $stmt->fetch();
+        if (!$assignment) {
+            $this->notFound('Assessment not found');
+            return;
+        }
+        if ($assignment['status'] === 'published') {
+            $this->success([], "\"{$assignment['title']}\" is already published");
+            return;
+        }
+
+        $result = (new \eSpace\App\Controllers\Teacher\AssignmentController())->publishById((int) $id);
+        if (!empty($result['errors'])) {
+            $this->validationError($result['errors'], 'This assessment cannot be published yet');
+            return;
+        }
+        if (!empty($result['failed'])) {
+            $this->error('Failed to publish assessment', 500);
+            return;
+        }
+
+        if (!empty($assignment['teacher_id'])) {
+            try {
+                (new \eSpace\App\Services\NotificationService())->notify(
+                    (int) $assignment['teacher_id'],
+                    'teacher',
+                    'assessment_published_by_admin',
+                    'Assessment published',
+                    "An admin published your draft \"{$assignment['title']}\". Your students can now see it.",
+                    ['assignment_id' => (int) $id]
+                );
+            } catch (\Throwable $e) {
+                error_log('Telling the teacher about an admin publish failed: ' . $e->getMessage());
+            }
+        }
+
+        $this->success(['status' => 'published'], "\"{$assignment['title']}\" published");
+    }
+
+    /**
      * "Preview as Student" for any assignment school-wide
      * GET /admin/assignments/{id}/preview
      */

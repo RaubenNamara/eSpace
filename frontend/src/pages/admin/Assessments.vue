@@ -154,7 +154,19 @@
                       </div>
                     </dl>
 
-                    <div class="mt-auto pt-3 flex items-center gap-1.5">
+                    <!-- A draft the teacher never published: the admin can publish it for them -->
+                    <button
+                      v-if="a.status === 'draft'"
+                      type="button"
+                      class="mt-auto w-full inline-flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors disabled:opacity-60"
+                      :disabled="publishingId === a.id"
+                      :title="`Publish ${a.teacher_name}'s draft so its students can see it`"
+                      @click="publishAssessment(a)"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                      {{ publishingId === a.id ? 'Publishing…' : 'Publish' }}
+                    </button>
+                    <div class="pt-3 flex items-center gap-1.5" :class="{ 'mt-auto': a.status !== 'draft' }">
                       <RouterLink
                         :to="`/admin/assessments/${a.id}/preview`"
                         class="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap"
@@ -281,6 +293,31 @@ const visTone = (v: string) => ({
 const confirmDialog = useConfirmStore()
 const toast = useToastStore()
 const deletingId = ref<number | null>(null)
+
+/** Publish a teacher's draft for them: the same checks as the teacher's own publish, and its
+ *  students are told; the teacher hears an admin published it */
+const publishingId = ref<number | null>(null)
+const publishAssessment = async (a: AssignmentRow) => {
+  if (!await confirmDialog.open({
+    title: 'Publish assessment',
+    message: `Publish "${a.title}" by ${a.teacher_name}? Its students will see it and be told it is waiting for them, and ${a.teacher_name} will be told you published it.`,
+    confirmLabel: 'Publish'
+  })) return
+  publishingId.value = a.id
+  try {
+    const res = await axios.post(`${API_BASE}/assignments/${a.id}/publish`)
+    a.status = 'published'
+    toast.success(res.data?.message || 'Assessment published')
+    loadAssignments(true)
+  } catch (error: any) {
+    // can't be published yet (e.g. its curriculum links are incomplete): say why
+    const errs = error.response?.data?.errors
+    const why = errs && typeof errs === 'object' ? Object.values(errs).flat().join(' ') : ''
+    toast.error([error.response?.data?.message || 'Failed to publish assessment', why].filter(Boolean).join(': '))
+  } finally {
+    publishingId.value = null
+  }
+}
 
 /** Delete any assessment; its results leave report cards, so say how many students that touches */
 const deleteAssessment = async (a: AssignmentRow) => {
