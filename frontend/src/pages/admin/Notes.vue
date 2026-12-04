@@ -304,7 +304,7 @@ const teacherName = (t: ENoteTopic) => t.teacher_first_name ? `${t.teacher_first
 const inDepartment = computed(() => topics.value.filter(t => !departmentFilter.value || String(t.department_id) === departmentFilter.value))
 
 const statItems = computed<StatItem[]>(() => [
-  { label: 'All topics', value: inDepartment.value.length, tone: 'gray' },
+  { label: 'All topics', value: inDepartment.value.length, key: '', tone: 'gray' },
   { label: 'Published', value: inDepartment.value.filter(t => t.status === 'published').length, key: 'published', tone: 'emerald' },
   { label: 'Draft', value: inDepartment.value.filter(t => t.status === 'draft').length, key: 'draft', tone: 'amber' },
   { label: 'Archived', value: inDepartment.value.filter(t => t.status === 'archived').length, key: 'archived', tone: 'gray' }
@@ -377,6 +377,12 @@ const classTabs = computed(() => {
     { name: ALL, label: 'All classes', count: toBooks(filteredTopics.value).length },
     ...names.map(name => ({ name, label: name, count: toBooks(filteredTopics.value.filter(t => classOf(t) === name)).length }))
   ]
+})
+// picking a status (or a search) that leaves the open class empty shows every class, rather than
+// "Nothing matches" while the count says there is something
+watch(statusFilter, () => {
+  const tab = classTabs.value.find(t => t.name === activeClassName.value)
+  if (tab && !tab.count) activeClassName.value = ALL
 })
 watch(classTabs, (tabs) => {
   if (!topics.value.length) return

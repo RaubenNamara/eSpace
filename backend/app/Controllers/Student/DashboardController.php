@@ -250,29 +250,9 @@ class DashboardController extends Controller
         $stmt->execute(['student_id' => $studentId, 'student_id_te' => $studentId]);
         $libraryCount = (int) $stmt->fetch()['cnt'];
 
-        // Item bank visibility rule mirrors Student\ItemBankController::visibilityClause()
+        // the student Item Bank rule itself (whole department, like eLibrary books)
         $stmt = $db->prepare(
-            "SELECT COUNT(*) as cnt FROM item_bank_questions q
-             WHERE q.status = 'published' AND q.deleted_at IS NULL AND EXISTS (
-                 SELECT 1 FROM student_department_enrollments sde
-                 LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
-                 WHERE sde.student_id = :student_id
-                   AND sde.department_id = q.department_id
-                   AND sde.deleted_at IS NULL
-                   AND sde.status = 'active'
-                   AND (
-                     (q.class_id IS NULL AND q.class_group_name IS NULL)
-                     OR sde.class_id = q.class_id
-                     OR (q.class_group_name IS NOT NULL AND sde_c.name = q.class_group_name)
-                   )
-                   AND q.published_at <= COALESCE(sde.end_date, NOW())
-             ) AND NOT EXISTS (
-                 SELECT 1 FROM student_teacher_enrollments ste
-                 WHERE ste.student_id = :student_id_te
-                   AND ste.teacher_id = q.created_by
-                   AND ste.department_id = q.department_id
-                   AND ste.status = 'withdrawn'
-             )"
+            "SELECT COUNT(*) as cnt FROM item_bank_questions q WHERE " . \eSpace\App\Controllers\Student\ItemBankController::visibilityClause()
         );
         $stmt->execute(['student_id' => $studentId, 'student_id_te' => $studentId]);
         $itemBankCount = (int) $stmt->fetch()['cnt'];

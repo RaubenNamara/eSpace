@@ -66,6 +66,7 @@ const GRID: Record<number, string> = {
 // "21%" or "1,204" count as numbers; "–" or 0 don't
 const nonZero = (v: number | string) => !!parseFloat(String(v).replace(/,/g, ''))
 const allZero = computed(() => props.items.every(i => !nonZero(i.value)))
-const isActive = (item: StatItem) => item.key !== undefined && props.modelValue === item.key
-const toggle = (key: string) => emit('update:modelValue', props.modelValue === key ? null : key)
+// key '' is "All": lit when no filter is set, and tapping it always shows everything
+const isActive = (item: StatItem) => item.key === '' ? !props.modelValue : item.key !== undefined && props.modelValue === item.key
+const toggle = (key: string) => emit('update:modelValue', key === '' ? '' : props.modelValue === key ? null : key)
 </script>
