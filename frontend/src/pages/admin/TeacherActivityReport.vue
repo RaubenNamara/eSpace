@@ -68,7 +68,7 @@
             <span class="mt-0.5 inline-flex w-7 h-7 flex-shrink-0 rounded-full items-center justify-center text-xs font-bold" :class="t.rank! <= 3 ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'">{{ t.rank }}</span>
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <p class="font-semibold text-gray-900 dark:text-white">{{ t.name }}<span v-if="t.is_hod" class="ml-1.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">HOD</span> <span class="text-xs font-normal text-gray-500 dark:text-gray-400">{{ t.department }}</span></p>
+                <p class="font-semibold text-gray-900 dark:text-white">{{ t.name }} <span class="text-xs font-normal text-gray-500 dark:text-gray-400">{{ t.department }}</span></p>
               </div>
               <!-- what they did, as a small table: a short heading over each figure -->
               <div class="mt-1.5 inline-flex flex-wrap rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden">
@@ -104,7 +104,7 @@
             <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
               <tr v-for="t in ranked" :key="t.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/40">
                 <td class="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-2">
-                  <p class="font-semibold text-gray-900 dark:text-white whitespace-nowrap">{{ t.name }}<span v-if="t.is_hod" class="ml-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">HOD</span></p>
+                  <p class="font-semibold text-gray-900 dark:text-white whitespace-nowrap">{{ t.name }}</p>
                   <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ t.department }}</p>
                 </td>
                 <td v-for="c in sCols" :key="c.key" class="px-2 py-2 text-center tabular-nums" :class="cellClass(c.key, c.value(t))">{{ c.value(t) || '-' }}</td>
