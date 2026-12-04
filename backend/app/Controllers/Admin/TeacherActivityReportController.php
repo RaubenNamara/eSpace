@@ -30,7 +30,7 @@ class TeacherActivityReportController extends Controller
         'scripts_marked' => 1,
         'enote_created' => 6,
         'enote_published' => 3,
-        'enote_pages_edited' => 0.5,
+        'enote_pages_edited' => 0.1, // low: a busy editor must not outrank publishing, marking and topics
         'video_added' => 3,
         'live_class_scheduled' => 4,
         'live_quiz_run' => 4,
