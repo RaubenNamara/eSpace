@@ -738,7 +738,7 @@ final class ReportCardView
         $row = function (int $id) use (&$bySubject) {
             $bySubject[$id] ??= ['subject_id' => $id, 'set' => 0, 'handed_in' => 0, 'on_time' => 0, 'returned' => 0, 'average' => null, 'topics_read' => 0, 'topics_finished' => 0, 'reading_minutes' => 0, 'live_attended' => 0,
             'passed' => 0, 'failed' => 0, 'loa' => null, 'aoi' => null, 'eoc' => null, 'notes_topics' => 0, 'notes_percent' => null,
-            'books_read' => 0, 'labs_ict' => 0, 'labs_science' => 0];
+            'books_read' => 0, 'labs_ict' => 0, 'labs_science' => 0, 'books_available' => 0, 'live_held' => 0, 'books_percent' => null];
         };
 
         // Work set for the learner in the term, the same rule as their Assessments page
@@ -923,6 +923,53 @@ final class ReportCardView
             $notesPctSum += (float) $r['pct_sum'];
         }
 
+        $booksPctSum = 0.0;
+        $booksAvailable = 0;
+        // What the teachers put on Tusome for the learner, by subject: library books they can read
+        // (published by the end of the term) and live classes set for them in the term - with the
+        // eNote topics above, a subject with none of these is left out of the On Tusome table
+        try {
+            $stmt = $db->prepare(
+                "SELECT lb.subject_id, COUNT(*) AS n,
+                        COALESCE(SUM(LEAST(100, COALESCE((SELECT MAX(lp.percentage_completed) FROM library_progress lp WHERE lp.book_id = lb.id AND lp.student_id = ?), 0))), 0) AS pct_sum
+                 FROM library_books lb
+                 WHERE lb.subject_id IS NOT NULL AND lb.status = 'published' AND lb.deleted_at IS NULL AND lb.published_at <= ?
+                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde
+                               WHERE sde.student_id = ? AND sde.department_id = lb.department_id AND sde.deleted_at IS NULL
+                                 AND sde.status = 'active' AND lb.published_at <= COALESCE(sde.end_date, NOW()))
+                   AND NOT EXISTS (SELECT 1 FROM student_teacher_enrollments ste
+                                   WHERE ste.student_id = ? AND ste.teacher_id = lb.uploaded_by AND ste.department_id = lb.department_id AND ste.status = 'withdrawn')
+                 GROUP BY lb.subject_id"
+            );
+            $stmt->execute([$studentId, $to, $studentId, $studentId]);
+            foreach ($stmt->fetchAll() as $r) {
+                $row((int) $r['subject_id']);
+                $bySubject[(int) $r['subject_id']]['books_available'] = (int) $r['n'];
+                // how much of the subject's books has been read (an unopened book counts as 0%)
+                $bySubject[(int) $r['subject_id']]['books_percent'] = (int) round(((float) $r['pct_sum']) / max(1, (int) $r['n']));
+                $booksPctSum += (float) $r['pct_sum'];
+                $booksAvailable += (int) $r['n'];
+            }
+            $stmt = $db->prepare(
+                "SELECT lc.subject_id, COUNT(*) AS n FROM live_classes lc
+                 WHERE lc.subject_id IS NOT NULL AND lc.deleted_at IS NULL AND COALESCE(lc.scheduled_start, lc.created_at) BETWEEN ? AND ?
+                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
+                               WHERE sde.student_id = ? AND sde.department_id = lc.department_id AND sde.deleted_at IS NULL AND sde.status = 'active'
+                                 AND ((lc.class_id IS NULL AND lc.class_group_name IS NULL) OR sde.class_id = lc.class_id
+                                      OR (lc.class_group_name IS NOT NULL AND sde_c.name = lc.class_group_name)))
+                   AND NOT EXISTS (SELECT 1 FROM student_teacher_enrollments ste
+                                   WHERE ste.student_id = ? AND ste.teacher_id = lc.created_by AND ste.department_id = lc.department_id AND ste.status = 'withdrawn')
+                 GROUP BY lc.subject_id"
+            );
+            $stmt->execute([$from, $to, $studentId, $studentId]);
+            foreach ($stmt->fetchAll() as $r) {
+                $row((int) $r['subject_id']);
+                $bySubject[(int) $r['subject_id']]['live_held'] = (int) $r['n'];
+            }
+        } catch (\PDOException $e) {
+            // leave them at 0
+        }
+
         // Library books read in the term (opened in the reader), by the book's subject; the total
         // also counts books with no subject
         $booksTotal = 0;
@@ -1025,6 +1072,7 @@ final class ReportCardView
                 'labs_science' => $scienceLabs,
             ],
             'notes_percent' => $notesTopics ? (int) round($notesPctSum / $notesTopics) : null,
+            'books_percent' => $booksAvailable ? (int) round($booksPctSum / $booksAvailable) : null,
             'pass_from' => (int) self::PASS_FROM,
             'outcomes' => $outcomes,
             'aoi_tasks' => $aoiTasks,
