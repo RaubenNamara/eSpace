@@ -1,51 +1,78 @@
 <template>
-  <div class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-2 sm:p-4">
-    <div class="bg-white dark:bg-gray-800 w-full h-full sm:h-auto sm:max-w-4xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+  <div class="fixed inset-0 bg-stone-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-2 sm:p-4" @click.self="$emit('close')">
+    <div class="vpm w-full h-full sm:h-auto sm:max-w-4xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col">
       <!-- Header -->
-      <div class="relative flex-shrink-0 bg-rose-600 px-4 sm:px-8 py-4 sm:py-5">
+      <div class="vpm-head flex-shrink-0 px-4 sm:px-6 py-3.5 sm:py-4">
         <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <h2 class="text-base sm:text-xl font-bold text-white leading-tight truncate">{{ video.title }}</h2>
-            <div class="flex flex-wrap items-center gap-2 mt-1 text-xs sm:text-sm text-rose-100">
-              <span v-if="video.subject_name" class="px-2 py-0.5 rounded-full bg-white/20 font-medium">{{ video.subject_name }}</span>
-              <span v-if="teacherName" class="truncate">By {{ teacherName }}</span>
+          <div class="min-w-0 flex items-center gap-3">
+            <span class="hidden sm:flex w-10 h-10 flex-shrink-0 rounded-2xl bg-amber-700 text-white items-center justify-center shadow-sm" aria-hidden="true">
+              <svg class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+            </span>
+            <div class="min-w-0">
+              <h2 class="text-base sm:text-lg font-bold text-stone-900 dark:text-white leading-tight truncate">{{ video.title }}</h2>
+              <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-stone-600 dark:text-stone-300">
+                <span v-if="video.subject_name" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 font-semibold">{{ video.subject_name }}</span>
+                <span v-if="teacherName" class="truncate">By {{ teacherName }}</span>
+              </div>
             </div>
           </div>
           <button
+            type="button"
+            class="p-2 rounded-xl text-stone-500 hover:text-stone-900 hover:bg-amber-100/70 dark:text-stone-300 dark:hover:bg-stone-700 transition-colors flex-shrink-0"
+            aria-label="Close"
             @click="$emit('close')"
-            class="p-2 rounded-lg bg-white/10 hover:bg-white/25 transition-colors flex-shrink-0"
           >
-            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
           </button>
         </div>
       </div>
 
-      <!-- Player -->
-      <div class="flex-1 bg-black flex items-center justify-center min-h-[200px]">
-        <div v-if="!videoSrc" class="w-full max-w-sm px-6 py-12 text-center">
-          <p class="text-sm text-gray-200 mb-3">Downloading video{{ progress ? ` - ${progress}%` : '...' }}</p>
-          <div class="w-full h-2 bg-white/20 rounded-full overflow-hidden">
-            <div class="h-full bg-rose-500 transition-all" :style="{ width: progress + '%' }"></div>
-          </div>
-          <p class="text-xs text-gray-400 mt-3">It's saved on this device, so it opens instantly next time.</p>
-        </div>
+      <!-- Player: plays as it arrives (the server sends a light web copy); a copy saved on this
+           device plays from there -->
+      <div class="relative flex-1 bg-black flex items-center justify-center min-h-[200px]">
         <video
-          v-else
+          v-if="videoSrc"
           :src="videoSrc"
+          :poster="posterUrl"
           controls
           autoplay
+          playsinline
+          preload="auto"
           class="w-full max-h-[75vh]"
+          @waiting="buffering = true"
+          @playing="buffering = false"
+          @canplay="buffering = false"
           @timeupdate="onTimeUpdate"
           @pause="sendProgress"
           @ended="sendProgress"
         ></video>
+        <span v-if="buffering" class="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
+          <span class="w-12 h-12 rounded-full border-4 border-white/25 border-t-amber-400 animate-spin"></span>
+        </span>
       </div>
 
-      <!-- Description -->
-      <div v-if="video.description" class="flex-shrink-0 px-4 sm:px-6 py-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60">
-        <p class="text-sm text-gray-600 dark:text-gray-300">{{ video.description }}</p>
+      <!-- Description, and saving it on this device -->
+      <div class="vpm-foot flex-shrink-0 px-4 sm:px-6 py-3 flex flex-wrap items-center gap-3">
+        <p v-if="video.description" class="min-w-0 flex-1 text-sm text-stone-600 dark:text-stone-300">{{ video.description }}</p>
+        <span v-else class="flex-1"></span>
+        <span v-if="saved" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+          Saved on this device
+        </span>
+        <button
+          v-else
+          type="button"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/30 disabled:opacity-70"
+          :disabled="saving"
+          title="Keep a copy on this device, so it plays without the internet next time"
+          @click="saveForOffline"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+          <template v-if="saving">Saving… {{ saveProgress }}%</template>
+          <template v-else>Save on this device</template>
+        </button>
       </div>
     </div>
   </div>
@@ -55,7 +82,7 @@
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import type { VideoResource } from '@/types/video'
 import { resolveAssetUrl } from '@/utils/url'
-import { loadCachedVideo } from '@/utils/videoCache'
+import { isVideoCached, loadCachedVideo } from '@/utils/videoCache'
 import apiService from '@/services/api'
 
 const props = withDefaults(defineProps<{ video: VideoResource; trackProgress?: boolean }>(), {
@@ -63,21 +90,46 @@ const props = withDefaults(defineProps<{ video: VideoResource; trackProgress?: b
 })
 defineEmits(['close'])
 
+const url = computed(() => resolveAssetUrl(props.video.file_path))
+const posterUrl = computed(() => `${url.value}${url.value.includes('?') ? '&' : '?'}poster=1`)
 const videoSrc = ref('')
-const progress = ref(0)
+const buffering = ref(true)
+const saved = ref(false)
+const saving = ref(false)
+const saveProgress = ref(0)
 const abort = new AbortController()
 
+// Plays at once: a copy already saved on this device from there (instant, works offline);
+// otherwise streamed straight from the server - no waiting for the whole file first
 onMounted(async () => {
-  const url = resolveAssetUrl(props.video.file_path)
   try {
-    const src = await loadCachedVideo(url, (p) => { progress.value = p }, abort.signal)
-    if (abort.signal.aborted) return URL.revokeObjectURL(src)
-    videoSrc.value = src
+    if (await isVideoCached(url.value)) {
+      const src = await loadCachedVideo(url.value, () => {}, abort.signal)
+      if (abort.signal.aborted) return URL.revokeObjectURL(src)
+      videoSrc.value = src
+      saved.value = true
+      return
+    }
   } catch {
-    // Cache Storage unavailable (e.g. private mode, full disk) - fall back to streaming directly.
-    if (!abort.signal.aborted) videoSrc.value = url
+    // saved copy unreadable: stream instead
   }
+  if (!abort.signal.aborted) videoSrc.value = url.value
 })
+
+/** Keep a copy on this device, while it carries on playing */
+async function saveForOffline() {
+  saving.value = true
+  saveProgress.value = 0
+  try {
+    const blobUrl = await loadCachedVideo(url.value, (p) => { saveProgress.value = p }, abort.signal)
+    URL.revokeObjectURL(blobUrl)
+    saved.value = true
+  } catch {
+    // not saved (no space, private window, closed): nothing else changes
+  } finally {
+    saving.value = false
+  }
+}
 
 onBeforeUnmount(() => {
   abort.abort()
@@ -110,3 +162,16 @@ function sendProgress(e: Event) {
   apiService.post(`/student/videos/${props.video.id}/watch-progress`, { percentage_watched: percentage }).catch(() => {})
 }
 </script>
+
+<style scoped>
+/* cream around the black player */
+.vpm { background: #fffaf0; }
+.vpm-head { background: #fbf3e1; border-bottom: 1px solid #efe3c8; }
+.vpm-foot { background: #fffaf0; border-top: 1px solid #efe3c8; }
+</style>
+
+<style>
+html.dark .vpm { background: #1c1917; }
+html.dark .vpm-head { background: #292524; border-bottom-color: #3f3a33; }
+html.dark .vpm-foot { background: #1c1917; border-top-color: #3f3a33; }
+</style>

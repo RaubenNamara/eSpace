@@ -2,7 +2,7 @@
   <div class="w-full">
     <PageHeader title="Videos" :description="COPY[contentRole]" icon="video" accent="violet" :active-filters="activeFilterCount">
       <template #actions>
-        <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold bg-violet-600 text-white hover:bg-violet-700 shadow-sm shadow-violet-500/20" @click="openCreateModal">
+        <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold bg-amber-700 text-white hover:bg-amber-800 shadow-sm shadow-amber-700/20" @click="openCreateModal">
           <AppIcon name="upload" class="w-4 h-4" />
           <span class="hidden sm:inline">Upload video</span><span class="sm:hidden">Upload</span>
         </button>
@@ -10,7 +10,7 @@
       <template #filters>
         <div class="relative">
           <svg class="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"></path></svg>
-          <input v-model="search" type="search" placeholder="Search videos" class="w-full md:w-48 pl-8 pr-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-violet-500 focus:border-violet-500">
+          <input v-model="search" type="search" placeholder="Search videos" class="w-full md:w-48 pl-8 pr-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
         </div>
         <PickerDropdown v-if="contentRole === 'admin'" v-model="departmentFilter" label="Department" :options="departmentOptions" align="right" />
         <PickerDropdown v-model="subjectFilter" label="Subject" :options="subjectOptions" align="right" />
@@ -25,24 +25,24 @@
     <Skeleton v-if="loading && !videos.length" variant="cards" :count="8" />
 
     <EmptyState v-else-if="!videos.length" icon="video" tone="violet" title="No videos yet" message="Upload a short lesson, a practical demo or a revision clip - students can watch it any time, even save it for offline.">
-      <button type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-violet-600 text-white hover:bg-violet-700" @click="openCreateModal">Upload your first video</button>
+      <button type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-amber-700 text-white hover:bg-amber-800" @click="openCreateModal">Upload your first video</button>
     </EmptyState>
 
     <template v-else>
       <!-- Class tabs: one per class (all-streams videos sit under their class) -->
-      <nav v-if="classTabs.length > 2" class="flex gap-1.5 mb-4 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 pb-1 [scrollbar-width:none]" aria-label="Classes">
+      <nav v-if="classTabs.length > 2" class="vid-tabs inline-flex max-w-full gap-1 p-1 mb-4 rounded-2xl overflow-x-auto [scrollbar-width:none]" aria-label="Classes">
         <button
           v-for="g in classTabs"
           :key="g.name"
           type="button"
-          class="flex-shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold border transition-colors"
+          class="flex-shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all"
           :class="activeClassName === g.name
-            ? 'bg-violet-600 border-violet-600 text-white shadow-sm shadow-violet-500/20'
-            : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-violet-300 dark:hover:border-violet-700'"
+            ? 'vid-tab-on shadow-sm'
+            : 'text-stone-600 dark:text-stone-300 hover:text-amber-800 dark:hover:text-amber-300'"
           @click="activeClassName = g.name"
         >
           {{ g.label }}
-          <span class="px-1.5 rounded-md text-[11px] font-bold" :class="activeClassName === g.name ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300'">{{ g.count }}</span>
+          <span class="min-w-[1.4rem] px-1.5 rounded-full text-[11px] font-bold" :class="activeClassName === g.name ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200' : 'bg-stone-200/70 text-stone-600 dark:bg-gray-700 dark:text-gray-300'">{{ g.count }}</span>
         </button>
       </nav>
 
@@ -51,7 +51,7 @@
           <input
             type="checkbox"
             :checked="bulk.allSelected(visibleIds)"
-            class="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-violet-600 focus:ring-violet-500"
+            class="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-amber-700 focus:ring-amber-500"
             @change="bulk.toggleAll(visibleIds)"
           >
           Select all
@@ -67,14 +67,16 @@
       </BulkActionBar>
 
       <EmptyState v-if="!activeClassSubjectShelves.length" compact icon="video" tone="gray" title="No videos match" message="Try another class, subject or status.">
-        <button type="button" class="text-sm font-semibold text-violet-600 dark:text-violet-300 hover:underline" @click="clearFilters">Clear filters</button>
+        <button type="button" class="text-sm font-semibold text-amber-700 dark:text-amber-300 hover:underline" @click="clearFilters">Clear filters</button>
       </EmptyState>
 
-      <section v-for="(shelf, i) in activeClassSubjectShelves" :key="shelf.name" class="mb-8">
-        <div class="flex items-center gap-2 mb-3">
-          <span class="w-1.5 h-5 rounded-full" :class="sectionAccents[i % sectionAccents.length]"></span>
-          <h3 class="text-sm sm:text-base font-semibold text-gray-900 dark:text-white">{{ shelf.name }}</h3>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ shelf.videos.length }}</span>
+      <section v-for="(shelf, i) in activeClassSubjectShelves" :key="shelf.name" class="vid-shelf mb-5 sm:mb-6 rounded-3xl p-3.5 sm:p-5">
+        <div class="flex items-center gap-2.5 mb-3.5">
+          <span class="w-8 h-8 rounded-xl flex items-center justify-center text-white shadow-sm" :class="sectionAccents[i % sectionAccents.length]">
+            <AppIcon name="video" class="w-4 h-4" />
+          </span>
+          <h3 class="text-sm sm:text-base font-bold text-stone-800 dark:text-white">{{ shelf.name }}</h3>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{{ shelf.videos.length }} {{ shelf.videos.length === 1 ? 'video' : 'videos' }}</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-6">
           <VideoTile
@@ -103,17 +105,17 @@
               <button v-else-if="video.status === 'published'" type="button" class="mt-1.5 w-full text-left group/w" :title="'See who has watched'" @click="viewersFor = video">
                 <span class="flex items-center gap-2">
                   <span class="flex-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
-                    <span class="block h-full rounded-full bg-gradient-to-r from-violet-500 to-slate-500" :style="{ width: reach(video) + '%' }"></span>
+                    <span class="block h-full rounded-full bg-amber-600" :style="{ width: reach(video) + '%' }"></span>
                   </span>
                   <span class="text-[11px] font-semibold tabular-nums text-gray-500 dark:text-gray-400">{{ reach(video) }}%</span>
                 </span>
-                <span class="block text-[11px] text-gray-500 dark:text-gray-400 group-hover/w:text-violet-600 dark:group-hover/w:text-violet-300">
+                <span class="block text-[11px] text-gray-500 dark:text-gray-400 group-hover/w:text-amber-700 dark:group-hover/w:text-amber-300">
                   {{ video.viewers || 0 }} of {{ video.audience || 0 }} watched<template v-if="video.completed"> · {{ video.completed }} finished</template>
                 </span>
               </button>
               <p v-else-if="video.status === 'draft'" class="mt-1.5 flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
                 Students can't see it yet
-                <button type="button" class="font-semibold text-violet-600 dark:text-violet-300 hover:underline" @click="publishOne(video)">Publish</button>
+                <button type="button" class="font-semibold text-amber-700 dark:text-amber-300 hover:underline" @click="publishOne(video)">Publish</button>
               </p>
             </template>
           </VideoTile>
@@ -218,13 +220,13 @@
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Video file *</label>
               <label
                 class="flex flex-col items-center justify-center gap-2 px-4 py-6 rounded-xl border-2 border-dashed cursor-pointer text-center transition-colors"
-                :class="dragging ? 'border-violet-500 bg-violet-50 dark:bg-violet-900/20' : videoForm.file ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/60 dark:bg-emerald-900/10' : 'border-gray-300 dark:border-gray-600 hover:border-violet-400 dark:hover:border-violet-600'"
+                :class="dragging ? 'border-amber-500 bg-violet-50 dark:bg-violet-900/20' : videoForm.file ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/60 dark:bg-emerald-900/10' : 'border-gray-300 dark:border-gray-600 hover:border-violet-400 dark:hover:border-amber-700'"
                 @dragover.prevent="dragging = true"
                 @dragleave.prevent="dragging = false"
                 @drop.prevent="onDrop"
               >
                 <input type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime" class="sr-only" @change="handleFileSelect">
-                <span class="w-11 h-11 rounded-xl flex items-center justify-center" :class="videoForm.file ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-violet-100 text-violet-600 dark:bg-violet-900/30 dark:text-violet-300'">
+                <span class="w-11 h-11 rounded-xl flex items-center justify-center" :class="videoForm.file ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-violet-100 text-amber-700 dark:bg-violet-900/30 dark:text-amber-300'">
                   <AppIcon :name="videoForm.file ? 'video' : 'upload'" class="w-5 h-5" />
                 </span>
                 <template v-if="videoForm.file">
@@ -422,7 +424,8 @@ const activeClassSubjectShelves = computed(() => {
   return orderShelves(Array.from(map, ([name, videos]) => ({ name, videos })), g => g.videos)
 })
 
-const sectionAccents = ['bg-indigo-500', 'bg-rose-500', 'bg-emerald-500', 'bg-amber-500', 'bg-indigo-500', 'bg-violet-500']
+// warm, solid shelf badges on the cream
+const sectionAccents = ['bg-amber-700', 'bg-orange-600', 'bg-emerald-700', 'bg-rose-700', 'bg-yellow-700', 'bg-stone-600']
 
 const visibleIds = computed(() => activeClassVideos.value.map(v => v.id))
 
@@ -652,3 +655,16 @@ onMounted(async () => {
   await Promise.all([loadVideos(), contentRole === 'teacher' ? loadAssignments() : loadOptions()])
 })
 </script>
+
+<style scoped>
+/* Cream: the shelves, the class bar and their tiles */
+.vid-tabs { background: #f3ead6; }
+.vid-tab-on { background: #fffaf0; color: #92400e; }
+.vid-shelf { background: #fffaf0; border: 1px solid #efe3c8; box-shadow: 0 1px 2px rgba(120, 83, 30, .05), 0 14px 32px -22px rgba(120, 83, 30, .35); }
+</style>
+
+<style>
+html.dark .vid-tabs { background: #1c1917; }
+html.dark .vid-tab-on { background: #292524; color: #fcd34d; }
+html.dark .vid-shelf { background: #1c1917; border-color: #3f3a33; box-shadow: none; }
+</style>

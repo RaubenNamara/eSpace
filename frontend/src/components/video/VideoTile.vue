@@ -1,10 +1,10 @@
 <template>
-  <div class="video-tile group relative" :class="{ 'is-selected': selected }">
+  <div class="video-tile group relative rounded-2xl p-2 pb-2.5 transition-all duration-300" :class="{ 'is-selected': selected }">
     <!-- Thumbnail: the video's real frame; hovering (mouse) plays a short muted preview -->
     <button
       type="button"
-      class="relative block w-full aspect-video rounded-xl overflow-hidden bg-gray-900 shadow-sm ring-1 ring-black/5 dark:ring-white/10 transition-all duration-300 group-hover:shadow-xl group-hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-      :class="selected ? 'ring-2 ring-indigo-500 dark:ring-indigo-400' : ''"
+      class="relative block w-full aspect-video rounded-xl overflow-hidden bg-gray-900 shadow-sm ring-1 ring-black/5 dark:ring-white/10 transition-all duration-300 group-hover:shadow-xl group-hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+      :class="selected ? 'ring-2 ring-amber-600 dark:ring-amber-400' : ''"
       :aria-label="`Play ${video.title}`"
       @click="$emit('play')"
       @mouseenter="startPreview"
@@ -12,11 +12,23 @@
       @focus="startPreview"
       @blur="stopPreview"
     >
+      <!-- the cover picture the server made (App\Support\VideoWeb): shows at once, without loading
+           the video; until it exists (or if it can't be made) the video's own first frame is used -->
+      <img
+        v-if="!posterFailed"
+        :src="posterUrl"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        class="absolute inset-0 z-[1] w-full h-full object-cover transition-all duration-500 group-hover:scale-105"
+        :class="previewing ? 'opacity-0' : 'opacity-100'"
+        @error="posterFailed = true"
+      >
       <video
         v-if="!errored"
         ref="videoEl"
         :src="src"
-        preload="metadata"
+        :preload="posterFailed ? 'metadata' : 'none'"
         muted
         playsinline
         class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -30,17 +42,17 @@
         </svg>
       </div>
 
-      <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/30 transition-opacity duration-300" :class="previewing ? 'opacity-40' : 'opacity-100'"></div>
+      <div class="absolute inset-0 z-[2] bg-gradient-to-t from-black/70 via-black/10 to-black/30 transition-opacity duration-300" :class="previewing ? 'opacity-40' : 'opacity-100'"></div>
 
       <!-- Play button -->
-      <span class="absolute inset-0 flex items-center justify-center transition-opacity duration-300" :class="previewing ? 'opacity-0' : 'opacity-100'">
+      <span class="absolute inset-0 z-[2] flex items-center justify-center transition-opacity duration-300" :class="previewing ? 'opacity-0' : 'opacity-100'">
         <span class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/25 backdrop-blur-md ring-1 ring-white/40 flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:bg-white">
-          <svg class="w-5 h-5 text-white group-hover:text-indigo-600 ml-0.5 transition-colors" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+          <svg class="w-5 h-5 text-white group-hover:text-amber-700 ml-0.5 transition-colors" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
         </span>
       </span>
 
       <!-- Top chips -->
-      <span class="absolute top-2 left-2 right-2 flex items-start justify-between gap-1 pointer-events-none">
+      <span class="absolute z-[2] top-2 left-2 right-2 flex items-start justify-between gap-1 pointer-events-none">
         <span class="flex items-center gap-1 min-w-0">
           <span v-if="selectable" class="w-6 h-6"></span>
           <span v-if="tag" class="px-1.5 py-0.5 rounded-md text-[9px] font-bold tracking-wide text-white bg-black/45 backdrop-blur-sm truncate">{{ tag }}</span>
@@ -50,7 +62,7 @@
       </span>
 
       <!-- Bottom: saved-on-device + duration -->
-      <span class="absolute bottom-2 left-2 right-2 flex items-end justify-between gap-1 pointer-events-none">
+      <span class="absolute z-[2] bottom-2 left-2 right-2 flex items-end justify-between gap-1 pointer-events-none">
         <span v-if="saved" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-semibold text-white bg-emerald-600/90" title="Saved on this device - plays instantly">
           <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
           Saved
@@ -60,8 +72,8 @@
       </span>
 
       <!-- Preview progress -->
-      <span v-if="previewing" class="absolute left-0 right-0 bottom-0 h-1 bg-white/20">
-        <span class="block h-full bg-rose-500 transition-[width] duration-200" :style="{ width: previewProgress + '%' }"></span>
+      <span v-if="previewing" class="absolute z-[2] left-0 right-0 bottom-0 h-1 bg-white/20">
+        <span class="block h-full bg-amber-500 transition-[width] duration-200" :style="{ width: previewProgress + '%' }"></span>
       </span>
     </button>
 
@@ -70,7 +82,7 @@
       v-if="selectable"
       type="checkbox"
       :checked="selected"
-      class="absolute top-2 left-2 z-10 w-5 h-5 rounded-md border-white/70 bg-black/30 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+      class="absolute top-2 left-2 z-10 w-5 h-5 rounded-md border-white/70 bg-black/30 text-amber-700 focus:ring-amber-600 cursor-pointer"
       :aria-label="`Select ${video.title}`"
       @change="$emit('toggle-select')"
     >
@@ -82,7 +94,7 @@
         :title="[video.title, subtitle, meta].filter(Boolean).join(', ')"
         @click="$emit('play')"
       >
-        <span class="text-sm font-semibold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{{ video.title }}</span>
+        <span class="text-sm font-semibold text-gray-900 dark:text-white group-hover:text-amber-800 dark:group-hover:text-amber-300 transition-colors">{{ video.title }}</span>
         <span v-for="part in [subtitle, meta].filter(Boolean)" :key="part" class="text-gray-500 dark:text-gray-400">, {{ part }}</span>
       </p>
       <div v-if="$slots.actions" class="flex items-center flex-shrink-0 -mr-1.5">
@@ -123,6 +135,8 @@ const duration = ref<number | null>(props.video.duration || null)
 const previewing = ref(false)
 const previewProgress = ref(0)
 const saved = ref(false)
+const posterUrl = computed(() => `${src.value}${src.value.includes('?') ? '&' : '?'}poster=1`)
+const posterFailed = ref(false)
 
 const canHover = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover)').matches
 const PREVIEW_SECONDS = 8
@@ -138,8 +152,9 @@ function onMetadata() {
   const el = videoEl.value
   if (!el) return
   if (el.duration && isFinite(el.duration)) duration.value = el.duration
-  posterTime = Math.min(1, (el.duration || 2) / 4)
-  el.currentTime = posterTime
+  // with a cover picture the preview starts at the beginning; without, seek in to paint a frame
+  posterTime = posterFailed.value ? Math.min(1, (el.duration || 2) / 4) : 0
+  if (posterTime) el.currentTime = posterTime
 }
 
 function onTimeUpdate() {
@@ -206,3 +221,13 @@ function timeAgo(date: string): string {
   return new Date(date.replace(' ', 'T')).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 </script>
+
+<style scoped>
+/* a cream card around each video */
+.video-tile { background: #fffdf7; box-shadow: 0 0 0 1px #f0e5cc; }
+.video-tile:hover { box-shadow: 0 0 0 1px #e8d6ad, 0 16px 30px -18px rgba(120, 83, 30, .45); }
+</style>
+
+<style>
+html.dark .video-tile { background: #1f1c19; box-shadow: 0 0 0 1px #3f3a33; }
+</style>
