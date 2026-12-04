@@ -116,11 +116,39 @@
                   <div
                     v-for="a in subject.assignments"
                     :key="a.id"
-                    class="group flex flex-col rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-gray-700 dark:bg-gray-900/60"
+                    class="group relative flex flex-col rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-gray-700 dark:bg-gray-900/60"
+                    :class="{ 'z-20': statusMenuFor === a.id }"
                   >
                     <div class="flex items-start justify-between gap-3">
                       <p class="min-w-0 text-[15px] font-semibold leading-snug text-gray-900 dark:text-white line-clamp-2" :title="a.title">{{ a.title }}</p>
-                      <span class="flex-shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap" :class="statusBadge(a.status)">
+                      <!-- A draft: its badge opens a small menu to publish it for the teacher -->
+                      <div v-if="a.status === 'draft'" class="relative flex-shrink-0">
+                        <button
+                          type="button"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ring-1 ring-yellow-300/70 hover:ring-yellow-400 transition"
+                          :class="statusBadge(a.status)"
+                          :aria-expanded="statusMenuFor === a.id"
+                          aria-haspopup="menu"
+                          @click.stop="statusMenuFor = statusMenuFor === a.id ? null : a.id"
+                        >
+                          <span class="h-1.5 w-1.5 rounded-full bg-current opacity-70"></span>{{ publishingId === a.id ? 'Publishing…' : 'Draft' }}
+                          <svg class="w-3 h-3 transition-transform" :class="{ 'rotate-180': statusMenuFor === a.id }" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                        </button>
+                        <div v-if="statusMenuFor === a.id" class="absolute right-0 top-full mt-1.5 w-48 rounded-xl bg-white dark:bg-gray-800 shadow-xl ring-1 ring-gray-200 dark:ring-gray-700 p-1 z-30" role="menu" @click.stop>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 disabled:opacity-50"
+                            :disabled="publishingId === a.id"
+                            @click="statusMenuFor = null; publishAssessment(a)"
+                          >
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                            Publish to students
+                          </button>
+                          <p class="px-3 pb-1.5 pt-0.5 text-[11px] text-gray-500 dark:text-gray-400">Still a draft: students can't see it yet.</p>
+                        </div>
+                      </div>
+                      <span v-else class="flex-shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap" :class="statusBadge(a.status)">
                         <span class="h-1.5 w-1.5 rounded-full bg-current opacity-70"></span>{{ capitalize(a.status) }}
                       </span>
                     </div>
@@ -154,19 +182,7 @@
                       </div>
                     </dl>
 
-                    <!-- A draft the teacher never published: the admin can publish it for them -->
-                    <button
-                      v-if="a.status === 'draft'"
-                      type="button"
-                      class="mt-auto w-full inline-flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors disabled:opacity-60"
-                      :disabled="publishingId === a.id"
-                      :title="`Publish ${a.teacher_name}'s draft so its students can see it`"
-                      @click="publishAssessment(a)"
-                    >
-                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
-                      {{ publishingId === a.id ? 'Publishing…' : 'Publish' }}
-                    </button>
-                    <div class="pt-3 flex items-center gap-1.5" :class="{ 'mt-auto': a.status !== 'draft' }">
+                    <div class="mt-auto pt-3 flex items-center gap-1.5">
                       <RouterLink
                         :to="`/admin/assessments/${a.id}/preview`"
                         class="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap"
@@ -228,7 +244,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatStrip, { type StatItem } from '@/components/ui/StatStrip.vue'
 import AssessmentManageModal from '@/components/admin/AssessmentManageModal.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import axios from 'axios'
 import { useConfirmStore } from '@/stores/confirm'
 import { useToastStore } from '@/stores/toast'
@@ -297,6 +313,11 @@ const deletingId = ref<number | null>(null)
 /** Publish a teacher's draft for them: the same checks as the teacher's own publish, and its
  *  students are told; the teacher hears an admin published it */
 const publishingId = ref<number | null>(null)
+// the draft whose status menu is open (one at a time); a click anywhere else closes it
+const statusMenuFor = ref<number | null>(null)
+const closeStatusMenu = () => { statusMenuFor.value = null }
+onMounted(() => document.addEventListener('click', closeStatusMenu))
+onUnmounted(() => document.removeEventListener('click', closeStatusMenu))
 const publishAssessment = async (a: AssignmentRow) => {
   if (!await confirmDialog.open({
     title: 'Publish assessment',
