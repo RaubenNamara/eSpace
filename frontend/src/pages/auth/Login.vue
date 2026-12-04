@@ -152,7 +152,7 @@
                   for="identifier"
                   class="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300"
                 >
-                  Username or email
+                  Username, Email or Reg No
                 </label>
 
                 <div
@@ -184,7 +184,7 @@
                     type="text"
                     name="identifier"
                     autocomplete="username"
-                    placeholder="Enter your username or email"
+                    placeholder="Enter your username, email or Reg No"
                     required
                     :disabled="isLoading"
                     class="block w-full border-0 bg-white py-3.5 pl-14 pr-4 text-sm text-slate-900 outline-none ring-0 placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:opacity-60 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:disabled:bg-slate-800"
@@ -552,7 +552,7 @@ async function handleLogin(): Promise<void> {
   error.value = null
 
   if (!form.identifier.trim()) {
-    error.value = 'Please enter your username or email address.'
+    error.value = 'Please enter your username, email or Reg No.'
     identifierInput.value?.focus()
     return
   }
