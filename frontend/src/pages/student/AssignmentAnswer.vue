@@ -757,8 +757,9 @@ const currentQuestionIndex = ref(0)
 const totalCount = computed(() => displayQuestions.value.length)
 
 // Only objective questions (multiple choice / true-false): one at a time, each opening once the
-// one before it is answered, and the mark comes straight back on finishing
-const stepMode = computed(() => displayQuestions.value.length > 0 &&
+// one before it is answered, and the mark comes straight back on finishing. An admin previewing
+// the assessment sees every question at once instead.
+const stepMode = computed(() => route.meta.previewRole !== 'admin' && displayQuestions.value.length > 0 &&
   displayQuestions.value.every(({ question }) => ['multiple_choice_single', 'multiple_choice_multiple', 'true_false'].includes(question.question_type)))
 const step = ref(0)
 /** the furthest question open: the first one not answered yet */
