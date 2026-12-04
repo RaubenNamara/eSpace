@@ -1,27 +1,40 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-950">
-    <!-- Header -->
-    <div class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-      <div class="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-16 py-3 sm:py-4">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-3 sm:space-x-4 min-w-0">
-            <button
-              @click="markingData ? backToList() : router.push('/teacher/assignments')"
-              class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0"
-            >
-              <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
-              </svg>
-            </button>
-            <div class="min-w-0">
-              <h1 class="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white truncate">Assignment Submissions</h1>
-              <p class="text-sm text-gray-600 dark:text-gray-400 truncate">{{ assignment?.title || 'Loading...' }}</p>
-            </div>
+  <div class="min-h-screen">
+    <!-- Header: the assessment, and how its scripts stand -->
+    <div class="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-16 pt-4 sm:pt-6">
+      <div class="sub-hero rounded-3xl p-4 sm:p-6">
+        <div class="flex items-center gap-3 sm:gap-4">
+          <button
+            type="button"
+            class="w-10 h-10 flex-shrink-0 rounded-2xl bg-white/80 dark:bg-gray-900/60 ring-1 ring-gray-200 dark:ring-gray-700 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:text-indigo-700 hover:ring-indigo-300 transition"
+            :aria-label="markingData ? 'Back to the list' : 'Back to assessments'"
+            @click="markingData ? backToList() : router.push('/teacher/assignments')"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <div class="min-w-0 flex-1">
+            <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-300">{{ markingData ? 'Marking' : 'Submissions' }}</p>
+            <h1 class="text-lg sm:text-2xl font-bold text-gray-900 dark:text-white truncate">{{ assignment?.title || 'Loading...' }}</h1>
+            <p v-if="assignment" class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+              <span v-if="assignment.subject_name" class="font-semibold text-gray-700 dark:text-gray-200">{{ assignment.subject_name }}</span>
+              <span v-if="assignment.assessment_category" class="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-[11px] font-bold text-indigo-700 dark:text-indigo-300">{{ assignment.assessment_category }}</span>
+              <span>Out of {{ fmtMarks(assignment.total_marks) }} marks</span>
+            </p>
           </div>
-          <RouterLink v-if="!markingData" :to="`/teacher/assignments/${route.params.id}/mark-by-question`" class="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700" title="Mark one question for every student, then the next">
+          <RouterLink v-if="!markingData" :to="`/teacher/assignments/${route.params.id}/mark-by-question`" class="flex-shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-md shadow-indigo-600/25" title="Mark one question for every student, then the next">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path></svg>
             <span class="hidden sm:inline">Mark by question</span><span class="sm:hidden">By question</span>
           </RouterLink>
+        </div>
+
+        <!-- the scripts at a glance -->
+        <div v-if="!markingData && submissions.length" class="mt-4 sm:mt-5 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div v-for="st in headerStats" :key="st.label" class="sub-stat rounded-2xl px-3.5 py-3">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ st.label }}</p>
+            <p class="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums" :class="st.tone">{{ st.value }}</p>
+            <p v-if="st.note" class="text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ st.note }}</p>
+            <span v-if="st.bar !== undefined" class="mt-1.5 block h-1.5 rounded-full bg-gray-200/80 dark:bg-gray-700 overflow-hidden"><span class="block h-full rounded-full transition-all duration-700" :class="st.barTone" :style="{ width: `${st.bar}%` }"></span></span>
+          </div>
         </div>
       </div>
     </div>
@@ -45,77 +58,79 @@
 
       <!-- Submissions List -->
       <div v-else-if="!markingData">
-        <!-- the scripts by where they are: to mark, marked, not handed in - never mixed -->
-        <nav class="mb-3 flex gap-1.5 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 pb-1 [scrollbar-width:none]" aria-label="Scripts">
-          <button
-            v-for="t in listTabs"
-            :key="t.key"
-            type="button"
-            class="flex-shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold border transition-colors"
-            :class="listTab === t.key ? t.on : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600'"
-            :aria-pressed="listTab === t.key"
-            @click="listTab = t.key"
-          >
-            <span class="w-2 h-2 rounded-full" :class="t.dot" aria-hidden="true"></span>
-            {{ t.label }}
-            <span class="px-1.5 rounded-md text-[11px] font-bold tabular-nums" :class="listTab === t.key ? 'bg-white/25' : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300'">{{ t.count }}</span>
-          </button>
-          <RouterLink to="/teacher/marksheet" class="flex-shrink-0 ml-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/20">Marksheet</RouterLink>
-        </nav>
-        <!-- find a learner by name or admission number in the tab that's open -->
-        <label class="mb-3 relative block sm:max-w-sm">
-          <span class="sr-only">Search students</span>
-          <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
-          <input v-model="listSearch" type="search" :placeholder="listTab === 'marked' ? 'Search marked students' : 'Search students'" class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white">
-        </label>
-        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <!-- the scripts by where they are (to mark, marked, not handed in - never mixed), and a search -->
+        <div class="mb-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <nav class="sub-tabs inline-flex p-1 rounded-2xl overflow-x-auto [scrollbar-width:none]" aria-label="Scripts">
+            <button
+              v-for="t in listTabs"
+              :key="t.key"
+              type="button"
+              class="flex-shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all"
+              :class="listTab === t.key ? 'bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'"
+              :aria-pressed="listTab === t.key"
+              @click="listTab = t.key"
+            >
+              <span class="w-2 h-2 rounded-full" :class="t.dot" aria-hidden="true"></span>
+              {{ t.label }}
+              <span class="min-w-[1.5rem] px-1.5 rounded-full text-[11px] font-bold tabular-nums" :class="listTab === t.key ? t.chip : 'bg-gray-200/70 dark:bg-gray-700 text-gray-500 dark:text-gray-300'">{{ t.count }}</span>
+            </button>
+          </nav>
+          <label class="relative block sm:w-72 sm:ml-auto">
+            <span class="sr-only">Search students</span>
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
+            <input v-model="listSearch" type="search" :placeholder="listTab === 'marked' ? 'Search marked students' : 'Search students'" class="w-full pl-9 pr-3 py-2.5 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400">
+          </label>
+          <RouterLink to="/teacher/marksheet" class="flex-shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl text-sm font-semibold border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-gray-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/20">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M10 4v16M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1z" /></svg>
+            Marksheet
+          </RouterLink>
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-sm ring-1 ring-gray-200/70 dark:ring-gray-700 overflow-hidden">
           <!-- Phone: one compact row per learner -->
-          <ul class="md:hidden divide-y divide-gray-100 dark:divide-gray-700">
-            <li v-for="submission in shownSubmissions" :key="`m-${submission.id}`" class="flex items-center gap-2.5 px-3 py-2.5">
-              <span class="h-9 w-9 flex-shrink-0 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ submission.student_name?.charAt(0) || '?' }}</span>
+          <ul class="md:hidden divide-y divide-gray-100 dark:divide-gray-700/70">
+            <li v-for="submission in shownSubmissions" :key="`m-${submission.id}`" class="flex items-center gap-3 px-3.5 py-3">
+              <span class="h-10 w-10 flex-shrink-0 rounded-2xl flex items-center justify-center text-sm font-bold" :class="avatarTone(submission.student_name)">{{ initials(submission.student_name) }}</span>
               <span class="min-w-0 flex-1">
                 <span class="block text-sm font-semibold text-gray-900 dark:text-white truncate">{{ submission.student_name }}</span>
                 <span v-if="learnerLine(submission)" class="block text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ learnerLine(submission) }}</span>
                 <span v-if="hasFlags(submission.id)" class="block text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate">
                   {{ [flagsFor(submission.id)?.pasted?.length ? 'Mostly pasted' : '', similarShort(submission.id)].filter(Boolean).join(' · ') }}
                 </span>
-                <span class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 min-w-0">
-                  <span :class="getStatusClasses(submission.status)" class="px-1.5 py-0.5 text-[10px] font-semibold rounded-full flex-shrink-0">{{ statusWord(submission) }}</span>
-                  <span v-if="isOut(submission)" class="truncate">{{ stoppedAt(submission) }}</span>
-                  <span v-else class="truncate">{{ fmtMarks(submission.total_score) }} / {{ fmtMarks(assignment?.total_marks) }}</span>
+                <span class="mt-1 flex items-center gap-1.5 text-xs min-w-0">
+                  <span class="sub-pill flex-shrink-0" :class="statusTone(submission)"><i></i>{{ statusWord(submission) }}</span>
+                  <span v-if="isOut(submission)" class="truncate text-gray-500 dark:text-gray-400">{{ stoppedAt(submission) }}</span>
+                  <span v-else-if="scorePct(submission) !== null" class="font-semibold tabular-nums" :class="scoreTone(scorePct(submission)!).text">{{ fmtMarks(submission.total_score) }}/{{ fmtMarks(assignment?.total_marks) }}</span>
                 </span>
               </span>
               <button
                 v-if="handedIn(submission)"
-                class="flex-shrink-0 px-3 py-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-xs font-bold"
+                class="flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold"
+                :class="isMarked(submission) ? 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200' : 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'"
                 @click="selectSubmission(submission)"
               >{{ isMarked(submission) ? 'View' : 'Mark' }}</button>
-              <button v-else-if="Number(submission.has_work)" class="flex-shrink-0 px-3 py-1.5 border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 rounded-lg text-xs font-bold" @click="collect(submission)">Collect &amp; mark</button>
+              <button v-else-if="Number(submission.has_work)" class="flex-shrink-0 px-3 py-2 border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 rounded-xl text-xs font-bold" @click="collect(submission)">Collect &amp; mark</button>
               <span v-else class="flex-shrink-0 text-[11px] font-semibold" :class="submission.deadline_passed ? 'text-rose-600 dark:text-rose-400' : 'text-gray-400'">{{ submission.deadline_passed ? 'Not handed in' : 'Still working' }}</span>
             </li>
           </ul>
           <div class="hidden md:block overflow-x-auto">
-          <table class="w-full min-w-[640px]">
-            <thead class="bg-gray-50 dark:bg-gray-700">
-              <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Student</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Submitted</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Score</th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+          <table class="w-full min-w-[720px]">
+            <thead>
+              <tr class="border-b border-gray-100 dark:border-gray-700">
+                <th class="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Student</th>
+                <th class="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Submitted</th>
+                <th class="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Status</th>
+                <th class="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Score</th>
+                <th class="px-6 py-3.5 text-right text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Action</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-              <tr v-for="submission in shownSubmissions" :key="submission.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                <td class="px-6 py-4">
-                  <div class="flex items-center">
-                    <div class="h-10 w-10 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center">
-                      <span class="text-indigo-600 dark:text-indigo-400 font-medium">
-                        {{ submission.student_name?.charAt(0) || '?' }}
-                      </span>
-                    </div>
-                    <div class="ml-4">
-                      <p class="text-sm font-medium text-gray-900 dark:text-white">{{ submission.student_name }}</p>
+            <tbody class="divide-y divide-gray-100 dark:divide-gray-700/70">
+              <tr v-for="submission in shownSubmissions" :key="submission.id" class="sub-row group">
+                <td class="px-6 py-3.5">
+                  <div class="flex items-center gap-3.5">
+                    <span class="h-11 w-11 flex-shrink-0 rounded-2xl flex items-center justify-center text-sm font-bold" :class="avatarTone(submission.student_name)">{{ initials(submission.student_name) }}</span>
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ submission.student_name }}</p>
                       <p class="text-xs text-gray-500 dark:text-gray-400">{{ learnerLine(submission) || submission.student_email }}</p>
                       <p v-if="flagsFor(submission.id)?.pasted?.length" class="mt-1 inline-flex items-center gap-1 mr-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/25 text-[11px] font-semibold text-amber-800 dark:text-amber-300" :title="`Typed answers that came in mostly by pasting: ${flagsFor(submission.id)!.pasted!.join(', ')}`">
                         Mostly pasted: {{ flagsFor(submission.id)!.pasted!.join(', ') }}
@@ -126,33 +141,36 @@
                     </div>
                   </div>
                 </td>
-                <td class="px-6 py-4">
-                  <p class="text-sm text-gray-900 dark:text-white">{{ formatDate(submission.submitted_at) }}</p>
+                <td class="px-6 py-3.5">
+                  <p class="text-sm font-medium text-gray-800 dark:text-gray-100">{{ formatDay(submission.submitted_at) }}</p>
+                  <p class="text-xs text-gray-400">{{ formatTime(submission.submitted_at) }}</p>
                 </td>
-                <td class="px-6 py-4">
-                  <span :class="getStatusClasses(submission.status)" class="px-2 py-1 text-xs font-medium rounded-full">
-                    {{ statusWord(submission) }}
-                  </span>
+                <td class="px-6 py-3.5">
+                  <span class="sub-pill" :class="statusTone(submission)"><i></i>{{ statusWord(submission) }}</span>
                 </td>
-                <td class="px-6 py-4">
+                <td class="px-6 py-3.5">
                   <div v-if="isOut(submission)" class="min-w-[9rem]">
                     <p class="text-sm text-gray-900 dark:text-white">{{ stoppedAt(submission) }}</p>
                     <span class="mt-1 block h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden"><span class="block h-full rounded-full bg-amber-500" :style="{ width: `${answeredPercent(submission)}%` }"></span></span>
                   </div>
-                  <p v-else class="text-sm text-gray-900 dark:text-white">
-                    {{ fmtMarks(submission.total_score) }} / {{ fmtMarks(assignment?.total_marks) }}
-                  </p>
+                  <div v-else-if="scorePct(submission) !== null" class="flex items-center gap-3 min-w-[11rem]">
+                    <span class="w-14 text-sm font-bold tabular-nums text-gray-900 dark:text-white">{{ fmtMarks(submission.total_score) }}<span class="font-medium text-gray-400">/{{ fmtMarks(assignment?.total_marks) }}</span></span>
+                    <span class="flex-1 h-2 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden"><span class="block h-full rounded-full" :class="scoreTone(scorePct(submission)!).bar" :style="{ width: `${Math.max(3, scorePct(submission)!)}%` }"></span></span>
+                    <span class="w-11 text-right text-xs font-bold tabular-nums" :class="scoreTone(scorePct(submission)!).text">{{ scorePct(submission) }}%</span>
+                  </div>
+                  <p v-else class="text-sm text-gray-400">Not marked yet</p>
                 </td>
-                <td class="px-6 py-4 text-right">
+                <td class="px-6 py-3.5 text-right">
                   <button
                     v-if="handedIn(submission)"
                     @click="selectSubmission(submission)"
-                    class="px-4 py-2 rounded-lg transition-colors text-sm"
-                    :class="isMarked(submission) ? 'border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700' : 'bg-indigo-600 text-white hover:bg-indigo-700'"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
+                    :class="isMarked(submission) ? 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 group-hover:bg-indigo-600 group-hover:text-white' : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm shadow-indigo-600/30'"
                   >
                     {{ isMarked(submission) ? 'View / change' : 'Mark' }}
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
                   </button>
-                  <button v-else-if="Number(submission.has_work)" class="px-4 py-2 rounded-lg border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm font-semibold" title="Saved but never handed in: hand it in for them and mark it" @click="collect(submission)">Collect &amp; mark</button>
+                  <button v-else-if="Number(submission.has_work)" class="px-4 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm font-semibold" title="Saved but never handed in: hand it in for them and mark it" @click="collect(submission)">Collect &amp; mark</button>
                   <span v-else class="text-xs font-semibold" :class="submission.deadline_passed ? 'text-rose-600 dark:text-rose-400' : 'text-gray-400'">{{ submission.deadline_passed ? 'Deadline passed - not handed in' : 'Still working' }}</span>
                 </td>
               </tr>
@@ -161,12 +179,14 @@
           </div>
 
           <!-- Empty State -->
-          <div v-if="shownSubmissions.length === 0" class="p-6 sm:p-12 text-center">
-            <svg class="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
-            </svg>
-            <h3 class="text-lg sm:text-xl font-semibold text-gray-900 dark:text-white mb-2">{{ emptyText.title }}</h3>
-            <p class="text-sm sm:text-base text-gray-600 dark:text-gray-400">{{ emptyText.message }}</p>
+          <div v-if="shownSubmissions.length === 0" class="p-8 sm:p-14 text-center">
+            <span class="mx-auto mb-4 w-16 h-16 rounded-3xl bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center">
+              <svg class="w-8 h-8 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+              </svg>
+            </span>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-1">{{ emptyText.title }}</h3>
+            <p class="text-sm text-gray-500 dark:text-gray-400">{{ emptyText.message }}</p>
           </div>
         </div>
       </div>
@@ -176,7 +196,7 @@
         <!-- Questions -->
         <div class="lg:col-span-3 xl:col-span-4 space-y-4 sm:space-y-6">
           <!-- Marked: straight on to the next script waiting, without going back to the list -->
-          <div v-if="justMarked" class="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/20 p-3 sm:p-4 flex flex-wrap items-center gap-3">
+          <div v-if="justMarked" class="rounded-3xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/20 p-4 flex flex-wrap items-center gap-3">
             <p class="flex-1 min-w-0 text-sm text-emerald-900 dark:text-emerald-100">
               <b>{{ markingData.submission.student_name }}</b> is {{ markingData.submission.status === 'returned' ? 'marked and returned' : 'marked' }}.
               <template v-if="nextToMark"> {{ waitingCount }} more waiting.</template>
@@ -186,15 +206,30 @@
             <button v-else type="button" class="px-3.5 py-2 rounded-lg text-sm font-semibold text-emerald-900 dark:text-emerald-100 hover:bg-emerald-100 dark:hover:bg-emerald-900/40" @click="backToList">Back to the list</button>
           </div>
 
-          <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-6 flex flex-wrap items-start gap-3">
+          <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-sm ring-1 ring-gray-200/70 dark:ring-gray-700 p-4 sm:p-5 flex flex-wrap items-center gap-4">
+            <span class="h-14 w-14 flex-shrink-0 rounded-2xl flex items-center justify-center text-lg font-bold" :class="avatarTone(markingData.submission.student_name)">{{ initials(markingData.submission.student_name) }}</span>
             <div class="min-w-0 flex-1">
-              <h3 class="text-base sm:text-lg font-semibold text-gray-900 dark:text-white mb-1 break-words">{{ markingData.submission.student_name }}</h3>
-              <p class="text-sm text-gray-500 dark:text-gray-400">
-                <span v-if="markingData.submission.class_name" class="font-semibold text-gray-700 dark:text-gray-200">{{ classLabel(markingData.submission.class_name, markingData.submission.stream_name) }} • </span>Submitted {{ formatDate(markingData.submission.submitted_at) }} • {{ markingData.submission.admission_number }}
-              </p>
+              <h3 class="text-base sm:text-xl font-bold text-gray-900 dark:text-white break-words">{{ markingData.submission.student_name }}</h3>
+              <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                <span v-if="markingData.submission.class_name" class="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 font-semibold text-indigo-700 dark:text-indigo-300">{{ classLabel(markingData.submission.class_name, markingData.submission.stream_name) }}</span>
+                <span v-if="markingData.submission.admission_number" class="px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 font-semibold text-gray-600 dark:text-gray-300">{{ markingData.submission.admission_number }}</span>
+                <span class="px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">Submitted {{ formatDate(markingData.submission.submitted_at) }}</span>
+                <span class="sub-pill" :class="statusTone(markingData.submission)"><i></i>{{ statusWord(markingData.submission) }}</span>
+              </div>
             </div>
-            <button v-if="nextToMark && !justMarked" type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700" :title="`Next waiting: ${nextToMark.student_name}`" @click="openNext">
-              Skip to next ({{ waitingCount }} waiting) →
+            <!-- the score so far, as a ring -->
+            <div v-if="scorePct(markingData.submission) !== null" class="flex items-center gap-3 flex-shrink-0">
+              <svg viewBox="0 0 44 44" class="w-14 h-14 -rotate-90" aria-hidden="true">
+                <circle cx="22" cy="22" r="18" fill="none" stroke-width="5" class="stroke-gray-100 dark:stroke-gray-700" />
+                <circle cx="22" cy="22" r="18" fill="none" stroke-width="5" stroke-linecap="round" :class="scoreTone(scorePct(markingData.submission)!).ring" :stroke-dasharray="`${(scorePct(markingData.submission)! / 100) * 113.1} 113.1`" />
+              </svg>
+              <div class="leading-tight">
+                <p class="text-lg font-bold tabular-nums text-gray-900 dark:text-white">{{ fmtMarks(markingData.submission.total_score) }}<span class="text-sm font-medium text-gray-400">/{{ fmtMarks(markingData.submission.total_marks ?? assignment?.total_marks) }}</span></p>
+                <p class="text-xs font-bold" :class="scoreTone(scorePct(markingData.submission)!).text">{{ scorePct(markingData.submission) }}%</p>
+              </div>
+            </div>
+            <button v-if="nextToMark && !justMarked" type="button" class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-indigo-600 hover:text-white transition" :title="`Next waiting: ${nextToMark.student_name}`" @click="openNext">
+              Skip to next ({{ waitingCount }}) →
             </button>
           </div>
 
@@ -269,12 +304,12 @@
           <div
             v-for="(question, index) in scriptQuestions"
             :key="question.id"
-            class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-6"
+            class="sub-q bg-white dark:bg-gray-800 rounded-3xl shadow-sm ring-1 ring-gray-200/70 dark:ring-gray-700 p-4 sm:p-6"
           >
             <div class="mb-5">
               <!-- the number, the question and its marks on one line -->
               <div class="flex items-start gap-3">
-                <span class="mt-0.5 inline-flex h-7 min-w-[2rem] flex-shrink-0 items-center justify-center rounded-lg bg-indigo-50 px-2 text-xs font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">{{ question._label || `Q${index + 1}` }}</span>
+                <span class="inline-flex h-9 min-w-[2.5rem] flex-shrink-0 items-center justify-center rounded-xl bg-indigo-600 px-2 text-sm font-bold text-white shadow-sm shadow-indigo-600/30">{{ question._label || `Q${index + 1}` }}</span>
                 <div class="min-w-0 flex-1 overflow-x-auto pt-0.5">
                   <div v-if="question.question_text" class="text-[15px] font-medium leading-relaxed text-gray-900 dark:text-white break-words [&_p]:m-0 [&_p+p]:mt-2 [&_img]:max-w-full [&_img]:h-auto [&_table]:max-w-full" v-html="safeHtml(question.question_text)"></div>
                   <div v-else-if="question.scenario_text" class="text-[15px] leading-relaxed text-gray-700 dark:text-gray-300 break-words [&_p]:m-0 [&_p+p]:mt-2 [&_img]:max-w-full [&_img]:h-auto [&_table]:max-w-full" v-html="safeHtml(question.scenario_text)"></div>
@@ -293,9 +328,17 @@
             </p>
 
             <!-- Objective (MCQ/true-false) questions: the answer in words -->
-            <div v-if="isObjective(question)" class="ml-3 sm:ml-6 p-3 sm:p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-              <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Student's answer</p>
-              <p class="text-gray-900 dark:text-white whitespace-pre-line break-words">{{ objectiveAnswerText(question, question.answer?.answer_text) || '(No answer provided)' }}</p>
+            <div v-if="isObjective(question)" class="sm:ml-12 flex items-center gap-3 p-3.5 sm:p-4 rounded-2xl ring-1" :class="objectiveRight(question) === null ? 'bg-gray-50 ring-gray-200 dark:bg-gray-700/50 dark:ring-gray-700' : objectiveRight(question) ? 'bg-emerald-50 ring-emerald-200 dark:bg-emerald-900/20 dark:ring-emerald-800' : 'bg-rose-50 ring-rose-200 dark:bg-rose-900/20 dark:ring-rose-800'">
+              <span class="w-9 h-9 flex-shrink-0 rounded-xl flex items-center justify-center text-white" :class="objectiveRight(question) === null ? 'bg-gray-400' : objectiveRight(question) ? 'bg-emerald-500' : 'bg-rose-500'" aria-hidden="true">
+                <svg v-if="objectiveRight(question)" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <svg v-else-if="objectiveRight(question) === false" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 8v4m0 4h.01" /></svg>
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Student's answer</p>
+                <p class="text-gray-900 dark:text-white font-medium whitespace-pre-line break-words">{{ objectiveAnswerText(question, question.answer?.answer_text) || '(No answer provided)' }}</p>
+              </div>
+              <span v-if="objectiveRight(question) !== null" class="flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold" :class="objectiveRight(question) ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'">{{ objectiveRight(question) ? 'Correct' : 'Wrong' }}</span>
             </div>
 
             <!-- Free-response question: typed answer (annotatable), drawing layer, and PDF/image
@@ -317,7 +360,7 @@
                after the whole script and away from the marking tools, so it isn't pressed by
                mistake. The teacher who set it only (a colleague sharing the marking can't load the
                assessment, and the server refuses them too). -->
-          <div v-if="assignment" class="rounded-2xl border border-dashed border-gray-300 dark:border-gray-600 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div v-if="assignment" class="rounded-3xl border border-dashed border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
             <div class="min-w-0 flex-1">
               <p class="text-sm font-semibold text-gray-800 dark:text-gray-100">Handed in the wrong work, or work that isn't their own?</p>
               <p class="text-xs text-gray-500 dark:text-gray-400">You can delete {{ markingData.submission.student_name }}'s script so they can do this assessment again from the start.</p>
@@ -414,9 +457,9 @@ const listGroups = computed(() => ({
   out: submissions.value.filter(sub => !isMarked(sub) && isOut(sub))
 }))
 const listTabs = computed(() => [
-  { key: 'tomark' as const, label: 'To mark', count: listGroups.value.tomark.length, dot: 'bg-amber-500', on: 'bg-amber-500 border-amber-500 text-white' },
-  { key: 'marked' as const, label: 'Marked', count: listGroups.value.marked.length, dot: 'bg-emerald-500', on: 'bg-emerald-600 border-emerald-600 text-white' },
-  { key: 'out' as const, label: 'Not handed in', count: listGroups.value.out.length, dot: 'bg-gray-400', on: 'bg-gray-700 border-gray-700 text-white dark:bg-gray-600 dark:border-gray-600' }
+  { key: 'tomark' as const, label: 'To mark', count: listGroups.value.tomark.length, dot: 'bg-amber-500', chip: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200' },
+  { key: 'marked' as const, label: 'Marked', count: listGroups.value.marked.length, dot: 'bg-emerald-500', chip: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200' },
+  { key: 'out' as const, label: 'Not handed in', count: listGroups.value.out.length, dot: 'bg-gray-400', chip: 'bg-gray-200 text-gray-700 dark:bg-gray-600 dark:text-gray-100' }
 ])
 // Marked scripts A-Z by name; any tab narrowed by the search
 const listSearch = ref('')
@@ -648,6 +691,56 @@ const onStatusChanged = (status: string) => {
   }
 }
 
+// ---- the look: initials on a colour of their own, score colours, status pills, the header figures
+const AVATAR_TONES = [
+  'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300',
+  'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300',
+  'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+  'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300',
+  'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300',
+  'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
+]
+const avatarTone = (name?: string) => AVATAR_TONES[[...String(name || '?')].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATAR_TONES.length]
+const initials = (name?: string) => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || '?'
+const scorePct = (sub: any): number | null => {
+  if (sub?.total_score === null || sub?.total_score === undefined) return null
+  if (sub.percentage !== null && sub.percentage !== undefined) return Math.round(Number(sub.percentage))
+  const total = Number(sub.total_marks ?? assignment.value?.total_marks ?? 0)
+  return total > 0 ? Math.round((Number(sub.total_score) / total) * 100) : null
+}
+const scoreTone = (pct: number) => pct >= 75
+  ? { text: 'text-emerald-600 dark:text-emerald-400', bar: 'bg-emerald-500', ring: 'stroke-emerald-500' }
+  : pct >= 50
+    ? { text: 'text-indigo-600 dark:text-indigo-400', bar: 'bg-indigo-500', ring: 'stroke-indigo-500' }
+    : pct >= 35
+      ? { text: 'text-amber-600 dark:text-amber-400', bar: 'bg-amber-500', ring: 'stroke-amber-500' }
+      : { text: 'text-rose-600 dark:text-rose-400', bar: 'bg-rose-500', ring: 'stroke-rose-500' }
+const statusTone = (sub: any) => isOut(sub)
+  ? (sub.deadline_passed ? 'sub-pill-rose' : 'sub-pill-gray')
+  : ({ submitted: 'sub-pill-amber', marking: 'sub-pill-indigo', graded: 'sub-pill-emerald', returned: 'sub-pill-sky' } as Record<string, string>)[sub.status] || 'sub-pill-gray'
+/** an objective answer right or wrong, from its automatic mark (null: not marked automatically) */
+const objectiveRight = (question: any): boolean | null => {
+  if (!question.answer?.answer_text) return false
+  const auto = question.answer?.auto_mark
+  if (auto === null || auto === undefined) return null
+  return Number(question.marks) > 0 && Number(auto) >= Number(question.marks)
+}
+const headerStats = computed(() => {
+  const marked = listGroups.value.marked
+  const pcts = marked.map(scorePct).filter((p): p is number => p !== null)
+  const avg = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null
+  const handed = submissions.value.filter(handedIn).length
+  const toMark = listGroups.value.tomark.length
+  return [
+    { label: 'Handed in', value: handed, note: `of ${submissions.value.length} who started`, tone: 'text-gray-900 dark:text-white', bar: undefined as number | undefined, barTone: '' },
+    { label: 'To mark', value: toMark, note: toMark ? 'waiting for you' : 'all caught up', tone: toMark ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400', bar: undefined as number | undefined, barTone: '' },
+    { label: 'Marked', value: marked.length, note: '', tone: 'text-gray-900 dark:text-white', bar: handed ? Math.round((marked.length / handed) * 100) : 0, barTone: 'bg-emerald-500' },
+    { label: 'Class average', value: avg !== null ? `${avg}%` : '-', note: avg !== null ? `${pcts.length} marked scripts` : 'once scripts are marked', tone: avg !== null ? scoreTone(avg).text : 'text-gray-400', bar: avg ?? undefined, barTone: avg !== null ? scoreTone(avg).bar : '' },
+  ]
+})
+const formatDay = (d: string) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '-')
+const formatTime = (d: string) => (d ? new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')
+
 const formatDate = (dateString: string) => {
   if (!dateString) return 'N/A'
   const date = new Date(dateString)
@@ -658,16 +751,6 @@ const formatDate = (dateString: string) => {
     hour: '2-digit',
     minute: '2-digit'
   })
-}
-
-const getStatusClasses = (status: string) => {
-  const statusMap: Record<string, string> = {
-    submitted: 'bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200',
-    marking: 'bg-indigo-100 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200',
-    graded: 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200',
-    returned: 'bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-200'
-  }
-  return statusMap[status] || 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300'
 }
 
 const capitalizeFirst = (str: string) => {
@@ -682,3 +765,34 @@ onMounted(() => {
   if (submissionId) selectSubmission({ id: submissionId })
 })
 </script>
+
+<style scoped>
+.sub-hero { background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 12px 32px -16px rgba(30, 41, 99, .18); border: 1px solid rgba(229, 231, 235, .8); }
+.sub-stat { background: #f8fafc; border: 1px solid #eef2f7; }
+.sub-tabs { background: #eef1f6; }
+.sub-row { transition: background-color .15s; }
+.sub-row:hover { background: #f8faff; }
+.sub-q { transition: box-shadow .2s; }
+.sub-q:hover { box-shadow: 0 10px 28px -16px rgba(30, 41, 99, .25); }
+.sub-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .6rem; border-radius: 9999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.sub-pill i { width: .4rem; height: .4rem; border-radius: 9999px; background: currentColor; }
+.sub-pill-amber { background: #fef3c7; color: #b45309; }
+.sub-pill-indigo { background: #e0e7ff; color: #4338ca; }
+.sub-pill-emerald { background: #d1fae5; color: #047857; }
+.sub-pill-sky { background: #e0f2fe; color: #0369a1; }
+.sub-pill-rose { background: #ffe4e6; color: #be123c; }
+.sub-pill-gray { background: #f1f5f9; color: #475569; }
+</style>
+
+<style>
+html.dark .sub-hero { background: #1f2937; border-color: #374151; box-shadow: none; }
+html.dark .sub-stat { background: #111827; border-color: #374151; }
+html.dark .sub-tabs { background: #111827; }
+html.dark .sub-row:hover { background: rgba(55, 65, 81, .35); }
+html.dark .sub-pill-amber { background: rgba(180, 83, 9, .25); color: #fcd34d; }
+html.dark .sub-pill-indigo { background: rgba(67, 56, 202, .3); color: #c7d2fe; }
+html.dark .sub-pill-emerald { background: rgba(4, 120, 87, .3); color: #6ee7b7; }
+html.dark .sub-pill-sky { background: rgba(3, 105, 161, .3); color: #7dd3fc; }
+html.dark .sub-pill-rose { background: rgba(190, 18, 60, .3); color: #fda4af; }
+html.dark .sub-pill-gray { background: #374151; color: #d1d5db; }
+</style>
