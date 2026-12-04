@@ -77,13 +77,7 @@
                 </div>
               </div>
               <p class="text-sm text-gray-600 dark:text-gray-300 mt-0.5">{{ workSummary(t) }}.</p>
-              <!-- the curriculum topics they worked on, and how -->
-              <div v-if="t.topics.length" class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Topics</span>
-                <span v-for="(x, i) in t.topics" :key="i" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-indigo-50 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-200" :title="howText(x.how)">
-                  {{ x.topic }}<span v-if="x.class" class="text-indigo-500 dark:text-indigo-300">· {{ x.class }}</span><span v-if="x.how.includes('taught')" class="ml-0.5 px-1 rounded bg-emerald-600 text-white text-[9px] font-bold">TAUGHT</span>
-                </span>
-              </div>
+              <p v-if="t.topics.length" class="text-sm text-gray-600 dark:text-gray-300 mt-0.5">Topics covered: <span class="font-semibold">{{ t.topics.length }}</span></p>
               <p class="text-xs text-gray-400 mt-1">
                 {{ signinLine(t, period) }}<template v-if="t.unmarked"> · <span class="text-rose-600 dark:text-rose-400 font-semibold">{{ t.unmarked }} script{{ t.unmarked === 1 ? '' : 's' }} waiting to be marked</span></template>
               </p>
@@ -253,8 +247,6 @@ const tiles = computed(() => [
   { label: 'Unmarked', big: totals.value.unmarked, small: 'waiting now', warn: totals.value.unmarked > 0 },
 ])
 
-const HOW: Record<string, string> = { taught: 'ticked as taught in the Scheme', eNote: 'eNote written or edited', assessment: 'assessment set', practical: 'practical exam set' }
-const howText = (how: string[]) => how.map(h => HOW[h] || h).join(', ')
 const cellClass = (key: string, v: number) => !v
   ? 'text-gray-300 dark:text-gray-600'
   : key === 'unmarked' ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-gray-900 dark:text-white font-semibold'

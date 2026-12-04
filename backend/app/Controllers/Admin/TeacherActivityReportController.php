@@ -44,8 +44,6 @@ class TeacherActivityReportController extends Controller
         'physical_assessment_created' => 3,
         'physical_marks_entered' => 0.5,
         'attendance_updated' => 0.2,
-        // counted on the report, worth little: a chat is not teaching work on its own
-        'chat_sent' => 0.1,
         'day_signed_in' => 1,
     ];
 
@@ -310,7 +308,7 @@ class TeacherActivityReportController extends Controller
 
     /**
      * Work the dashboard's staff activity does not list: topics ticked as taught in the Scheme, live classes held, answers to students'
-     * eNote questions, practical exams set and their marks entered, the class register and chat.
+     * eNote questions, practical exams set and their marks entered, and the class register.
      * Each source returns teacher id, type, title, count, at; a HOD's own id is turned into the
      * teacher behind it. One source missing from this database is skipped.
      *
@@ -340,9 +338,6 @@ class TeacherActivityReportController extends Controller
             "SELECT updated_by, 'attendance_updated', NULL, COUNT(*), MAX(updated_at)
              FROM student_attendance WHERE updated_by_role = 'teacher' AND updated_by IN ($in) AND updated_at BETWEEN ? AND ?
              GROUP BY updated_by",
-            "SELECT sender_id, 'chat_sent', NULL, COUNT(*), MAX(created_at)
-             FROM chat_messages WHERE sender_role = 'teacher' AND sender_id IN ($in) AND created_at BETWEEN ? AND ?
-             GROUP BY sender_id",
         ];
         // the same, done from a HOD account by a HOD who teaches
         $hodIds = array_keys($hodToTeacher);
@@ -352,9 +347,6 @@ class TeacherActivityReportController extends Controller
                 "SELECT author_id, 'questions_answered', NULL, COUNT(*), MAX(created_at)
                  FROM enote_answers WHERE author_role = 'hod' AND deleted_at IS NULL AND author_id IN ($inH) AND created_at BETWEEN ? AND ?
                  GROUP BY author_id",
-                "SELECT sender_id, 'chat_sent', NULL, COUNT(*), MAX(created_at)
-                 FROM chat_messages WHERE sender_role = 'hod' AND sender_id IN ($inH) AND created_at BETWEEN ? AND ?
-                 GROUP BY sender_id",
             ];
         }
         $out = [];
@@ -394,7 +386,6 @@ class TeacherActivityReportController extends Controller
             'physical_assessment_created' => 'Set a practical exam',
             'physical_marks_entered' => $s('Entered 1 practical mark', 'Entered {n} practical marks'),
             'attendance_updated' => $s('Updated the register for 1 student', 'Updated the register for {n} students'),
-            'chat_sent' => $s('Sent 1 chat message', 'Sent {n} chat messages'),
             default => $type,
         };
     }
@@ -422,7 +413,7 @@ class TeacherActivityReportController extends Controller
                  FROM enote_topics e
                  LEFT JOIN enote_curriculum_topics ct ON ct.id = e.curriculum_topic_id
                  LEFT JOIN classes c ON c.id = e.class_id
-                 WHERE e.deleted_at IS NULL AND e.teacher_id IN ($in)
+                 WHERE e.deleted_at IS NULL AND e.status = 'published' AND e.teacher_id IN ($in)
                    AND (e.created_at BETWEEN ? AND ? OR e.published_at BETWEEN ? AND ?
                         OR EXISTS (SELECT 1 FROM enote_page_history h WHERE h.topic_id = e.id AND h.teacher_id = e.teacher_id AND h.created_at BETWEEN ? AND ?))",
                 3,
@@ -433,7 +424,7 @@ class TeacherActivityReportController extends Controller
                  JOIN assignment_curriculum_topics act ON act.assignment_id = a.id
                  JOIN enote_curriculum_topics ct ON ct.id = act.curriculum_topic_id
                  LEFT JOIN classes c ON c.id = a.class_id
-                 WHERE a.deleted_at IS NULL AND a.teacher_id IN ($in) AND (a.created_at BETWEEN ? AND ? OR a.published_at BETWEEN ? AND ?)",
+                 WHERE a.deleted_at IS NULL AND a.is_published = 1 AND a.teacher_id IN ($in) AND (a.created_at BETWEEN ? AND ? OR a.published_at BETWEEN ? AND ?)",
                 2,
             ],
             'practical' => [
@@ -441,7 +432,7 @@ class TeacherActivityReportController extends Controller
                  FROM physical_assessments p
                  JOIN enote_curriculum_topics ct ON ct.id = p.curriculum_topic_id
                  LEFT JOIN classes c ON c.id = p.class_id
-                 WHERE p.deleted_at IS NULL AND p.created_by_role = 'teacher' AND p.created_by IN ($in) AND p.created_at BETWEEN ? AND ?",
+                 WHERE p.deleted_at IS NULL AND p.status = 'published' AND p.created_by_role = 'teacher' AND p.created_by IN ($in) AND p.created_at BETWEEN ? AND ?",
                 1,
             ],
         ];

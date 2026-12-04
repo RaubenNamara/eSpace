@@ -100,10 +100,9 @@ export const SUMMARY_COLUMNS: { key: string; short: string; long: string; always
   { key: 'signins', short: 'Logins', long: 'Times signed in', always: true, value: t => t.signins },
   { key: 'assessments', short: 'Assess. set', long: 'Assessments set', always: true, value: t => tallyOf(t, 'assignment_created') },
   { key: 'published', short: 'Assess. published', long: 'Assessments published later', value: t => tallyOf(t, 'assignment_published') },
-  { key: 'topics', short: 'Topics covered', long: 'Curriculum topics worked on or ticked as taught', always: true, value: t => t.topics.length },
+  { key: 'topics', short: 'Topics covered', long: 'Curriculum topics ticked as taught, or in published eNotes, assessments and practicals', always: true, value: t => t.topics.length },
   { key: 'marked', short: 'Scripts marked', long: 'Scripts marked', always: true, value: t => tallyOf(t, 'scripts_marked') },
   { key: 'unmarked', short: 'Unmarked scripts', long: 'Handed in, still waiting to be marked (now)', always: true, value: t => t.unmarked },
-  { key: 'enotes', short: 'eNotes written', long: 'eNotes written', always: true, value: t => tallyOf(t, 'enote_created') },
   { key: 'enotes_pub', short: 'eNotes published', long: 'eNotes published', value: t => tallyOf(t, 'enote_published') },
   { key: 'edits', short: 'eNote page edits', long: 'eNote page edits', value: t => tallyOf(t, 'enote_pages_edited') },
   { key: 'item_bank', short: 'Item bank qns', long: 'Item bank questions added', always: true, value: t => tallyOf(t, 'questions_added') },
@@ -117,22 +116,11 @@ export const SUMMARY_COLUMNS: { key: string; short: string; long: string; always
   { key: 'practicals', short: 'Practical exams', long: 'Practical exams set', value: t => tallyOf(t, 'physical_assessment_created') },
   { key: 'practical_marks', short: 'Practical marks', long: 'Practical marks entered', value: t => tallyOf(t, 'physical_marks_entered') },
   { key: 'register', short: 'Register', long: 'Students updated in the register', value: t => tallyOf(t, 'attendance_updated') },
-  { key: 'chats', short: 'Chat msgs', long: 'Chat messages sent', value: t => tallyOf(t, 'chat_sent') },
 ]
 
 /** the summary's columns for these teachers: the core ones, plus any kind of work someone did */
 export const summaryColumns = (teachers: ReportTeacher[]) =>
   SUMMARY_COLUMNS.filter(c => c.always || teachers.some(t => c.value(t) > 0))
-
-/** "Cell structure (S.1), Photosynthesis (S.2, taught)" - the topics a teacher worked on */
-export function topicsLine(t: ReportTeacher): string {
-  return t.topics
-    .map(x => {
-      const notes = [x.class, x.how.includes('taught') ? 'taught' : ''].filter(Boolean).join(', ')
-      return notes ? `${x.topic} (${notes})` : x.topic
-    })
-    .join('; ')
-}
 
 /** the one-line explanation of the percentage, on the page and in the PDF */
 export const PERCENT_NOTE =
@@ -225,7 +213,6 @@ export function workSummary(t: ReportTeacher): string {
     physical_assessment_created: n => `set ${n} practical exam${n === 1 ? '' : 's'}`,
     physical_marks_entered: n => `entered ${n} practical mark${n === 1 ? '' : 's'}`,
     attendance_updated: n => `updated the register for ${n} student${n === 1 ? '' : 's'}`,
-    chat_sent: n => `sent ${n} chat message${n === 1 ? '' : 's'}`,
   }
   const parts = [...byLabel.entries()].map(([type, n]) => (words[type] ? words[type](n) : `${n} ${type.replace(/_/g, ' ')}`))
   const text = parts.join(', ')
@@ -296,36 +283,36 @@ export function buildTeacherActivityPdf(
 
   // ---- header band on the first page, a slim strip on the others
   fill(BRAND)
-  doc.rect(0, 0, W, 36, 'F')
+  doc.rect(0, 0, W, 25, 'F')
   fill(ACCENT)
-  doc.rect(0, 36, W, 1.2, 'F')
+  doc.rect(0, 25, W, 0.9, 'F')
   let x = M
   if (opts.logo) {
     fill([255, 255, 255])
-    doc.roundedRect(M, 8, 20, 20, 3, 3, 'F')
+    doc.roundedRect(M, 5, 15, 15, 2.5, 2.5, 'F')
     try {
-      doc.addImage(opts.logo.data, opts.logo.format, M + 1.5, 9.5, 17, 17)
+      doc.addImage(opts.logo.data, opts.logo.format, M + 1.2, 6.2, 12.6, 12.6)
     } catch {
       // an image jsPDF can't read: the white tile stays
     }
-    x = M + 25
+    x = M + 19
   }
-  font('bold', 8, BRAND_SOFT)
-  doc.text(title.toUpperCase(), x, 13.5, { charSpace: 0.4 })
+  font('bold', 6.5, BRAND_SOFT)
+  doc.text(title.toUpperCase(), x, 9, { charSpace: 0.3 })
   const room = W - x - 66
-  let size = 16
+  let size = 11.5
   font('bold', size, [255, 255, 255])
-  while (size > 11 && doc.getTextWidth(school.toUpperCase()) > room) {
+  while (size > 8 && doc.getTextWidth(school.toUpperCase()) > room) {
     size -= 0.5
     doc.setFontSize(size)
   }
-  doc.text(fit(doc, school.toUpperCase(), room), x, 21)
-  font('normal', 8.5, BRAND_SOFT)
-  doc.text(fit(doc, clean(opts.scope), room), x, 27)
-  font('bold', 11, [255, 255, 255])
+  doc.text(fit(doc, school.toUpperCase(), room), x, 14.3)
+  font('normal', 7, BRAND_SOFT)
+  doc.text(fit(doc, clean(opts.scope), room), x, 19)
+  font('bold', 8.5, [255, 255, 255])
   const dayLines = doc.splitTextToSize(day, 58) as string[]
-  doc.text(dayLines, W - M, 17, { align: 'right' })
-  y = 46
+  doc.text(dayLines, W - M, 13, { align: 'right' })
+  y = 33
 
   const smallHeader = (pw = W) => {
     fill(BRAND)
@@ -393,14 +380,10 @@ export function buildTeacherActivityPdf(
     y += 10
   }
   ranked.forEach((t, i) => {
-    const summary = clean(`${workSummary(t)}. ${signinLine(t, period)}.${t.unmarked ? ` ${t.unmarked} script${t.unmarked === 1 ? '' : 's'} waiting to be marked.` : ''}`)
+    const summary = clean(`${workSummary(t)}.${t.topics.length ? ` Topics covered: ${t.topics.length}.` : ''} ${signinLine(t, period)}.${t.unmarked ? ` ${t.unmarked} script${t.unmarked === 1 ? '' : 's'} waiting to be marked.` : ''}`)
     font('normal', 7.2, MUTED)
     const lines = (doc.splitTextToSize(summary, W - M - cols.name - 2) as string[]).slice(0, 2)
-    // up to three lines of topics; a longer list ends in "..." (the summary page has the count)
-    const allTopicLines = t.topics.length ? (doc.splitTextToSize(clean(`Topics (${t.topics.length}): ${topicsLine(t)}`), W - M - cols.name - 2) as string[]) : []
-    const topicLines = allTopicLines.slice(0, 3)
-    if (allTopicLines.length > 3) topicLines[2] = fit(doc, topicLines[2] + ' ' + allTopicLines[3], W - M - cols.name - 2)
-    const rowH = 9 + (lines.length + topicLines.length) * 3.3
+    const rowH = 9 + lines.length * 3.3
     if (y + rowH > H - FOOT - 4) {
       doc.addPage()
       smallHeader()
@@ -431,10 +414,6 @@ export function buildTeacherActivityPdf(
     })
     font('normal', 7.2, MUTED)
     doc.text(lines, cols.name, y + 11)
-    if (topicLines.length) {
-      font('normal', 7.2, ACCENT)
-      doc.text(topicLines, cols.name, y + 11 + lines.length * 3.3)
-    }
     y += rowH
   })
   draw(LINE)
