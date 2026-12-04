@@ -71,6 +71,13 @@ export interface ReportCardSubjectActivity {
   books_percent?: number | null
   /** live classes set for the learner in the subject this term */
   live_held?: number
+  /** LOA / AOI / EOC set for the learner's class (due, or done), and how many of them were done */
+  set_loa?: number
+  set_aoi?: number
+  set_eoc?: number
+  done_loa?: number
+  done_aoi?: number
+  done_eoc?: number
 }
 
 export interface ReportCardActivity {

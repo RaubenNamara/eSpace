@@ -1,8 +1,8 @@
 <template>
-  <!-- A report opened in the system, shown exactly as its PDF: A4 pages in the browser's own PDF
-       viewer (pages, zoom, print). "Page view" shows the report itself instead - there the head
-       teacher's comment can be typed. Where the browser can't show a PDF in the page (most phones)
-       it opens in page view. -->
+  <!-- A report opened in the system: the report itself, as the learner sees it (there the head
+       teacher's comment can be typed), or with "PDF view" exactly as its PDF - A4 pages in the
+       browser's own PDF viewer (pages, zoom, print). The learner's "View as PDF" opens as the PDF.
+       Where the browser can't show a PDF in the page (most phones) it stays in page view. -->
   <div class="fixed inset-0 z-50 flex flex-col bg-gray-900/80 backdrop-blur-sm" role="dialog" aria-modal="true" :aria-label="title">
     <div class="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 bg-gray-900 text-white shadow">
       <p class="min-w-0 flex-1 truncate text-sm font-semibold">{{ title }}</p>
@@ -41,12 +41,15 @@ const props = defineProps<{
   filename: string
   /** changes when the report shown changes (the PDF is made again) */
   version: unknown
+  /** open as the PDF (the learner's "View as PDF"); otherwise the report opens as the page itself,
+   *  as the learner sees it, with "PDF view" a click away */
+  startInPdf?: boolean
 }>()
 const emit = defineEmits<{ close: [] }>()
 
 // Chrome, Edge, Firefox and Safari on a computer show a PDF in the page; phones mostly don't
 const canShowPdf = (navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== false && window.innerWidth >= 768
-const mode = ref<'pdf' | 'page'>(canShowPdf ? 'pdf' : 'page')
+const mode = ref<'pdf' | 'page'>(canShowPdf && props.startInPdf ? 'pdf' : 'page')
 const url = ref<string | null>(null)
 const failed = ref(false)
 const busy = ref(false)

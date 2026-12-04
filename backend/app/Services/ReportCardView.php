@@ -738,7 +738,8 @@ final class ReportCardView
         $row = function (int $id) use (&$bySubject) {
             $bySubject[$id] ??= ['subject_id' => $id, 'set' => 0, 'handed_in' => 0, 'on_time' => 0, 'returned' => 0, 'average' => null, 'topics_read' => 0, 'topics_finished' => 0, 'reading_minutes' => 0, 'live_attended' => 0,
             'passed' => 0, 'failed' => 0, 'loa' => null, 'aoi' => null, 'eoc' => null, 'notes_topics' => 0, 'notes_percent' => null,
-            'books_read' => 0, 'labs_ict' => 0, 'labs_science' => 0, 'books_available' => 0, 'live_held' => 0, 'books_percent' => null];
+            'books_read' => 0, 'labs_ict' => 0, 'labs_science' => 0, 'books_available' => 0, 'live_held' => 0, 'books_percent' => null,
+            'set_loa' => 0, 'set_aoi' => 0, 'set_eoc' => 0, 'done_loa' => 0, 'done_aoi' => 0, 'done_eoc' => 0];
         };
 
         // Work set for the learner in the term, the same rule as their Assessments page
@@ -749,7 +750,10 @@ final class ReportCardView
                     SUM(sb.assignment_id IS NOT NULL) AS handed_in,
                     SUM(sb.assignment_id IS NOT NULL AND ({$deadline} IS NULL OR sb.first_at <= {$deadline})) AS on_time,
                     SUM(sb.returned = 1) AS returned,
-                    AVG(CASE WHEN sb.returned = 1 THEN sb.pct END) AS average
+                    AVG(CASE WHEN sb.returned = 1 THEN sb.pct END) AS average,
+                    SUM(a.assessment_category = 'LOA') AS set_loa, SUM(a.assessment_category = 'LOA' AND sb.assignment_id IS NOT NULL) AS done_loa,
+                    SUM(a.assessment_category = 'AOI') AS set_aoi, SUM(a.assessment_category = 'AOI' AND sb.assignment_id IS NOT NULL) AS done_aoi,
+                    SUM(a.assessment_category = 'EOC') AS set_eoc, SUM(a.assessment_category = 'EOC' AND sb.assignment_id IS NOT NULL) AS done_eoc
              FROM assignments a
              INNER JOIN subjects s ON s.id = a.subject_id
              LEFT JOIN (
@@ -774,6 +778,12 @@ final class ReportCardView
             $bySubject[$id]['on_time'] = (int) $r['on_time'];
             $bySubject[$id]['returned'] = (int) $r['returned'];
             $bySubject[$id]['average'] = $r['average'] !== null ? (int) round((float) $r['average']) : null;
+            // LOA / AOI / EOC set for the learner's class (due, or done) and done: the report card
+            // shows a type only where teachers set it, and "Missed" where it was set but not done
+            foreach (['loa', 'aoi', 'eoc'] as $k) {
+                $bySubject[$id]["set_{$k}"] = (int) $r["set_{$k}"];
+                $bySubject[$id]["done_{$k}"] = (int) $r["done_{$k}"];
+            }
         }
 
         // eNote topics opened in the term; finished = reached the last page (eNotes measure reading

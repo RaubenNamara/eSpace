@@ -144,16 +144,14 @@
                 <tr class="bg-indigo-500 text-white print-color-exact">
                   <th class="border border-indigo-600 px-3 py-1"></th>
                   <th colspan="3" class="border border-indigo-600 px-2 py-1 text-center">Assessments</th>
-                  <th colspan="3" class="border border-indigo-600 px-2 py-1 text-center">Average by type</th>
+                  <th v-if="typeColumns.length" :colspan="typeColumns.length" class="border border-indigo-600 px-2 py-1 text-center">Average by type</th>
                 </tr>
                 <tr class="bg-indigo-600 text-white text-[11px] print-color-exact">
                   <th class="border border-indigo-700 px-3 py-1 text-left font-semibold">Subject</th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Done</th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Achieved<span class="block text-[10px] font-normal opacity-80">{{ report.activity.pass_from }}% or more</span></th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Not yet achieved<span class="block text-[10px] font-normal opacity-80">below {{ report.activity.pass_from }}%</span></th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="Learning Outcome Assessments">LOA</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="Activities of Integration">AOI</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="End of Cycle">EOC</th>
+                  <th v-for="k in typeColumns" :key="k" class="border border-indigo-700 px-2 py-1 text-center font-semibold" :title="CATEGORY_NAME[k.toUpperCase()]">{{ k.toUpperCase() }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -162,7 +160,7 @@
                   <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.set ? `${row.handed_in} of ${row.set}` : '-' }}</td>
                   <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.passed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.passed || 0 }}</td>
                   <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.failed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.failed || 0 }}</td>
-                  <td v-for="k in (['loa', 'aoi', 'eoc'] as const)" :key="k" class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="scoreClass(row[k])">{{ row[k] !== null ? `${row[k]}%` : '-' }}</td>
+                  <td v-for="k in typeColumns" :key="k" class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="typeCell(row, k).cls">{{ typeCell(row, k).text }}</td>
                 </tr>
               </tbody>
             </table>
@@ -573,9 +571,25 @@ const schoolInitials = computed(() => (props.report.school?.school_name || 'Scho
 // Subject by subject on Tusome, in the same order as the grades table; every subject keeps its row
 const activityRows = computed(() => {
   const by = new Map((props.report.activity?.subjects ?? []).map(a => [a.subject_id, a]))
-  const blank = { set: 0, handed_in: 0, on_time: 0, returned: 0, average: null as number | null, topics_read: 0, topics_finished: 0, reading_minutes: 0, live_attended: 0, passed: 0, failed: 0, loa: null as number | null, aoi: null as number | null, eoc: null as number | null, notes_topics: 0, notes_percent: null as number | null, books_read: 0, labs_ict: 0, labs_science: 0, books_available: 0, live_held: 0, books_percent: null as number | null }
+  const blank = { set: 0, handed_in: 0, on_time: 0, returned: 0, average: null as number | null, topics_read: 0, topics_finished: 0, reading_minutes: 0, live_attended: 0, passed: 0, failed: 0, loa: null as number | null, aoi: null as number | null, eoc: null as number | null, notes_topics: 0, notes_percent: null as number | null, books_read: 0, labs_ict: 0, labs_science: 0, books_available: 0, live_held: 0, books_percent: null as number | null, set_loa: 0, set_aoi: 0, set_eoc: 0, done_loa: 0, done_aoi: 0, done_eoc: 0 }
   return props.report.subjects.map(s => ({ ...blank, ...by.get(s.subject_id), subject_id: s.subject_id, name: s.subject_name }))
 })
+
+// Average by type: a column (LOA / AOI / EOC) only where teachers set that kind of assessment for
+// the class this term; in it, the average, or "Missed" (set and due, not done), "Awaiting marking"
+// (done, not marked yet), or "Not set" (none of that kind in this subject)
+type TypeKey = 'loa' | 'aoi' | 'eoc'
+const typeSet = (r: Record<string, unknown>, k: TypeKey) => Number(r[`set_${k}`] ?? 0)
+const typeColumns = computed<TypeKey[]>(() => (['loa', 'aoi', 'eoc'] as const).filter(k =>
+  activityRows.value.some(r => typeSet(r, k) > 0 || r[k] !== null)))
+const typeCell = (r: Record<string, unknown> & { loa: number | null; aoi: number | null; eoc: number | null }, k: TypeKey): { text: string; cls: string } => {
+  const avg = r[k]
+  if (avg !== null) return { text: `${avg}%`, cls: scoreClass(avg) }
+  const set = typeSet(r, k)
+  if (!set) return { text: 'Not set', cls: 'text-[11px] text-gray-400' }
+  if (Number(r[`done_${k}`] ?? 0) < set) return { text: 'Missed', cls: 'text-[11px] font-semibold text-rose-700 dark:text-rose-300' }
+  return { text: 'Awaiting marking', cls: 'text-[11px] text-gray-500 dark:text-gray-400' }
+}
 
 // The On Tusome table: ICT labs belong to ICT, science labs to Physics, Chemistry and Biology
 const isIctSubject = (name: string) => /^(ict|computer)/i.test(name.trim())
