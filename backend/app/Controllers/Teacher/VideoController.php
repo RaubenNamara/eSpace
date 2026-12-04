@@ -442,6 +442,9 @@ class VideoController extends Controller
 
             $videoId = (int) $db->lastInsertId();
 
+            // its light web copy and cover, made in the background (App\Support\VideoWeb)
+            \eSpace\App\Support\VideoWeb::queue($upload['path']);
+
             if ($sanitizedData['status'] === 'published') {
                 (new NotificationService())->notifyDepartmentClass(
                     $departmentId,

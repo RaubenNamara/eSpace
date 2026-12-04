@@ -80,6 +80,21 @@ if ($isENotePicture && isset($_GET['v']) && is_string($_GET['v'])) {
     $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
 }
 
+// A video: its light web copy once made (App\Support\VideoWeb) - it starts at once instead of after
+// a long download - and ?poster=1 its cover picture. The access check above was on the video itself.
+if (str_starts_with($rel, 'videos/') && !str_starts_with($rel, 'videos/web/') && \eSpace\App\Support\VideoWeb::isVideo($file)) {
+    if (isset($_GET['poster'])) {
+        $poster = realpath(\eSpace\App\Support\VideoWeb::posterPath($file));
+        if ($poster === false || !is_file($poster)) {
+            refuse(404, 'File not found.');
+        }
+        $file = $poster;
+    } elseif ($copy = \eSpace\App\Support\VideoWeb::readyCopy($file)) {
+        $file = $copy;
+    }
+    $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+}
+
 $types = [
     'pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif',
     'webp' => 'image/webp', 'svg' => 'image/svg+xml', 'ico' => 'image/x-icon', 'bmp' => 'image/bmp',
