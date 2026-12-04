@@ -972,13 +972,14 @@
               class="flex-1 min-w-0 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
               :disabled="!!editingQuestion"
             >
+              <!-- Scenario first (a new question starts as one), then multiple choice, essay, ICT -->
+              <option value="scenario">Scenario-based Question</option>
               <option value="multiple_choice_single">Multiple Choice</option>
+              <option value="essay">Essay</option>
               <option
                 v-if="['true_false', 'structured', 'fill_blank', 'short_answer'].includes(questionForm.question_type)"
                 :value="questionForm.question_type"
               >{{ formatQuestionType(questionForm.question_type) }} (legacy)</option>
-              <option value="essay">Essay</option>
-              <option value="scenario">Scenario-based Question</option>
               <option v-if="isIct || questionForm.practical_app" value="practical">ICT practical (Word, Excel, PowerPoint, Access)</option>
             </select>
             <!-- Upload a PDF question paper instead of typing the question out -->
@@ -1918,7 +1919,7 @@ const removePracticalStarter = () => {
 }
 const questionForm = ref<QuestionForm>({
   id: 0,
-  question_type: 'essay',
+  question_type: 'scenario',
   question_text: '',
   scenario_title: '',
   scenario_description: '',
@@ -2610,7 +2611,7 @@ const openAddQuestionForGroup = (group: { curriculum_topic_id: number | null; le
   editingQuestion.value = null
   questionForm.value = {
     id: 0,
-    question_type: 'essay',
+    question_type: 'scenario',
     question_text: '',
     scenario_title: '',
     scenario_description: '',
@@ -2733,7 +2734,7 @@ const closeQuestionModal = () => {
   pendingQuestionContext.value = null
   questionForm.value = {
     id: 0,
-    question_type: 'essay',
+    question_type: 'scenario',
     question_text: '',
     scenario_title: '',
     scenario_description: '',
