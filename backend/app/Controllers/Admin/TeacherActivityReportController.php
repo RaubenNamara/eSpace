@@ -121,6 +121,8 @@ class TeacherActivityReportController extends Controller
                 'topics' => [],
                 // scripts handed in on their assessments and still waiting to be marked (now)
                 'unmarked' => 0,
+                // assessments published in the period, made published or published later
+                'published' => 0,
                 'things_done' => 0,
                 'score' => 0.0,
                 'percent' => 0,
@@ -189,6 +191,11 @@ class TeacherActivityReportController extends Controller
         foreach ($this->topicsWorkedOn($db, $ids, $since, $until) as $tid => $list) {
             if (isset($rows[$tid])) {
                 $rows[$tid]['topics'] = $list;
+            }
+        }
+        foreach ($this->publishedAssessments($db, $ids, $since, $until) as $tid => $n) {
+            if (isset($rows[$tid])) {
+                $rows[$tid]['published'] = $n;
             }
         }
         foreach ($this->unmarkedScripts($db, $ids) as $tid => $n) {
@@ -402,12 +409,7 @@ class TeacherActivityReportController extends Controller
     {
         $in = implode(',', array_fill(0, count($ids), '?'));
         $sources = [
-            'taught' => [
-                "SELECT se.teacher_id, ct.topic, se.class_level
-                 FROM scheme_entries se JOIN enote_curriculum_topics ct ON ct.id = se.curriculum_topic_id
-                 WHERE se.teacher_id IN ($in) AND se.taught_at BETWEEN ? AND ?",
-                1,
-            ],
+            // topics in published work only (a Scheme tick is shown as Taught, not counted here)
             'eNote' => [
                 "SELECT e.teacher_id, COALESCE(ct.topic, e.title), COALESCE(c.name, e.class_group_name)
                  FROM enote_topics e
@@ -492,6 +494,29 @@ class TeacherActivityReportController extends Controller
             return array_map('intval', $stmt->fetchAll(\PDO::FETCH_KEY_PAIR));
         } catch (\PDOException $e) {
             error_log('Teacher activity report unmarked scripts failed: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * Assessments each teacher published in the period (published straight away or later).
+     *
+     * @param int[] $ids
+     * @return array<int, int>
+     */
+    private function publishedAssessments(\PDO $db, array $ids, string $since, string $until): array
+    {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        try {
+            $stmt = $db->prepare(
+                "SELECT teacher_id, COUNT(*) FROM assignments
+                 WHERE deleted_at IS NULL AND is_published = 1 AND teacher_id IN ($in) AND published_at BETWEEN ? AND ?
+                 GROUP BY teacher_id"
+            );
+            $stmt->execute([...$ids, $since, $until]);
+            return array_map('intval', $stmt->fetchAll(\PDO::FETCH_KEY_PAIR));
+        } catch (\PDOException $e) {
+            error_log('Teacher activity report published assessments failed: ' . $e->getMessage());
             return [];
         }
     }
