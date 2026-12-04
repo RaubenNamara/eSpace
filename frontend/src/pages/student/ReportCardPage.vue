@@ -31,7 +31,7 @@
     </template>
 
     <!-- the same view the school has: the report as its A4 PDF pages, with page view, download and print -->
-    <ReportViewer v-if="viewing && report" :title="viewerTitle" :filename="viewerFilename" :version="`${termId}:${type}`" @close="viewing = false">
+    <ReportViewer v-if="viewing && report" start-in-pdf :title="viewerTitle" :filename="viewerFilename" :version="`${termId}:${type}`" @close="viewing = false">
       <ReportCard v-if="type === 'card'" :report="(report as any)" />
       <CompetencyDetailReport v-else-if="type === 'LOA' || type === 'AOI' || type === 'EOC'" :report="(report as any)" />
       <MarksReport v-else :report="(report as any)" />
