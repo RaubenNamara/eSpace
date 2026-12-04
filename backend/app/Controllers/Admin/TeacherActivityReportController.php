@@ -16,7 +16,7 @@ use eSpace\App\Controllers\Controller;
  * The work is read from the work itself (StaffActivityController::teacherActivities), as on the
  * dashboard's staff activity; sign-ins from login_logs (a HOD who teaches signs in as the HOD).
  *
- * GET /admin/teacher-activity-report?date=YYYY-MM-DD
+ * GET /admin/teacher-activity-report?date=YYYY-MM-DD&period=day|week|month
  */
 class TeacherActivityReportController extends Controller
 {
@@ -38,6 +38,14 @@ class TeacherActivityReportController extends Controller
         'virtual_lab_graded' => 1,
         'questions_added' => 1,
         'book_uploaded' => 3,
+        'live_class_held' => 4,
+        'topic_taught' => 2,
+        'questions_answered' => 1,
+        'physical_assessment_created' => 3,
+        'physical_marks_entered' => 0.5,
+        'attendance_updated' => 0.2,
+        // counted on the report, worth little: a chat is not teaching work on its own
+        'chat_sent' => 0.1,
         'day_signed_in' => 1,
     ];
 
@@ -46,7 +54,7 @@ class TeacherActivityReportController extends Controller
         'assessments' => ['assignment_created', 'assignment_published'],
         'marked' => ['scripts_marked', 'virtual_lab_graded'],
         'enotes' => ['enote_created', 'enote_published', 'enote_pages_edited'],
-        'live' => ['video_added', 'live_class_scheduled', 'live_quiz_run'],
+        'live' => ['video_added', 'live_class_scheduled', 'live_class_held', 'live_quiz_run'],
         'labs' => ['virtual_lab_set'],
         'item_bank' => ['questions_added'],
         'elibrary' => ['book_uploaded'],
@@ -63,12 +71,26 @@ class TeacherActivityReportController extends Controller
         // the school's today as the database keeps time (PHP runs on UTC, three hours behind)
         $today = (string) $db->query('SELECT CURDATE()')->fetchColumn();
         // one day: the date asked for (never after today), today otherwise
-        $from = $this->dateOr((string) $this->query('date', ''), $today);
-        if ($from > $today) {
-            $from = $today;
+        $date = $this->dateOr((string) $this->query('date', ''), $today);
+        if ($date > $today) {
+            $date = $today;
         }
-        $to = $from;
-        $days = 1;
+        // ?period=week (Monday to Sunday) or month (the calendar month) around that day; a period
+        // still running ends today
+        $period = in_array($this->query('period', 'day'), ['week', 'month'], true) ? (string) $this->query('period') : 'day';
+        $d = new \DateTimeImmutable($date);
+        if ($period === 'week') {
+            $start = $d->modify('-' . ((int) $d->format('N') - 1) . ' days');
+            $end = $start->modify('+6 days');
+        } elseif ($period === 'month') {
+            $start = $d->modify('first day of this month');
+            $end = $d->modify('last day of this month');
+        } else {
+            $start = $end = $d;
+        }
+        $from = $start->format('Y-m-d');
+        $to = min($end->format('Y-m-d'), $today);
+        $days = (int) (new \DateTimeImmutable($from))->diff(new \DateTimeImmutable($to))->days + 1;
         $since = $from . ' 00:00:00';
         $until = $to . ' 23:59:59';
 
@@ -95,6 +117,12 @@ class TeacherActivityReportController extends Controller
                 'first_signin' => null,
                 'last_signin' => null,
                 'counts' => array_fill_keys(array_keys(self::GROUPS), 0),
+                // every kind of work, counted on its own (the summary table at the bottom)
+                'tally' => [],
+                // the curriculum topics the teacher worked on that day, and how
+                'topics' => [],
+                // scripts handed in on their assessments and still waiting to be marked (now)
+                'unmarked' => 0,
                 'things_done' => 0,
                 'score' => 0.0,
                 'percent' => 0,
@@ -154,6 +182,23 @@ class TeacherActivityReportController extends Controller
             error_log('Teacher activity report: eLibrary uploads unavailable: ' . $e->getMessage());
         }
 
+        // more of what the system records, kept to this report (the dashboard lists stay as they are)
+        foreach ($this->extraWork($db, $ids, $hodToTeacher, $since, $until) as $tid => $list) {
+            foreach ($list as $a) {
+                $work[$tid][] = $a;
+            }
+        }
+        foreach ($this->topicsWorkedOn($db, $ids, $since, $until) as $tid => $list) {
+            if (isset($rows[$tid])) {
+                $rows[$tid]['topics'] = $list;
+            }
+        }
+        foreach ($this->unmarkedScripts($db, $ids) as $tid => $n) {
+            if (isset($rows[$tid])) {
+                $rows[$tid]['unmarked'] = $n;
+            }
+        }
+
         $groupOf = [];
         foreach (self::GROUPS as $group => $types) {
             foreach ($types as $type) {
@@ -173,6 +218,7 @@ class TeacherActivityReportController extends Controller
                 if (isset($groupOf[$type])) {
                     $rows[$tid]['counts'][$groupOf[$type]] += $n;
                 }
+                $rows[$tid]['tally'][$type] = ($rows[$tid]['tally'][$type] ?? 0) + $n;
                 $rows[$tid]['things_done'] += $n;
                 $rows[$tid]['score'] += (self::WEIGHTS[$type] ?? 1) * $n;
                 $rows[$tid]['activities'][] = [
@@ -231,6 +277,7 @@ class TeacherActivityReportController extends Controller
         $active = array_filter($teachers, fn ($t) => $t['score'] > 0);
         $sum = fn (string $k) => array_sum(array_map(fn ($t) => $t['counts'][$k], $teachers));
         return [
+            'period' => $this->query('period', 'day') === 'week' || $this->query('period', 'day') === 'month' ? (string) $this->query('period') : 'day',
             'from' => $from,
             'to' => $to,
             'days' => $days,
@@ -254,9 +301,208 @@ class TeacherActivityReportController extends Controller
                 'labs' => $sum('labs'),
                 'item_bank' => $sum('item_bank'),
                 'elibrary' => $sum('elibrary'),
+                'topics' => array_sum(array_map(fn ($t) => count($t['topics']), $teachers)),
+                'unmarked' => array_sum(array_column($teachers, 'unmarked')),
             ],
             'teachers' => $teachers,
         ];
+    }
+
+    /**
+     * Work the dashboard's staff activity does not list: topics ticked as taught in the Scheme, live classes held, answers to students'
+     * eNote questions, practical exams set and their marks entered, the class register and chat.
+     * Each source returns teacher id, type, title, count, at; a HOD's own id is turned into the
+     * teacher behind it. One source missing from this database is skipped.
+     *
+     * @param int[] $ids
+     * @param array<int, int> $hodToTeacher
+     * @return array<int, array<int, array{type: string, label: string, title: ?string, count: int, at: string}>>
+     */
+    private function extraWork(\PDO $db, array $ids, array $hodToTeacher, string $since, string $until): array
+    {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $sources = [
+            "SELECT se.teacher_id, 'topic_taught', CONCAT(ct.topic, ' (', se.class_level, ')'), 1, se.taught_at
+             FROM scheme_entries se JOIN enote_curriculum_topics ct ON ct.id = se.curriculum_topic_id
+             WHERE se.teacher_id IN ($in) AND se.taught_at BETWEEN ? AND ?",
+            "SELECT lc.created_by, 'live_class_held', lc.title,
+                    (SELECT COUNT(DISTINCT lca.student_id) FROM live_class_attendance lca WHERE lca.live_class_id = lc.id), lc.actual_start
+             FROM live_classes lc WHERE lc.deleted_at IS NULL AND lc.created_by IN ($in) AND lc.actual_start BETWEEN ? AND ?",
+            "SELECT author_id, 'questions_answered', NULL, COUNT(*), MAX(created_at)
+             FROM enote_answers WHERE author_role = 'teacher' AND deleted_at IS NULL AND author_id IN ($in) AND created_at BETWEEN ? AND ?
+             GROUP BY author_id",
+            "SELECT created_by, 'physical_assessment_created', title, 1, created_at
+             FROM physical_assessments WHERE created_by_role = 'teacher' AND deleted_at IS NULL AND created_by IN ($in) AND created_at BETWEEN ? AND ?",
+            "SELECT pa.created_by, 'physical_marks_entered', pa.title, COUNT(*), MAX(ps.updated_at)
+             FROM physical_assessment_scores ps JOIN physical_assessments pa ON pa.id = ps.physical_assessment_id
+             WHERE pa.created_by_role = 'teacher' AND pa.deleted_at IS NULL AND pa.created_by IN ($in) AND ps.updated_at BETWEEN ? AND ?
+             GROUP BY pa.created_by, pa.id, pa.title",
+            "SELECT updated_by, 'attendance_updated', NULL, COUNT(*), MAX(updated_at)
+             FROM student_attendance WHERE updated_by_role = 'teacher' AND updated_by IN ($in) AND updated_at BETWEEN ? AND ?
+             GROUP BY updated_by",
+            "SELECT sender_id, 'chat_sent', NULL, COUNT(*), MAX(created_at)
+             FROM chat_messages WHERE sender_role = 'teacher' AND sender_id IN ($in) AND created_at BETWEEN ? AND ?
+             GROUP BY sender_id",
+        ];
+        // the same, done from a HOD account by a HOD who teaches
+        $hodIds = array_keys($hodToTeacher);
+        if ($hodIds) {
+            $inH = implode(',', array_fill(0, count($hodIds), '?'));
+            $hodSources = [
+                "SELECT author_id, 'questions_answered', NULL, COUNT(*), MAX(created_at)
+                 FROM enote_answers WHERE author_role = 'hod' AND deleted_at IS NULL AND author_id IN ($inH) AND created_at BETWEEN ? AND ?
+                 GROUP BY author_id",
+                "SELECT sender_id, 'chat_sent', NULL, COUNT(*), MAX(created_at)
+                 FROM chat_messages WHERE sender_role = 'hod' AND sender_id IN ($inH) AND created_at BETWEEN ? AND ?
+                 GROUP BY sender_id",
+            ];
+        }
+        $out = [];
+        $run = function (array $list, array $params, ?array $map) use ($db, &$out) {
+            foreach ($list as $sql) {
+                try {
+                    $stmt = $db->prepare($sql);
+                    $stmt->execute($params);
+                } catch (\PDOException $e) {
+                    error_log('Teacher activity report source failed: ' . $e->getMessage());
+                    continue;
+                }
+                foreach ($stmt->fetchAll(\PDO::FETCH_NUM) as [$id, $type, $title, $count, $at]) {
+                    $tid = $map === null ? (int) $id : ($map[(int) $id] ?? null);
+                    if ($tid === null || !$at) {
+                        continue;
+                    }
+                    $n = (int) $count;
+                    $out[$tid][] = ['type' => $type, 'label' => $this->label($type, $n), 'title' => $title, 'count' => $type === 'live_class_held' ? 1 : $n, 'at' => $at];
+                }
+            }
+        };
+        $run($sources, [...$ids, $since, $until], null);
+        if ($hodIds) {
+            $run($hodSources, [...$hodIds, $since, $until], $hodToTeacher);
+        }
+        return $out;
+    }
+
+    private function label(string $type, int $n): string
+    {
+        $s = fn (string $one, string $many) => $n === 1 ? $one : str_replace('{n}', (string) $n, $many);
+        return match ($type) {
+            'topic_taught' => 'Ticked a topic as taught',
+            'live_class_held' => $s('Held a live class (1 student)', 'Held a live class ({n} students)'),
+            'questions_answered' => $s('Answered 1 student question', 'Answered {n} student questions'),
+            'physical_assessment_created' => 'Set a practical exam',
+            'physical_marks_entered' => $s('Entered 1 practical mark', 'Entered {n} practical marks'),
+            'attendance_updated' => $s('Updated the register for 1 student', 'Updated the register for {n} students'),
+            'chat_sent' => $s('Sent 1 chat message', 'Sent {n} chat messages'),
+            default => $type,
+        };
+    }
+
+    /**
+     * The curriculum topics each teacher worked on that day, one entry per topic and class:
+     * ticked as taught in the Scheme, an eNote written, published or edited (its curriculum topic,
+     * or its own title when it has none), or an assessment or practical exam set on it.
+     *
+     * @param int[] $ids
+     * @return array<int, array<int, array{topic: string, class: ?string, how: string[]}>>
+     */
+    private function topicsWorkedOn(\PDO $db, array $ids, string $since, string $until): array
+    {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $sources = [
+            'taught' => [
+                "SELECT se.teacher_id, ct.topic, se.class_level
+                 FROM scheme_entries se JOIN enote_curriculum_topics ct ON ct.id = se.curriculum_topic_id
+                 WHERE se.teacher_id IN ($in) AND se.taught_at BETWEEN ? AND ?",
+                1,
+            ],
+            'eNote' => [
+                "SELECT e.teacher_id, COALESCE(ct.topic, e.title), COALESCE(c.name, e.class_group_name)
+                 FROM enote_topics e
+                 LEFT JOIN enote_curriculum_topics ct ON ct.id = e.curriculum_topic_id
+                 LEFT JOIN classes c ON c.id = e.class_id
+                 WHERE e.deleted_at IS NULL AND e.teacher_id IN ($in)
+                   AND (e.created_at BETWEEN ? AND ? OR e.published_at BETWEEN ? AND ?
+                        OR EXISTS (SELECT 1 FROM enote_page_history h WHERE h.topic_id = e.id AND h.teacher_id = e.teacher_id AND h.created_at BETWEEN ? AND ?))",
+                3,
+            ],
+            'assessment' => [
+                "SELECT a.teacher_id, ct.topic, COALESCE(c.name, a.class_group_name)
+                 FROM assignments a
+                 JOIN assignment_curriculum_topics act ON act.assignment_id = a.id
+                 JOIN enote_curriculum_topics ct ON ct.id = act.curriculum_topic_id
+                 LEFT JOIN classes c ON c.id = a.class_id
+                 WHERE a.deleted_at IS NULL AND a.teacher_id IN ($in) AND (a.created_at BETWEEN ? AND ? OR a.published_at BETWEEN ? AND ?)",
+                2,
+            ],
+            'practical' => [
+                "SELECT p.created_by, ct.topic, c.name
+                 FROM physical_assessments p
+                 JOIN enote_curriculum_topics ct ON ct.id = p.curriculum_topic_id
+                 LEFT JOIN classes c ON c.id = p.class_id
+                 WHERE p.deleted_at IS NULL AND p.created_by_role = 'teacher' AND p.created_by IN ($in) AND p.created_at BETWEEN ? AND ?",
+                1,
+            ],
+        ];
+        $out = [];
+        foreach ($sources as $how => [$sql, $ranges]) {
+            $params = $ids;
+            for ($i = 0; $i < $ranges; $i++) {
+                $params[] = $since;
+                $params[] = $until;
+            }
+            try {
+                $stmt = $db->prepare($sql);
+                $stmt->execute($params);
+            } catch (\PDOException $e) {
+                error_log('Teacher activity report topics source failed: ' . $e->getMessage());
+                continue;
+            }
+            foreach ($stmt->fetchAll(\PDO::FETCH_NUM) as [$tid, $topic, $class]) {
+                $topic = trim((string) $topic);
+                if ($topic === '') {
+                    continue;
+                }
+                $key = mb_strtolower($topic) . '|' . ($class ?? '');
+                $entry = &$out[(int) $tid][$key];
+                $entry ??= ['topic' => $topic, 'class' => $class ?: null, 'how' => []];
+                if (!in_array($how, $entry['how'], true)) {
+                    $entry['how'][] = $how;
+                }
+                unset($entry);
+            }
+        }
+        return array_map(function ($list) {
+            $list = array_values($list);
+            usort($list, fn ($a, $b) => strcmp((string) $a['class'], (string) $b['class']) ?: strcasecmp($a['topic'], $b['topic']));
+            return $list;
+        }, $out);
+    }
+
+    /**
+     * Scripts handed in on each teacher's assessments and still waiting to be marked (new or part
+     * marked) at this moment, the same count as on the teacher's Assessments page.
+     *
+     * @param int[] $ids
+     * @return array<int, int>
+     */
+    private function unmarkedScripts(\PDO $db, array $ids): array
+    {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        try {
+            $stmt = $db->prepare(
+                "SELECT a.teacher_id, COUNT(*) FROM assignment_submissions s
+                 JOIN assignments a ON a.id = s.assignment_id AND a.deleted_at IS NULL
+                 WHERE s.deleted_at IS NULL AND s.status IN ('submitted', 'marking') AND a.teacher_id IN ($in)
+                 GROUP BY a.teacher_id"
+            );
+            $stmt->execute($ids);
+            return array_map('intval', $stmt->fetchAll(\PDO::FETCH_KEY_PAIR));
+        } catch (\PDOException $e) {
+            error_log('Teacher activity report unmarked scripts failed: ' . $e->getMessage());
+            return [];
+        }
     }
 
     private function dateOr(string $value, string $fallback): string
