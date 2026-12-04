@@ -149,8 +149,8 @@
                 <tr class="bg-indigo-600 text-white text-[11px] print-color-exact">
                   <th class="border border-indigo-700 px-3 py-1 text-left font-semibold">Subject</th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Done</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Achieved</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Not yet</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Achieved<span class="block text-[10px] font-normal opacity-80">{{ report.activity.pass_from }}% or more</span></th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Not yet achieved<span class="block text-[10px] font-normal opacity-80">below {{ report.activity.pass_from }}%</span></th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="Learning Outcome Assessments">LOA</th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="Activities of Integration">AOI</th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold" title="End of Cycle">EOC</th>
@@ -160,8 +160,8 @@
                 <tr v-for="(row, idx) in activityRows" :key="row.subject_id" :class="idx % 2 === 1 ? 'bg-gray-50 dark:bg-gray-900/30' : ''">
                   <td class="rc-cell px-3 py-1.5 font-medium text-gray-900 dark:text-white whitespace-nowrap">{{ row.name }}</td>
                   <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.set ? `${row.handed_in} of ${row.set}` : '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.passed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.passed || '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.failed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.failed || '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.passed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.passed || 0 }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="row.failed ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-400'">{{ row.failed || 0 }}</td>
                   <td v-for="k in (['loa', 'aoi', 'eoc'] as const)" :key="k" class="rc-cell px-2 py-1.5 text-center tabular-nums" :class="scoreClass(row[k])">{{ row[k] !== null ? `${row[k]}%` : '-' }}</td>
                 </tr>
               </tbody>
@@ -169,53 +169,43 @@
           </div>
         </div>
 
-        <!-- On Tusome: the learning done on Tusome, subject by subject, with the term's totals -->
+        <!-- On Tusome: the learning done on Tusome, subject by subject, with the term's totals. Only the
+             subjects whose teachers put something on Tusome (eNotes, library books, live classes) or
+             in which the learner did something; ICT labs on the ICT row, science labs on PHY, CHEM, BIO -->
+        <template v-if="onTusomeRows.length">
         <p class="rc-band">On Tusome</p>
         <div class="rc-frame">
           <div class="overflow-x-auto">
             <table class="w-full text-xs sm:text-sm border-collapse">
               <thead>
-                <tr class="bg-indigo-500 text-white print-color-exact">
-                  <th colspan="3" class="border border-indigo-600 px-3 py-1"></th>
-                  <th colspan="2" class="border border-indigo-600 px-2 py-1 text-center">Labs attempted</th>
-                  <th class="border border-indigo-600 px-2 py-1"></th>
-                </tr>
                 <tr class="bg-indigo-600 text-white text-[11px] print-color-exact">
                   <th class="border border-indigo-700 px-3 py-1 text-left font-semibold">Subject</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold whitespace-nowrap min-w-[7.5rem]">Notes read</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold whitespace-nowrap">Notes read</th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold whitespace-nowrap">Books read</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">ICT</th>
-                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Science</th>
+                  <th class="border border-indigo-700 px-2 py-1 text-center font-semibold">Labs attempted<span class="block text-[10px] font-normal opacity-80">Science &amp; ICT</span></th>
                   <th class="border border-indigo-700 px-2 py-1 text-center font-semibold whitespace-nowrap">Live classes</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(row, idx) in activityRows" :key="row.subject_id" :class="idx % 2 === 1 ? 'bg-gray-50 dark:bg-gray-900/30' : ''">
+                <tr v-for="(row, idx) in onTusomeRows" :key="row.subject_id" :class="idx % 2 === 1 ? 'bg-gray-50 dark:bg-gray-900/30' : ''">
                   <td class="rc-cell px-3 py-1.5 font-medium text-gray-900 dark:text-white whitespace-nowrap">{{ row.name }}</td>
-                  <td class="rc-cell px-2 py-1.5">
-                    <span v-if="row.notes_topics" class="flex items-center gap-1.5">
-                      <span class="meter flex-1"><i :style="{ width: `${row.notes_percent ?? 0}%` }"></i></span>
-                      <span class="w-9 text-right text-[11px] tabular-nums text-gray-700 dark:text-gray-300">{{ row.notes_percent ?? 0 }}%</span>
-                    </span>
-                    <span v-else class="block text-center text-gray-400">no notes yet</span>
-                  </td>
-                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.books_read || '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.labs_ict || '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.labs_science || '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.live_attended || '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.notes_percent ?? 0 }}%</td>
+                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.books_percent ?? 0 }}%</td>
+                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums" :class="{ 'rc-na': labsFor(row) === null }">{{ labsFor(row) ?? '' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center text-gray-700 dark:text-gray-300 tabular-nums">{{ row.live_attended ?? 0 }}</td>
                 </tr>
                 <tr class="font-semibold bg-indigo-50/70 dark:bg-indigo-900/20">
                   <td class="rc-cell px-3 py-1.5 text-gray-900 dark:text-white">Total</td>
-                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.notes_percent !== null ? `${report.activity.notes_percent}%` : '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.totals.books_read || '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.totals.labs_ict || '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.totals.labs_science || '-' }}</td>
-                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.totals.live_attended || '-' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.notes_percent ?? 0 }}%</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.books_percent ?? 0 }}%</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ onTusomeRows.some(r => labsFor(r) !== null) ? onTusomeRows.reduce((n, r) => n + (labsFor(r) ?? 0), 0) : '' }}</td>
+                  <td class="rc-cell px-2 py-1.5 text-center tabular-nums text-gray-900 dark:text-white">{{ report.activity.totals.live_attended ?? 0 }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </div>
+        </template>
 
       </template>
 
@@ -583,9 +573,21 @@ const schoolInitials = computed(() => (props.report.school?.school_name || 'Scho
 // Subject by subject on Tusome, in the same order as the grades table; every subject keeps its row
 const activityRows = computed(() => {
   const by = new Map((props.report.activity?.subjects ?? []).map(a => [a.subject_id, a]))
-  const blank = { set: 0, handed_in: 0, on_time: 0, returned: 0, average: null as number | null, topics_read: 0, topics_finished: 0, reading_minutes: 0, live_attended: 0, passed: 0, failed: 0, loa: null as number | null, aoi: null as number | null, eoc: null as number | null, notes_topics: 0, notes_percent: null as number | null, books_read: 0, labs_ict: 0, labs_science: 0 }
+  const blank = { set: 0, handed_in: 0, on_time: 0, returned: 0, average: null as number | null, topics_read: 0, topics_finished: 0, reading_minutes: 0, live_attended: 0, passed: 0, failed: 0, loa: null as number | null, aoi: null as number | null, eoc: null as number | null, notes_topics: 0, notes_percent: null as number | null, books_read: 0, labs_ict: 0, labs_science: 0, books_available: 0, live_held: 0, books_percent: null as number | null }
   return props.report.subjects.map(s => ({ ...blank, ...by.get(s.subject_id), subject_id: s.subject_id, name: s.subject_name }))
 })
+
+// The On Tusome table: ICT labs belong to ICT, science labs to Physics, Chemistry and Biology
+const isIctSubject = (name: string) => /^(ict|computer)/i.test(name.trim())
+const isScienceSubject = (name: string) => /^(phy|chem|bio)/i.test(name.trim())
+/** a subject's labs attempted: ICT labs on ICT, Virtual Lab experiments on PHY / CHEM / BIO, else none */
+const labsFor = (r: { name: string; labs_ict?: number; labs_science?: number }): number | null =>
+  isIctSubject(r.name) ? (r.labs_ict ?? 0) : isScienceSubject(r.name) ? (r.labs_science ?? 0) : null
+// only subjects with something on Tusome from their teachers (eNotes, library books, live
+// classes), or in which the learner did something there
+const onTusomeRows = computed(() => activityRows.value.filter(r =>
+  r.notes_topics || r.books_available || r.live_held || r.books_read || r.live_attended ||
+  (isIctSubject(r.name) && r.labs_ict) || (isScienceSubject(r.name) && r.labs_science)))
 
 // the Type column of the topics table, spelled out on hover
 const CATEGORY_NAME: Record<string, string> = { LOA: 'Learning Outcome Assessment', AOI: 'Activity of Integration', EOC: 'End of Cycle' }
@@ -611,7 +613,7 @@ const glance = computed(() => {
     { label: 'Sign-ins', value: props.report.login_count, note: `on ${a.days_active} day${a.days_active === 1 ? '' : 's'}` },
     { label: 'Work done', value: t.set ? `${t.handed_in}/${t.set}` : '0', note: t.handed_in ? `${Math.round((t.on_time / t.handed_in) * 100)}% on time` : 'none handed in yet' },
     { label: 'Achieved', value: t.passed, note: `${a.pass_from}% or more`, tone: t.passed ? 'tone-good' : '' },
-    { label: 'Not yet', value: t.failed, note: `below ${a.pass_from}%` },
+    { label: 'Not yet achieved', value: t.failed, note: `below ${a.pass_from}%` },
     { label: 'Notes read', value: a.notes_percent !== null ? `${a.notes_percent}%` : '-', note: t.notes_topics ? `of ${t.notes_topics} topic${t.notes_topics === 1 ? '' : 's'}` : 'no notes yet', bar: a.notes_percent ?? 0 },
     { label: 'Live classes', value: t.live_attended, note: 'joined' },
     { label: 'Revision', value: a.revision_days, note: 'days' }
@@ -800,6 +802,7 @@ watch(() => props.report, (r) => {
   .rc-title-text { font-size: 13px; letter-spacing: 0.08em; }
 }
 
+.rc-na { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(148, 163, 184, .12) 6px 7px); }
 .rc-band {
   text-align: center;
   margin-top: 1.5rem;

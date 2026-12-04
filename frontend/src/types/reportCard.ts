@@ -65,12 +65,19 @@ export interface ReportCardSubjectActivity {
   labs_ict?: number
   /** Virtual Lab (science) experiments attempted in the term */
   labs_science?: number
+  /** library books in the subject the learner can read */
+  books_available?: number
+  /** how much of those books has been read (unopened books count as 0%) */
+  books_percent?: number | null
+  /** live classes set for the learner in the subject this term */
+  live_held?: number
 }
 
 export interface ReportCardActivity {
   subjects: ReportCardSubjectActivity[]
   totals: Omit<ReportCardSubjectActivity, 'subject_id' | 'average' | 'loa' | 'aoi' | 'eoc' | 'notes_percent'>
   notes_percent: number | null
+  books_percent?: number | null
   pass_from: number
   outcomes: { subject_id: number; outcome: string; percentage: number; tasks: number; achieved: boolean }[]
   aoi_tasks: { subject_id: number; title: string; percentage: number }[]
