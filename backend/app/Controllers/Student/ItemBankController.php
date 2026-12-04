@@ -40,26 +40,22 @@ class ItemBankController extends Controller
 
     /**
      * Visibility rule shared by index() and show(): the resource must be published, and the
-     * student must have a department enrollment matching the resource's department where, if the
-     * resource targets a specific class, that enrollment's class also matches. The enrollment
+     * student must have a department enrollment matching the resource's department (any class or
+     * stream: papers are for the whole department, as eLibrary books are). The enrollment
      * must also have existed by the time the resource was published (no lower bound - content
      * from before a student joined still shows; a closed enrollment stops surfacing anything
      * published after the student left). See 068_extend_student_department_enrollments.sql.
      */
     public static function visibilityClause(): string
     {
+        // Item bank papers are for the whole department, like eLibrary books: every learner taking
+        // the subject's department sees them, whatever class or stream the teacher picked
         return "q.status = 'published' AND q.deleted_at IS NULL AND EXISTS (
             SELECT 1 FROM student_department_enrollments sde
-            LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
             WHERE sde.student_id = :student_id
               AND sde.department_id = q.department_id
               AND sde.deleted_at IS NULL
               AND sde.status = 'active'
-              AND (
-                (q.class_id IS NULL AND q.class_group_name IS NULL)
-                OR sde.class_id = q.class_id
-                OR (q.class_group_name IS NOT NULL AND sde_c.name = q.class_group_name)
-              )
               AND q.published_at <= COALESCE(sde.end_date, NOW())
         ) AND NOT EXISTS (
             SELECT 1 FROM student_teacher_enrollments ste

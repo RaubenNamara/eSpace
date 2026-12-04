@@ -1,1 +1,0 @@
-import{_ as e}from"./SearchResultsPage.vue_vue_type_script_setup_true_lang-BKkii8Dn.js";import{d as o,x as r,j as a}from"./index-n8NPGr2Q.js";import"./search-CPC2yEN8.js";const p=o({__name:"Search",setup(t){return(_,c)=>(a(),r(e))}});export{p as default};

@@ -506,7 +506,7 @@ const stats = computed(() => ({
 }))
 
 const statItems = computed<StatItem[]>(() => [
-  { label: 'All papers', value: stats.value.total, tone: 'gray' },
+  { label: 'All papers', value: stats.value.total, key: '', tone: 'gray' },
   { label: 'Published', value: stats.value.published, key: 'published', tone: 'emerald' },
   { label: 'Draft', value: stats.value.draft, key: 'draft', tone: 'amber' },
   { label: 'Archived', value: stats.value.archived, key: 'archived', tone: 'gray' }
@@ -542,6 +542,12 @@ const classTabs = computed(() => {
     { name: ALL, label: 'All classes', count: filteredResources.value.length },
     ...names.map(name => ({ name, label: name, count: filteredResources.value.filter(r => classOf(r) === name).length }))
   ]
+})
+// picking a status (or a search) that leaves the open class empty shows every class, rather than
+// "Nothing matches" while the count says there is something
+watch(statusFilter, () => {
+  const tab = classTabs.value.find(t => t.name === activeClassName.value)
+  if (tab && !tab.count) activeClassName.value = ALL
 })
 watch(classTabs, (tabs) => {
   if (!resources.value.length) return
