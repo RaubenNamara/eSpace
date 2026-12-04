@@ -43,9 +43,9 @@
         </RouterLink>
       </div>
 
-      <!-- Congratulations straight after handing in: flowers fall, and a word of praise with the score -->
+      <!-- Congratulations straight after handing in: confetti and stars fall (as when a report card is
+           released), and a word of praise with the score -->
       <template v-if="celebrating && mode === 'result' && !oversightRole">
-        <FlowerShower />
         <div class="mb-4 sm:mb-6 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-gradient-to-r from-emerald-50 to-pink-50 dark:from-emerald-900/20 dark:to-pink-900/10 px-4 py-3.5 flex items-center gap-3" role="status">
           <span class="w-10 h-10 flex-shrink-0 rounded-full bg-emerald-500 text-white flex items-center justify-center" aria-hidden="true">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
@@ -233,7 +233,6 @@ import VoiceNote from '@/components/assignment/VoiceNote.vue'
 import PracticalWorkView from '@/components/practical/PracticalWorkView.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import FlowerShower from '@/components/common/FlowerShower.vue'
 import axios from 'axios'
 import type { AnnotationLayerJSON } from '@/types'
 import { TYPED_ANSWER_PAGE } from '@/types'
@@ -381,6 +380,16 @@ function correctAnswerText(question: any): string {
 
 // congratulations after handing in (the answer page opens this with ?celebrate=1)
 const celebrating = ref(arrivedFromSubmit)
+// the report card's "well done" celebration: gold and blue confetti with stars, in two waves
+let confettiTimer = 0
+let celebrated = false
+watch(() => celebrating.value && mode.value === 'result' && !oversightRole.value && !!summary.value, (go) => {
+  if (!go || celebrated) return
+  celebrated = true
+  confetti(160, 1001)
+  confettiTimer = window.setTimeout(() => confetti(120, 1001), 1500)
+}, { immediate: true })
+onBeforeUnmount(() => window.clearTimeout(confettiTimer))
 const praise = computed(() => {
   const pct = Number(summary.value?.percentage ?? 0)
   return pct >= 80 ? 'Excellent work!' : pct >= 60 ? 'Well done!' : pct >= 40 ? 'Good effort, keep going!' : 'Keep practising, you will get there!'
