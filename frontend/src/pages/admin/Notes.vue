@@ -94,6 +94,26 @@
               <p v-else-if="bookStatus(copies) === 'draft'" class="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400">Students can't see it yet</p>
 
               <div class="flex items-center -ml-1.5 mt-0.5">
+                <!-- publish a teacher's draft (every copy of a shared topic), or take it back to draft -->
+                <button
+                  v-if="bookStatus(copies) === 'draft'"
+                  type="button"
+                  class="ml-1.5 mr-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 disabled:opacity-60"
+                  :disabled="statusBusy === topic.id"
+                  @click.stop="setBookStatus(topic, copies, 'published')"
+                >
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  {{ statusBusy === topic.id ? 'Publishing…' : 'Publish' }}
+                </button>
+                <button
+                  v-else-if="bookStatus(copies) === 'published'"
+                  type="button"
+                  class="ml-1.5 mr-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-50 dark:hover:bg-amber-900/20 disabled:opacity-60"
+                  :disabled="statusBusy === topic.id"
+                  @click.stop="setBookStatus(topic, copies, 'draft')"
+                >
+                  {{ statusBusy === topic.id ? 'Moving…' : 'Move to draft' }}
+                </button>
                 <button class="p-1.5 min-w-[34px] min-h-[34px] flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors" title="Read" @click.stop="openViewer(topic)">
                   <AppIcon name="book" class="w-4 h-4 text-gray-600 dark:text-gray-400" />
                 </button>
@@ -526,6 +546,30 @@ const changeStatus = async (topic: ENoteTopic, status: string) => {
     await fetchTopics()
   } catch (error: any) {
     toast.error(error.response?.data?.message || 'Failed to update topic status')
+  }
+}
+
+// Publish a teacher's draft topic from its shelf card, or take it back to draft - every copy of a
+// topic shared to several streams at once
+const statusBusy = ref<number | null>(null)
+const setBookStatus = async (topic: ENoteTopic, copies: ENoteTopic[], status: 'published' | 'draft') => {
+  const targets = copies.filter(c => c.status !== status && c.status !== 'archived')
+  if (!targets.length) return
+  const where = copies.length > 1 ? ` in ${targets.length} stream${targets.length === 1 ? '' : 's'}` : ''
+  const ok = await confirmDialog.open(status === 'published'
+    ? { title: 'Publish topic', message: `Publish "${topic.title}" by ${teacherName(topic)}${where}? Its students will be able to read it.`, confirmLabel: 'Publish' }
+    : { title: 'Move back to draft', message: `Move "${topic.title}" by ${teacherName(topic)} back to draft${where}? Students will stop seeing it until it is published again.`, confirmLabel: 'Move to draft' })
+  if (!ok) return
+  statusBusy.value = topic.id
+  try {
+    for (const c of targets) await apiService.put(`/admin/enotes/${c.id}`, { status })
+    toast.success(status === 'published' ? `"${topic.title}" published` : `"${topic.title}" moved back to draft`)
+    await fetchTopics()
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || 'Failed to update the topic')
+    await fetchTopics()
+  } finally {
+    statusBusy.value = null
   }
 }
 
