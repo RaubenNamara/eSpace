@@ -479,7 +479,7 @@ export function buildTeacherActivityPdf(
     // name and department on one line
     const nameRoom = W - M - 3 - cols.name
     font('bold', 9, INK)
-    const nm = fit(doc, clean(t.name) + (t.is_hod ? ' (HOD)' : ''), nameRoom * 0.7)
+    const nm = fit(doc, clean(t.name), nameRoom * 0.7)
     doc.text(nm, cols.name, y + 5.2)
     const nmW = doc.getTextWidth(nm)
     font('normal', 7.2, MUTED)
@@ -603,7 +603,7 @@ export function buildTeacherActivityPdf(
         doc.rect(M, y, LW - 2 * M, rowH, 'F')
       }
       font('bold', 7.6, INK)
-      doc.text(fit(doc, clean(t.name) + (t.is_hod ? ' (HOD)' : ''), nameW - 14), M + 2, y + 4.9)
+      doc.text(fit(doc, clean(t.name), nameW - 14), M + 2, y + 4.9)
       font('normal', 6.2, MUTED)
       doc.text(fit(doc, clean(t.department) || '', 12), M + nameW - 2, y + 4.9, { align: 'right' })
       sCols.forEach((c, i) => cell(c.value(t), i, true, c.key === 'unmarked'))
