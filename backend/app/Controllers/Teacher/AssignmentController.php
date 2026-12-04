@@ -2003,20 +2003,34 @@ class AssignmentController extends Controller
             // answers, so the question can move between the two kinds - but only until a learner
             // has answered it (one choice and a list of choices are stored differently)
             $mcq = ['multiple_choice_single', 'multiple_choice_multiple'];
+            $typeChanged = false;
             if (in_array($data['question_type'] ?? null, $mcq, true)) {
                 $cur = $db->prepare("SELECT question_type FROM assignment_questions WHERE id = :id AND assignment_id = :assignment_id AND deleted_at IS NULL");
                 $cur->execute(['id' => $questionId, 'assignment_id' => $assignmentId]);
                 $currentType = $cur->fetchColumn();
                 if (in_array($currentType, $mcq, true) && $currentType !== $data['question_type']) {
-                    $answered = $db->prepare("SELECT COUNT(*) FROM assignment_answers WHERE question_id = :id");
-                    $answered->execute(['id' => $questionId]);
-                    if ((int) $answered->fetchColumn() > 0) {
-                        Database::rollback();
-                        $this->error('Learners have already answered this question, so it can no longer change between one and several correct answers', 409);
-                        return;
+                    // Learners who already answered keep their answer in the new form - one choice is
+                    // the choice's id, several is a list of ids - so the teacher can still correct a
+                    // question set up the wrong way; the scripts are marked again below
+                    $rows = $db->prepare("SELECT id, answer_text FROM assignment_answers WHERE question_id = :id AND answer_text IS NOT NULL AND answer_text <> ''");
+                    $rows->execute(['id' => $questionId]);
+                    $setAnswer = $db->prepare('UPDATE assignment_answers SET answer_text = ? WHERE id = ?');
+                    foreach ($rows->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+                        $text = (string) $row['answer_text'];
+                        if ($data['question_type'] === 'multiple_choice_multiple') {
+                            $new = ctype_digit($text) ? json_encode([(int) $text]) : $text;
+                        } else {
+                            $list = json_decode($text, true);
+                            // several picked: the first stands (it is marked right only if it alone is the answer)
+                            $new = is_array($list) ? (string) ((int) ($list[0] ?? 0) ?: '') : $text;
+                        }
+                        if ($new !== $text) {
+                            $setAnswer->execute([$new, $row['id']]);
+                        }
                     }
                     $updateFields[] = 'question_type = :question_type';
                     $params['question_type'] = $data['question_type'];
+                    $typeChanged = true;
                 }
             }
 
@@ -2168,7 +2182,7 @@ class AssignmentController extends Controller
 
             // The right answer changed on an all multiple-choice assessment: the scripts already
             // handed in are marked again against it, so no learner keeps a mark from a wrong key.
-            if ($keyChanged && \eSpace\App\Services\ObjectiveAutoMark::isObjectiveOnly($db, $assignmentId)) {
+            if (($keyChanged || $typeChanged) && \eSpace\App\Services\ObjectiveAutoMark::isObjectiveOnly($db, $assignmentId)) {
                 try {
                     $subs = $db->prepare("SELECT id FROM assignment_submissions WHERE assignment_id = ? AND deleted_at IS NULL AND submitted_at IS NOT NULL AND status NOT IN ('new', 'in_progress')");
                     $subs->execute([$assignmentId]);
