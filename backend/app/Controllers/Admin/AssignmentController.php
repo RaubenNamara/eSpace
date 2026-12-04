@@ -233,6 +233,57 @@ class AssignmentController extends Controller
     }
 
     /**
+     * Put a published assessment back in draft: students stop seeing it (their work is kept, and
+     * comes back with it if it is published again), and the teacher is told.
+     * POST /admin/assignments/{id}/unpublish
+     */
+    public function unpublish($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+
+        $db = $this->getDb();
+        $stmt = $db->prepare('SELECT id, title, status, teacher_id FROM assignments WHERE id = ? AND deleted_at IS NULL');
+        $stmt->execute([(int) $id]);
+        $assignment = $stmt->fetch();
+        if (!$assignment) {
+            $this->notFound('Assessment not found');
+            return;
+        }
+        if ($assignment['status'] === 'draft') {
+            $this->success([], "\"{$assignment['title']}\" is already a draft");
+            return;
+        }
+
+        try {
+            $db->prepare("UPDATE assignments SET status = 'draft', is_published = 0, updated_at = NOW() WHERE id = ?")->execute([(int) $id]);
+        } catch (\PDOException $e) {
+            error_log('Admin assessment unpublish failed: ' . $e->getMessage());
+            $this->error('Failed to move the assessment back to draft', 500);
+            return;
+        }
+
+        if (!empty($assignment['teacher_id'])) {
+            try {
+                (new \eSpace\App\Services\NotificationService())->notify(
+                    (int) $assignment['teacher_id'],
+                    'teacher',
+                    'assessment_unpublished_by_admin',
+                    'Assessment moved to draft',
+                    "An admin moved your assessment \"{$assignment['title']}\" back to draft. Students can't see it until it is published again.",
+                    ['assignment_id' => (int) $id]
+                );
+            } catch (\Throwable $e) {
+                error_log('Telling the teacher about an admin unpublish failed: ' . $e->getMessage());
+            }
+        }
+
+        $this->success(['status' => 'draft'], "\"{$assignment['title']}\" moved back to draft");
+    }
+
+    /**
      * "Preview as Student" for any assignment school-wide
      * GET /admin/assignments/{id}/preview
      */
