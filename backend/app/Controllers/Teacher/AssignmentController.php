@@ -2241,7 +2241,9 @@ class AssignmentController extends Controller
         }
 
         $db = $this->getDb();
-        
+        // learners whose time ran out with the page closed: handed in (and objectives marked) first
+        \eSpace\App\Utils\TimedAttempt::closeExpired($db, null, $assignmentId);
+
         // has_work: something was saved, so a script not handed in can still be collected and marked.
         // can_still_work: the learner's time and deadline allow them to carry on.
         $sql = "SELECT sub.*,

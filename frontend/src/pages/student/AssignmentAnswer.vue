@@ -3,8 +3,7 @@
     <!-- Completion screen: shown in place of the redirect that used to happen silently after
          submitting. The destination depends on how the student got here - see submitAssignment(). -->
     <div v-if="showCompletionScreen" class="flex items-center justify-center py-16 px-4">
-      <!-- congratulations: flowers fall from the top of the screen -->
-      <FlowerShower />
+      <!-- congratulations: confetti and stars fall (as when a report card is released) - see the watch on showCompletionScreen -->
       <div class="max-w-md w-full text-center">
         <div class="mx-auto mb-4 w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center">
           <svg class="w-8 h-8 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -76,14 +75,14 @@
             <div v-if="timeUp" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
               <span class="text-sm font-semibold text-red-700 dark:text-red-300">{{ isLocked ? 'Time is up - your answers were handed in' : 'Time is up - handing in your answers…' }}</span>
             </div>
-            <div v-else-if="timeRemaining > 0" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800">
-              <svg class="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              <span class="text-xs text-amber-700 dark:text-amber-400">Time left</span>
-              <span class="text-sm font-bold tabular-nums text-amber-700 dark:text-amber-400">{{ formatTime(timeRemaining) }}</span>
+            <div v-else-if="timeRemaining > 0" class="flex items-center gap-2 px-3 py-1.5 rounded-full border transition-colors" :class="timeRemaining <= 60 ? 'quiz-timer-urgent bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800' : 'bg-amber-50 border-amber-100 dark:bg-amber-900/20 dark:border-amber-800'">
+              <svg class="w-4 h-4 shrink-0 animate-pulse" :class="timeRemaining <= 60 ? 'text-red-500' : 'text-amber-500 dark:text-amber-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+              <span class="text-xs" :class="timeRemaining <= 60 ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-400'">Time left</span>
+              <span class="text-sm font-bold tabular-nums" :class="timeRemaining <= 60 ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-400'">{{ formatTime(timeRemaining) }}</span>
             </div>
           </template>
           <QuestionProgress
-            v-if="opened"
+            v-if="opened && !stepMode"
             :total="totalCount"
             :current="currentQuestionIndex"
             :answered="answeredFlags"
@@ -272,24 +271,67 @@
 
       <!-- All questions, one page - no Prev/Next paging (a "Next" click was confusing students
            into thinking each question was a separate step/page). -->
-      <div v-if="opened" class="space-y-6 sm:space-y-8">
+      <div v-if="opened" :class="stepMode ? 'quiz-stage mx-auto w-full max-w-3xl flex flex-col justify-center min-h-[calc(100dvh-19rem)] sm:min-h-[calc(100dvh-12rem)] pb-4 sm:pb-6' : ''">
+      <!-- one at a time: where they are, as a bar of segments (tap one to go back to it) -->
+      <div v-if="stepMode" class="mb-4 sm:mb-6">
+        <div class="flex items-center justify-between mb-2 text-xs sm:text-sm">
+          <span class="font-semibold text-gray-700 dark:text-gray-200">Question {{ step + 1 }} <span class="font-normal text-gray-500 dark:text-gray-400">of {{ totalCount }}</span></span>
+          <span class="text-gray-500 dark:text-gray-400"><span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ answeredCount }}</span> answered</span>
+        </div>
+        <div class="flex gap-1" role="list" aria-label="Question progress">
+          <button
+            v-for="(done, i) in answeredFlags"
+            :key="i"
+            type="button"
+            role="listitem"
+            class="quiz-seg flex-1 h-1.5 sm:h-2 rounded-full transition-colors duration-300"
+            :class="i === step ? 'bg-indigo-600 dark:bg-indigo-400' : done ? 'bg-emerald-400 dark:bg-emerald-500' : 'bg-gray-200 dark:bg-gray-700'"
+            :disabled="i > furthestOpen"
+            :aria-label="`Question ${i + 1}${done ? ', answered' : ''}`"
+            :aria-current="i === step ? 'step' : undefined"
+            @click="goStep(i)"
+          ></button>
+        </div>
+      </div>
+      <!-- One at a time: each question is a page of a book that turns like the eLibrary's (the same
+           page-turning book, its sound off); the question cards below are moved onto its pages -->
+      <div v-if="stepMode" class="quiz-book-wrap relative">
+        <span class="quiz-glow quiz-glow-a" aria-hidden="true"></span>
+        <span class="quiz-glow quiz-glow-b" aria-hidden="true"></span>
+        <div class="quiz-book" :style="{ aspectRatio: `${quizPage.w} / ${quizPage.h}`, maxWidth: `min(100%, ${quizPage.w}px, calc((100dvh - ${narrowScreen ? 22 : 15}rem) * ${quizPage.w / quizPage.h}))` }">
+          <BookFlipbook
+            ref="quizBookRef"
+            mode="html"
+            :page-width="quizPage.w"
+            :page-height="quizPage.h"
+            :show-cover="false"
+            :start-page="step"
+            muted
+            prefer-single-page
+            @flip="onQuizBookFlip"
+          >
+            <template #pages>
+              <div v-for="entry in displayQuestions" :key="entry.question.id" class="quiz-page">
+                <div :id="`quiz-slot-${entry.question.id}`" class="quiz-page-slot"></div>
+              </div>
+            </template>
+          </BookFlipbook>
+        </div>
+      </div>
+      <div :class="stepMode ? '' : 'space-y-6 sm:space-y-8'">
+        <template v-for="(entry, entryIndex) in displayQuestions" :key="entry.question.id">
+        <Teleport defer :to="`#quiz-slot-${entry.question.id}`" :disabled="!stepMode">
         <div
-          v-for="(entry, entryIndex) in displayQuestions"
-          v-show="!stepMode || entryIndex === step"
-          :key="entry.question.id"
           :id="`question-${entry.question.id}`"
           class="space-y-3 scroll-mt-24"
         >
 
-          <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm ring-1 ring-gray-200/80 dark:ring-gray-700 overflow-hidden">
+          <div class="overflow-hidden" :class="stepMode ? 'quiz-sheet' : 'bg-white dark:bg-gray-800 rounded-2xl shadow-sm ring-1 ring-gray-200/80 dark:ring-gray-700'">
             <!-- one at a time: how far through -->
-            <div v-if="stepMode" class="h-1 bg-gray-100 dark:bg-gray-700" aria-hidden="true">
-              <div class="h-full bg-emerald-500 transition-all duration-500" :style="{ width: `${((entryIndex + 1) / totalCount) * 100}%` }"></div>
-            </div>
             <div class="p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
               <span class="w-9 h-9 flex-shrink-0 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center justify-center shadow-sm shadow-emerald-600/30">{{ entryIndex + 1 }}</span>
-              <p class="flex-1 min-w-0 text-sm font-semibold text-gray-500 dark:text-gray-400">Question {{ entryIndex + 1 }} <span class="font-normal">of {{ totalCount }}</span></p>
+              <p class="flex-1 min-w-0 text-sm font-semibold text-gray-500 dark:text-gray-400"><template v-if="!stepMode">Question {{ entryIndex + 1 }} <span class="font-normal">of {{ totalCount }}</span></template></p>
               <span class="flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:ring-emerald-800">{{ fmtMarks(entry.question.marks) }} {{ Number(entry.question.marks) === 1 ? 'mark' : 'marks' }}</span>
               <span v-if="isLocked" class="shrink-0 px-2.5 py-1 rounded-full text-xs font-medium border" :class="questionStatusBadgeClass">{{ questionStatusLabel }}</span>
             </div>
@@ -405,6 +447,7 @@
                   :key="optIndex"
                   class="ans-opt"
                   :class="{ 'ans-opt-on': String(answers[entry.question.id]) === String(option.id), 'ans-opt-locked': isLocked }"
+                  @click="String(answers[entry.question.id]) === String(option.id) && autoAdvance(entry.question.id)"
                 >
                   <input
                     v-model="answers[entry.question.id]"
@@ -412,11 +455,11 @@
                     :value="option.id"
                     :disabled="isLocked"
                     class="sr-only"
-                    @change="triggerAutoSave"
+                    @change="triggerAutoSave(); autoAdvance(entry.question.id)"
                   >
-                  <span class="ans-opt-letter">{{ String.fromCharCode(65 + Number(optIndex)) }}</span>
+                  <span class="ans-opt-radio" aria-hidden="true"></span>
+                  <span class="ans-opt-key">{{ String.fromCharCode(65 + Number(optIndex)) }}</span>
                   <span class="flex-1 min-w-0 text-[0.95rem] text-gray-800 dark:text-gray-100 break-words">{{ option.option_text }}</span>
-                  <span class="ans-opt-tick" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg></span>
                 </label>
               </div>
 
@@ -436,39 +479,37 @@
                     class="sr-only"
                     @change="answers[entry.question.id] = JSON.stringify(multipleChoiceAnswers[entry.question.id] || []); triggerAutoSave()"
                   >
-                  <span class="ans-opt-letter">{{ String.fromCharCode(65 + Number(optIndex)) }}</span>
+                  <span class="ans-opt-radio is-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg></span>
+                  <span class="ans-opt-key">{{ String.fromCharCode(65 + Number(optIndex)) }}</span>
                   <span class="flex-1 min-w-0 text-[0.95rem] text-gray-800 dark:text-gray-100 break-words">{{ option.option_text }}</span>
-                  <span class="ans-opt-tick" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg></span>
                 </label>
               </div>
 
               <!-- True/False -->
               <div v-else-if="entry.question.question_type === 'true_false'" class="grid sm:grid-cols-2 gap-2.5" role="radiogroup">
-                <label class="ans-opt" :class="{ 'ans-opt-on': answers[entry.question.id] === 'true', 'ans-opt-locked': isLocked }">
+                <label class="ans-opt" :class="{ 'ans-opt-on': answers[entry.question.id] === 'true', 'ans-opt-locked': isLocked }" @click="answers[entry.question.id] === 'true' && autoAdvance(entry.question.id)">
                   <input
                     v-model="answers[entry.question.id]"
                     type="radio"
                     value="true"
                     :disabled="isLocked"
                     class="sr-only"
-                    @change="triggerAutoSave"
+                    @change="triggerAutoSave(); autoAdvance(entry.question.id)"
                   >
-                  <span class="ans-opt-letter">T</span>
+                  <span class="ans-opt-radio" aria-hidden="true"></span>
                   <span class="flex-1 text-[0.95rem] font-medium text-gray-800 dark:text-gray-100">True</span>
-                  <span class="ans-opt-tick" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg></span>
                 </label>
-                <label class="ans-opt" :class="{ 'ans-opt-on': answers[entry.question.id] === 'false', 'ans-opt-locked': isLocked }">
+                <label class="ans-opt" :class="{ 'ans-opt-on': answers[entry.question.id] === 'false', 'ans-opt-locked': isLocked }" @click="answers[entry.question.id] === 'false' && autoAdvance(entry.question.id)">
                   <input
                     v-model="answers[entry.question.id]"
                     type="radio"
                     value="false"
                     :disabled="isLocked"
                     class="sr-only"
-                    @change="triggerAutoSave"
+                    @change="triggerAutoSave(); autoAdvance(entry.question.id)"
                   >
-                  <span class="ans-opt-letter">F</span>
+                  <span class="ans-opt-radio" aria-hidden="true"></span>
                   <span class="flex-1 text-[0.95rem] font-medium text-gray-800 dark:text-gray-100">False</span>
-                  <span class="ans-opt-tick" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg></span>
                 </label>
               </div>
 
@@ -511,33 +552,47 @@
             </div>
           </div>
         </div>
+        </Teleport>
+        </template>
       </div>
 
-      <!-- Objective questions, one at a time: Next opens once this one is answered; the last one finishes -->
-      <div v-if="opened && stepMode && !isLocked" class="mt-4 flex items-center gap-2">
+      <!-- One at a time: picking an answer moves on by itself (no Next). Back, a Continue for
+           "choose several" (only the learner knows when they have them all), Finish on the last -->
+      <div v-if="stepMode && !isLocked" class="mt-5 flex items-center gap-3 min-h-[2.75rem]">
         <button
           type="button"
-          class="px-4 py-2.5 rounded-xl bg-white dark:bg-gray-800 ring-1 ring-gray-200 dark:ring-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-40 shadow-sm"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-white/80 dark:hover:bg-gray-800 hover:text-indigo-700 dark:hover:text-indigo-300 disabled:opacity-0 disabled:pointer-events-none transition"
           :disabled="step === 0"
           @click="goStep(step - 1)"
-        >← Back</button>
-        <span class="flex-1 text-center text-xs text-gray-500 dark:text-gray-400">
-          {{ answeredFlags[step] ? '' : 'Choose an answer to go on' }}
-        </span>
-        <button
-          v-if="step < totalCount - 1"
-          type="button"
-          class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-40 disabled:shadow-none shadow-md shadow-indigo-600/25 transition"
-          :disabled="!answeredFlags[step]"
-          @click="goStep(step + 1)"
-        >Next →</button>
-        <button
-          v-else
-          type="button"
-          class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-40 disabled:shadow-none shadow-md shadow-indigo-600/25 transition"
-          :disabled="!answeredFlags[step] || submitting"
-          @click="submitAssignment"
-        >{{ submitting ? 'Marking…' : 'Finish & see my mark' }}</button>
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          Back
+        </button>
+        <p class="flex-1 text-center text-xs text-gray-500 dark:text-gray-400">
+          <template v-if="!answeredFlags[step]">{{ currentIsMulti ? 'Choose all that are correct, then continue' : 'Tap an answer' }}</template>
+        </p>
+        <Transition name="quiz-pop">
+          <button
+            v-if="step < totalCount - 1 && currentIsMulti && answeredFlags[step]"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 shadow-lg shadow-indigo-600/25 transition"
+            @click="goStep(step + 1)"
+          >
+            Continue
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+          </button>
+          <button
+            v-else-if="step === totalCount - 1 && answeredFlags[step]"
+            type="button"
+            class="quiz-finish inline-flex items-center gap-2 px-6 py-3 rounded-full bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-lg shadow-emerald-600/30 disabled:opacity-60 transition"
+            :disabled="submitting"
+            @click="submitAssignment"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+            {{ submitting ? 'Marking…' : 'Finish & see my mark' }}
+          </button>
+        </Transition>
+      </div>
       </div>
 
       <!-- Sticky bottom action bar -->
@@ -581,7 +636,8 @@
 
 <script setup lang="ts">
 import { safeHtml } from '@/utils/safeHtml'
-import FlowerShower from '@/components/common/FlowerShower.vue'
+import BookFlipbook from '@/components/common/BookFlipbook.vue'
+import { confetti } from '@/utils/motion'
 import { fmtMarks } from '@/utils/marks'
 import AppIcon from '@/components/common/AppIcon.vue'
 import QuestionSupportFiles, { type QuestionFile } from '@/components/assignment/QuestionSupportFiles.vue'
@@ -710,11 +766,54 @@ const furthestOpen = computed(() => {
   const i = answeredFlags.value.findIndex(a => !a)
   return i === -1 ? totalCount.value - 1 : i
 })
+// The book's page size: wide on a laptop, tall on a phone (a page scrolls if a question is longer)
+const narrowScreen = ref(typeof window !== 'undefined' && window.innerWidth < 640)
+const onQuizResize = () => { narrowScreen.value = window.innerWidth < 640 }
+const quizPage = computed(() => (narrowScreen.value ? { w: 360, h: 440 } : { w: 560, h: 440 }))
+const quizBookRef = ref<InstanceType<typeof BookFlipbook> | null>(null)
+// the book follows the question shown: the next one turns over, the one before turns back
+watch(step, (to, from) => {
+  const book = quizBookRef.value
+  if (!book || !stepMode.value) return
+  const at = book.getCurrentPageIndex()
+  if (at === to) return
+  if (to === at + 1 && to === from + 1) book.flipNext({ silent: true })
+  else if (to === at - 1 && to === from - 1) book.flipPrev({ silent: true })
+  else book.turnToPage(to, { silent: true })
+})
+// turned by hand (a corner dragged): never past the first question not answered yet
+function onQuizBookFlip(page: number) {
+  if (page > furthestOpen.value) {
+    quizBookRef.value?.turnToPage(furthestOpen.value, { silent: true, animate: false })
+    return
+  }
+  if (page !== step.value) {
+    step.value = page
+    currentQuestionIndex.value = page
+  }
+}
+const currentIsMulti = computed(() => displayQuestions.value[step.value]?.question.question_type === 'multiple_choice_multiple')
 function goStep(index: number) {
-  if (index < 0 || index >= totalCount.value || index > furthestOpen.value) return
+  if (index < 0 || index >= totalCount.value || index > furthestOpen.value || index === step.value) return
   step.value = index
   currentQuestionIndex.value = index
   window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+// One answer picked (single choice, true/false): on to the next question by itself, after a
+// moment to see the choice ticked. "Choose several" keeps its Next button - only the learner
+// knows when they have picked them all.
+const AUTO_ADVANCE_MS = 450
+let autoAdvanceTimer: number | undefined
+function autoAdvance(questionId: number) {
+  if (!stepMode.value || isLocked.value) return
+  const at = displayQuestions.value.findIndex(e => e.question.id === questionId)
+  if (at !== step.value || at >= totalCount.value - 1) return
+  window.clearTimeout(autoAdvanceTimer)
+  autoAdvanceTimer = window.setTimeout(() => {
+    // still on that question (not moved by hand meanwhile), still answered
+    if (step.value === at && answeredFlags.value[at]) goStep(at + 1)
+  }, AUTO_ADVANCE_MS)
 }
 
 function goToQuestion(index: number) {
@@ -1086,12 +1185,18 @@ const startTimer = (secondsUsed = 0) => {
 
 // The time is over: whatever has been answered is handed in, as in an exam room
 let handedInForTime = false
+let leftPage = false
 const handInWhenTimeIsUp = async () => {
-  if (handedInForTime || isLocked.value || isPreview.value) return
+  if (handedInForTime || leftPage || isLocked.value || isPreview.value) return
   handedInForTime = true
   toast.info('Time is up - your answers are being handed in')
   showSubmitConfirm.value = false
   await submitAssignment()
+  // not through (no internet, server busy): keep trying - the server hands in what was saved anyway
+  if (!isLocked.value) {
+    handedInForTime = false
+    window.setTimeout(handInWhenTimeIsUp, 10000)
+  }
 }
 
 const triggerAutoSave = () => {
@@ -1123,13 +1228,7 @@ const autoSave = async (delay = 3000) => {
         status: 'in_progress'
       }
 
-      let response
-      if (submissionId.value) {
-        response = await axios.put(`${API_BASE}/student/assignments/submissions/${submissionId.value}`, data)
-      } else {
-        response = await axios.post(`${API_BASE}/student/assignments/${route.params.id}/submit`, data)
-        submissionId.value = response.data.data.id
-      }
+      const response = await sendAnswers(data)
 
       if (response.data.success) {
         autoSaveStatus.value = 'saved'
@@ -1137,7 +1236,14 @@ const autoSave = async (delay = 3000) => {
         // past the time limit the server has handed in what was saved
         if (response.data.data.time_up) {
           submissionStatus.value = response.data.data.status
+          if (timerInterval) { clearInterval(timerInterval); timerInterval = null }
           toast.error(response.data.message)
+          // objectives marked on the spot: straight to the score
+          const auto = response.data.data.auto_marked
+          if (auto && response.data.data.id) {
+            router.replace(`/student/assignments/${route.params.id}/result/${response.data.data.id}?celebrate=1`)
+            return
+          }
         }
       }
     } catch (err: any) {
@@ -1176,13 +1282,7 @@ const saveDraft = async () => {
       status: 'in_progress'
     }
 
-    let response
-    if (submissionId.value) {
-      response = await axios.put(`${API_BASE}/student/assignments/submissions/${submissionId.value}`, data)
-    } else {
-      response = await axios.post(`${API_BASE}/student/assignments/${route.params.id}/submit`, data)
-      submissionId.value = response.data.data.id
-    }
+    const response = await sendAnswers(data)
 
     if (response.data.success) {
       autoSaveStatus.value = 'saved'
@@ -1194,6 +1294,25 @@ const saveDraft = async () => {
   } finally {
     saving.value = false
   }
+}
+
+/**
+ * Send the answers: to the attempt already started, or a new one. If the attempt is gone (a
+ * teacher deleted it for a redo while the page was open), a new attempt is started with every
+ * answer on the page, rather than every save failing.
+ */
+const sendAnswers = async (data: Record<string, unknown>) => {
+  if (submissionId.value) {
+    try {
+      return await axios.put(`${API_BASE}/student/assignments/submissions/${submissionId.value}`, data)
+    } catch (err: any) {
+      if (err.response?.status !== 404) throw err
+      submissionId.value = null
+    }
+  }
+  const response = await axios.post(`${API_BASE}/student/assignments/${route.params.id}/submit`, data)
+  if (response.data?.data?.id) submissionId.value = response.data.data.id
+  return response
 }
 
 const prepareAnswers = () => {
@@ -1261,12 +1380,7 @@ const submitAssignment = async () => {
       status: 'submitted'
     }
 
-    let response
-    if (submissionId.value) {
-      response = await axios.put(`${API_BASE}/student/assignments/submissions/${submissionId.value}`, data)
-    } else {
-      response = await axios.post(`${API_BASE}/student/assignments/${route.params.id}/submit`, data)
-    }
+    const response = await sendAnswers(data)
 
     if (response.data.success) {
       showSubmitConfirm.value = false
@@ -1297,6 +1411,14 @@ const submitAssignment = async () => {
 // link (ENotePreview.vue's per-page "Attempt" or the topic-completion "Attempt ... Now" CTA), so
 // the post-submit screen can send them back into the reader instead of the plain Assessments list.
 const showCompletionScreen = ref(false)
+// handed in: the report card's "well done" celebration, gold and blue confetti with stars in two waves
+let confettiTimer = 0
+watch(showCompletionScreen, (shown) => {
+  if (!shown) return
+  confetti(160, 1001)
+  confettiTimer = window.setTimeout(() => confetti(120, 1001), 1500)
+})
+onUnmounted(() => window.clearTimeout(confettiTimer))
 const completionOrigin = computed(() => (route.query.origin as string) || '')
 const completionTopicId = computed(() => route.query.topicId as string | undefined)
 const completionNextPageId = computed(() => route.query.nextPageId as string | undefined)
@@ -1317,6 +1439,7 @@ const backToEnotes = () => {
 }
 
 onMounted(() => {
+  window.addEventListener('resize', onQuizResize)
   loadAssignment()
   window.addEventListener('online', onOnline)
   window.addEventListener('beforeunload', onBeforeUnload)
@@ -1324,6 +1447,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  leftPage = true
+  window.removeEventListener('resize', onQuizResize)
+  window.clearTimeout(autoAdvanceTimer)
   if (timerInterval) {
     clearInterval(timerInterval)
   }
@@ -1337,24 +1463,78 @@ onUnmounted(() => {
 <style scoped>
 /* an answer choice: a card with its letter, green and ticked when chosen */
 .ans-opt { display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 1rem; border-radius: 0.9rem; background: #fff; box-shadow: inset 0 0 0 1.5px #e5e7eb; cursor: pointer; transition: box-shadow .15s, background-color .15s, transform .15s; }
-.ans-opt:hover { box-shadow: inset 0 0 0 1.5px #86efac; background: #f7fdf9; }
+@media (hover: hover) { .ans-opt:hover { background: #f8fafc; } }
 .ans-opt:active { transform: scale(0.995); }
-.ans-opt:focus-within { outline: 2px solid #22a45d; outline-offset: 2px; }
-.ans-opt-letter { width: 2rem; height: 2rem; flex-shrink: 0; border-radius: 0.6rem; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; color: #4b5563; background: #f3f4f6; transition: background-color .15s, color .15s; }
-.ans-opt-tick { width: 1.4rem; height: 1.4rem; flex-shrink: 0; border-radius: 9999px; display: flex; align-items: center; justify-content: center; color: #fff; background: #16a34a; opacity: 0; transform: scale(.6); transition: opacity .15s, transform .15s; }
-.ans-opt-on { box-shadow: inset 0 0 0 2px #16a34a; background: #f0fdf4; }
-.ans-opt-on:hover { box-shadow: inset 0 0 0 2px #16a34a; background: #f0fdf4; }
-.ans-opt-on .ans-opt-letter { background: #16a34a; color: #fff; }
-.ans-opt-on .ans-opt-tick { opacity: 1; transform: scale(1); }
+/* keyboard focus only (not after a tap or click) */
+.ans-opt:has(input:focus-visible) { outline: 2px solid #6366f1; outline-offset: 2px; }
+.ans-opt-on { background: #f0fdf4; }
+.ans-opt-on:hover { background: #f0fdf4; }
 .ans-opt-locked { cursor: default; }
+
+/* A modern radio button: a ring that fills green, with a white dot springing in; "choose several"
+   gets the same as a rounded checkbox with a tick. The option's letter sits beside it, small. */
+.ans-opt-radio { position: relative; width: 1.4rem; height: 1.4rem; flex-shrink: 0; border-radius: 9999px; background: #fff; box-shadow: inset 0 0 0 2px #cbd5e1; display: flex; align-items: center; justify-content: center; color: #fff; transition: background-color .2s, box-shadow .2s; }
+.ans-opt-radio:not(.is-check)::after { content: ''; width: .5rem; height: .5rem; border-radius: 9999px; background: #fff; transform: scale(0); transition: transform .28s cubic-bezier(.3, 1.7, .5, 1); }
+.ans-opt-radio.is-check { border-radius: .45rem; }
+.ans-opt-radio.is-check svg { width: .85rem; height: .85rem; transform: scale(0); transition: transform .28s cubic-bezier(.3, 1.7, .5, 1); }
+@media (hover: hover) { .ans-opt:hover:not(.ans-opt-locked):not(.ans-opt-on) .ans-opt-radio { box-shadow: inset 0 0 0 2px #94a3b8; } }
+.ans-opt-on .ans-opt-radio, .ans-opt-on:hover .ans-opt-radio { background: #16a34a; box-shadow: inset 0 0 0 2px #16a34a, 0 0 0 4px rgba(22, 163, 74, .18); }
+.ans-opt-on .ans-opt-radio::after, .ans-opt-on .ans-opt-radio.is-check svg { transform: scale(1); }
+.ans-opt-key { flex-shrink: 0; min-width: .9rem; font-size: .75rem; font-weight: 700; color: #94a3b8; transition: color .2s; }
+.ans-opt-on .ans-opt-key { color: #15803d; }
+
+/* One question at a time (objectives): a centred card that slides, options that come in one by one */
+.quiz-stage .ans-opt { padding: 0.95rem 1.1rem; }
+@media (hover: hover) { .quiz-stage .ans-opt:hover:not(.ans-opt-locked) { transform: translateY(-1px); } }
+.quiz-stage .ans-opt-on { animation: quiz-pick .38s cubic-bezier(.2, .8, .2, 1); }
+@keyframes quiz-pick { 0% { transform: scale(1); } 40% { transform: scale(1.025); } 100% { transform: scale(1); } }
+
+/* The book of questions: glass pages (frosted, with soft colour glowing through), turning like the
+   eLibrary's book. Its dark cover board is left out - glass pages float on the page instead. */
+.quiz-book-wrap { padding: 6px 0 4px; }
+.quiz-book { position: relative; z-index: 1; width: 100%; margin: 0 auto; }
+.quiz-book :deep(.book-board) { display: none; }
+.quiz-glow { position: absolute; z-index: 0; border-radius: 9999px; filter: blur(48px); opacity: .55; pointer-events: none; }
+.quiz-glow-a { width: 46%; height: 60%; left: -4%; top: 6%; background: #818cf8; }
+.quiz-glow-b { width: 40%; height: 55%; right: -4%; bottom: 0; background: #34d399; }
+.quiz-page { border-radius: 22px; background: rgba(255, 255, 255, .78); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .75), inset 0 1px 0 rgba(255, 255, 255, .9), 0 20px 44px -18px rgba(30, 41, 99, .35); overflow: hidden; }
+.quiz-page-slot { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.quiz-sheet { background: transparent; }
+/* options as glass chips on the glass page */
+.quiz-stage .ans-opt { background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .9), 0 1px 2px rgba(30, 41, 99, .06); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.quiz-stage .ans-opt-on, .quiz-stage .ans-opt-on:hover { background: rgba(220, 252, 231, .8); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .9), 0 6px 16px -10px rgba(22, 163, 74, .35); }
+@media (hover: hover) { .quiz-stage .ans-opt:hover:not(.ans-opt-on):not(.ans-opt-locked) { background: rgba(255, 255, 255, .85); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .9), 0 6px 16px -10px rgba(30, 41, 99, .3); } }
+
+.quiz-pop-enter-active, .quiz-pop-leave-active { transition: opacity .22s ease, transform .26s cubic-bezier(.2, .8, .2, 1); }
+.quiz-pop-enter-from, .quiz-pop-leave-to { opacity: 0; transform: scale(.85) translateY(6px); }
+.quiz-finish { animation: quiz-glow 1.8s ease-in-out infinite; }
+@keyframes quiz-glow { 0%, 100% { box-shadow: 0 8px 20px -6px rgba(5, 150, 105, .45); } 50% { box-shadow: 0 8px 28px -2px rgba(5, 150, 105, .7); } }
+
+.quiz-seg:not(:disabled) { cursor: pointer; }
+.quiz-seg:not(:disabled):hover { transform: scaleY(1.5); }
+.quiz-seg { transition: background-color .3s, transform .15s; }
+.quiz-timer-urgent { animation: quiz-urgent 1s ease-in-out infinite; }
+@keyframes quiz-urgent { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .quiz-stage .ans-opt, .quiz-stage .ans-opt-on, .quiz-finish, .quiz-timer-urgent { animation: none; }
+  .quiz-pop-enter-active, .quiz-pop-leave-active { transition: none; }
+}
 .ans-opt-locked:hover:not(.ans-opt-on) { box-shadow: inset 0 0 0 1.5px #e5e7eb; background: #fff; }
 </style>
 
 <style>
 /* the answer choices in dark mode (not scoped, so .dark on <html> reaches them) */
 html.dark .ans-opt { background: #1f2937; box-shadow: inset 0 0 0 1.5px #374151; }
-html.dark .ans-opt:hover { background: #1f2a24; box-shadow: inset 0 0 0 1.5px #166534; }
-html.dark .ans-opt-letter { background: #374151; color: #d1d5db; }
-html.dark .ans-opt-on, html.dark .ans-opt-on:hover { background: #14271c; box-shadow: inset 0 0 0 2px #22c55e; }
-html.dark .ans-opt-on .ans-opt-letter { background: #22c55e; color: #052e16; }
+@media (hover: hover) { html.dark .ans-opt:hover { background: #243041; } }
+html.dark .ans-opt-radio { background: #111827; box-shadow: inset 0 0 0 2px #4b5563; }
+html.dark .ans-opt-on .ans-opt-radio { background: #22c55e; box-shadow: inset 0 0 0 2px #22c55e, 0 0 0 4px rgba(34, 197, 94, .2); color: #052e16; }
+html.dark .ans-opt-on .ans-opt-radio:not(.is-check)::after { background: #052e16; }
+html.dark .ans-opt-key { color: #6b7280; }
+html.dark .ans-opt-on .ans-opt-key { color: #4ade80; }
+html.dark .ans-opt-on, html.dark .ans-opt-on:hover { background: #14271c; }
+html.dark .quiz-page { background: rgba(17, 24, 39, .72); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), inset 0 1px 0 rgba(255, 255, 255, .1), 0 20px 44px -18px rgba(0, 0, 0, .7); }
+html.dark .quiz-stage .ans-opt { background: rgba(31, 41, 55, .55); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .08); }
+html.dark .quiz-stage .ans-opt-on, html.dark .quiz-stage .ans-opt-on:hover { background: rgba(20, 83, 45, .55); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .08); }
+html.dark .quiz-glow { opacity: .3; }
 </style>

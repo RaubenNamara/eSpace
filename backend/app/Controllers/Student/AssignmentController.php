@@ -34,6 +34,9 @@ class AssignmentController extends Controller
 
         try {
             \eSpace\App\Utils\AssignmentRedo::ensureSchema($this->pdo);
+            // timed papers whose time ran out while the page was closed: handed in (and objectives
+            // marked) now, so the list says done and shows the score
+            \eSpace\App\Utils\TimedAttempt::closeExpired($this->pdo, (int) $studentId);
             $sql = "SELECT
                 a.id,
                 a.title,
@@ -285,14 +288,8 @@ class AssignmentController extends Controller
                              VALUES (:assignment_id, :student_id, 1, NOW(), 'in_progress', NOW(), NOW())"
                         )->execute(['assignment_id' => $assignmentId, 'student_id' => $studentId]);
                     }
-                } elseif ($this->attemptTimeIsUp((int) $startedId)) {
-                    $this->pdo->prepare("UPDATE assignment_submissions SET status = 'submitted', submitted_at = NOW(), updated_at = NOW() WHERE id = :id AND status = 'in_progress'")
-                        ->execute(['id' => $startedId]);
-                    try {
-                        \eSpace\App\Services\ObjectiveAutoMark::markAndRelease($this->pdo, (int) $startedId, (int) $assignmentId);
-                    } catch (\Throwable $e) {
-                        error_log('Objective auto-marking failed: ' . $e->getMessage());
-                    }
+                } else {
+                    \eSpace\App\Utils\TimedAttempt::closeExpired($this->pdo, (int) $studentId, (int) $assignmentId);
                 }
             }
 
@@ -618,6 +615,24 @@ class AssignmentController extends Controller
             // written in its time, and PHP here runs in UTC, three hours behind it.
             if ($this->pastDeadline((int) $assignmentId)) {
                 $this->pdo->rollBack();
+                // A timed paper begun before the deadline is not left open for ever: what was
+                // saved is handed in (and objectives marked), as when its time runs out
+                if ((int) ($assignment['duration_minutes'] ?? 0) > 0) {
+                    $open = $this->pdo->prepare("SELECT id FROM assignment_submissions WHERE assignment_id = ? AND student_id = ? AND status = 'in_progress' AND started_at IS NOT NULL LIMIT 1");
+                    $open->execute([$assignmentId, $studentId]);
+                    $openId = (int) $open->fetchColumn();
+                    $handed = $openId ? \eSpace\App\Utils\TimedAttempt::handIn($this->pdo, $openId, (int) $assignmentId) : null;
+                    if ($handed !== null) {
+                        $this->success([
+                            'id' => $openId,
+                            'status' => $handed['auto_marked'] ? 'returned' : 'submitted',
+                            'submission_timing' => 'on_time',
+                            'auto_marked' => $handed['auto_marked'],
+                            'time_up' => true
+                        ], 'The deadline has passed - what you saved has been handed in');
+                        return;
+                    }
+                }
                 $this->deadlineRefused();
                 return;
             }
@@ -1306,7 +1321,7 @@ class AssignmentController extends Controller
     {
         // a minute and a half's grace: the page's own hand-in at time-up has to arrive
         $stmt = $this->pdo->prepare(
-            'SELECT a.duration_minutes * 60 + 90 < TIMESTAMPDIFF(SECOND, s.started_at, NOW())
+            'SELECT a.duration_minutes * 60 + ' . \eSpace\App\Utils\TimedAttempt::GRACE_SECONDS . ' < TIMESTAMPDIFF(SECOND, s.started_at, NOW())
              FROM assignment_submissions s JOIN assignments a ON a.id = s.assignment_id
              WHERE s.id = ? AND a.duration_minutes > 0 AND s.started_at IS NOT NULL'
         );

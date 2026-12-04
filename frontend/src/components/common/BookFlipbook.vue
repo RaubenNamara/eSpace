@@ -649,13 +649,26 @@ async function rebuild() {
   build()
 }
 
+/**
+ * A turn asked for by code (Next/Prev buttons, auto-advance) always turns. page-flip aims it at a
+ * point 1px from the book's top, measured as if the book filled its box - when the book sits lower
+ * (a box taller than the book's shape), that point is above the page, fails the corners-only click
+ * check, and nothing turns. The check is about where a hand presses, so it is off for this turn.
+ */
+function turnByCode(turn: () => void) {
+  const settings = (flip as any)?.getSettings?.()
+  if (!flip || !settings) return
+  const was = settings.disableFlipByClick
+  settings.disableFlipByClick = false
+  try { turn() } finally { settings.disableFlipByClick = was }
+}
 function flipNext(opts?: { silent?: boolean }) {
   if (opts?.silent) keepQuiet()
-  flip?.flipNext()
+  turnByCode(() => flip?.flipNext())
 }
 function flipPrev(opts?: { silent?: boolean }) {
   if (opts?.silent) keepQuiet()
-  flip?.flipPrev()
+  turnByCode(() => flip?.flipPrev())
 }
 /**
  * Jump to a page. A jump of more than a couple of spreads turns a fanned bundle of pages at once
