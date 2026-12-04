@@ -51,7 +51,12 @@ export interface ReportTeacher {
   published?: number
   things_done: number
   score: number
+  /** share of the kinds of work (areas) done: 100 = all of them */
   percent: number
+  /** how much of each kind of work: assessments, marked, enotes, topics, live, labs, item_bank, elibrary, logins */
+  areas?: Record<string, number>
+  areas_done?: number
+  areas_total?: number
   rank: number | null
   activities: ReportActivity[]
 }
@@ -124,14 +129,16 @@ export const summaryColumns = (teachers: ReportTeacher[]) =>
 
 /** the one-line explanation of the percentage, on the page and in the PDF */
 export const PERCENT_NOTE =
-  'Top teacher of the day = 100%.'
+  'Score: 100% means every kind of work was done.'
 
 /** "Daily" / "Weekly" / "Monthly" teacher report */
 export const reportTitle = (p: ReportPeriod = 'day') =>
   `${p === 'week' ? 'Weekly' : p === 'month' ? 'Monthly' : 'Daily'} teacher report`
 /** "of the day" / "of the week" / "of the month" */
 export const periodNoun = (p: ReportPeriod = 'day') => (p === 'week' ? 'week' : p === 'month' ? 'month' : 'day')
-export const percentNote = (p: ReportPeriod = 'day') => `Top teacher of the ${periodNoun(p)} = 100%.`
+export const percentNote = (p: ReportPeriod = 'day') =>
+  `Score: 100% means all ${AREA_CELLS.length} kinds of work were done in the ${periodNoun(p)} (${AREA_CELLS.map(a => a.long).join(', ')}). `
+  + 'Each kind not done takes its share off (shown as a grey 0). Teachers on the same percentage are ranked by how much they did.'
 
 type RGB = [number, number, number]
 const INK: RGB = [17, 24, 39]
@@ -222,22 +229,26 @@ export function workSummary(t: ReportTeacher): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-/** short headings for each kind of work, in the small table under each teacher */
-const CELL_LABELS: Record<string, string> = {
-  assignment_created: 'Assess set',
-  assignment_published: 'Assess pub.',
-  scripts_marked: 'Marked',
-  virtual_lab_graded: 'Labs grd.',
-  enote_created: 'eNotes',
-  enote_published: 'eNotes pub.',
-  enote_pages_edited: 'Pg edits',
-  video_added: 'Videos',
-  live_class_scheduled: 'Live sch.',
-  live_class_held: 'Live held',
-  live_quiz_run: 'Quizzes',
-  virtual_lab_set: 'Labs set',
-  questions_added: 'Q-bank',
-  book_uploaded: 'Books',
+export interface WorkCell { label: string; value: string; title: string; warn?: boolean; percent?: number; missing?: boolean }
+
+/**
+ * The kinds of work every teacher is expected to do, in the order of the small table. The score is
+ * the share of these done (the server works it out from the same `areas`).
+ */
+export const AREA_CELLS: { key: string; label: string; long: string }[] = [
+  { key: 'assessments', label: 'Assess pub.', long: 'assessments published' },
+  { key: 'marked', label: 'Marked', long: 'scripts marked' },
+  { key: 'enotes', label: 'Pg edits', long: 'eNote pages written' },
+  { key: 'topics', label: 'Topics', long: 'topics covered' },
+  { key: 'live', label: 'Live', long: 'live classes or videos' },
+  { key: 'labs', label: 'Labs set', long: 'virtual labs set' },
+  { key: 'item_bank', label: 'Q-bank', long: 'item bank questions' },
+  { key: 'elibrary', label: 'Books', long: 'books uploaded' },
+  { key: 'logins', label: 'Logins', long: 'signing in' },
+]
+
+/** other work, shown when done; it adds to the points that order equal percentages */
+const EXTRA_CELLS: Record<string, string> = {
   topic_taught: 'Taught',
   questions_answered: 'Qns ans.',
   physical_assessment_created: 'Pract.',
@@ -245,46 +256,40 @@ const CELL_LABELS: Record<string, string> = {
   attendance_updated: 'Register',
 }
 
-export interface WorkCell { label: string; value: string; title: string; warn?: boolean; percent?: number }
-
 /**
- * What a teacher did as a small table: an abbreviated heading over each figure
- * ("Asmt set 7 | Marked 75 | Pg edits 117 | Topics 10 | Logins 40/5d | Unmarked 51").
+ * What a teacher did as a small table: every kind of work that counts towards the score (a grey 0
+ * when not done), any other work, then the score ("Assess pub. 7 | Marked 75 | ... | Score (8/9) 89%").
  */
 export function workCells(t: ReportTeacher, period: ReportPeriod = 'day'): WorkCell[] {
-  const byType = new Map<string, number>()
-  t.activities.forEach(a => byType.set(a.type, (byType.get(a.type) || 0) + a.count))
-  // eNotes show as Topics covered (published work only), not as cells of their own
-  byType.delete('enote_created')
-  byType.delete('enote_published')
-  // not shown: assessments set (published ones are) and Scheme ticks
-  byType.delete('assignment_created')
-  byType.delete('topic_taught')
-  // virtual labs always have a cell, even at 0
-  if (!byType.has('virtual_lab_set')) byType.set('virtual_lab_set', 0)
-  // published assessments come from the period's count (published straight away or later), as in the summary
-  byType.delete('assignment_published')
-  if (t.published) byType.set('assignment_published', t.published)
-  const order = Object.keys(CELL_LABELS)
-  const rank = (type: string) => (order.includes(type) ? order.indexOf(type) : order.length)
-  const cells: WorkCell[] = [...byType.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([type, n]) => ({
-    label: CELL_LABELS[type] || type.replace(/_/g, ' '),
-    value: String(n),
-    title: workSummary({ ...t, activities: [{ type, label: '', title: null, count: n, at: '' }] }),
-  }))
-  if (t.topics.length) cells.push({ label: 'Topics', value: String(t.topics.length), title: 'Topics in eNotes and assessments published in this period' })
-  const logins = !t.signins
-    ? '-'
-    : period === 'day'
-      ? `${t.signins} (${asDate(t.first_signin!).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })})`
-      : `${t.signins}/${t.days_signed_in}d`
-  cells.push({ label: 'Logins', value: logins, title: signinLine(t, period) })
-  // unmarked scripts sit next to the marked ones
+  const areas = t.areas || {}
+  const cells: WorkCell[] = AREA_CELLS.map(a => {
+    const n = Number(areas[a.key]) || 0
+    let value = String(n)
+    let title = n ? `${a.long[0].toUpperCase()}${a.long.slice(1)}: ${n}` : `Not done: ${a.long}`
+    if (a.key === 'logins') {
+      value = !t.signins
+        ? '0'
+        : period === 'day'
+          ? `${t.signins} (${asDate(t.first_signin!).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })})`
+          : `${t.signins}/${t.days_signed_in}d`
+      title = signinLine(t, period)
+    } else if (a.key === 'topics' && n) {
+      title = 'Topics in eNotes and assessments published in this period'
+    }
+    return { label: a.label, value, title, missing: n === 0 }
+  })
+  // unmarked scripts sit next to the marked ones (not part of the score)
   if (t.unmarked) {
-    const at = cells.findIndex(c => c.label === CELL_LABELS.scripts_marked)
-    cells.splice(at < 0 ? 0 : at + 1, 0, { label: 'Unmarked', value: String(t.unmarked), title: 'Scripts waiting to be marked (now)', warn: true })
+    const at = cells.findIndex(c => c.label === 'Marked')
+    cells.splice(at + 1, 0, { label: 'Unmarked', value: String(t.unmarked), title: 'Scripts waiting to be marked (now)', warn: true })
   }
-  cells.push({ label: 'Score', value: `${t.percent}%`, title: 'Top teacher of the period = 100%', percent: t.percent })
+  for (const [type, label] of Object.entries(EXTRA_CELLS)) {
+    const n = tallyOf(t, type)
+    if (n) cells.push({ label, value: String(n), title: workSummary({ ...t, activities: [{ type, label: '', title: null, count: n, at: '' }] }) })
+  }
+  const done = t.areas_done ?? 0
+  const total = t.areas_total ?? AREA_CELLS.length
+  cells.push({ label: `Score (${done}/${total})`, value: `${t.percent}%`, title: `${done} of the ${total} kinds of work done`, percent: t.percent })
   return cells
 }
 
@@ -492,9 +497,9 @@ export function buildTeacherActivityPdf(
         draw(CELL_LINE)
         fill([255, 255, 255])
         doc.rect(cx, cy, c.w, CELL_H, 'FD')
-        fill(BRAND)
+        fill(c.missing ? SOFT : BRAND)
         doc.rect(cx, cy, c.w, 3.5, 'FD')
-        font('bold', 6.6, BRAND_INK)
+        font('bold', 6.6, c.missing ? FAINT : BRAND_INK)
         doc.text(clean(c.label), cx + c.w / 2, cy + 2.55, { align: 'center' })
         if (c.percent !== undefined) {
           // the score: a small bar and the percentage, inside the cell
@@ -507,7 +512,7 @@ export function buildTeacherActivityPdf(
           font('bold', 9, tone.rgb)
           doc.text(clean(c.value), cx + c.w - 1.8, cy + 7.2, { align: 'right' })
         } else {
-          font('bold', 9, c.warn ? [225, 29, 72] : INK)
+          font('bold', 9, c.warn ? [225, 29, 72] : c.missing ? [203, 213, 225] : INK)
           doc.text(clean(c.value), cx + c.w / 2, cy + 7.2, { align: 'center' })
         }
         cx += c.w

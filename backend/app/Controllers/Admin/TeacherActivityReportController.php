@@ -47,6 +47,23 @@ class TeacherActivityReportController extends Controller
         'day_signed_in' => 1,
     ];
 
+    /**
+     * The kinds of work a teacher is expected to do. 100% = every one of them done in the period;
+     * each one missing takes its share off. The kinds of work in each (logins, assessments and
+     * topics are counted separately, see areas()).
+     */
+    public const AREAS = [
+        'assessments' => [],
+        'marked' => ['scripts_marked', 'virtual_lab_graded'],
+        'enotes' => ['enote_pages_edited'],
+        'topics' => [],
+        'live' => ['video_added', 'live_class_scheduled', 'live_class_held', 'live_quiz_run'],
+        'labs' => ['virtual_lab_set'],
+        'item_bank' => ['questions_added'],
+        'elibrary' => ['book_uploaded'],
+        'logins' => [],
+    ];
+
     /** the report's columns, and the kinds of work in each */
     private const GROUPS = [
         'assessments' => ['assignment_created', 'assignment_published'],
@@ -126,6 +143,10 @@ class TeacherActivityReportController extends Controller
                 'things_done' => 0,
                 'score' => 0.0,
                 'percent' => 0,
+                // how much of each kind of work (AREAS), and how many kinds were done
+                'areas' => array_fill_keys(array_keys(self::AREAS), 0),
+                'areas_done' => 0,
+                'areas_total' => count(self::AREAS),
                 'rank' => null,
                 'activities' => [],
             ];
@@ -238,6 +259,15 @@ class TeacherActivityReportController extends Controller
 
         foreach ($rows as &$r) {
             $r['score'] = round($r['score'] + $r['days_signed_in'] * self::WEIGHTS['day_signed_in'], 1);
+            foreach (self::AREAS as $area => $types) {
+                $r['areas'][$area] = match ($area) {
+                    'assessments' => (int) $r['published'],
+                    'topics' => count($r['topics']),
+                    'logins' => (int) $r['days_signed_in'],
+                    default => (int) array_sum(array_map(fn ($t) => $r['tally'][$t] ?? 0, $types)),
+                };
+            }
+            $r['areas_done'] = count(array_filter($r['areas'], fn ($n) => $n > 0));
             usort($r['activities'], fn ($a, $b) => strcmp($a['at'], $b['at']));
         }
         unset($r);
@@ -246,24 +276,28 @@ class TeacherActivityReportController extends Controller
     }
 
     /**
-     * Highest score first; each teacher's percentage is their score against the top score (the
-     * most active teacher is 100%). Teachers with the same score share a rank.
+     * Each teacher's percentage is the share of the kinds of work (AREAS) they did: 100% only for
+     * one who did all of them. Ranked by that percentage; between equal percentages, by the work
+     * score (how much they did). Teachers with the same percentage and score share a rank.
      */
     private function ranked(array $rows): array
     {
-        usort($rows, fn ($a, $b) => $b['score'] <=> $a['score'] ?: strcasecmp($a['name'], $b['name']));
-        $top = $rows[0]['score'] ?? 0;
+        foreach ($rows as &$r) {
+            $r['percent'] = (int) round($r['areas_done'] / max(1, $r['areas_total']) * 100);
+        }
+        unset($r);
+        usort($rows, fn ($a, $b) => $b['percent'] <=> $a['percent'] ?: $b['score'] <=> $a['score'] ?: strcasecmp($a['name'], $b['name']));
         $rank = 0;
         $prev = null;
         foreach ($rows as $i => &$r) {
-            $r['percent'] = $top > 0 ? (int) round($r['score'] / $top * 100) : 0;
-            if ($r['score'] <= 0) {
+            if ($r['score'] <= 0 && $r['areas_done'] === 0) {
                 $r['rank'] = null;
                 continue;
             }
-            if ($r['score'] !== $prev) {
+            $key = $r['percent'] . '|' . $r['score'];
+            if ($key !== $prev) {
                 $rank = $i + 1;
-                $prev = $r['score'];
+                $prev = $key;
             }
             $r['rank'] = $rank;
         }
