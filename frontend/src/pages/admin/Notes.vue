@@ -303,11 +303,20 @@ const subjectFilter = ref('')
 const teacherName = (t: ENoteTopic) => t.teacher_first_name ? `${t.teacher_first_name} ${t.teacher_last_name ?? ''}`.trim() : 'Unknown teacher'
 const inDepartment = computed(() => topics.value.filter(t => !departmentFilter.value || String(t.department_id) === departmentFilter.value))
 
+// The cards count what is on screen: the open class and the department / subject / search
+// filters (not the status - each card is a status)
+const statBase = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return inDepartment.value.filter(t =>
+    (!subjectFilter.value || String(t.subject_id) === subjectFilter.value) &&
+    (!q || [t.title, t.description, teacherName(t)].some(s => (s || '').toLowerCase().includes(q))) &&
+    (activeClassName.value === ALL || classOf(t) === activeClassName.value))
+})
 const statItems = computed<StatItem[]>(() => [
-  { label: 'All topics', value: inDepartment.value.length, key: '', tone: 'gray' },
-  { label: 'Published', value: inDepartment.value.filter(t => t.status === 'published').length, key: 'published', tone: 'emerald' },
-  { label: 'Draft', value: inDepartment.value.filter(t => t.status === 'draft').length, key: 'draft', tone: 'amber' },
-  { label: 'Archived', value: inDepartment.value.filter(t => t.status === 'archived').length, key: 'archived', tone: 'gray' }
+  { label: 'All topics', value: statBase.value.length, key: '', tone: 'gray' },
+  { label: 'Published', value: statBase.value.filter(t => t.status === 'published').length, key: 'published', tone: 'emerald' },
+  { label: 'Draft', value: statBase.value.filter(t => t.status === 'draft').length, key: 'draft', tone: 'amber' },
+  { label: 'Archived', value: statBase.value.filter(t => t.status === 'archived').length, key: 'archived', tone: 'gray' }
 ])
 const departmentOptions = computed<PickerOption<string>[]>(() => [
   { value: '', label: 'All departments' },
