@@ -121,21 +121,23 @@
                   >
                     <div class="flex items-start justify-between gap-3">
                       <p class="min-w-0 text-[15px] font-semibold leading-snug text-gray-900 dark:text-white line-clamp-2" :title="a.title">{{ a.title }}</p>
-                      <!-- A draft: its badge opens a small menu to publish it for the teacher -->
-                      <div v-if="a.status === 'draft'" class="relative flex-shrink-0">
+                      <!-- Draft or published: the badge opens a small menu to publish it, or put it back in draft -->
+                      <div v-if="a.status === 'draft' || a.status === 'published'" class="relative flex-shrink-0">
                         <button
                           type="button"
-                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ring-1 ring-yellow-300/70 hover:ring-yellow-400 transition"
-                          :class="statusBadge(a.status)"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ring-1 transition"
+                          :class="[statusBadge(a.status), a.status === 'draft' ? 'ring-yellow-300/70 hover:ring-yellow-400' : 'ring-green-300/70 hover:ring-green-400']"
                           :aria-expanded="statusMenuFor === a.id"
                           aria-haspopup="menu"
+                          :title="a.status === 'draft' ? 'Publish it for the teacher' : 'Move it back to draft'"
                           @click.stop="statusMenuFor = statusMenuFor === a.id ? null : a.id"
                         >
-                          <span class="h-1.5 w-1.5 rounded-full bg-current opacity-70"></span>{{ publishingId === a.id ? 'Publishing…' : 'Draft' }}
+                          <span class="h-1.5 w-1.5 rounded-full bg-current opacity-70"></span>{{ publishingId === a.id ? (a.status === 'draft' ? 'Publishing…' : 'Moving…') : capitalize(a.status) }}
                           <svg class="w-3 h-3 transition-transform" :class="{ 'rotate-180': statusMenuFor === a.id }" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
                         </button>
-                        <div v-if="statusMenuFor === a.id" class="absolute right-0 top-full mt-1.5 w-48 rounded-xl bg-white dark:bg-gray-800 shadow-xl ring-1 ring-gray-200 dark:ring-gray-700 p-1 z-30" role="menu" @click.stop>
+                        <div v-if="statusMenuFor === a.id" class="absolute right-0 top-full mt-1.5 w-52 rounded-xl bg-white dark:bg-gray-800 shadow-xl ring-1 ring-gray-200 dark:ring-gray-700 p-1 z-30" role="menu" @click.stop>
                           <button
+                            v-if="a.status === 'draft'"
                             type="button"
                             role="menuitem"
                             class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 disabled:opacity-50"
@@ -145,7 +147,18 @@
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
                             Publish to students
                           </button>
-                          <p class="px-3 pb-1.5 pt-0.5 text-[11px] text-gray-500 dark:text-gray-400">Still a draft: students can't see it yet.</p>
+                          <button
+                            v-else
+                            type="button"
+                            role="menuitem"
+                            class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/30 disabled:opacity-50"
+                            :disabled="publishingId === a.id"
+                            @click="statusMenuFor = null; unpublishAssessment(a)"
+                          >
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l5-5M3 10l5 5" /></svg>
+                            Move back to draft
+                          </button>
+                          <p class="px-3 pb-1.5 pt-0.5 text-[11px] text-gray-500 dark:text-gray-400">{{ a.status === 'draft' ? "Still a draft: students can't see it yet." : 'Students can see it now.' }}</p>
                         </div>
                       </div>
                       <span v-else class="flex-shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap" :class="statusBadge(a.status)">
@@ -335,6 +348,27 @@ const publishAssessment = async (a: AssignmentRow) => {
     const errs = error.response?.data?.errors
     const why = errs && typeof errs === 'object' ? Object.values(errs).flat().join(' ') : ''
     toast.error([error.response?.data?.message || 'Failed to publish assessment', why].filter(Boolean).join(': '))
+  } finally {
+    publishingId.value = null
+  }
+}
+
+/** Put a published assessment back in draft: students stop seeing it, and any marks on it leave
+ *  report cards until it is published again (their work is kept) */
+const unpublishAssessment = async (a: AssignmentRow) => {
+  const n = Number(a.submissions_count) || 0
+  const message = `Move "${a.title}" by ${a.teacher_name} back to draft? Students will stop seeing it.` +
+    (n > 0 ? ` ${n} student${n === 1 ? ' has' : 's have'} handed it in: their work is kept, but its marks leave report cards until it is published again.` : '') +
+    ` ${a.teacher_name} will be told.`
+  if (!await confirmDialog.open({ title: 'Move back to draft', message, confirmLabel: 'Move to draft', danger: n > 0 })) return
+  publishingId.value = a.id
+  try {
+    const res = await axios.post(`${API_BASE}/assignments/${a.id}/unpublish`)
+    a.status = 'draft'
+    toast.success(res.data?.message || 'Moved back to draft')
+    loadAssignments(true)
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || 'Failed to move it back to draft')
   } finally {
     publishingId.value = null
   }
