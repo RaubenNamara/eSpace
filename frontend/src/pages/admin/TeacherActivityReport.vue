@@ -1,6 +1,6 @@
 <template>
   <!-- The teacher report for a day, a week or a month: the teachers who did work on Tusome and what they did (with
-       the topics they covered), ranked by percentage against the most active one, then a summary
+       the topics they covered), ranked by the share of the kinds of work each did (100% = all of them), then a summary
        table of each teacher's figures; to download or print as a PDF. From the admin dashboard. -->
   <div class="w-full max-w-6xl">
     <PageHeader :title="reportTitle(period)" description="The teachers who did work on Tusome in a day, a week or a month, ranked, with the topics they covered and a summary for each. Download it as a PDF or print it." icon="document" accent="indigo" :active-filters="departmentFilter ? 1 : 0">
@@ -74,12 +74,12 @@
               <!-- phones: a neat grid of 3 or 4 a row; wider screens: one row that wraps if it must -->
               <div class="mt-1.5 grid grid-cols-3 min-[440px]:grid-cols-4 sm:inline-flex sm:flex-wrap border-l border-t border-gray-200 dark:border-gray-700">
                 <div v-for="(c, ci) in workCells(t, period)" :key="ci" class="text-center border-r border-b border-gray-200 dark:border-gray-700 sm:min-w-[3.5rem]" :title="c.title">
-                  <div class="px-1.5 sm:px-2 py-0.5 text-[10px] font-semibold text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/60 border-b border-gray-200 dark:border-gray-700 whitespace-nowrap truncate">{{ c.label }}</div>
+                  <div class="px-1.5 sm:px-2 py-0.5 text-[10px] font-semibold bg-gray-50 dark:bg-gray-900/60 border-b border-gray-200 dark:border-gray-700 whitespace-nowrap truncate" :class="c.missing ? 'text-gray-300 dark:text-gray-600' : 'text-gray-500 dark:text-gray-400'">{{ c.label }}</div>
                   <div v-if="c.percent !== undefined" class="px-1.5 sm:px-2 py-0.5 flex items-center justify-center gap-1.5">
                     <span class="hidden min-[380px]:block w-6 sm:w-10 h-[3px] rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden"><span class="block h-full rounded-full" :style="{ width: `${Math.max(4, c.percent)}%`, background: percentTone(c.percent).css }"></span></span>
                     <span class="text-sm font-bold tabular-nums" :style="{ color: percentTone(c.percent).css }">{{ c.value }}</span>
                   </div>
-                  <div v-else class="px-2 py-0.5 text-sm font-bold tabular-nums" :class="c.warn ? 'text-rose-600 dark:text-rose-400' : 'text-gray-900 dark:text-white'">{{ c.value }}</div>
+                  <div v-else class="px-2 py-0.5 text-sm font-bold tabular-nums" :class="c.warn ? 'text-rose-600 dark:text-rose-400' : c.missing ? 'text-gray-300 dark:text-gray-600' : 'text-gray-900 dark:text-white'">{{ c.value }}</div>
                 </div>
               </div>
             </div>
@@ -207,17 +207,19 @@ const inScope = computed(() => (data.value?.teachers || []).filter(t => !departm
 /** the teachers who signed in or did work that day, ranked again within a department when one is chosen */
 const teachers = computed<ReportTeacher[]>(() => {
   const list = inScope.value.filter(t => t.things_done > 0 || t.signins > 0)
-  const sorted = [...list].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-  const top = sorted[0]?.score || 0
+  // the percentage is the share of the kinds of work done (from the server, the same in any
+  // department); equal percentages are ordered by the work score
+  const sorted = [...list].sort((a, b) => b.percent - a.percent || b.score - a.score || a.name.localeCompare(b.name))
   let rank = 0
-  let prev: number | null = null
+  let prev: string | null = null
   return sorted.map((t, i) => {
-    if (t.score <= 0) return { ...t, percent: 0, rank: null }
-    if (t.score !== prev) {
+    if (t.score <= 0 && !t.areas_done) return { ...t, rank: null }
+    const key = `${t.percent}|${t.score}`
+    if (key !== prev) {
       rank = i + 1
-      prev = t.score
+      prev = key
     }
-    return { ...t, percent: top > 0 ? Math.round((t.score / top) * 100) : 0, rank }
+    return { ...t, rank }
   })
 })
 const ranked = computed(() => teachers.value.filter(t => t.rank !== null))
