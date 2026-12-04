@@ -101,7 +101,7 @@ const tallyOf = (t: ReportTeacher, ...types: string[]) =>
 export const SUMMARY_COLUMNS: { key: string; short: string; long: string; always?: boolean; value: (t: ReportTeacher) => number }[] = [
   { key: 'signins', short: 'Logins', long: 'Times signed in', always: true, value: t => t.signins },
   { key: 'published', short: 'Assess. published', long: 'Assessments published', always: true, value: t => t.published ?? 0 },
-  { key: 'topics', short: 'Topics covered', long: 'Curriculum topics in published eNotes, assessments and practicals', always: true, value: t => t.topics.length },
+  { key: 'topics', short: 'Topics covered', long: 'Curriculum topics in eNotes and assessments published in this period', always: true, value: t => t.topics.length },
   { key: 'marked', short: 'Scripts marked', long: 'Scripts marked', always: true, value: t => tallyOf(t, 'scripts_marked') },
   { key: 'unmarked', short: 'Unmarked scripts', long: 'Handed in, still waiting to be marked (now)', always: true, value: t => t.unmarked },
   { key: 'edits', short: 'eNote page edits', long: 'eNote page edits', value: t => tallyOf(t, 'enote_pages_edited') },
@@ -224,8 +224,8 @@ export function workSummary(t: ReportTeacher): string {
 
 /** short headings for each kind of work, in the small table under each teacher */
 const CELL_LABELS: Record<string, string> = {
-  assignment_created: 'Asmt set',
-  assignment_published: 'Asmt pub.',
+  assignment_created: 'Assess set',
+  assignment_published: 'Assess pub.',
   scripts_marked: 'Marked',
   virtual_lab_graded: 'Labs grd.',
   enote_created: 'eNotes',
@@ -272,7 +272,7 @@ export function workCells(t: ReportTeacher, period: ReportPeriod = 'day'): WorkC
     value: String(n),
     title: workSummary({ ...t, activities: [{ type, label: '', title: null, count: n, at: '' }] }),
   }))
-  if (t.topics.length) cells.push({ label: 'Topics', value: String(t.topics.length), title: 'Topics covered in published eNotes, assessments and practicals' })
+  if (t.topics.length) cells.push({ label: 'Topics', value: String(t.topics.length), title: 'Topics in eNotes and assessments published in this period' })
   const logins = !t.signins
     ? '-'
     : period === 'day'

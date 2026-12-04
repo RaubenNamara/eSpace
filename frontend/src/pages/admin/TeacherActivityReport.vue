@@ -29,7 +29,7 @@
           <!-- any past date; never after the school's today -->
           <div class="inline-flex items-center rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 overflow-hidden">
             <button type="button" class="px-2.5 py-1.5 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700" :title="`The ${periodNoun(period)} before`" @click="shiftDay(-1)">‹</button>
-            <input v-model="day" type="date" :max="today || undefined" aria-label="Day" class="border-0 bg-transparent text-sm py-1.5 px-1 text-gray-900 dark:text-white focus:ring-0">
+            <input v-model="day" type="date" :max="today || undefined" aria-label="Day" class="border-0 bg-transparent text-sm py-1.5 px-1 min-w-0 w-[8.5rem] sm:w-auto text-gray-900 dark:text-white focus:ring-0">
             <button type="button" class="px-2.5 py-1.5 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-30" :title="`The ${periodNoun(period)} after`" :disabled="!today || !!data && data.to >= today" @click="shiftDay(1)">›</button>
           </div>
           <button v-if="today && !isCurrent" type="button" class="text-sm font-semibold text-indigo-600 dark:text-indigo-300 hover:underline" @click="day = today">{{ period === 'day' ? 'Today' : `This ${period}` }}</button>
@@ -48,10 +48,10 @@
     <p v-else-if="error" class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-4 text-sm text-red-700 dark:text-red-300">{{ error }}</p>
 
     <template v-else-if="data">
-      <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-3" :class="loading ? 'opacity-50' : ''">{{ period === 'day' && isCurrent ? 'Today, ' : '' }}{{ periodLong(data) }}<span class="ml-2 text-sm font-medium text-gray-500 dark:text-gray-400">{{ scope }}</span></h2>
+      <h2 class="text-base sm:text-lg font-bold text-gray-900 dark:text-white mb-3" :class="loading ? 'opacity-50' : ''">{{ period === 'day' && isCurrent ? 'Today, ' : '' }}{{ periodLong(data) }}<span class="ml-2 text-sm font-medium text-gray-500 dark:text-gray-400">{{ scope }}</span></h2>
 
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5" :class="loading ? 'opacity-50' : ''">
-        <div v-for="tile in tiles" :key="tile.label" class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-4">
+        <div v-for="tile in tiles" :key="tile.label" class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-3 sm:p-4 min-w-0">
           <p class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ tile.label }}</p>
           <p class="mt-1 flex items-baseline gap-1.5"><span class="text-2xl font-bold tabular-nums" :class="tile.warn ? 'text-rose-600 dark:text-rose-400' : 'text-gray-900 dark:text-white'">{{ tile.big }}</span><span class="text-xs text-gray-500 dark:text-gray-400">{{ tile.small }}</span></p>
         </div>
@@ -64,18 +64,19 @@
         </header>
         <p v-if="!ranked.length" class="px-5 py-10 text-center text-sm text-gray-500 dark:text-gray-400">No teacher did any work on Tusome {{ isCurrent ? `this ${periodNoun(period)} yet` : `in this ${periodNoun(period)}` }}.</p>
         <ol v-else class="divide-y divide-gray-100 dark:divide-gray-700">
-          <li v-for="t in ranked" :key="t.id" class="px-4 sm:px-5 py-3 flex items-start gap-3">
+          <li v-for="t in ranked" :key="t.id" class="px-3 sm:px-5 py-3 flex items-start gap-2 sm:gap-3">
             <span class="mt-0.5 inline-flex w-7 h-7 flex-shrink-0 rounded-full items-center justify-center text-xs font-bold" :class="t.rank! <= 3 ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'">{{ t.rank }}</span>
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <p class="font-semibold text-gray-900 dark:text-white">{{ t.name }} <span class="text-xs font-normal text-gray-500 dark:text-gray-400">{{ t.department }}</span></p>
+                <p class="font-semibold text-gray-900 dark:text-white break-words">{{ t.name }} <span class="text-xs font-normal text-gray-500 dark:text-gray-400">{{ t.department }}</span></p>
               </div>
               <!-- what they did, as a small table: a short heading over each figure -->
-              <div class="mt-1.5 inline-flex flex-wrap rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden">
-                <div v-for="(c, ci) in workCells(t, period)" :key="ci" class="text-center border-r last:border-r-0 border-gray-200 dark:border-gray-700 min-w-[3.5rem]" :title="c.title">
-                  <div class="px-2 py-0.5 text-[10px] font-semibold text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/60 border-b border-gray-200 dark:border-gray-700 whitespace-nowrap">{{ c.label }}</div>
-                  <div v-if="c.percent !== undefined" class="px-2 py-0.5 flex items-center gap-1.5">
-                    <span class="w-10 h-[3px] rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden"><span class="block h-full rounded-full" :style="{ width: `${Math.max(4, c.percent)}%`, background: percentTone(c.percent).css }"></span></span>
+              <!-- phones: a neat grid of 3 or 4 a row; wider screens: one row that wraps if it must -->
+              <div class="mt-1.5 grid grid-cols-3 min-[440px]:grid-cols-4 sm:inline-flex sm:flex-wrap border-l border-t border-gray-200 dark:border-gray-700">
+                <div v-for="(c, ci) in workCells(t, period)" :key="ci" class="text-center border-r border-b border-gray-200 dark:border-gray-700 sm:min-w-[3.5rem]" :title="c.title">
+                  <div class="px-1.5 sm:px-2 py-0.5 text-[10px] font-semibold text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/60 border-b border-gray-200 dark:border-gray-700 whitespace-nowrap truncate">{{ c.label }}</div>
+                  <div v-if="c.percent !== undefined" class="px-1.5 sm:px-2 py-0.5 flex items-center justify-center gap-1.5">
+                    <span class="hidden min-[380px]:block w-6 sm:w-10 h-[3px] rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden"><span class="block h-full rounded-full" :style="{ width: `${Math.max(4, c.percent)}%`, background: percentTone(c.percent).css }"></span></span>
                     <span class="text-sm font-bold tabular-nums" :style="{ color: percentTone(c.percent).css }">{{ c.value }}</span>
                   </div>
                   <div v-else class="px-2 py-0.5 text-sm font-bold tabular-nums" :class="c.warn ? 'text-rose-600 dark:text-rose-400' : 'text-gray-900 dark:text-white'">{{ c.value }}</div>
@@ -97,14 +98,14 @@
           <table class="min-w-full text-sm">
             <thead>
               <tr class="bg-gray-50 dark:bg-gray-900/40 text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                <th class="sticky left-0 z-10 bg-gray-50 dark:bg-gray-900 text-left font-bold px-4 py-2 min-w-[11rem]">Teacher</th>
-                <th v-for="c in sCols" :key="c.key" class="px-2 py-2 font-bold text-center align-bottom leading-tight min-w-[4.5rem]" :title="c.long">{{ c.short }}</th>
+                <th class="sticky left-0 z-10 bg-gray-50 dark:bg-gray-900 text-left font-bold px-3 sm:px-4 py-2 min-w-[7.5rem] sm:min-w-[11rem]">Teacher</th>
+                <th v-for="c in sCols" :key="c.key" class="px-2 py-2 font-bold text-center align-bottom leading-tight min-w-[3.75rem] sm:min-w-[4.5rem]" :title="c.long">{{ c.short }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
               <tr v-for="t in ranked" :key="t.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/40">
-                <td class="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-2">
-                  <p class="font-semibold text-gray-900 dark:text-white whitespace-nowrap">{{ t.name }}</p>
+                <td class="sticky left-0 z-10 bg-white dark:bg-gray-800 px-3 sm:px-4 py-2 shadow-[1px_0_0_0_rgb(229_231_235)] dark:shadow-[1px_0_0_0_rgb(55_65_81)]">
+                  <p class="font-semibold text-gray-900 dark:text-white sm:whitespace-nowrap leading-snug">{{ t.name }}</p>
                   <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ t.department }}</p>
                 </td>
                 <td v-for="c in sCols" :key="c.key" class="px-2 py-2 text-center tabular-nums" :class="cellClass(c.key, c.value(t))">{{ c.value(t) || '-' }}</td>
@@ -112,7 +113,7 @@
             </tbody>
             <tfoot>
               <tr class="bg-indigo-50 dark:bg-indigo-900/30 font-bold text-indigo-900 dark:text-indigo-100">
-                <td class="sticky left-0 z-10 bg-indigo-50 dark:bg-indigo-950 px-4 py-2 whitespace-nowrap">Total ({{ ranked.length }})</td>
+                <td class="sticky left-0 z-10 bg-indigo-50 dark:bg-indigo-950 px-3 sm:px-4 py-2 whitespace-nowrap">Total ({{ ranked.length }})</td>
                 <td v-for="c in sCols" :key="c.key" class="px-2 py-2 text-center tabular-nums">{{ ranked.reduce((s, t) => s + c.value(t), 0) || '-' }}</td>
               </tr>
             </tfoot>

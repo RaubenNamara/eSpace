@@ -409,16 +409,15 @@ class TeacherActivityReportController extends Controller
     {
         $in = implode(',', array_fill(0, count($ids), '?'));
         $sources = [
-            // topics in published work only (a Scheme tick is shown as Taught, not counted here)
+            // topics in work PUBLISHED in the period only: eNotes and assessments (a Scheme tick, a draft or an old note edited again do not count)
             'eNote' => [
                 "SELECT e.teacher_id, COALESCE(ct.topic, e.title), COALESCE(c.name, e.class_group_name)
                  FROM enote_topics e
                  LEFT JOIN enote_curriculum_topics ct ON ct.id = e.curriculum_topic_id
                  LEFT JOIN classes c ON c.id = e.class_id
                  WHERE e.deleted_at IS NULL AND e.status = 'published' AND e.teacher_id IN ($in)
-                   AND (e.created_at BETWEEN ? AND ? OR e.published_at BETWEEN ? AND ?
-                        OR EXISTS (SELECT 1 FROM enote_page_history h WHERE h.topic_id = e.id AND h.teacher_id = e.teacher_id AND h.created_at BETWEEN ? AND ?))",
-                3,
+                   AND e.published_at BETWEEN ? AND ?",
+                1,
             ],
             'assessment' => [
                 "SELECT a.teacher_id, ct.topic, COALESCE(c.name, a.class_group_name)
@@ -426,15 +425,7 @@ class TeacherActivityReportController extends Controller
                  JOIN assignment_curriculum_topics act ON act.assignment_id = a.id
                  JOIN enote_curriculum_topics ct ON ct.id = act.curriculum_topic_id
                  LEFT JOIN classes c ON c.id = a.class_id
-                 WHERE a.deleted_at IS NULL AND a.is_published = 1 AND a.teacher_id IN ($in) AND (a.created_at BETWEEN ? AND ? OR a.published_at BETWEEN ? AND ?)",
-                2,
-            ],
-            'practical' => [
-                "SELECT p.created_by, ct.topic, c.name
-                 FROM physical_assessments p
-                 JOIN enote_curriculum_topics ct ON ct.id = p.curriculum_topic_id
-                 LEFT JOIN classes c ON c.id = p.class_id
-                 WHERE p.deleted_at IS NULL AND p.status = 'published' AND p.created_by_role = 'teacher' AND p.created_by IN ($in) AND p.created_at BETWEEN ? AND ?",
+                 WHERE a.deleted_at IS NULL AND a.is_published = 1 AND a.teacher_id IN ($in) AND a.published_at BETWEEN ? AND ?",
                 1,
             ],
         ];
