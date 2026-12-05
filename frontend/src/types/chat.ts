@@ -22,6 +22,8 @@ export interface ChatClassGroup {
   stream_name: string | null
   department_id: number
   department_name: string | null
+  /** how many learners the stream has (a teacher's list) */
+  learners?: number
 }
 
 export interface ConversationLastMessage {

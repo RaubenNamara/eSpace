@@ -138,7 +138,7 @@ class ChatController extends Controller
         if (!$me) {
             return;
         }
-        $this->success(['conversations' => $this->chat->listConversations($me['id'], 'hod')]);
+        $this->success(['conversations' => $this->chat->listConversations($me['id'], 'hod', true)]);
     }
 
     /**
@@ -265,6 +265,17 @@ class ChatController extends Controller
      * Clear the HOD's own view of a chat (others still see it)
      * POST /hod/chat/conversations/{id}/clear
      */
+    /** POST /hod/chat/clear-all - every chat cleared for this HOD only (nothing is deleted) */
+    public function clearAll(): void
+    {
+        $me = $this->me();
+        if (!$me) {
+            return;
+        }
+        $n = $this->chat->clearAllChats($me['id'], 'hod');
+        $this->success(['cleared' => $n], 'All chats cleared');
+    }
+
     public function clearChat($id): void
     {
         $me = $this->me();
