@@ -35,7 +35,11 @@ class ChatController extends Controller
 
         $departmentId = $this->query('department_id', '');
         $this->success([
-            'conversations' => $this->chat->listConversationsInScope($departmentId !== '' ? (int) $departmentId : null)
+            'conversations' => $this->chat->listConversationsInScope(
+                $departmentId !== '' ? (int) $departmentId : null,
+                (int) ($_SESSION['user_id'] ?? 0) ?: null,
+                (string) ($_SESSION['role'] ?? 'admin')
+            )
         ]);
     }
 
@@ -58,6 +62,11 @@ class ChatController extends Controller
             return;
         }
 
-        $this->success(['messages' => $this->chat->getMessagesReadOnly($conversationId)]);
+        $messages = $this->chat->getMessagesReadOnly($conversationId);
+        // opened: its light-green count goes (this admin's own record - the chat itself is untouched)
+        if (!empty($_SESSION['user_id'])) {
+            $this->chat->markMonitorRead($conversationId, (int) $_SESSION['user_id'], (string) ($_SESSION['role'] ?? 'admin'));
+        }
+        $this->success(['messages' => $messages]);
     }
 }

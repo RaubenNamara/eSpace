@@ -99,7 +99,7 @@
           <span class="min-w-0 flex-1">
             <span class="flex items-baseline gap-2">
               <span class="text-[16px] leading-[21px] text-[var(--wa-text)] truncate">{{ titleOf(conv) }}</span>
-              <span v-if="conv.last_message" class="ml-auto text-[12px] text-[var(--wa-muted)] flex-shrink-0">{{ formatTime(conv.last_message.created_at) }}</span>
+              <span v-if="conv.last_message" class="ml-auto text-[12px] flex-shrink-0" :class="conv.unread_count ? 'wa-unread-time' : 'text-[var(--wa-muted)]'">{{ formatTime(conv.last_message.created_at) }}</span>
             </span>
             <span class="mt-0.5 flex items-center gap-2 min-h-[20px]">
               <span class="text-[14px] leading-5 text-[var(--wa-muted)] truncate flex-1 min-w-0">
@@ -107,6 +107,12 @@
                 <span v-else class="italic">No messages yet</span>
               </span>
               <span class="cm-badge flex-shrink-0" :class="`cm-badge-${conv.type}`">{{ typeLabel(conv.type) }}</span>
+              <!-- new since this admin last opened it; opening the chat clears it -->
+              <span
+                v-if="conv.unread_count && activeConversation?.id !== conv.id"
+                class="wa-unread-badge flex-shrink-0 min-w-[20px] h-5 px-1.5 rounded-full text-[12px] font-semibold flex items-center justify-center"
+                :aria-label="`${conv.unread_count} new`"
+              >{{ conv.unread_count > 999 ? '999+' : conv.unread_count }}</span>
             </span>
           </span>
         </button>
@@ -420,6 +426,8 @@ const onDepartmentChange = () => {
 
 const openConversation = (conv: Conversation) => {
   activeConversation.value = conv
+  // seen: the light-green count goes at once (opening it marks it read on the server too)
+  conv.unread_count = 0
   loadMessages(conv.id)
 }
 
