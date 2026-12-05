@@ -337,3 +337,10 @@
   --wa-out-tick-read: #2563eb; --wa-out-played: #18181b; --wa-out-unplayed: rgba(0, 0, 0, 0.25);
   --wa-wallpaper: #09090b; --wa-doodle: rgba(250, 250, 250, 0.06); --wa-played: #e4e4e7; --wa-on-accent: #18181b;
 }
+
+/* New messages in a chat, as WhatsApp shows them: a light-green count, and the time in green.
+   The same on every chat list - students, teachers, HODs and the admin's monitor. */
+.wa-unread-badge { background: #25d366; color: #ffffff; }
+.wa-unread-time { color: #1fae59; font-weight: 500; }
+html.dark .wa-unread-badge { background: #21c063; color: #0b141a; }
+html.dark .wa-unread-time { color: #21c063; }

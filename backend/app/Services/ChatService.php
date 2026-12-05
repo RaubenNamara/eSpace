@@ -768,7 +768,7 @@ class ChatService
      * listConversations(), the caller isn't a real participant, so every participant is listed
      * instead of resolving a single "other person" name, and there's no unread count.
      */
-    public function listConversationsInScope(?int $departmentId): array
+    public function listConversationsInScope(?int $departmentId, ?int $viewerId = null, ?string $viewerRole = null): array
     {
         $db = $this->getDb();
 
@@ -830,6 +830,9 @@ class ChatService
         }
         $this->preloadPeople($people);
 
+        // What this admin has not seen yet, chat by chat (the light-green count on the list)
+        $unreadOf = $viewerId ? $this->monitorUnread($viewerId, (string) $viewerRole, array_map(fn ($c) => (int) $c['id'], $conversations)) : [];
+
         $result = [];
         foreach ($conversations as $conv) {
             $participants = array_map(
@@ -862,6 +865,7 @@ class ChatService
                 'class_id' => $conv['class_id'] ? (int) $conv['class_id'] : null,
                 'department_id' => $conv['department_id'] ? (int) $conv['department_id'] : null,
                 'updated_at' => $conv['updated_at'],
+                'unread_count' => $unreadOf[(int) $conv['id']] ?? 0,
                 'last_message' => $last ? [
                     'message' => $last['message'],
                     'attachment_type' => $last['attachment_type'],
@@ -872,6 +876,83 @@ class ChatService
         }
 
         return $result;
+    }
+
+    // ---- The admin's monitor: what each admin has read, chat by chat. The admin is not a member
+    // of the chats (chat_participants), so this is kept apart, in chat_monitor_reads.
+    private static bool $monitorTableReady = false;
+
+    private function ensureMonitorTable(): bool
+    {
+        if (self::$monitorTableReady) {
+            return true;
+        }
+        try {
+            $this->getDb()->exec(
+                "CREATE TABLE IF NOT EXISTS chat_monitor_reads (
+                    viewer_id INT UNSIGNED NOT NULL,
+                    viewer_role VARCHAR(20) NOT NULL,
+                    conversation_id INT UNSIGNED NOT NULL,
+                    last_read_at DATETIME NOT NULL,
+                    PRIMARY KEY (viewer_id, viewer_role, conversation_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+            );
+            return self::$monitorTableReady = true;
+        } catch (\PDOException $e) {
+            error_log('chat_monitor_reads unavailable: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Messages in each chat newer than this admin last opened it. The first time an admin's monitor
+     * is used, every chat counts as read then - so it starts at nothing new, not years of history;
+     * a chat that starts afterwards counts all its messages.
+     *
+     * @param list<int> $conversationIds
+     * @return array<int, int> conversation id => unread messages
+     */
+    private function monitorUnread(int $viewerId, string $viewerRole, array $conversationIds): array
+    {
+        if (!$conversationIds || !$this->ensureMonitorTable()) {
+            return [];
+        }
+        $db = $this->getDb();
+        $has = $db->prepare('SELECT 1 FROM chat_monitor_reads WHERE viewer_id = ? AND viewer_role = ? LIMIT 1');
+        $has->execute([$viewerId, $viewerRole]);
+        if (!$has->fetchColumn()) {
+            $seed = $db->prepare("INSERT IGNORE INTO chat_monitor_reads (viewer_id, viewer_role, conversation_id, last_read_at) SELECT ?, ?, id, NOW() FROM chat_conversations WHERE deleted_at IS NULL");
+            $seed->execute([$viewerId, $viewerRole]);
+            return [];
+        }
+        $out = [];
+        foreach (array_chunk($conversationIds, 500) as $chunk) {
+            $in = implode(',', array_map('intval', $chunk));
+            $stmt = $db->prepare(
+                "SELECT m.conversation_id, COUNT(*) AS n
+                 FROM chat_messages m
+                 LEFT JOIN chat_monitor_reads r ON r.conversation_id = m.conversation_id AND r.viewer_id = ? AND r.viewer_role = ?
+                 WHERE m.conversation_id IN ({$in}) AND (r.last_read_at IS NULL OR m.created_at > r.last_read_at)
+                 GROUP BY m.conversation_id"
+            );
+            $stmt->execute([$viewerId, $viewerRole]);
+            foreach ($stmt->fetchAll() as $row) {
+                $out[(int) $row['conversation_id']] = (int) $row['n'];
+            }
+        }
+        return $out;
+    }
+
+    /** The admin opened this chat in the monitor: everything in it is seen */
+    public function markMonitorRead(int $conversationId, int $viewerId, string $viewerRole): void
+    {
+        if (!$this->ensureMonitorTable()) {
+            return;
+        }
+        $this->getDb()->prepare(
+            "INSERT INTO chat_monitor_reads (viewer_id, viewer_role, conversation_id, last_read_at) VALUES (?, ?, ?, NOW())
+             ON DUPLICATE KEY UPDATE last_read_at = NOW()"
+        )->execute([$viewerId, $viewerRole, $conversationId]);
     }
 
     /**
