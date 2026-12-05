@@ -585,6 +585,9 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/chat/conversations/{id}/clear', 'eSpace\App\Controllers\Teacher\ChatController@clearChat');
         Router::post('/chat/conversations/{id}/activity', 'eSpace\App\Controllers\Teacher\ChatController@activity');
         Router::post('/chat/conversations', 'eSpace\App\Controllers\Teacher\ChatController@createConversation');
+        Router::post('/chat/clear-all', 'eSpace\App\Controllers\Teacher\ChatController@clearAll');
+        Router::get('/chat/classes', 'eSpace\App\Controllers\Teacher\ChatController@classes');
+        Router::post('/chat/class-message', 'eSpace\App\Controllers\Teacher\ChatController@classMessage');
 
         // Global search (shared eSpace\App\Controllers\SearchController - see notes there)
         Router::get('/search', 'eSpace\App\Controllers\SearchController@index');
@@ -795,6 +798,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/chat/conversations/{id}/send', 'eSpace\App\Controllers\HOD\ChatController@sendMessage');
         Router::post('/chat/conversations/{id}/activity', 'eSpace\App\Controllers\HOD\ChatController@activity');
         Router::post('/chat/conversations/{id}/clear', 'eSpace\App\Controllers\HOD\ChatController@clearChat');
+        Router::post('/chat/clear-all', 'eSpace\App\Controllers\HOD\ChatController@clearAll');
 
         // Assignments - read-only oversight + "Preview as Student"
         Router::get('/assignments', 'eSpace\App\Controllers\HOD\AssignmentController@index');

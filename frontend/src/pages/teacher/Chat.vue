@@ -47,6 +47,7 @@
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; chatFilter = 'unread'">Unread chats</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showLook = true">Chat look</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; chatLook.sound = !chatLook.sound">{{ chatLook.sound ? 'Mute message sounds' : 'Turn on message sounds' }}</button>
+              <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="clearAllChats">Clear all chats</button>
               <router-link :to="homePath" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false">Tusome home</router-link>
             </div>
           </div>
@@ -193,11 +194,30 @@
       :contact-tabs="contactTabs"
       :class-groups="classGroups"
       :everyone="isHod ? { label: 'All teachers', detail: `One group chat with every teacher in ${departmentName || 'your department'}` } : undefined"
+      :whole-class="!isHod"
+      classes-label="Class groups"
       @close="showNewChat = false"
+      @select-whole-class="openWholeClass"
       @select-contact="startDirectChat"
       @select-class="startClassChat"
       @select-everyone="startTeachersGroup"
     />
+
+    <!-- One message to every stream of a class: into each stream's class group -->
+    <div v-if="wholeClass" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="wholeClass = null">
+      <form class="bg-white dark:bg-[rgb(31_41_55)] rounded-xl w-full max-w-md p-5 space-y-3" role="dialog" aria-modal="true" aria-labelledby="whole-class-title" @submit.prevent="sendWholeClass">
+        <h3 id="whole-class-title" class="text-lg font-semibold text-gray-900 dark:text-white">Message all of {{ wholeClass.class_name }}</h3>
+        <p class="text-sm text-gray-600 dark:text-gray-300">
+          Goes into the class group of each stream ({{ wholeClass.streams }} {{ wholeClass.streams === 1 ? 'stream' : 'streams' }}, {{ wholeClass.learners }} learners).
+          You join those groups, so replies show there, and the whole stream sees them.
+        </p>
+        <textarea v-model="wholeText" rows="5" maxlength="4000" placeholder="Type your message" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-[rgb(55_65_81)] dark:text-white" autofocus></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[rgb(55_65_81)]" @click="wholeClass = null">Cancel</button>
+          <button type="submit" :disabled="wholeSending || !wholeText.trim()" class="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">{{ wholeSending ? 'Sending…' : `Send to all of ${wholeClass.class_name}` }}</button>
+        </div>
+      </form>
+    </div>
 
     <!-- Image lightbox -->
     <div v-if="previewImage" @click="previewImage = null" class="fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-4 cursor-zoom-out">
@@ -219,7 +239,7 @@ import { useChatLook, chatSoundOn } from '@/composables/useChatLook'
 import { playChatSound, type ChatSound } from '@/utils/chatSound'
 import AppMenuButton from '@/components/chat/AppMenuButton.vue'
 import MessageComposer from '@/components/chat/MessageComposer.vue'
-import NewChatModal from '@/components/chat/NewChatModal.vue'
+import NewChatModal, { type WholeClass } from '@/components/chat/NewChatModal.vue'
 import { useChatBadgeStore } from '@/stores/chatBadge'
 import { useChatLive } from '@/composables/useChatLive'
 import { useAuthStore } from '@/stores/auth'
@@ -399,15 +419,65 @@ const handleThreadMenuClickOutside = (event: MouseEvent) => {
   }
 }
 
+// A chat just started or reopened: from the list, or - a chat cleared earlier with nothing said
+// since is left off the list - put at its top for now
+const openStarted = async (id: number, fallback: Partial<Conversation>) => {
+  await loadConversations()
+  let conv = conversations.value.find(c => c.id === id)
+  if (!conv) {
+    conv = { id, type: 'direct', name: '', unread_count: 0, last_message: null, updated_at: '', ...fallback } as Conversation
+    conversations.value.unshift(conv)
+  }
+  openConversation(conv)
+}
+
+// ---- Clear every chat, for this teacher only (the admin's chat monitor keeps everything)
+const clearAllChats = async () => {
+  showListMenu.value = false
+  if (!await confirmDialog.open({ title: 'Clear all chats', message: 'Clear all your chats? They are removed from your view only - the people you chatted with still see them. A chat comes back when someone writes in it again.', confirmLabel: 'Clear all' })) return
+  try {
+    const response = await axios.post(`${API_BASE}/clear-all`)
+    activeConversation.value = null
+    messages.value = []
+    toast.success(response.data?.message || 'All chats cleared')
+    await loadConversations()
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || 'Failed to clear the chats')
+  }
+}
+
+// ---- One message to every stream of a class (Teacher\ChatController::classMessage)
+const wholeClass = ref<WholeClass | null>(null)
+const wholeText = ref('')
+const wholeSending = ref(false)
+const openWholeClass = (w: WholeClass) => {
+  showNewChat.value = false
+  wholeText.value = ''
+  wholeClass.value = w
+}
+const sendWholeClass = async () => {
+  if (!wholeClass.value || !wholeText.value.trim()) return
+  wholeSending.value = true
+  try {
+    const response = await axios.post(`${API_BASE}/class-message`, { class_name: wholeClass.value.class_name, message: wholeText.value.trim() })
+    toast.success(response.data?.message || 'Sent')
+    wholeClass.value = null
+    chatFilter.value = 'groups'
+    await loadConversations()
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || 'The message could not be sent')
+  } finally {
+    wholeSending.value = false
+  }
+}
+
 // a class's group chat (all its students in this department)
 const startClassChat = async (cls: ChatClassGroup) => {
   try {
     const response = await axios.post(`${API_BASE}/conversations`, { class_id: cls.class_id })
     if (response.data.success) {
       showNewChat.value = false
-      await loadConversations()
-      const conv = conversations.value.find(c => c.id === response.data.data.id)
-      if (conv) openConversation(conv)
+      await openStarted(response.data.data.id, { type: 'class', name: `${cls.class_name}${cls.stream_name ? ' - ' + cls.stream_name : ''}` })
     }
   } catch (error: any) {
     toast.error(error.response?.data?.message || 'Failed to open the class chat')
@@ -434,9 +504,7 @@ const startDirectChat = async (contact: ChatContact) => {
     const response = await axios.post(`${API_BASE}/conversations`, { contact_id: contact.id, contact_role: contact.role })
     if (response.data.success) {
       showNewChat.value = false
-      await loadConversations()
-      const conv = conversations.value.find(c => c.id === response.data.data.id)
-      if (conv) openConversation(conv)
+      await openStarted(response.data.data.id, { type: 'direct', name: `${contact.first_name} ${contact.last_name}`, other_id: contact.id, other_role: contact.role })
     }
   } catch (error: any) {
     toast.error(error.response?.data?.message || 'Failed to start chat')

@@ -77,6 +77,25 @@
 
         <div class="flex-1 overflow-y-auto p-2 mt-2">
           <template v-if="activeTab === 'classes'">
+            <!-- a teacher: one message to every stream of a class at once -->
+            <template v-if="wholeClass">
+              <button
+                v-for="w in wholeClasses"
+                :key="`all-${w.class_name}`"
+                type="button"
+                @click="$emit('select-whole-class', w)"
+                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-50 dark:hover:bg-[rgb(55_65_81)] transition-colors text-left"
+              >
+                <div class="w-10 h-10 rounded-full bg-amber-600 flex items-center justify-center text-white flex-shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-gray-900 dark:text-white truncate">All of {{ w.class_name }}</p>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">One message to {{ w.streams }} {{ w.streams === 1 ? 'stream' : 'streams' }} · {{ w.learners }} learners</p>
+                </div>
+              </button>
+              <p v-if="wholeClasses.length" class="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">One stream</p>
+            </template>
             <button
               v-for="cls in filteredClassGroups"
               :key="`${cls.class_id}-${cls.department_id}`"
@@ -90,7 +109,7 @@
               </div>
               <div class="min-w-0">
                 <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ cls.class_name }}{{ cls.stream_name ? ' - ' + cls.stream_name : '' }}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ cls.department_name }} class group</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ cls.department_name }} class group<template v-if="cls.learners"> · {{ cls.learners }} learners</template></p>
               </div>
             </button>
             <p v-if="filteredClassGroups.length === 0" class="text-center text-sm text-gray-400 py-8">No classes found</p>
@@ -137,8 +156,10 @@ interface ContactTab {
   contacts: ChatContact[]
 }
 
-const props = defineProps<{ contactTabs: ContactTab[]; classGroups?: ChatClassGroup[]; classesLabel?: string; everyone?: { label: string; detail: string } }>()
-defineEmits<{ close: []; 'select-contact': [ChatContact]; 'select-class': [ChatClassGroup]; 'select-everyone': [] }>()
+export interface WholeClass { class_name: string; streams: number; learners: number }
+
+const props = defineProps<{ contactTabs: ContactTab[]; classGroups?: ChatClassGroup[]; classesLabel?: string; everyone?: { label: string; detail: string }; wholeClass?: boolean }>()
+defineEmits<{ close: []; 'select-contact': [ChatContact]; 'select-class': [ChatClassGroup]; 'select-everyone': []; 'select-whole-class': [WholeClass] }>()
 
 const search = ref('')
 const activeTab = ref(props.contactTabs[0]?.key || '')
@@ -180,6 +201,18 @@ const filteredContacts = computed(() => {
   const q = search.value.trim().toLowerCase()
   if (!q) return tab.contacts
   return tab.contacts.filter(c => `${c.first_name} ${c.last_name}`.toLowerCase().includes(q))
+})
+
+/** Each class with all its streams, for "All of S.3" (only the classes the search matches) */
+const wholeClasses = computed<WholeClass[]>(() => {
+  const by = new Map<string, WholeClass>()
+  for (const g of filteredClassGroups.value) {
+    const w = by.get(g.class_name) ?? { class_name: g.class_name, streams: 0, learners: 0 }
+    w.streams++
+    w.learners += g.learners ?? 0
+    by.set(g.class_name, w)
+  }
+  return [...by.values()]
 })
 
 const filteredClassGroups = computed(() => {

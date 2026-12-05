@@ -236,6 +236,20 @@ class ChatService
      * chat_messages directly and never joins chat_participants) are completely unaffected.
      * Returns false if the caller isn't actually a participant.
      */
+    /**
+     * Clears every chat this person is in, for them only (chat_participants.cleared_at, as
+     * clearChat) - nothing is deleted, so the admin's chat monitor still has it all. Returns how
+     * many chats were cleared.
+     */
+    public function clearAllChats(int $userId, string $userRole): int
+    {
+        $stmt = $this->getDb()->prepare(
+            "UPDATE chat_participants SET cleared_at = NOW() WHERE user_id = :uid AND user_role = :role"
+        );
+        $stmt->execute(['uid' => $userId, 'role' => $userRole]);
+        return $stmt->rowCount();
+    }
+
     public function clearChat(int $conversationId, int $userId, string $userRole): bool
     {
         if (!$this->isParticipant($conversationId, $userId, $userRole)) {
@@ -462,7 +476,7 @@ class ChatService
         return $deliveredUpTo !== null && $createdAt <= $deliveredUpTo ? 'delivered' : 'sent';
     }
 
-    public function listConversations(int $userId, string $userRole): array
+    public function listConversations(int $userId, string $userRole, bool $hideClearedEmpty = false): array
     {
         $db = $this->getDb();
         $this->markDelivered($userId, $userRole);
@@ -507,6 +521,10 @@ class ChatService
             $stmt = $db->prepare($lastMessageSql);
             $stmt->execute($lastMessageParams);
             $lastMessage = $stmt->fetch();
+            // cleared, and nothing said since: off this person's list until someone writes again
+            if ($hideClearedEmpty && $conv['cleared_at'] && !$lastMessage) {
+                continue;
+            }
 
             // ticks beside my own last message in the list, as on WhatsApp
             $lastStatus = null;

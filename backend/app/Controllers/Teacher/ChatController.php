@@ -81,7 +81,18 @@ class ChatController extends Controller
             $students = $this->chat->attachPresence($stmt->fetchAll());
         }
 
-        $this->success(['colleagues' => $colleagues, 'students' => $students]);
+        // the department's streams with learners, for the class groups ("My Classes" in New chat)
+        $classes = [];
+        if ($departmentId) {
+            $dn = $db->prepare('SELECT name FROM departments WHERE id = ?');
+            $dn->execute([$departmentId]);
+            $departmentName = $dn->fetchColumn() ?: null;
+            foreach ($this->departmentStreams($departmentId) as $st) {
+                $classes[] = $st + ['department_id' => $departmentId, 'department_name' => $departmentName];
+            }
+        }
+
+        $this->success(['colleagues' => $colleagues, 'students' => $students, 'classes' => $classes]);
     }
 
     /**
@@ -100,7 +111,129 @@ class ChatController extends Controller
             return;
         }
 
-        $this->success(['conversations' => $this->chat->listConversations($teacherId, 'teacher')]);
+        $this->success(['conversations' => $this->chat->listConversations($teacherId, 'teacher', true)]);
+    }
+
+    /**
+     * Clear every chat, for this teacher only - nothing is deleted (the admin's chat monitor
+     * keeps everything). Cleared chats leave the list until someone writes in them again.
+     * POST /teacher/chat/clear-all
+     */
+    public function clearAll(): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $teacherId = $this->getTeacherId();
+        if (!$teacherId) {
+            $this->error('Teacher not found', 403);
+            return;
+        }
+        $n = $this->chat->clearAllChats($teacherId, 'teacher');
+        $this->success(['cleared' => $n], 'All chats cleared');
+    }
+
+    /**
+     * The classes and streams of this teacher's department that have learners, for the class
+     * groups: each stream (one class row) with how many learners it has.
+     * GET /teacher/chat/classes
+     */
+    public function classes(): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $departmentId = $this->getTeacherDepartmentId();
+        if (!$departmentId) {
+            $this->success(['streams' => []]);
+            return;
+        }
+        $this->success(['streams' => $this->departmentStreams($departmentId)]);
+    }
+
+    /** Streams of the department with active learners: [{class_id, class_name, stream_name, learners}] */
+    private function departmentStreams(int $departmentId, ?string $className = null): array
+    {
+        $stmt = $this->chat->getDb()->prepare(
+            "SELECT c.id AS class_id, c.name AS class_name, c.stream_name, COUNT(DISTINCT sde.student_id) AS learners
+               FROM student_department_enrollments sde
+               JOIN classes c ON c.id = sde.class_id AND c.deleted_at IS NULL
+               JOIN students s ON s.id = sde.student_id AND s.deleted_at IS NULL
+              WHERE sde.department_id = :department_id AND sde.deleted_at IS NULL AND sde.status = 'active'"
+              . ($className !== null ? ' AND c.name = :class_name' : '') . "
+              GROUP BY c.id, c.name, c.stream_name
+              ORDER BY c.name, c.stream_name"
+        );
+        $params = ['department_id' => $departmentId];
+        if ($className !== null) {
+            $params['class_name'] = $className;
+        }
+        $stmt->execute($params);
+        return array_map(static fn ($r) => [
+            'class_id' => (int) $r['class_id'],
+            'class_name' => $r['class_name'],
+            'stream_name' => $r['stream_name'],
+            'learners' => (int) $r['learners'],
+        ], $stmt->fetchAll(\PDO::FETCH_ASSOC));
+    }
+
+    /** The class group of one stream, with this teacher in it (made the first time) */
+    private function openClassGroup(int $classId, int $departmentId, int $teacherId): int
+    {
+        $conversationId = $this->chat->findOrCreateClassConversation($classId, $departmentId, $teacherId, 'teacher');
+        $this->chat->ensureParticipant($conversationId, $teacherId, 'teacher');
+        return $conversationId;
+    }
+
+    /**
+     * One message to a whole class: into the class group of every stream of it (S.3 A, S.3 B...)
+     * in this teacher's department. The teacher joins each group, so the replies are there.
+     * POST /teacher/chat/class-message   { class_name, message | message_html }
+     */
+    public function classMessage(): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $teacherId = $this->getTeacherId();
+        $departmentId = $this->getTeacherDepartmentId();
+        if (!$teacherId || !$departmentId) {
+            $this->error('Teacher must be assigned to a department to message classes', 403);
+            return;
+        }
+        $data = $this->input();
+        $className = trim((string) ($data['class_name'] ?? ''));
+        $streams = $className !== '' ? $this->departmentStreams($departmentId, $className) : [];
+        if (!$streams) {
+            $this->validationError(['class_name' => 'That class has no learners in your department']);
+            return;
+        }
+        try {
+            [$message, $messageHtml] = ChatService::messageFrom($data);
+        } catch (\InvalidArgumentException $e) {
+            $this->validationError(['message' => $e->getMessage()]);
+            return;
+        }
+        if ($message === '') {
+            $this->validationError(['message' => 'Write the message first']);
+            return;
+        }
+
+        $ids = [];
+        $learners = 0;
+        foreach ($streams as $st) {
+            $cid = $this->openClassGroup($st['class_id'], $departmentId, $teacherId);
+            $this->chat->sendMessage($cid, $teacherId, 'teacher', htmlspecialchars($message, ENT_QUOTES, 'UTF-8'), null, null, $messageHtml);
+            $ids[] = $cid;
+            $learners += $st['learners'];
+        }
+        $this->success(
+            ['conversation_ids' => $ids, 'streams' => count($streams), 'learners' => $learners],
+            'Sent to ' . count($streams) . ' ' . (count($streams) === 1 ? 'stream' : 'streams') . " of {$className} ({$learners} learners)"
+        );
     }
 
     /**
@@ -136,6 +269,24 @@ class ChatController extends Controller
         $teacherId = $this->getTeacherId();
 
         $data = $this->input();
+
+        // a stream's class group: { class_id } (or { type: 'class', class_id })
+        if (($data['type'] ?? '') === 'class' || (!empty($data['class_id']) && empty($data['contact_id']))) {
+            $departmentId = $this->getTeacherDepartmentId();
+            $classId = (int) ($data['class_id'] ?? 0);
+            if (!$teacherId || !$departmentId) {
+                $this->error('Teacher must be assigned to a department to message classes', 403);
+                return;
+            }
+            $known = array_column($this->departmentStreams($departmentId), 'class_id');
+            if (!in_array($classId, $known, true)) {
+                $this->error('That class has no learners in your department', 403);
+                return;
+            }
+            $this->success(['id' => $this->openClassGroup($classId, $departmentId, (int) $teacherId)]);
+            return;
+        }
+
         $contactId = (int) ($data['contact_id'] ?? 0);
         $contactRole = $data['contact_role'] ?? '';
 
