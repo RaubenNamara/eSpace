@@ -237,6 +237,34 @@ class ChatService
      * Returns false if the caller isn't actually a participant.
      */
     /**
+     * How a super admin takes part in a chat: chat_participants.user_role / chat_messages.sender_role
+     * are ENUMs without 'super_admin', so a super admin is 'admin' with their users.id (users ids
+     * are unique across admins and super admins, so this names exactly one person).
+     */
+    public const SUPER_ADMIN_ROLE = 'admin';
+
+    /**
+     * The school's super admins, as chat contacts anyone signed in can message directly
+     * ("Super admin" in New chat): active super_admin accounts, named by their username.
+     */
+    public function superAdminContacts(): array
+    {
+        $rows = $this->getDb()->query(
+            "SELECT id, username AS first_name, '' AS last_name, 'super_admin' AS role, 'Super admin' AS department_name
+               FROM users WHERE role = 'super_admin' AND is_active = 1 AND deleted_at IS NULL ORDER BY username"
+        )->fetchAll(PDO::FETCH_ASSOC);
+        return $this->attachPresence($rows);
+    }
+
+    /** Whether $id is an active super admin (a contact a student or teacher may message) */
+    public function isActiveSuperAdmin(int $id): bool
+    {
+        $stmt = $this->getDb()->prepare("SELECT 1 FROM users WHERE id = ? AND role = 'super_admin' AND is_active = 1 AND deleted_at IS NULL");
+        $stmt->execute([$id]);
+        return (bool) $stmt->fetchColumn();
+    }
+
+    /**
      * Clears every chat this person is in, for them only (chat_participants.cleared_at, as
      * clearChat) - nothing is deleted, so the admin's chat monitor still has it all. Returns how
      * many chats were cleared.

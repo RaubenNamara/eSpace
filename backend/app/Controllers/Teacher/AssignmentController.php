@@ -2297,6 +2297,63 @@ class AssignmentController extends Controller
         $stmt->execute(['assignment_id' => $assignmentId]);
         $submissions = $stmt->fetchAll();
 
+        // Redos (Teacher\MarkingController::redoForLearners): the marks of earlier attempts beside
+        // each learner, the redo deadline, and the learners given a redo who haven't started it
+        // yet (their script was cleared, so they have none) - listed so they don't drop out of sight
+        \eSpace\App\Utils\AssignmentRedo::ensureSchema($db);
+        $grants = [];
+        try {
+            $g = $db->prepare(
+                "SELECT rg.student_id, rg.previous_scores, rg.redo_until, rg.created_at AS redo_given_at,
+                        CONCAT(s.first_name, ' ', s.last_name) AS student_name, s.email AS student_email, s.admission_number,"
+                . \eSpace\App\Utils\LearnerClass::columns() . "
+                   FROM assignment_redo_grants rg
+                   JOIN students s ON s.id = rg.student_id
+                   JOIN assignments a ON a.id = rg.assignment_id" . \eSpace\App\Utils\LearnerClass::joinSql() . "
+                  WHERE rg.assignment_id = ?"
+            );
+            $g->execute([$assignmentId]);
+            foreach ($g->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+                $grants[(int) $row['student_id']] = $row;
+            }
+        } catch (\PDOException $e) {
+            error_log('submissions: redo grants unavailable: ' . $e->getMessage());
+        }
+        $withScript = [];
+        foreach ($submissions as &$sub) {
+            $grant = $grants[(int) $sub['student_id']] ?? null;
+            $sub['previous_scores'] = $grant && $grant['previous_scores'] ? (json_decode($grant['previous_scores'], true) ?: []) : [];
+            $sub['redo_until'] = $grant['redo_until'] ?? null;
+            $sub['is_redo'] = $grant !== null && $grant['redo_given_at'] !== null && strtotime((string) $sub['created_at']) >= strtotime((string) $grant['redo_given_at']) - 5;
+            $withScript[(int) $sub['student_id']] = true;
+        }
+        unset($sub);
+        foreach ($grants as $studentId => $grant) {
+            if (isset($withScript[$studentId])) {
+                continue;
+            }
+            $submissions[] = [
+                // no script yet: a stand-in row (negative id, never a real submission)
+                'id' => -$studentId,
+                'assignment_id' => $assignmentId,
+                'student_id' => $studentId,
+                'status' => 'redo_pending',
+                'submitted_at' => null,
+                'total_score' => null,
+                'student_name' => $grant['student_name'],
+                'student_email' => $grant['student_email'],
+                'admission_number' => $grant['admission_number'],
+                'class_name' => $grant['class_name'],
+                'stream_name' => $grant['stream_name'],
+                'has_work' => 0,
+                'can_still_work' => 1,
+                'previous_scores' => $grant['previous_scores'] ? (json_decode($grant['previous_scores'], true) ?: []) : [],
+                'redo_until' => $grant['redo_until'],
+                'is_redo' => true,
+                'redo_pending' => true,
+            ];
+        }
+
         // How far each learner got: the questions with something in them - typed, drawn or uploaded -
         // so work never handed in still shows where the learner stopped
         $total = $db->prepare('SELECT COUNT(*) FROM assignment_questions WHERE assignment_id = ? AND parent_question_id IS NULL AND deleted_at IS NULL');
@@ -2321,10 +2378,12 @@ class AssignmentController extends Controller
         $passed = $db->prepare('SELECT COALESCE(deadline_at, due_date) < NOW() FROM assignments WHERE id = ?');
         $passed->execute([$assignmentId]);
         $deadlinePassed = (bool) $passed->fetchColumn();
+        $dbNow = (string) $db->query('SELECT NOW()')->fetchColumn(); // deadlines are in the database's time
         foreach ($submissions as &$sub) {
             $sub['questions_total'] = $questions;
             $sub['questions_answered'] = min($questions, $answered[(int) $sub['id']] ?? 0);
-            $sub['deadline_passed'] = $deadlinePassed;
+            // a learner given a redo has until their redo date
+            $sub['deadline_passed'] = !empty($sub['redo_until']) ? (string) $sub['redo_until'] < $dbNow : $deadlinePassed;
         }
         unset($sub);
 

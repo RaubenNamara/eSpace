@@ -411,7 +411,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/assignments/{id}/submissions/{submissionId}/complete-marking', 'eSpace\App\Controllers\Teacher\MarkingController@completeMarking');
         Router::post('/assignments/{id}/submissions/{submissionId}/return', 'eSpace\App\Controllers\Teacher\MarkingController@returnToStudent');
         Router::post('/assignments/{id}/submissions/{submissionId}/reopen', 'eSpace\App\Controllers\Teacher\MarkingController@reopenSubmission');
-        Router::post('/assignments/{id}/submissions/{submissionId}/clear-for-redo', 'eSpace\App\Controllers\Teacher\MarkingController@clearForRedo');
+        Router::post('/assignments/{id}/redo', 'eSpace\App\Controllers\Teacher\MarkingController@redoForLearners');
+        Router::post('/assignments/{id}/submissions/{submissionId}/clear-for-redo','eSpace\App\Controllers\Teacher\MarkingController@clearForRedo');
 
         // Dropdown Data for Assignment Builder
         Router::get('/subjects', 'eSpace\App\Controllers\Teacher\AssignmentController@subjects');
@@ -911,6 +912,15 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         // Chat - read-only, school-wide monitoring
         Router::get('/chat/conversations', 'eSpace\App\Controllers\Admin\ChatController@conversations');
         Router::get('/chat/conversations/{id}', 'eSpace\App\Controllers\Admin\ChatController@messages');
+        // the super admin's own messages (students and teachers write to them)
+        Router::get('/chat/inbox/contacts', 'eSpace\App\Controllers\Admin\ChatInboxController@contacts');
+        Router::get('/chat/inbox/conversations', 'eSpace\App\Controllers\Admin\ChatInboxController@conversations');
+        Router::get('/chat/inbox/unread-count', 'eSpace\App\Controllers\Admin\ChatInboxController@unreadCount');
+        Router::get('/chat/inbox/conversations/{id}', 'eSpace\App\Controllers\Admin\ChatInboxController@messages');
+        Router::post('/chat/inbox/conversations/{id}/send', 'eSpace\App\Controllers\Admin\ChatInboxController@sendMessage');
+        Router::post('/chat/inbox/conversations/{id}/activity', 'eSpace\App\Controllers\Admin\ChatInboxController@activity');
+        Router::post('/chat/inbox/conversations/{id}/clear', 'eSpace\App\Controllers\Admin\ChatInboxController@clearChat');
+        Router::post('/chat/inbox/clear-all', 'eSpace\App\Controllers\Admin\ChatInboxController@clearAll');
 
         // Supervision - every department and teacher: work set, marking, hand-in, reminders
         Router::get('/supervision', 'eSpace\App\Controllers\Admin\SupervisionController@index');

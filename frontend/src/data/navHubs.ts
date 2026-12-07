@@ -232,7 +232,9 @@ export const HUBS: Record<string, Hub[]> = {
     },
     // Chats and the Noticeboard each have their own item: as one "Chats & notices" item it always
     // opened Chats, and the full-screen chat page hides the tabs, so Notices could not be reached
-    { key: 'chats', label: 'Chats', icon: 'ChatIcon', divider: true, tabs: [{ path: '/admin/chat', label: 'Chats', icon: 'ChatIcon' }] },
+    // a super admin's own messages (students and teachers write to them); Chats watches everyone's
+    { key: 'messages', label: 'Messages', icon: 'ChatIcon', divider: true, tabs: [{ path: '/admin/messages', label: 'Messages', icon: 'ChatIcon', gate: 'super_admin' }] },
+    { key: 'chats', label: 'Chats', icon: 'ChatIcon', tabs: [{ path: '/admin/chat', label: 'Chats', icon: 'ChatIcon' }] },
     { key: 'notices', label: 'Notices', icon: 'MegaphoneIcon', tabs: [{ path: '/admin/notices', label: 'Noticeboard', icon: 'MegaphoneIcon' }] },
     {
       key: 'system', label: 'System', icon: 'CogIcon',

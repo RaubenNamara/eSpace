@@ -3,7 +3,7 @@
  */
 
 export type ConversationType = 'direct' | 'group' | 'class' | 'announcement'
-export type ChatRole = 'student' | 'teacher' | 'hod' | 'admin'
+export type ChatRole = 'student' | 'teacher' | 'hod' | 'admin' | 'super_admin'
 export type AttachmentType = 'image' | 'audio' | 'video' | 'file'
 
 export interface ChatContact {

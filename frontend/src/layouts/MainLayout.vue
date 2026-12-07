@@ -260,7 +260,7 @@
             <!-- Messages (Tusome's own chat). menuRole, not userRole: a super admin's pages are under
                  /admin, and "/super_admin/chat" doesn't exist (the button did nothing for them) -->
             <router-link
-              :to="`/${menuRole}/chat`"
+              :to="authStore.userRole === 'super_admin' ? '/admin/messages' : `/${menuRole}/chat`"
               class="relative p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               :class="showStudentTabs ? 'hidden lg:block' : ''"
               title="Messages"
@@ -726,7 +726,7 @@ const fetchNewAssessmentCount = () => {
     })
 }
 watch(() => route.path, fetchNewAssessmentCount)
-const badgeFor = (path: string) => (path === '/student/assignments' ? newAssessmentCount.value : 0)
+const badgeFor = (path: string) => (path === '/student/assignments' ? newAssessmentCount.value : path === '/admin/messages' ? chatBadge.unreadCount : 0)
 
 const fetchUnreadNotificationCount = () => {
   fetchNewAssessmentCount()

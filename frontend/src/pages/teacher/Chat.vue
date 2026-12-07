@@ -15,7 +15,7 @@
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
           <span v-if="totalUnread" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--wa-green)] text-[var(--wa-on-accent)] text-[10px] font-bold leading-[18px] text-center">{{ totalUnread > 99 ? '99+' : totalUnread }}</span>
         </button>
-        <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5" title="New chat" @click="showNewChat = true">
+        <button v-if="!isAdmin" type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5" title="New chat" @click="showNewChat = true">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8.5v7M8.5 12h7" /></svg>
         </button>
       </div>
@@ -35,7 +35,7 @@
       <header class="h-16 flex-shrink-0 pl-4 pr-3 flex items-center justify-between">
         <div class="flex items-center gap-2"><AppMenuButton class="md:hidden text-[var(--wa-icon)]" /><h1 class="text-[22px] font-bold text-[var(--wa-text)]">Chats</h1></div>
         <div class="flex items-center gap-0.5">
-          <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10" title="New chat" aria-label="New chat" @click="showNewChat = true">
+          <button v-if="!isAdmin" type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10" title="New chat" aria-label="New chat" @click="showNewChat = true">
             <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="M12 8.5v7M8.5 12h7" /></svg>
           </button>
           <div class="relative" ref="listMenuRef">
@@ -43,7 +43,7 @@
               <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
             </button>
             <div v-if="showListMenu" class="absolute right-0 top-full mt-1 w-56 rounded-xl shadow-xl bg-[var(--wa-menu)] py-2 z-30">
-              <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showNewChat = true">New chat</button>
+              <button v-if="!isAdmin" type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showNewChat = true">New chat</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; chatFilter = 'unread'">Unread chats</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showLook = true">Chat look</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; chatLook.sound = !chatLook.sound">{{ chatLook.sound ? 'Mute message sounds' : 'Turn on message sounds' }}</button>
@@ -75,7 +75,7 @@
       <div class="wa-scroll flex-1 overflow-y-auto px-2 pb-2">
         <div v-if="loadingConversations" class="text-center py-12 text-[var(--wa-muted)] text-sm">Loading…</div>
         <div v-else-if="conversations.length === 0" class="text-center py-16 px-6">
-          <p class="text-sm text-[var(--wa-muted)]">{{ isHod ? 'No chats yet. Tap the new chat button to message a teacher, or all your teachers at once.' : 'No chats yet. Tap the new chat button to message a colleague or a student.' }}</p>
+          <p class="text-sm text-[var(--wa-muted)]">{{ isAdmin ? 'No messages yet. When a student or a teacher writes to you, it shows here.' : isHod ? 'No chats yet. Tap the new chat button to message a teacher, or all your teachers at once.' : 'No chats yet. Tap the new chat button to message a colleague or a student.' }}</p>
         </div>
         <div v-else-if="filteredConversations.length === 0" class="text-center py-16 px-6">
           <p class="text-sm text-[var(--wa-muted)]">{{ conversationSearch ? `No chats match "${conversationSearch}".` : 'No chats here yet.' }}</p>
@@ -194,7 +194,7 @@
       :contact-tabs="contactTabs"
       :class-groups="classGroups"
       :everyone="isHod ? { label: 'All teachers', detail: `One group chat with every teacher in ${departmentName || 'your department'}` } : undefined"
-      :whole-class="!isHod"
+      :whole-class="!isHod && !isAdmin"
       classes-label="Class groups"
       @close="showNewChat = false"
       @select-whole-class="openWholeClass"
@@ -256,7 +256,9 @@ const confirmDialog = useConfirmStore()
 const route = useRoute()
 // teachers and HODs share this page; the API follows the route
 const isHod = route.path.startsWith('/hod')
-const API_BASE = isHod ? '/api/hod/chat' : '/api/teacher/chat'
+// a super admin's own messages (/admin/messages): students and teachers write to them
+const isAdmin = route.path.startsWith('/admin')
+const API_BASE = isHod ? '/api/hod/chat' : isAdmin ? '/api/admin/chat/inbox' : '/api/teacher/chat'
 const chatBadge = useChatBadgeStore()
 
 const conversations = ref<Conversation[]>([])
@@ -291,11 +293,14 @@ const showLook = ref(false)
 const threadMenuRef = ref<HTMLElement | null>(null)
 
 // an HOD messages their department's teachers only
-const contactTabs = computed(() => isHod
+// the school's super admins - a teacher can message them
+const admins = ref<ChatContact[]>([])
+const contactTabs = computed(() => isAdmin ? [] : isHod
   ? [{ key: 'colleagues', label: 'Teachers', contacts: colleagues.value }]
   : [
       { key: 'colleagues', label: 'Colleagues', contacts: colleagues.value },
-      { key: 'students', label: 'Students', contacts: students.value }
+      { key: 'students', label: 'Students', contacts: students.value },
+      ...(admins.value.length ? [{ key: 'admins', label: 'Super admin', contacts: admins.value }] : [])
     ])
 
 // Quick filters: unread, students, colleagues, groups (class chats and group chats)
@@ -310,7 +315,7 @@ const chatFilters = computed(() => {
     { key: 'all' as ChatFilter, label: 'All', count: 0 },
     { key: 'unread' as ChatFilter, label: 'Unread', count: count('unread') },
     { key: 'students' as ChatFilter, label: 'Students', count: 0 },
-    { key: 'colleagues' as ChatFilter, label: isHod ? 'Teachers' : 'Colleagues', count: 0 },
+    { key: 'colleagues' as ChatFilter, label: isHod || isAdmin ? 'Teachers' : 'Colleagues', count: 0 },
     { key: 'groups' as ChatFilter, label: 'Groups', count: 0 }
   ].filter(f => f.key === 'all' || f.key === 'unread' || count(f.key) > 0)
 })
@@ -372,6 +377,7 @@ const loadContacts = async () => {
     if (response.data.success) {
       colleagues.value = response.data.data.colleagues || []
       students.value = response.data.data.students || []
+      admins.value = response.data.data.admins || []
       classGroups.value = response.data.data.classes || []
       departmentName.value = response.data.data.department_name || ''
     }
@@ -594,7 +600,7 @@ const auth = useAuthStore()
 const myName = computed(() => auth.userName)
 const myInitials = computed(() => String(auth.userName || '?').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase())
 const myPhoto = computed(() => ((auth.user as any)?.profile_photo ? resolveAssetUrl((auth.user as any).profile_photo) : ''))
-const homePath = computed(() => `/${auth.userRole || 'teacher'}/dashboard`)
+const homePath = computed(() => (isAdmin ? '/admin/dashboard' : `/${auth.userRole || 'teacher'}/dashboard`))
 const totalUnread = computed(() => conversations.value.reduce((n, c) => n + (c.unread_count || 0), 0))
 const isGroup = computed(() => !!activeConversation.value && activeConversation.value.type !== 'direct')
 const THREAD_COLORS = ['#1b3fa0', '#3a5fc4', '#5f80d8', '#34b7f1', '#7f66ff', '#e542a3', '#fa6533', '#54656f', '#14307d']

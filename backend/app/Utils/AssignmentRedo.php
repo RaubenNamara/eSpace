@@ -39,6 +39,14 @@ final class AssignmentRedo
         }
         self::$checked = true;
         if (self::exists($db)) {
+            // the marks of attempts cleared for a redo (migration 180)
+            try {
+                if (!$db->query("SHOW COLUMNS FROM assignment_redo_grants LIKE 'previous_scores'")->fetch()) {
+                    $db->exec('ALTER TABLE assignment_redo_grants ADD COLUMN IF NOT EXISTS previous_scores TEXT NULL DEFAULT NULL');
+                }
+            } catch (\Throwable $e) {
+                error_log('AssignmentRedo previous_scores check failed: ' . $e->getMessage());
+            }
             return;
         }
         try {
@@ -51,6 +59,7 @@ final class AssignmentRedo
                     redo_until DATETIME NULL,
                     granted_by INT UNSIGNED NOT NULL,
                     reason VARCHAR(255) NULL,
+                    previous_scores TEXT NULL DEFAULT NULL,
                     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     UNIQUE KEY uq_redo_grant (assignment_id, student_id),
                     KEY idx_redo_student (student_id)
