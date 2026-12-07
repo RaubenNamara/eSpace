@@ -44,9 +44,9 @@
 
 <script setup lang="ts">
 import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import * as pdfjsLib from 'pdfjs-dist'
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
 // eslint-disable-next-line import/no-unresolved
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import type { AnnotationLayerJSON, AnnotationLayerMode, AnnotationTool } from '@/types'
 import AnnotationCanvas from './AnnotationCanvas.vue'
 import { offlinePdfData } from '@/utils/offline/docs'

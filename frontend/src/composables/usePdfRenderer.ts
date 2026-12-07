@@ -1,7 +1,7 @@
 import { nextTick, ref, shallowRef, type Ref } from 'vue'
-import * as pdfjsLib from 'pdfjs-dist'
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
 // eslint-disable-next-line import/no-unresolved
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { offlinePdfData } from '@/utils/offline/docs'
 import { pdfSource } from '@/utils/pdfOpen'
 
