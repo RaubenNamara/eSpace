@@ -3,7 +3,7 @@
        department. Open one for every learner's marks, question by question, and download it as Excel. -->
   <div class="w-full">
     <PageHeader title="Marksheets" :description="description" icon="clipboard" accent="indigo" filters-right :active-filters="(search.trim() ? 1 : 0) + (classFilter ? 1 : 0) + (departmentFilter ? 1 : 0) + (onlyMarked ? 1 : 0)">
-      <template v-if="!openId" #filters>
+      <template v-if="!openId && listView !== 'all'" #filters>
         <div class="relative">
           <svg class="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"></path></svg>
           <input v-model="search" type="search" placeholder="Search assessments" class="w-full md:w-64 pl-8 pr-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
@@ -25,7 +25,7 @@
       </template>
     </PageHeader>
 
-    <!-- one assessment's sheet -->
+    <!-- one assessment's sheet: each learner's score on it (no per-question columns) -->
     <template v-if="openId">
       <button type="button" class="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white" @click="close">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
@@ -69,8 +69,7 @@
                 <tr class="bg-gray-50 dark:bg-gray-700/60 text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   <th class="sticky left-0 z-10 bg-gray-50 dark:bg-gray-700 px-3 py-2.5 text-left font-bold border-b border-gray-200 dark:border-gray-700 min-w-[12rem]">Learner</th>
                   <th class="px-2 py-2.5 text-left font-bold border-b border-gray-200 dark:border-gray-700">Class</th>
-                  <th v-for="q in sheet.questions" :key="q.id" class="px-2 py-2.5 text-center font-bold border-b border-gray-200 dark:border-gray-700 whitespace-nowrap">{{ q.label }}<span class="block font-normal normal-case">/ {{ fmtMarks(q.marks) }}</span></th>
-                  <th class="px-2 py-2.5 text-center font-bold border-b border-gray-200 dark:border-gray-700">Total<span class="block font-normal normal-case">/ {{ fmtMarks(sheet.assessment.total_marks) }}</span></th>
+                  <th class="px-2 py-2.5 text-center font-bold border-b border-gray-200 dark:border-gray-700">Score<span class="block font-normal normal-case">/ {{ fmtMarks(sheet.assessment.total_marks) }}</span></th>
                   <th class="px-2 py-2.5 text-center font-bold border-b border-gray-200 dark:border-gray-700">%</th>
                   <th class="px-2 py-2.5 text-center font-bold border-b border-gray-200 dark:border-gray-700">Grade</th>
                   <th class="px-3 py-2.5 text-left font-bold border-b border-gray-200 dark:border-gray-700">Status</th>
@@ -83,7 +82,6 @@
                     <span class="block text-[11px] text-gray-400">{{ r.admission_number }}</span>
                   </td>
                   <td class="px-2 py-2 border-b border-gray-100 dark:border-gray-700 text-gray-600 dark:text-gray-300 whitespace-nowrap">{{ r.class_label || '-' }}</td>
-                  <td v-for="(m, i) in r.questions" :key="i" class="px-2 py-2 text-center tabular-nums border-b border-gray-100 dark:border-gray-700 text-gray-700 dark:text-gray-200">{{ m === null ? '-' : fmtMarks(m) }}</td>
                   <td class="px-2 py-2 text-center font-bold tabular-nums border-b border-gray-100 dark:border-gray-700 text-gray-900 dark:text-white">{{ r.score === null ? '-' : fmtMarks(r.score) }}</td>
                   <td class="px-2 py-2 text-center tabular-nums border-b border-gray-100 dark:border-gray-700" :class="pctTone(r.percentage)">{{ r.percentage === null ? '-' : `${fmtMarks(r.percentage)}%` }}</td>
                   <td class="px-2 py-2 text-center border-b border-gray-100 dark:border-gray-700">
@@ -95,7 +93,7 @@
                   </td>
                 </tr>
                 <tr v-if="!shownRows.length">
-                  <td :colspan="sheet.questions.length + 6" class="px-3 py-10 text-center text-sm text-gray-400">No learners match.</td>
+                  <td colspan="6" class="px-3 py-10 text-center text-sm text-gray-400">No learners match.</td>
                 </tr>
               </tbody>
             </table>
@@ -107,7 +105,7 @@
     <!-- the list of assessments -->
     <template v-else>
       <!-- At a glance -->
-      <div v-if="!loading && !error && assessments.length" class="mb-4 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div v-if="!loading && !error && assessments.length && listView !== 'all'" class="mb-4 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <div v-for="t in listStats" :key="t.label" class="flex items-center gap-2.5 rounded-xl border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2.5 shadow-sm min-w-0">
           <span class="w-9 h-9 flex-shrink-0 rounded-lg flex items-center justify-center" :class="t.tone"><AppIcon :name="t.icon" class="w-4 h-4" /></span>
           <div class="min-w-0">
@@ -142,12 +140,8 @@
         </div>
         <template v-else-if="allMarks">
           <div class="mb-3 flex flex-wrap items-center gap-2">
-            <PickerDropdown v-if="peopleClassOptions.length > 2" v-model="peopleClass" label="Class" :options="peopleClassOptions" />
-            <input v-model="learnerSearch" type="search" placeholder="Search learner or student number" class="flex-1 min-w-[12rem] sm:max-w-xs px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white">
-            <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-600 dark:text-gray-300 cursor-pointer select-none">
-              <input v-model="peopleWithMarks" type="checkbox" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"> Learners with marks only
-            </label>
-            <span class="text-xs text-gray-500 dark:text-gray-400">{{ shownPeople.length }} learners · {{ allMarks.columns.length }} assessments</span>
+            <PickerDropdown v-if="peopleClassOptions.length > 1" v-model="peopleClass" label="Class" :options="peopleClassOptions" />
+            <input v-model="learnerSearch" type="search" placeholder="Search learner" class="flex-1 min-w-[12rem] sm:max-w-xs px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white">
             <button
               type="button"
               class="sm:ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm disabled:opacity-60"
@@ -163,12 +157,11 @@
                 <thead>
                   <tr class="bg-gray-50 dark:bg-gray-700/60 text-[11px] text-gray-500 dark:text-gray-400">
                     <th class="sticky left-0 z-10 bg-gray-50 dark:bg-gray-700 px-3 py-2.5 text-left font-bold uppercase tracking-wider border-b border-gray-200 dark:border-gray-700 min-w-[12rem]">Learner</th>
-                    <th class="px-2 py-2.5 text-left font-bold uppercase tracking-wider border-b border-gray-200 dark:border-gray-700">Class</th>
-                    <th v-for="c in allMarks.columns" :key="c.id" class="px-2 py-2 text-center font-semibold border-b border-gray-200 dark:border-gray-700 align-bottom min-w-[6.5rem]">
-                      <button type="button" class="w-full hover:text-indigo-700 dark:hover:text-indigo-300" :title="`Open ${c.title}`" @click="open(c.id)">
-                        <span class="block text-gray-800 dark:text-gray-100 leading-tight line-clamp-2 normal-case">{{ c.title }}</span>
-                        <span v-if="c.date" class="block font-normal whitespace-nowrap">{{ c.date }}</span>
-                        <span class="block font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">out of {{ fmtMarks(c.total) }}</span>
+                    <th v-if="showClassCol" class="px-2 py-2.5 text-left font-bold uppercase tracking-wider border-b border-gray-200 dark:border-gray-700">Class</th>
+                    <th v-for="ci in shownCols" :key="allMarks.columns[ci].id" class="px-2 py-2.5 text-center font-semibold border-b border-gray-200 dark:border-gray-700 align-bottom w-32 max-w-[8rem]">
+                      <button type="button" class="w-full hover:text-indigo-700 dark:hover:text-indigo-300" :title="`Open ${allMarks.columns[ci].title}`" @click="open(allMarks.columns[ci].id)">
+                        <span class="block text-gray-800 dark:text-gray-100 leading-tight line-clamp-2 normal-case">{{ allMarks.columns[ci].title }}</span>
+                        <span class="block font-normal text-gray-400 whitespace-nowrap">/ {{ fmtMarks(allMarks.columns[ci].total) }}</span>
                       </button>
                     </th>
                     <th class="px-3 py-2.5 text-center font-bold uppercase tracking-wider border-b border-gray-200 dark:border-gray-700">Average</th>
@@ -180,12 +173,12 @@
                       <span class="block font-semibold text-gray-900 dark:text-white whitespace-nowrap">{{ l.name }}</span>
                       <span class="block text-[11px] text-gray-400">{{ l.adm }}</span>
                     </td>
-                    <td class="px-2 py-2 border-b border-gray-100 dark:border-gray-700 text-gray-600 dark:text-gray-300 whitespace-nowrap">{{ l.cls || '-' }}</td>
-                    <td v-for="(m, i) in l.marks" :key="i" class="px-2 py-2 text-center tabular-nums border-b border-gray-100 dark:border-gray-700 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/40" :class="m === null ? 'text-gray-300 dark:text-gray-600' : pctTone((m / (allMarks.columns[i].total || 1)) * 100)">{{ m === null ? '-' : fmtMarks(m) }}</td>
+                    <td v-if="showClassCol" class="px-2 py-2 border-b border-gray-100 dark:border-gray-700 text-gray-600 dark:text-gray-300 whitespace-nowrap">{{ l.cls || '-' }}</td>
+                    <td v-for="ci in shownCols" :key="ci" class="px-2 py-2 text-center tabular-nums font-semibold border-b border-gray-100 dark:border-gray-700 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/40" :class="l.marks[ci] === null ? 'text-gray-300 dark:text-gray-600 font-normal' : pctTone((l.marks[ci]! / (allMarks.columns[ci].total || 1)) * 100)">{{ l.marks[ci] === null ? '-' : fmtMarks(l.marks[ci]) }}</td>
                     <td class="px-3 py-2 text-center font-bold tabular-nums border-b border-gray-100 dark:border-gray-700" :class="pctTone(l.avg)">{{ l.avg === null ? '-' : `${fmtMarks(l.avg)}%` }}</td>
                   </tr>
                   <tr v-if="!shownPeople.length">
-                    <td :colspan="allMarks.columns.length + 3" class="px-3 py-10 text-center text-sm text-gray-400">No learners match.</td>
+                    <td :colspan="shownCols.length + (showClassCol ? 3 : 2)" class="px-3 py-10 text-center text-sm text-gray-400">No learners match.</td>
                   </tr>
                 </tbody>
               </table>
@@ -398,7 +391,7 @@ const sheetStats = computed(() => {
 })
 const sheetClassOptions = computed<PickerOption<string>[]>(() => {
   const streams = [...new Set((sheet.value?.rows ?? []).map(r => r.class_label).filter((l): l is string => !!l))].sort(byLabel)
-  const opts: PickerOption<string>[] = [{ value: '', label: 'All classes' }]
+  const opts: PickerOption<string>[] = []
   for (const level of [...new Set(streams.map(levelOf))]) {
     const mine = streams.filter(st => levelOf(st) === level)
     if (mine.length > 1) opts.push({ value: level, label: `${level} - all streams` })
@@ -439,10 +432,9 @@ async function loadSheet(id: number) {
 /** One assessment laid out for Excel: its title lines, then a row per learner */
 function sheetToRows(s: Sheet) {
   const a = s.assessment
-  const header = ['No.', 'Learner', 'Student number', 'Class', ...s.questions.map(q => `${q.label} (/${fmtMarks(q.marks)})`), `Total (/${fmtMarks(a.total_marks)})`, '%', 'Grade', 'Status']
+  const header = ['No.', 'Learner', 'Student number', 'Class', `Score (/${fmtMarks(a.total_marks)})`, '%', 'Grade', 'Status']
   const rows = s.rows.filter(r => inClass(r.class_label, classFilter.value)).map((r, i) => [
     i + 1, niceName(r.name), r.admission_number || '', r.class_label || '',
-    ...r.questions.map(m => (m === null ? '' : m)),
     r.score === null ? '' : r.score, r.percentage === null ? '' : r.percentage, r.grade || '', STATUS[r.status].label
   ])
   const aoa = [
@@ -515,27 +507,35 @@ function buildAllMarks(got: Got[]) {
   }
 }
 
-// ---- The all-marks view (?view=all) ----
-const LIST_VIEWS = [
-  { key: 'list' as const, label: 'Assessments' },
-  { key: 'all' as const, label: 'All marks' }
-]
-const listView = computed(() => (route.query.view === 'all' ? 'all' : 'list'))
+// ---- The all-marks view (?view=all, or a teacher's default) ----
+// a teacher's marksheet opens on All marks (their own few assessments load quickly); a HOD's or
+// admin's on the list, since All marks fetches every assessment's sheet
+const defaultView = computed<'list' | 'all'>(() => (role.value === 'teacher' ? 'all' : 'list'))
+const LIST_VIEWS = computed(() => {
+  const views = [
+    { key: 'list' as const, label: 'Assessments' },
+    { key: 'all' as const, label: 'All marks' }
+  ]
+  return defaultView.value === 'all' ? views.reverse() : views
+})
+const listView = computed<'list' | 'all'>(() => (route.query.view === 'all' || route.query.view === 'list' ? route.query.view : defaultView.value))
 const setListView = (v: 'list' | 'all') => {
+  if (v === 'all') { search.value = ''; classFilter.value = ''; onlyMarked.value = false }
   const { view: _v, ...rest } = route.query
-  router.push({ query: v === 'all' ? { ...rest, view: 'all' } : rest })
+  router.push({ query: v === defaultView.value ? rest : { ...rest, view: v } })
 }
 const allMarks = ref<ReturnType<typeof buildAllMarks> | null>(null)
 const allLoading = ref(false)
 const allProgress = ref({ done: 0, total: 0 })
 const learnerSearch = ref('')
-const peopleWithMarks = ref(false)
+const peopleWithMarks = ref(true) // learners with no marks at all are left out
 const peopleLimit = ref(100)
 let allRun = 0
 async function loadAllMarks() {
   if (listView.value !== 'all' || openId.value || loading.value) return
   const run = ++allRun
-  const list = [...shownAssessments.value]
+  // the assessments marked so far (at least one script): one with nothing marked is an empty column
+  const list = shownAssessments.value.filter(a => Number(a.marked) > 0)
   allLoading.value = true
   try {
     const got = await fetchSheets(list, allProgress.value)
@@ -562,6 +562,11 @@ const peopleClassOptions = computed<PickerOption<string>[]>(() => {
   return opts
 })
 watch([peopleClass, peopleWithMarks, learnerSearch], () => { peopleLimit.value = 100 })
+// one class at a time (classes do different assessments, so all together is mostly empty cells):
+// the first class, until the teacher picks another
+watch(peopleClassOptions, opts => {
+  if (!opts.some(o => o.value === peopleClass.value)) peopleClass.value = opts[0]?.value ?? ''
+})
 const shownPeople = computed(() => {
   const q = learnerSearch.value.trim().toLowerCase()
   return (allMarks.value?.people ?? []).filter(l =>
@@ -570,18 +575,23 @@ const shownPeople = computed(() => {
     (!q || `${l.name} ${l.adm}`.toLowerCase().includes(q)))
 })
 const visiblePeople = computed(() => shownPeople.value.slice(0, peopleLimit.value))
+/** the assessments the shown learners have a mark on (another class's assessments drop out) */
+const shownCols = computed(() => (allMarks.value?.columns ?? []).map((_, i) => i).filter(i => shownPeople.value.some(l => l.marks[i] !== null)))
+/** a Class column only when the table holds more than one stream */
+const showClassCol = computed(() => new Set(shownPeople.value.map(l => l.cls)).size > 1)
 
 /** The table as it is shown (class, search and "with marks" applied) as an Excel file */
 function downloadAllMarks() {
   const t = allMarks.value
   if (!t || !shownPeople.value.length) return
-  const header = ['No.', 'Learner', 'Student number', 'Class', ...t.columns.map(c => `${c.title}${c.date ? ` (${c.date})` : ''} (/${fmtMarks(c.total)})`), 'Average %']
+  const cols = shownCols.value
+  const header = ['No.', 'Learner', 'Student number', 'Class', ...cols.map(i => `${t.columns[i].title} (/${fmtMarks(t.columns[i].total)})`), 'Average %']
   const ws = XLSX.utils.aoa_to_sheet([
     ['Marksheet - all marks'],
-    [[peopleClass.value || 'All classes', `${shownPeople.value.length} learners`, `${t.columns.length} assessments`].join(' · ')],
+    [[peopleClass.value || 'All classes', `${shownPeople.value.length} learners`, `${cols.length} assessments`].join(' · ')],
     [],
     header,
-    ...shownPeople.value.map((l, i) => [i + 1, l.name, l.adm, l.cls, ...l.marks.map(m => (m === null ? '' : m)), l.avg === null ? '' : l.avg])
+    ...shownPeople.value.map((l, i) => [i + 1, l.name, l.adm, l.cls, ...cols.map(i => (l.marks[i] === null ? '' : l.marks[i])), l.avg === null ? '' : l.avg])
   ])
   ws['!cols'] = header.map((h, i) => ({ wch: i === 1 ? 28 : i === 2 ? 16 : i === 3 ? 10 : i === 0 ? 6 : Math.min(30, Math.max(10, String(h).length / 2)) }))
   const wb = XLSX.utils.book_new()
