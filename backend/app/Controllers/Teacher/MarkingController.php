@@ -894,34 +894,137 @@ class MarkingController extends Controller
         $data = $this->input();
         $days = max(1, min(14, (int) ($data['redo_days'] ?? 3)));
         $reason = trim(mb_substr(strip_tags((string) ($data['reason'] ?? '')), 0, 255));
-        $studentId = (int) $sub['student_id'];
+
         $db = $this->getDb();
-
+        \eSpace\App\Utils\Practical::ensureSchema($db);
+        \eSpace\App\Utils\AssignmentRedo::ensureSchema($db);
+        $a = $this->redoAssessment($assignmentId);
         try {
-            \eSpace\App\Utils\Practical::ensureSchema($db);
-            \eSpace\App\Utils\AssignmentRedo::ensureSchema($db);
+            $redoUntil = $this->redoScript($sub, $a, $teacherId, $days, $reason);
+        } catch (Exception $e) {
+            error_log('clearForRedo failed: ' . $e->getMessage());
+            $this->serverError('The work could not be deleted');
+            return;
+        }
 
-            // the learner's files (and the teacher's voice comment on this script), removed after
-            $files = [];
-            $q = $db->prepare('SELECT student_attachment_path FROM assignment_answers WHERE submission_id = ? AND student_attachment_path IS NOT NULL');
-            $q->execute([$submissionId]);
-            $files = array_merge($files, $q->fetchAll(PDO::FETCH_COLUMN));
-            $q = $db->prepare('SELECT file_path FROM assignment_answer_attachments WHERE submission_id = ?');
-            $q->execute([$submissionId]);
-            $files = array_merge($files, $q->fetchAll(PDO::FETCH_COLUMN));
-            $q = $db->prepare('SELECT path FROM assignment_practical_files WHERE submission_id = ?');
-            $q->execute([$submissionId]);
-            $files = array_merge($files, $q->fetchAll(PDO::FETCH_COLUMN));
-            if (!empty($sub['voice_feedback_path'])) {
-                $files[] = $sub['voice_feedback_path'];
+        $this->success(['redo_until' => $redoUntil], $redoUntil
+            ? 'Work deleted. They can do it again until ' . date('j M Y, g:i a', (int) strtotime($redoUntil)) . '.'
+            : 'Work deleted. They can do it again before the deadline.');
+    }
+
+    /**
+     * Let several learners do an assessment again (those who failed, or any the teacher picks):
+     * each one's work is cleared and they start afresh, with a new deadline when the old one has
+     * passed; the mark of the cleared attempt is kept (assignment_redo_grants.previous_scores) so
+     * the teacher still sees "1st try: 4/20". The new attempt's mark is the one that counts.
+     * POST /teacher/assignments/{id}/redo   { submission_ids: [..], redo_days?, reason? }
+     */
+    public function redoForLearners(): void
+    {
+        $this->requireAuth();
+        $this->requireRole('teacher');
+
+        $teacherId = (int) $this->getTeacherId();
+        $assignmentId = (int) $this->routeParam('id');
+        $data = $this->input();
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($data['submission_ids'] ?? [])))));
+        if (!$ids) {
+            $this->validationError(['submission_ids' => 'Choose the learners who should redo it']);
+            return;
+        }
+        if (count($ids) > 500) {
+            $this->validationError(['submission_ids' => 'Choose at most 500 learners at a time']);
+            return;
+        }
+        $days = max(1, min(14, (int) ($data['redo_days'] ?? 3)));
+        $reason = trim(mb_substr(strip_tags((string) ($data['reason'] ?? '')), 0, 255));
+
+        $db = $this->getDb();
+        // the teacher who set it only (a colleague sharing the marking can't)
+        $own = $db->prepare('SELECT id FROM assignments WHERE id = ? AND teacher_id = ? AND deleted_at IS NULL');
+        $own->execute([$assignmentId, $teacherId]);
+        if (!$own->fetchColumn()) {
+            $this->forbidden('Only the teacher who set this assessment can let learners redo it');
+            return;
+        }
+        \eSpace\App\Utils\Practical::ensureSchema($db);
+        \eSpace\App\Utils\AssignmentRedo::ensureSchema($db);
+        $a = $this->redoAssessment($assignmentId);
+
+        $in = implode(',', $ids);
+        $subs = $db->query("SELECT * FROM assignment_submissions WHERE assignment_id = {$assignmentId} AND id IN ({$in})")->fetchAll(PDO::FETCH_ASSOC);
+        $done = 0;
+        $redoUntil = null;
+        foreach ($subs as $sub) {
+            try {
+                $redoUntil = $this->redoScript($sub, $a, $teacherId, $days, $reason);
+                $done++;
+            } catch (Exception $e) {
+                error_log('redoForLearners: submission ' . $sub['id'] . ' failed: ' . $e->getMessage());
             }
+        }
+        if ($done === 0) {
+            $this->error('None of those learners could be given a redo', 422);
+            return;
+        }
+        $who = $done === 1 ? '1 learner' : "{$done} learners";
+        $this->success(['done' => $done, 'redo_until' => $redoUntil], $redoUntil
+            ? "{$who} can redo it until " . date('j M Y, g:i a', (int) strtotime($redoUntil)) . '.'
+            : "{$who} can redo it before the deadline.");
+    }
 
-            $stmt = $db->prepare('SELECT title, COALESCE(deadline_at, due_date) < NOW() AS past FROM assignments WHERE id = ?');
-            $stmt->execute([$assignmentId]);
-            $a = $stmt->fetch(PDO::FETCH_ASSOC) ?: ['title' => 'an assessment', 'past' => 0];
-            $redoUntil = null;
+    /** The assessment a redo is for: its title, total marks and whether its deadline has passed */
+    private function redoAssessment(int $assignmentId): array
+    {
+        $stmt = $this->getDb()->prepare('SELECT title, total_marks, COALESCE(deadline_at, due_date) < NOW() AS past FROM assignments WHERE id = ?');
+        $stmt->execute([$assignmentId]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: ['title' => 'an assessment', 'total_marks' => null, 'past' => 0];
+    }
 
-            Database::beginTransaction();
+    /**
+     * Clears one learner's script so they can do the assessment again from the start: their
+     * answers, files and marks go; the mark it had (when marked) is kept with the redo grant; a
+     * new deadline when the old one has passed; the learner is told. Returns the redo deadline
+     * (null when the assessment's own deadline still stands). Throws if the clearing failed.
+     */
+    private function redoScript(array $sub, array $a, int $teacherId, int $days, string $reason): ?string
+    {
+        $db = $this->getDb();
+        $submissionId = (int) $sub['id'];
+        $assignmentId = (int) $sub['assignment_id'];
+        $studentId = (int) $sub['student_id'];
+
+        // the learner's files (and the teacher's voice comment on this script), removed after
+        $files = [];
+        $q = $db->prepare('SELECT student_attachment_path FROM assignment_answers WHERE submission_id = ? AND student_attachment_path IS NOT NULL');
+        $q->execute([$submissionId]);
+        $files = array_merge($files, $q->fetchAll(PDO::FETCH_COLUMN));
+        $q = $db->prepare('SELECT file_path FROM assignment_answer_attachments WHERE submission_id = ?');
+        $q->execute([$submissionId]);
+        $files = array_merge($files, $q->fetchAll(PDO::FETCH_COLUMN));
+        $q = $db->prepare('SELECT path FROM assignment_practical_files WHERE submission_id = ?');
+        $q->execute([$submissionId]);
+        $files = array_merge($files, $q->fetchAll(PDO::FETCH_COLUMN));
+        if (!empty($sub['voice_feedback_path'])) {
+            $files[] = $sub['voice_feedback_path'];
+        }
+
+        // the mark this attempt had, kept with the earlier ones
+        $marked = in_array($sub['status'] ?? '', ['graded', 'returned'], true) && $sub['total_score'] !== null;
+        $q = $db->prepare('SELECT previous_scores FROM assignment_redo_grants WHERE assignment_id = ? AND student_id = ?');
+        $q->execute([$assignmentId, $studentId]);
+        $previous = json_decode((string) ($q->fetchColumn() ?: '[]'), true) ?: [];
+        if ($marked) {
+            $previous[] = [
+                'score' => (float) $sub['total_score'],
+                'total' => $a['total_marks'] !== null ? (float) $a['total_marks'] : null,
+                'at' => $sub['submitted_at'] ?? null,
+            ];
+        }
+
+        $redoUntil = null;
+        Database::beginTransaction();
+        try {
             $db->prepare('DELETE FROM assignment_practical_files WHERE submission_id = ?')->execute([$submissionId]);
             // answers, their files, annotations and marks go with it (foreign keys ON DELETE CASCADE)
             $db->prepare('DELETE FROM assignment_submissions WHERE id = ?')->execute([$submissionId]);
@@ -931,19 +1034,18 @@ class MarkingController extends Controller
             )->execute([$studentId, $submissionId]);
             if ((int) $a['past'] === 1) {
                 $redoUntil = date('Y-m-d H:i:s', strtotime("+{$days} days", (int) strtotime((string) $db->query('SELECT NOW()')->fetchColumn())));
-                $db->prepare(
-                    'INSERT INTO assignment_redo_grants (assignment_id, student_id, redo_until, granted_by, reason) VALUES (?, ?, ?, ?, ?)
-                     ON DUPLICATE KEY UPDATE redo_until = VALUES(redo_until), granted_by = VALUES(granted_by), reason = VALUES(reason), created_at = NOW()'
-                )->execute([$assignmentId, $studentId, $redoUntil, $teacherId, $reason !== '' ? $reason : null]);
             }
+            $db->prepare(
+                'INSERT INTO assignment_redo_grants (assignment_id, student_id, redo_until, granted_by, reason, previous_scores) VALUES (?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE redo_until = VALUES(redo_until), granted_by = VALUES(granted_by), reason = VALUES(reason),
+                                         previous_scores = VALUES(previous_scores), created_at = NOW()'
+            )->execute([$assignmentId, $studentId, $redoUntil, $teacherId, $reason !== '' ? $reason : null, $previous ? json_encode($previous) : null]);
             Database::commit();
         } catch (Exception $e) {
-            if (Database::getInstance()->inTransaction()) {
+            if ($db->inTransaction()) {
                 Database::rollback();
             }
-            error_log('clearForRedo failed: ' . $e->getMessage());
-            $this->serverError('The work could not be deleted');
-            return;
+            throw $e;
         }
 
         // files nothing else points at any more (never the shared blank answer sheet)
@@ -978,18 +1080,9 @@ class MarkingController extends Controller
             error_log('redo notification failed: ' . $e->getMessage());
         }
 
-        $this->success(['redo_until' => $redoUntil], $redoUntil
-            ? 'Work deleted. They can do it again until ' . date('j M Y, g:i a', (int) strtotime($redoUntil)) . '.'
-            : 'Work deleted. They can do it again before the deadline.');
+        return $redoUntil;
     }
 
-    /**
-     * Marking one question across the whole class: every handed-in script's answer to that
-     * question side by side, with its mark and comment - so a teacher marks question 1 for
-     * everyone, then question 2, instead of one whole script at a time. Saving uses the same
-     * per-question marks endpoint as the script-by-script view (saveQuestionMarks).
-     * GET /teacher/assignments/{id}/marking-by-question?question_id=
-     */
     /**
      * Own-work checks across an assessment's handed-in scripts (Utils\AnswerIntegrity), for the
      * teacher to judge - nothing is decided here. For each script: the questions whose typed answer
@@ -1096,6 +1189,13 @@ class MarkingController extends Controller
         $this->success(['scripts' => (object) $out]);
     }
 
+    /**
+     * Marking one question across the whole class: every handed-in script's answer to that
+     * question side by side, with its mark and comment - so a teacher marks question 1 for
+     * everyone, then question 2, instead of one whole script at a time. Saving uses the same
+     * per-question marks endpoint as the script-by-script view (saveQuestionMarks).
+     * GET /teacher/assignments/{id}/marking-by-question?question_id=
+     */
     public function markingByQuestion(): void
     {
         $this->requireAuth();

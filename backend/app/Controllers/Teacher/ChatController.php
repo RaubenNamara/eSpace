@@ -92,7 +92,7 @@ class ChatController extends Controller
             }
         }
 
-        $this->success(['colleagues' => $colleagues, 'students' => $students, 'classes' => $classes]);
+        $this->success(['colleagues' => $colleagues, 'students' => $students, 'classes' => $classes, 'admins' => $this->chat->superAdminContacts()]);
     }
 
     /**
@@ -290,8 +290,18 @@ class ChatController extends Controller
         $contactId = (int) ($data['contact_id'] ?? 0);
         $contactRole = $data['contact_role'] ?? '';
 
-        if (!$contactId || !in_array($contactRole, ['student', 'teacher'], true)) {
+        if (!$contactId || !in_array($contactRole, ['student', 'teacher', 'super_admin'], true)) {
             $this->validationError(['contact_id' => 'A valid contact is required']);
+            return;
+        }
+
+        // the school's super admins: any teacher may message them directly
+        if ($contactRole === 'super_admin') {
+            if (!$teacherId || !$this->chat->isActiveSuperAdmin($contactId)) {
+                $this->error('That contact is not reachable', 403);
+                return;
+            }
+            $this->success(['id' => $this->chat->findOrCreateDirectConversation((int) $teacherId, 'teacher', $contactId, ChatService::SUPER_ADMIN_ROLE)]);
             return;
         }
 

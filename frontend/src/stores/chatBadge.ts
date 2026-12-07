@@ -22,11 +22,13 @@ export const useChatBadgeStore = defineStore('chatBadge', () => {
   async function refresh() {
     const authStore = useAuthStore()
     const role = authStore.userRole
-    if (role !== 'student' && role !== 'teacher' && role !== 'hod') {
+    if (role !== 'student' && role !== 'teacher' && role !== 'hod' && role !== 'super_admin') {
       return
     }
     try {
-      const res = await axios.get(`/api/${role}/chat/unread-count`, { params: { _: Date.now() } })
+      // a super admin: their own messages (Admin\ChatInboxController)
+      const url = role === 'super_admin' ? '/api/admin/chat/inbox/unread-count' : `/api/${role}/chat/unread-count`
+      const res = await axios.get(url, { params: { _: Date.now() } })
       const count = Number(res.data.data.count) || 0
       // more unread than last time: a new message has come in - chime (WhatsApp-like)
       if (known && count > unreadCount.value && !pageHandlesSound.value && chatSoundOn()) playChatSound('notify')

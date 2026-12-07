@@ -86,14 +86,64 @@
           </RouterLink>
         </div>
 
+        <!-- Let learners who failed (or any ticked) do it again -->
+        <div v-if="pickMode && listGroups.marked.length" class="mb-4 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-900/15 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <p class="flex-1 min-w-0 text-sm text-indigo-950 dark:text-indigo-100">
+            <b class="font-semibold">Let learners redo it.</b>
+            Tick the learners, or pick everyone below the pass mark<template v-if="passMarks !== null"> ({{ fmtMarks(passMarks) }}/{{ fmtMarks(assignment?.total_marks) }})</template>. Their first mark is kept as a record.
+          </p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" :disabled="!failedScripts.length" class="px-3 py-1.5 rounded-xl text-sm font-semibold border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-200 bg-white dark:bg-gray-900 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 disabled:opacity-50" @click="pickAllFailed">
+              {{ failedScripts.length ? `Everyone who failed (${failedScripts.length})` : 'No one failed' }}
+            </button>
+            <button v-if="redoPicked.length" type="button" class="px-3 py-1.5 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-white/70 dark:hover:bg-gray-800" @click="redoPicked = []">Clear</button>
+            <button type="button" :disabled="!redoPicked.length" class="px-3.5 py-1.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" @click="openBulkRedo">
+              {{ redoPicked.length ? `Let ${redoPicked.length} redo…` : 'Let them redo…' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Let the ticked learners redo it -->
+        <Teleport to="body">
+          <div v-if="bulkOpen" class="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" @click.self="bulkOpen = false">
+            <form class="w-full sm:max-w-md bg-white dark:bg-gray-900 rounded-t-2xl sm:rounded-2xl shadow-xl p-5" role="dialog" aria-modal="true" aria-labelledby="bulk-redo-title" @submit.prevent="bulkRedo">
+              <h2 id="bulk-redo-title" class="text-lg font-bold text-gray-900 dark:text-white">Let {{ redoPicked.length }} {{ redoPicked.length === 1 ? 'learner' : 'learners' }} redo it?</h2>
+              <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                Their answers are cleared and they do the assessment again from the start. Their first mark stays here as a record
+                ("1st try"), and the mark of the new attempt is the one that counts. Each one is told in Tusome.
+              </p>
+              <label class="mt-4 block">
+                <span class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Time to redo it <span class="font-normal text-gray-500">(when the deadline has passed)</span></span>
+                <select v-model.number="bulkDays" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white">
+                  <option v-for="d in [1, 2, 3, 5, 7, 14]" :key="d" :value="d">{{ d }} {{ d === 1 ? 'day' : 'days' }} from now</option>
+                </select>
+              </label>
+              <label class="mt-4 block">
+                <span class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Message to them (optional)</span>
+                <input v-model="bulkReason" type="text" maxlength="200" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white">
+              </label>
+              <div class="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                <button type="button" class="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800" @click="bulkOpen = false">Cancel</button>
+                <button type="submit" :disabled="bulkBusy" class="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">
+                  {{ bulkBusy ? 'Working…' : `Let ${redoPicked.length} redo it` }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </Teleport>
+
         <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-sm ring-1 ring-gray-200/70 dark:ring-gray-700 overflow-hidden">
           <!-- Phone: one compact row per learner -->
           <ul class="md:hidden divide-y divide-gray-100 dark:divide-gray-700/70">
             <li v-for="submission in shownSubmissions" :key="`m-${submission.id}`" class="flex items-center gap-3 px-3.5 py-3">
+              <input v-if="pickMode" type="checkbox" class="w-5 h-5 flex-shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" :checked="isPicked(submission)" :aria-label="`Let ${submission.student_name} redo it`" @change="togglePick(submission)">
               <span class="h-10 w-10 flex-shrink-0 rounded-2xl flex items-center justify-center text-sm font-bold" :class="avatarTone(submission.student_name)">{{ initials(submission.student_name) }}</span>
               <span class="min-w-0 flex-1">
                 <span class="block text-sm font-semibold text-gray-900 dark:text-white truncate">{{ submission.student_name }}</span>
                 <span v-if="learnerLine(submission)" class="block text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ learnerLine(submission) }}</span>
+                <span v-if="earlierTries(submission) || submission.is_redo" class="block text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 truncate">
+                  {{ [submission.is_redo && submission.redo_until && !isMarked(submission) ? `Redo until ${redoDayLabel(submission.redo_until)}` : '', earlierTries(submission)].filter(Boolean).join(' · ') }}
+                </span>
                 <span v-if="hasFlags(submission.id)" class="block text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate">
                   {{ [flagsFor(submission.id)?.pasted?.length ? 'Mostly pasted' : '', similarShort(submission.id)].filter(Boolean).join(' · ') }}
                 </span>
@@ -126,6 +176,7 @@
           <table class="w-full min-w-[720px]">
             <thead>
               <tr class="border-b border-gray-100 dark:border-gray-700">
+                <th v-if="pickMode" class="pl-6 py-3.5 w-10"><span class="sr-only">Redo</span></th>
                 <th class="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Student</th>
                 <th class="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Submitted</th>
                 <th class="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Status</th>
@@ -134,13 +185,19 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 dark:divide-gray-700/70">
-              <tr v-for="submission in shownSubmissions" :key="submission.id" class="sub-row group">
+              <tr v-for="submission in shownSubmissions" :key="submission.id" class="sub-row group" :class="isPicked(submission) ? 'bg-indigo-50/60 dark:bg-indigo-900/15' : ''">
+                <td v-if="pickMode" class="pl-6 py-3.5 w-10">
+                  <input type="checkbox" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" :checked="isPicked(submission)" :aria-label="`Let ${submission.student_name} redo it`" @change="togglePick(submission)">
+                </td>
                 <td class="px-6 py-3.5">
                   <div class="flex items-center gap-3.5">
                     <span class="h-11 w-11 flex-shrink-0 rounded-2xl flex items-center justify-center text-sm font-bold" :class="avatarTone(submission.student_name)">{{ initials(submission.student_name) }}</span>
                     <div class="min-w-0">
                       <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ submission.student_name }}</p>
                       <p class="text-xs text-gray-500 dark:text-gray-400">{{ learnerLine(submission) || submission.student_email }}</p>
+                      <p v-if="earlierTries(submission) || submission.is_redo" class="mt-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                        {{ [submission.is_redo && submission.redo_until && !isMarked(submission) ? `Redo until ${redoDayLabel(submission.redo_until)}` : '', earlierTries(submission)].filter(Boolean).join(' · ') }}
+                      </p>
                       <p v-if="flagsFor(submission.id)?.pasted?.length" class="mt-1 inline-flex items-center gap-1 mr-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/25 text-[11px] font-semibold text-amber-800 dark:text-amber-300" :title="`Typed answers that came in mostly by pasting: ${flagsFor(submission.id)!.pasted!.join(', ')}`">
                         Mostly pasted: {{ flagsFor(submission.id)!.pasted!.join(', ') }}
                       </p>
@@ -453,7 +510,7 @@
 <script setup lang="ts">
 import { safeHtml } from '@/utils/safeHtml'
 import { fmtMarks } from '@/utils/marks'
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
 import TeacherMarkingCanvas from '@/components/assignment/TeacherMarkingCanvas.vue'
@@ -489,7 +546,64 @@ const answeredPercent = (sub: any) => (sub.questions_total ? Math.round((sub.que
 const stoppedAt = (sub: any) => sub.questions_total
   ? `${sub.deadline_passed ? 'Stopped at' : 'So far'} ${sub.questions_answered} of ${sub.questions_total} questions (${answeredPercent(sub)}%)`
   : 'Started'
-const statusWord = (sub: any) => (isOut(sub) ? (sub.deadline_passed ? 'Not handed in' : 'Started') : capitalizeFirst(sub.status))
+const statusWord = (sub: any) => (sub.redo_pending
+  ? 'Redo - not started'
+  : isOut(sub) ? (sub.deadline_passed ? 'Not handed in' : sub.is_redo ? 'Redoing' : 'Started') : capitalizeFirst(sub.status))
+
+// ---- Redo for learners who failed (Teacher\MarkingController::redoForLearners): tick learners on
+// the Marked tab (or "everyone who failed") and let them do it again from the start. Their first
+// mark is kept and shown as "1st try: 4/20"; the new attempt's mark is the one that counts.
+/** The pass line in marks: the assessment's pass mark, or half the marks when it has none */
+const passMarks = computed<number | null>(() => {
+  const p = assignment.value?.pass_mark
+  if (p !== null && p !== undefined && p !== '') return Number(p)
+  const total = Number(assignment.value?.total_marks || 0)
+  return total > 0 ? total / 2 : null
+})
+const failed = (sub: any) => isMarked(sub) && passMarks.value !== null && Number(sub.total_score) < passMarks.value
+const pickMode = computed(() => listTab.value === 'marked' && !!assignment.value)
+const redoPicked = ref<number[]>([])
+const isPicked = (sub: any) => redoPicked.value.includes(sub.id)
+const togglePick = (sub: any) => {
+  redoPicked.value = isPicked(sub) ? redoPicked.value.filter(id => id !== sub.id) : [...redoPicked.value, sub.id]
+}
+const failedScripts = computed(() => listGroups.value.marked.filter(failed))
+const pickAllFailed = () => { redoPicked.value = failedScripts.value.map(s => s.id) }
+const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th']
+/** "1st try: 4/20 · 2nd try: 7/20" - the marks of attempts cleared for a redo */
+const earlierTries = (sub: any) => (sub.previous_scores || [])
+  .map((p: any, i: number) => `${ORDINALS[i] ?? `${i + 1}th`} try: ${fmtMarks(p.score)}/${fmtMarks(p.total ?? assignment.value?.total_marks)}`)
+  .join(' · ')
+const redoDayLabel = (v: string | null) => (v ? new Date(v.replace(' ', 'T')).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '')
+const bulkOpen = ref(false)
+const bulkDays = ref(3)
+const bulkReason = ref('')
+const bulkBusy = ref(false)
+const openBulkRedo = () => {
+  bulkDays.value = 3
+  bulkReason.value = 'You did not pass this assessment. Read the notes again and do it once more.'
+  bulkOpen.value = true
+}
+const bulkRedo = async () => {
+  if (!redoPicked.value.length) return
+  bulkBusy.value = true
+  try {
+    const res = await axios.post(`${API_BASE}/teacher/assignments/${assignmentId.value}/redo`, {
+      submission_ids: redoPicked.value,
+      redo_days: bulkDays.value,
+      reason: bulkReason.value.trim()
+    })
+    toast.success(res.data?.message || 'They can redo it')
+    bulkOpen.value = false
+    redoPicked.value = []
+    await loadSubmissions()
+  } catch (err: any) {
+    toast.error(err.response?.data?.message || 'The redo could not be given')
+  } finally {
+    bulkBusy.value = false
+  }
+}
+watch(listTab, () => { redoPicked.value = [] })
 const listGroups = computed(() => ({
   tomark: submissions.value.filter(sub => !isMarked(sub) && !isOut(sub)),
   marked: submissions.value.filter(isMarked),

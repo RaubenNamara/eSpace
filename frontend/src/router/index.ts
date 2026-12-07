@@ -517,6 +517,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'charts', name: 'AdminCharts', component: AdminCharts },
       { path: 'live-classes', name: 'AdminLiveClasses', component: AdminLiveClasses },
       { path: 'chat', name: 'AdminChat', component: AdminChat, meta: { fullScreenChat: true } },
+      // the super admin's own messages (students and teachers write to them) - the chat page teachers use
+      { path: 'messages', name: 'AdminMessages', component: TeacherChat, meta: { fullScreenChat: true } },
       { path: 'marksheet', name: 'AdminMarksheet', component: AdminMarksheet },
       { path: 'physical-exams', name: 'AdminPhysicalExams', component: AdminPhysicalExams },
       { path: 'rewards', name: 'AdminRewards', component: AdminRewards },

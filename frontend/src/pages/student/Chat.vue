@@ -288,6 +288,8 @@ const showNewChat = ref(false)
 const showNewGroup = ref(false)
 const classmates = ref<ChatContact[]>([])
 const teachers = ref<ChatContact[]>([])
+// the school's super admins - anyone can message them
+const admins = ref<ChatContact[]>([])
 const classGroups = ref<ChatClassGroup[]>([])
 
 const showThreadMenu = ref(false)
@@ -302,7 +304,8 @@ const threadMenuRef = ref<HTMLElement | null>(null)
 
 const contactTabs = computed(() => [
   { key: 'classmates', label: 'Classmates', contacts: classmates.value },
-  { key: 'teachers', label: 'Teachers', contacts: teachers.value }
+  { key: 'teachers', label: 'Teachers', contacts: teachers.value },
+  ...(admins.value.length ? [{ key: 'admins', label: 'Super admin', contacts: admins.value }] : [])
 ])
 
 // Quick filters: unread, teachers, classmates, groups
@@ -379,6 +382,7 @@ const loadContacts = async () => {
     if (response.data.success) {
       classmates.value = response.data.data.classmates || []
       teachers.value = response.data.data.teachers || []
+      admins.value = response.data.data.admins || []
     }
   } catch (error) {
     console.error('Failed to load contacts:', error)
