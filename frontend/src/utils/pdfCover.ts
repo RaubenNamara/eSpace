@@ -10,8 +10,8 @@ export interface PdfCover {
 }
 
 export async function renderPdfCover(url: string): Promise<PdfCover> {
-  const pdfjsLib = await import('pdfjs-dist')
-  const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+  const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const { default: workerUrl } = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')
   pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
 
   const { pdfSource } = await import('./pdfOpen')
