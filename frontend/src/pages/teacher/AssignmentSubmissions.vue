@@ -103,12 +103,21 @@
                   <span v-else-if="scorePct(submission) !== null" class="font-semibold tabular-nums" :class="scoreTone(scorePct(submission)!).text">{{ fmtMarks(submission.total_score) }}/{{ fmtMarks(assignment?.total_marks) }}</span>
                 </span>
               </span>
-              <button
-                v-if="handedIn(submission)"
-                class="flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold"
-                :class="isMarked(submission) ? 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200' : 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'"
-                @click="selectSubmission(submission)"
-              >{{ isMarked(submission) ? 'View' : 'Mark' }}</button>
+              <span v-if="handedIn(submission)" class="flex-shrink-0 flex items-center gap-1">
+                <button
+                  class="px-3 py-2 rounded-xl text-xs font-bold"
+                  :class="isMarked(submission) ? 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200' : 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'"
+                  @click="selectSubmission(submission)"
+                >{{ isMarked(submission) ? 'View' : 'Mark' }}</button>
+                <button
+                  type="button"
+                  class="w-9 h-9 rounded-xl flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+                  :aria-label="`More for ${submission.student_name}`"
+                  aria-haspopup="menu"
+                  :aria-expanded="rowMenu?.sub.id === submission.id"
+                  @click.stop="toggleRowMenu($event, submission)"
+                ><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg></button>
+              </span>
               <button v-else-if="Number(submission.has_work)" class="flex-shrink-0 px-3 py-2 border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 rounded-xl text-xs font-bold" @click="collect(submission)">Collect &amp; mark</button>
               <span v-else class="flex-shrink-0 text-[11px] font-semibold" :class="submission.deadline_passed ? 'text-rose-600 dark:text-rose-400' : 'text-gray-400'">{{ submission.deadline_passed ? 'Not handed in' : 'Still working' }}</span>
             </li>
@@ -160,16 +169,25 @@
                   </div>
                   <p v-else class="text-sm text-gray-400">Not marked yet</p>
                 </td>
-                <td class="px-6 py-3.5 text-right">
+                <td class="px-6 py-3.5 text-right whitespace-nowrap">
+                  <span v-if="handedIn(submission)" class="inline-flex items-center gap-1">
                   <button
-                    v-if="handedIn(submission)"
                     @click="selectSubmission(submission)"
                     class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
                     :class="isMarked(submission) ? 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 group-hover:bg-indigo-600 group-hover:text-white' : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm shadow-indigo-600/30'"
                   >
-                    {{ isMarked(submission) ? 'View / change' : 'Mark' }}
+                    {{ isMarked(submission) ? 'View' : 'Mark' }}
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
                   </button>
+                  <button
+                  type="button"
+                  class="w-9 h-9 rounded-xl flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+                  :aria-label="`More for ${submission.student_name}`"
+                  aria-haspopup="menu"
+                  :aria-expanded="rowMenu?.sub.id === submission.id"
+                  @click.stop="toggleRowMenu($event, submission)"
+                ><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg></button>
+                  </span>
                   <button v-else-if="Number(submission.has_work)" class="px-4 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm font-semibold" title="Saved but never handed in: hand it in for them and mark it" @click="collect(submission)">Collect &amp; mark</button>
                   <span v-else class="text-xs font-semibold" :class="submission.deadline_passed ? 'text-rose-600 dark:text-rose-400' : 'text-gray-400'">{{ submission.deadline_passed ? 'Deadline passed - not handed in' : 'Still working' }}</span>
                 </td>
@@ -252,54 +270,6 @@
             </button>
           </div>
 
-          <!-- Deleting the work, so the learner can do it again -->
-          <Teleport to="body">
-            <div v-if="redoOpen" class="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" @click.self="redoOpen = false">
-              <div class="w-full sm:max-w-md bg-white dark:bg-gray-900 rounded-t-2xl sm:rounded-2xl shadow-xl p-5" role="dialog" aria-modal="true" aria-labelledby="redo-title">
-                <h2 id="redo-title" class="text-lg font-bold text-gray-900 dark:text-white">Delete {{ markingData.submission.student_name }}'s work?</h2>
-                <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
-                  Everything they handed in for this assessment is deleted: their answers, files, and any marks and comments on them.
-                  The assessment becomes new for them again, so they can do it from the start and hand it in afresh. This can't be undone.
-                </p>
-                <label v-if="deadlinePassed" class="mt-4 block">
-                  <span class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">The deadline has passed. Time to redo it</span>
-                  <select v-model.number="redoDays" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white">
-                    <option v-for="d in [1, 2, 3, 5, 7, 14]" :key="d" :value="d">{{ d }} {{ d === 1 ? 'day' : 'days' }} from now</option>
-                  </select>
-                </label>
-                <p v-else class="mt-3 text-xs text-gray-500 dark:text-gray-400">They have until the assessment's deadline to do it again.</p>
-                <div class="mt-4">
-                  <span class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Why</span>
-                  <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Why the work is sent back">
-                    <button
-                      v-for="k in ([['wrong', 'Wrong work handed in'], ['own', 'Not their own work']] as const)"
-                      :key="k[0]"
-                      type="button"
-                      role="radio"
-                      :aria-checked="redoKind === k[0]"
-                      class="px-3 py-2 rounded-lg border text-sm font-semibold text-left"
-                      :class="redoKind === k[0] ? 'border-indigo-500 bg-indigo-50 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-200' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'"
-                      @click="setRedoKind(k[0])"
-                    >{{ k[1] }}</button>
-                  </div>
-                </div>
-                <label class="mt-4 block">
-                  <span class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Message to the student (optional)</span>
-                  <input v-model="redoReason" type="text" maxlength="200" placeholder="e.g. You uploaded the wrong file. Please do it again." class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white">
-                </label>
-                <label class="mt-4 flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
-                  <input v-model="redoSure" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-gray-300 text-rose-600 focus:ring-rose-500">
-                  <span>Yes, delete {{ markingData.submission.student_name }}'s work on this assessment</span>
-                </label>
-                <div class="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-                  <button type="button" class="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800" @click="redoOpen = false">Cancel</button>
-                  <button type="button" class="px-4 py-2 rounded-lg text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed" :disabled="redoBusy || !redoSure" @click="clearForRedo">
-                    {{ redoBusy ? 'Deleting…' : 'Delete work and let them redo' }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </Teleport>
 
           <div
             v-for="(question, index) in scriptQuestions"
@@ -356,19 +326,6 @@
             </template>
           </div>
 
-          <!-- Handed in the wrong work: delete it so they can do the assessment again. Kept down here,
-               after the whole script and away from the marking tools, so it isn't pressed by
-               mistake. The teacher who set it only (a colleague sharing the marking can't load the
-               assessment, and the server refuses them too). -->
-          <div v-if="assignment" class="rounded-3xl border border-dashed border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div class="min-w-0 flex-1">
-              <p class="text-sm font-semibold text-gray-800 dark:text-gray-100">Handed in the wrong work, or work that isn't their own?</p>
-              <p class="text-xs text-gray-500 dark:text-gray-400">You can delete {{ markingData.submission.student_name }}'s script so they can do this assessment again from the start.</p>
-            </div>
-            <button type="button" class="flex-shrink-0 px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/20" @click="openRedo('wrong')">
-              Delete script for a redo…
-            </button>
-          </div>
         </div>
 
         <!-- Marking Sidebar -->
@@ -408,13 +365,95 @@
         </div>
       </div>
     </div>
+    <!-- a row's "more" menu, over the page so the table's scroll box doesn't cut it off -->
+    <Teleport to="body">
+      <div
+        v-if="rowMenu"
+        role="menu"
+        class="fixed z-[60] w-56 py-1.5 rounded-xl bg-white dark:bg-gray-800 shadow-xl ring-1 ring-gray-200 dark:ring-gray-700"
+        :style="{ top: `${rowMenu.top}px`, right: `${rowMenu.right}px` }"
+        @click.stop
+      >
+        <button v-if="rowMenu.sub.status === 'graded'" type="button" role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 disabled:opacity-50" :disabled="rowBusy" @click="rowAction('return')">
+          <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+          Return to student
+        </button>
+        <button v-if="rowMenu.sub.status === 'returned'" type="button" role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 disabled:opacity-50" :disabled="rowBusy" @click="rowAction('reopen')">
+          <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.2 5.2l3.6 3.6M4 20h4L19.5 8.5a2.5 2.5 0 00-3.6-3.6L4 16.4V20z" /></svg>
+          Take back to mark again
+        </button>
+        <button v-if="rowMenu.sub.student_id" type="button" role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 disabled:opacity-50" @click="messageLearner">
+          <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5M21 12a9 9 0 01-13.5 7.8L3 21l1.2-4.5A9 9 0 1121 12z" /></svg>
+          Message
+        </button>
+        <div class="my-1 border-t border-gray-100 dark:border-gray-700"></div>
+        <button
+          type="button"
+          role="menuitem"
+          class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/20"
+          @click="redoFromMenu"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.6 15A7 7 0 0018.4 15M18.4 9A7 7 0 005.6 9" /></svg>
+          Redo
+        </button>
+      </div>
+    </Teleport>
+
+    <!-- Deleting the work, so the learner can do it again -->
+    <Teleport to="body">
+      <div v-if="redoOpen && redoTarget" class="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" @click.self="redoOpen = false">
+        <div class="w-full sm:max-w-md bg-white dark:bg-gray-900 rounded-t-2xl sm:rounded-2xl shadow-xl p-5" role="dialog" aria-modal="true" aria-labelledby="redo-title">
+          <h2 id="redo-title" class="text-lg font-bold text-gray-900 dark:text-white">Delete {{ redoTarget.student_name }}'s work?</h2>
+          <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
+            Everything they handed in for this assessment is deleted: their answers, files, and any marks and comments on them.
+            The assessment becomes new for them again, so they can do it from the start and hand it in afresh. This can't be undone.
+          </p>
+          <label v-if="deadlinePassed" class="mt-4 block">
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">The deadline has passed. Time to redo it</span>
+            <select v-model.number="redoDays" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white">
+              <option v-for="d in [1, 2, 3, 5, 7, 14]" :key="d" :value="d">{{ d }} {{ d === 1 ? 'day' : 'days' }} from now</option>
+            </select>
+          </label>
+          <p v-else class="mt-3 text-xs text-gray-500 dark:text-gray-400">They have until the assessment's deadline to do it again.</p>
+          <div class="mt-4">
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Why</span>
+            <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Why the work is sent back">
+              <button
+                v-for="k in ([['wrong', 'Wrong work handed in'], ['own', 'Not their own work']] as const)"
+                :key="k[0]"
+                type="button"
+                role="radio"
+                :aria-checked="redoKind === k[0]"
+                class="px-3 py-2 rounded-lg border text-sm font-semibold text-left"
+                :class="redoKind === k[0] ? 'border-indigo-500 bg-indigo-50 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-200' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'"
+                @click="setRedoKind(k[0])"
+              >{{ k[1] }}</button>
+            </div>
+          </div>
+          <label class="mt-4 block">
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Message to the student (optional)</span>
+            <input v-model="redoReason" type="text" maxlength="200" placeholder="e.g. You uploaded the wrong file. Please do it again." class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white">
+          </label>
+          <label class="mt-4 flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
+            <input v-model="redoSure" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-gray-300 text-rose-600 focus:ring-rose-500">
+            <span>Yes, delete {{ redoTarget.student_name }}'s work on this assessment</span>
+          </label>
+          <div class="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <button type="button" class="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800" @click="redoOpen = false">Cancel</button>
+            <button type="button" class="px-4 py-2 rounded-lg text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed" :disabled="redoBusy || !redoSure" @click="clearForRedo">
+              {{ redoBusy ? 'Deleting…' : 'Delete work and let them redo' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
 import { safeHtml } from '@/utils/safeHtml'
 import { fmtMarks } from '@/utils/marks'
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
 import TeacherMarkingCanvas from '@/components/assignment/TeacherMarkingCanvas.vue'
@@ -653,7 +692,63 @@ const setRedoKind = (kind: 'wrong' | 'own') => {
   if (!redoReason.value.trim() || redoReason.value === OWN_WORK_MESSAGE) redoReason.value = kind === 'own' ? OWN_WORK_MESSAGE : ''
   redoKind.value = kind
 }
-const openRedo = (kind: 'wrong' | 'own' = 'wrong') => {
+// a row's "more" menu (Delete script for a redo), placed under its button
+const rowMenu = ref<{ sub: any; top: number; right: number } | null>(null)
+const closeRowMenu = () => { rowMenu.value = null }
+const toggleRowMenu = (e: MouseEvent, sub: any) => {
+  if (rowMenu.value?.sub.id === sub.id) { closeRowMenu(); return }
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const below = r.bottom + 6
+  const h = 190 // the menu's height, at most: opened upwards when it would run off the bottom
+  rowMenu.value = { sub, top: below + h > window.innerHeight ? Math.max(8, r.top - 6 - h) : below, right: Math.max(8, window.innerWidth - r.right) }
+}
+// Return a marked script / take a returned one back (Teacher\MarkingController returnToStudent, reopenSubmission)
+const rowBusy = ref(false)
+const rowAction = async (kind: 'return' | 'reopen') => {
+  const sub = rowMenu.value?.sub
+  if (!sub || rowBusy.value) return
+  if (kind === 'reopen' && !window.confirm(`Take ${sub.student_name}'s script back? They stop seeing the score until you return it again.`)) return
+  rowBusy.value = true
+  try {
+    const res = await axios.post(`${API_BASE}/teacher/assignments/${assignmentId.value}/submissions/${sub.id}/${kind}`)
+    toast.success(res.data?.message || (kind === 'return' ? 'Returned to the student' : 'Back in To mark'))
+    closeRowMenu()
+    loadSubmissions()
+  } catch (err: any) {
+    toast.error(err.response?.data?.message || 'That did not work')
+  } finally {
+    rowBusy.value = false
+  }
+}
+const messageLearner = () => {
+  const sub = rowMenu.value?.sub
+  closeRowMenu()
+  if (sub?.student_id) router.push({ path: '/teacher/chat', query: { student: String(sub.student_id) } })
+}
+const redoFromMenu = () => {
+  const sub = rowMenu.value?.sub
+  closeRowMenu()
+  if (sub) openRedo('wrong', sub)
+}
+const onMenuKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRowMenu() }
+onMounted(() => {
+  document.addEventListener('click', closeRowMenu)
+  document.addEventListener('keydown', onMenuKey)
+  window.addEventListener('scroll', closeRowMenu, true)
+  window.addEventListener('resize', closeRowMenu)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('click', closeRowMenu)
+  document.removeEventListener('keydown', onMenuKey)
+  window.removeEventListener('scroll', closeRowMenu, true)
+  window.removeEventListener('resize', closeRowMenu)
+})
+// whose script: the one open for marking, or a row on the list
+const redoTarget = ref<{ id: number; student_name: string } | null>(null)
+const openRedo = (kind: 'wrong' | 'own' = 'wrong', row?: { id: number; student_name: string }) => {
+  const sub = row || markingData.value?.submission
+  if (!sub) return
+  redoTarget.value = { id: Number(sub.id), student_name: sub.student_name }
   redoDays.value = 3
   redoReason.value = ''
   setRedoKind(kind)
@@ -661,10 +756,10 @@ const openRedo = (kind: 'wrong' | 'own' = 'wrong') => {
   redoOpen.value = true
 }
 const clearForRedo = async () => {
-  if (!markingData.value || !redoSure.value) return
+  if (!redoTarget.value || !redoSure.value) return
   redoBusy.value = true
   try {
-    const res = await axios.post(`${API_BASE}/teacher/assignments/${assignmentId.value}/submissions/${markingData.value.submission.id}/clear-for-redo`, {
+    const res = await axios.post(`${API_BASE}/teacher/assignments/${assignmentId.value}/submissions/${redoTarget.value.id}/clear-for-redo`, {
       redo_days: redoDays.value,
       reason: redoReason.value.trim()
     })
