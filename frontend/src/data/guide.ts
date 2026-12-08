@@ -30,8 +30,8 @@ export const GUIDE: GuidePart[] = [
       {
         id: 'sign-in', title: 'Signing in', icon: 'users',
         intro: 'Your school gives you your account - a username (or email) and a password.',
-        steps: ['Open your school\'s Tusome address and choose Sign in.', 'Enter your username or email, and your password.', 'Teachers given a temporary password are asked to choose a new one straight away.', 'Forgot your password? Choose "Forgot password" on the sign-in page and follow the email.'],
-        tips: ['Sign out on shared computers - your account opens your marks and messages.']
+        steps: ['Open your school\'s Tusome address and choose Sign in.', 'Enter your username, email or Reg No, and your password. Learners can type just the digits of their admission number - the dash is put in for them ("2517888" becomes "25-17888").', 'Teachers given a temporary password are asked to choose a new one straight away.', 'Forgot your password? Choose "Forgot password" on the sign-in page and follow the email.', 'Still can\'t get in? Choose "Can\'t sign in? Message the super admin" (or the round message button at the bottom right). Write your name, your username or Reg No if you know it, a phone number or email where you can be reached, and what is wrong - the super admin gets it straight away.'],
+        tips: ['Sign out on shared computers - your account opens your marks and messages.', 'After too many wrong passwords an account is locked for a while. Once the super admin resets the password, the lock lifts at once.']
       },
       {
         id: 'layout', title: 'Finding your way around', icon: 'map',
@@ -55,7 +55,7 @@ export const GUIDE: GuidePart[] = [
         id: 'help', title: 'Getting help', icon: 'chat',
         intro: `Stuck? This guide is open from the menu at any time (User guide). For anything else, here is who to ask.`,
         steps: [
-          'Your account, password, class or subjects: ask your school\'s Tusome administrator - they can reset a password or move you to the right class straight away.',
+          'Your account, password, class or subjects: ask your school\'s Tusome administrator - they can reset a password or move you to the right class straight away. Students and teachers can write to the super admin with the round message button at the bottom right of every page (it opens your chat with them), or from the sign-in page if you can\'t get in.',
           'Your work, marks or a lesson: ask your teacher, or message them in Chats.',
           `Something in Tusome is not working: write to Tusome support at ${SUPPORT_EMAIL} (Support, at the bottom of the menu, opens an email for you).`,
           'In your email, say your school, whether you are a student, teacher, HOD or admin, the page you were on and what happened - a screenshot helps a lot.'
@@ -77,12 +77,12 @@ export const GUIDE: GuidePart[] = [
       {
         id: 's-enotes', title: 'Reading eNotes', icon: 'document',
         intro: 'eNotes are your teachers\' notes, read page by page like a book.',
-        steps: ['Open eNotes and tap a topic on the shelf (or "Continue reading").', 'Turn pages with Previous and Next, or by swiping from the edge of the page.', 'Tap the speaker to listen to a page read aloud.', 'Select text to highlight it in a colour - only you see your highlights.', 'Every page has its own "Add my summary" tab at its foot - two pages side by side each have one. Tap it to write what you understood from that page.', 'Tusome remembers your page, so you can carry on next time.'],
-        tips: ['The summary tabs stay in view at the foot of the book, even on a long page - you never have to scroll down to find them.', 'Some pages end with a quick assessment on that page\'s learning outcome - try it while it\'s fresh.']
+        steps: ['Open Learn, then eNotes, and tap a topic on the shelf (or "Continue reading").', 'Turn pages with Prev and Next at the foot of the book, or by swiping from the edge of the page. The bar shows "Page x of y".', 'Tap Voice to listen to a page read aloud.', 'Select text to highlight it in a colour - only you see your highlights.', 'Every page has a small Summarise button at its foot - two pages side by side each have one. Tap it to write what you understood from that page; it says "My summary" once you have.', 'Read Mode fills the whole screen with the book; the bars tuck away as you scroll and come back when you scroll up.', 'Tusome remembers the farthest page you have read, so Continue Learning opens it next time.'],
+        tips: ['Every page shows its writing at a normal size, on a laptop or a phone - the same pages your teacher wrote.', 'Some pages end with a quick assessment on that page\'s learning outcome - try it while it\'s fresh.']
       },
       {
         id: 's-library', title: 'eLibrary, Item Bank and Videos', icon: 'book',
-        steps: ['eLibrary holds textbooks and slides; Item Bank holds past papers and practice packs.', 'Tap a book to open it in the reader. Each page on show has its own "Add my note" tab - tap it to write as you read.', 'Zoom in for small print; your note tabs stay in place while the page scrolls under them.', 'Videos play in the browser - some can be saved to watch offline.', 'Books your teacher allows can be downloaded.'],
+        steps: ['eLibrary holds textbooks and slides; Item Bank holds past papers and practice packs. You see the books your teachers chose for your class, and the department\'s past papers.', 'Tap a book to open it in the reader. Each page on show has its own "Add my note" tab - tap it to write as you read.', 'Zoom in for small print - after a moment the page sharpens, so even tiny writing stays clear. Your note tabs stay in place while the page scrolls under them.', 'Videos start playing straight away, without waiting for the whole video to download. Some have a button to save them to watch offline.', 'Books your teacher allows can be downloaded.'],
         tips: ['Find the page hard to read? The Reading focus colour button lays a soft colour over the whole page, all the way down as you scroll.']
       },
       {
@@ -110,7 +110,7 @@ export const GUIDE: GuidePart[] = [
         id: 's-assess', title: 'Attempting assessments', icon: 'pencil',
         intro: 'Assessments are grouped by what needs doing: Overdue, In progress, To do, Waiting for marks, Marked.',
         steps: ['Open Assessments and tap Start (or Continue for one you began).', 'Answer each question - type, choose, draw or upload as the question asks.', 'Your answers are saved as you go, so you can come back.', 'Tap Submit when you\'re finished. You can\'t change answers after submitting.', 'When it\'s marked, tap See result for your score and your teacher\'s feedback.', 'Multiple-choice work is marked as soon as you hand it in: you see your mark straight away, with each answer shown right or not right. For any you got wrong, it tells you the correct answer (after your last try, if you are allowed more than one).'],
-        tips: ['When a teacher sets a new assessment you get a notification, it shows under Pending assessments on your dashboard, and a red number on Assessments in the menu (Work on a phone) counts the new ones you have not started.', 'LOA, AOI and EOC show what kind of assessment it is - each one counts on your Learning Map.', 'Late work can only be handed in if your teacher allows it.']
+        tips: ['When a teacher sets a new assessment you get a notification, it shows under Pending assessments on your dashboard, and a red number on Assessments in the menu (Work on a phone) counts the new ones you have not started.', 'Timed assessments: when the time runs out, what you have answered is handed in and marked for you - even if you closed the page.', 'Multiple-choice quizzes open as a book, one question to a page - picking an answer turns to the next.', 'Write your answers yourself: your teacher sees how much of an answer was typed and how much was pasted, and answers that are very like a classmate\'s.', 'Your teacher may give you a redo - a fresh start with a new deadline. You are told, it shows as "Redo - not started", and the mark of the new try is the one that counts.', 'LOA, AOI and EOC show what kind of assessment it is - each one counts on your Learning Map.', 'Late work can only be handed in if your teacher allows it.']
       },
       {
         id: 's-map', title: 'Your Learning Map', icon: 'map',
@@ -118,9 +118,9 @@ export const GUIDE: GuidePart[] = [
         steps: ['Green means achieved, amber developing, red needs support, grey not assessed yet.', 'Pick a subject, then a term, to see its topics.', 'Open a topic to see each outcome and the assessments behind it.', '"My report" prints a summary of what you can do.'],
       },
       {
-        id: 's-notes', title: 'My notes - and downloading them', icon: 'pencil',
-        intro: 'Every note you write on a page of an eNote, a library book or a past paper is kept in one place.',
-        steps: ['While reading, tap the summary tab at the foot of a page and write what you understood.', 'Open My notes and pick a subject - your notes are grouped by topic, each one on its own page.', 'Delete a note you no longer need with the Delete button on its page.', 'Tap Download PDF to save them to your phone or computer - they are yours to keep, even after you finish school.'],
+        id: 's-notes', title: 'My summaries - and downloading them', icon: 'pencil',
+        intro: 'Every summary you write on a page of an eNote, a library book or a past paper is kept in one place.',
+        steps: ['While reading, tap Summarise at the foot of a page and write what you understood.', 'Open Learn, then the My summaries tab (or the Summaries tile on your dashboard) and pick a subject - your summaries are grouped by topic, each one on its own page.', 'Delete one you no longer need with the Delete button on its page.', 'Tap Download PDF to save them to your phone or computer - plain, or as a notebook. They are yours to keep, even after you finish school.'],
         tips: ['Search or filter first to download just one subject.']
       },
       {
@@ -133,7 +133,8 @@ export const GUIDE: GuidePart[] = [
       },
       {
         id: 's-more', title: 'Achievements, history and chats', icon: 'trophy',
-        steps: ['Achievements shows your badges and your class growth board - improvement counts, not just top marks.', 'Academic History lists every class and year you\'ve been part of.', 'Chats lets you message your teachers and classmates, with photos and voice notes.']
+        steps: ['Achievements shows your badges and your class growth board - improvement counts, not just top marks.', 'Academic History lists every class and year you\'ve been part of.', 'Chats lets you message your teachers and classmates, with photos and voice notes. A number on a chat counts the messages you have not read yet.', 'Need the super admin? The round message button at the bottom right opens your chat with them.'],
+        tips: ['In the chat menu, Chat look changes the colours of your chats, and you can turn the message sound off.']
       }
     ]
   },
@@ -154,13 +155,13 @@ export const GUIDE: GuidePart[] = [
       },
       {
         id: 't-enotes', title: 'Writing eNotes', icon: 'document',
-        steps: ['Open eNotes and choose New topic. Pick the subject, the class stream(s) and (ideally) the curriculum topic.', 'Add pages: text, pictures, equations, tables and more. Add narration if you like.', 'Design a cover, then Publish when it\'s ready.', 'Use Duplicate to give the same topic to other streams. Streams that already have it are greyed out, so a stream never gets it twice.', 'Copies of a published topic can be published straight away or kept as drafts. When a topic has draft copies, "Publish them" publishes them all in one click and tells the students.', 'The topic\'s LOA and AOI reach every stream that has a published copy.', '"Who\'s reading" and Reading insights show who has opened it and the pages students stop on.'],
-        tips: ['Share with colleagues to let others in your department copy a topic.',]
+        steps: ['Open eNotes and choose New topic. Pick the subject, the class stream(s) and (ideally) the curriculum topic.', 'Add pages: text, pictures, equations, tables and more. Add narration if you like. The page is the size and shape students read (A4\'s shape), so what you see is what they get.', 'The ribbon works like Word: fonts, change case, find & replace, tables, and Insert > Position > "Side by side" to put pictures, videos or tables next to each other in one row.', 'Design a cover, then Publish when it\'s ready.', 'Use Duplicate to give the same topic to other streams. Streams that already have it are greyed out, so a stream never gets it twice.', 'Copies of a published topic can be published straight away or kept as drafts. When a topic has draft copies, "Publish them" publishes them all in one click and tells the students.', 'The topic\'s LOA and AOI reach every stream that has a published copy.', '"Who\'s reading" and Reading insights show who has opened it and the pages students stop on.'],
+        tips: ['Share with colleagues to let others in your department copy a topic.', 'Topics stand on the shelf in syllabus order, first topic on the left - linked to its curriculum topic (or named the same). Arrange, on the shelf, lets you choose your own order; students see it too. "Use topic order" goes back.']
       },
       {
         id: 't-content', title: 'eLibrary, Item Bank and Videos', icon: 'upload',
-        steps: ['Choose Add (or Upload) and drop in a PDF, slides or a video.', 'Pick the subject and class - a whole class level or one stream.', 'Publish to put it on students\' shelves; keep it as a draft until it\'s ready.', 'The reach bar on each item shows how many students have opened or watched it - tap it for the list.'],
-        tips: ['Book covers: add your own picture when you upload, use the first page of the file, or choose Design a cover to pick a suggested design and edit its words and colours.']
+        steps: ['Choose Add (or Upload) and drop in a PDF or a video. Books and past papers are PDF only - save a PowerPoint as PDF first.', 'For a book, tick the classes that can see it under "Which classes can see it?" - single streams, or "All of S.5" for every stream of a class. Only learners in the ticked streams see it, and they are told.', 'Publish to put it on students\' shelves; keep it as a draft until it\'s ready.', 'The reach bar on each item shows how many students have opened or watched it - tap it for the list.'],
+        tips: ['Book covers: add your own picture when you upload, use the first page of the file, or choose Design a cover to pick a suggested design and edit its words and colours.', 'Videos can be up to 100 MB. Tusome makes a light copy that starts playing at once, with a cover picture.', 'Past papers in the Item Bank are seen by every learner in the department.']
       },
       {
         id: 't-publications', title: 'Publications (GP teachers)', icon: 'upload',
@@ -192,11 +193,17 @@ export const GUIDE: GuidePart[] = [
         id: 't-assess', title: 'Setting assessments', icon: 'pencil',
         intro: 'The Assessments page groups your work by what needs you: Waiting to be marked, Open now, Opening soon, Drafts, Closed.',
         steps: ['Choose New assessment. 1. Who it is for: the subject and class (with only one, they are already picked).', '2. What it covers: pick LOA, AOI or EOC, then the learning outcomes, topics or construct. The term is filled in for you.', '3. When it is due: a deadline if you want one - leave it empty and the assessment stays open until you close it. More options holds the opening time, time limit, pass mark, attempts and the rest.', '4. Questions: multiple choice, typed, drawn, annotated PDFs or file uploads, with marks.', 'The To publish list beside the form ticks off what is done. Publish to send it to the class.'],
-        tips: ['A draft saves itself a few seconds after each change - the line under the title says when it was last saved. A new assessment starts saving once it has a question with marks. A published one saves only when you press Save, so students never see half-made changes. If the internet goes off or the page closes first, your work is kept on that device and offered back ("Restore it") the next time you open the assessment.', 'Linking assessments to the curriculum is what fills in the Learning Map and report cards.','Catching up or working ahead? Under What it covers, press Change: "Counts in" is the term whose marks and report cards it goes into (the current term), and "Topic from" can be any year, class and term - an S.5 topic for your S.6 class, last term\'s topic, or next term\'s. The topic shows on the class\'s Learning Map, marked "From S.5 · 2025".']
+        tips: ['Type the marks for every question - a new question starts at 0 marks.', 'Many multiple-choice questions at once? Choose Multiple Choice, then Bulk import: paste them or open a Word or text file (numbered questions, A-D choices, an optional "Answer: B"). A question can have one correct answer or several.', 'Duplicate asks which classes or streams the copy goes to; streams that already have it are crossed out.', 'The Department switch on Assessments shows your colleagues\' published assessments, to view only.', 'A draft saves itself a few seconds after each change - the line under the title says when it was last saved. A new assessment starts saving once it has a question with marks. A published one saves only when you press Save, so students never see half-made changes. If the internet goes off or the page closes first, your work is kept on that device and offered back ("Restore it") the next time you open the assessment.', 'Linking assessments to the curriculum is what fills in the Learning Map and report cards.','Catching up or working ahead? Under What it covers, press Change: "Counts in" is the term whose marks and report cards it goes into (the current term), and "Topic from" can be any year, class and term - an S.5 topic for your S.6 class, last term\'s topic, or next term\'s. The topic shows on the class\'s Learning Map, marked "From S.5 · 2025".']
       },
       {
         id: 't-marking', title: 'Marking', icon: 'check-circle',
-        steps: ['Tap "Mark" on an assessment (or on your dashboard\'s To mark card).', 'Mark each answer on screen - write on drawings and PDFs in red, blue or green ink with the tools beside the part\'s label.', 'Your marks save as you go - "Marks saved" pops up to say so.', 'Add feedback, then return the script to the student.', 'Returned results update the student\'s Learning Map straight away.']
+        steps: ['Tap "Mark" on an assessment (or on your dashboard\'s To mark card). Each learner\'s class and stream shows beside their name, and the search finds learners by class too.', 'Mark each answer on screen - write on drawings and PDFs in red, blue or green ink with the tools beside the part\'s label.', 'A photographed page lying on its side? Turn it left or right - it stays turned for everyone.', 'Your marks save as you go - "Marks saved" pops up to say so. "Mark next" opens the next learner\'s script.', 'Add feedback, then return the script to the student.', 'Returned results update the student\'s Learning Map straight away.'],
+        tips: ['Own-work checks: an answer shows "Mostly pasted" when most of it was pasted in, and "Like <name>" when it is very like a classmate\'s - open it and judge for yourself.', 'On the submissions list, the "more" button on each script holds Return to student, Take back to mark again, Message, and Redo (clears the script so the learner can do it again).']
+      },
+      {
+        id: 't-redo', title: 'Letting learners who failed try again', icon: 'clock',
+        steps: ['Open the assessment\'s submissions, on the Marked tab.', 'Tick the learners who should redo it - or tap "Everyone who failed" (below the pass mark, or below half marks when no pass mark is set).', 'Choose Redo, set a new deadline and add a message if you like.', 'Each learner is told and starts again from the beginning. Until they start it shows "Redo - not started".'],
+        tips: ['The first mark is kept and shown as "1st try: 12/60"; the new attempt\'s mark is the one that counts.']
       },
       {
         id: 't-insight', title: 'Learning Map, coverage and engagement', icon: 'map',
@@ -222,8 +229,8 @@ export const GUIDE: GuidePart[] = [
       },
       {
         id: 't-chat', title: 'Chats', icon: 'chat',
-        steps: ['Open Chats (the speech bubble at the top, or Chats in the menu).', 'Tap the new chat button to message a colleague, a student, or one of your classes - a class message goes to its group chat, which every student in it sees.', 'Send photos, files and voice notes; grey ticks mean delivered, blue ticks read.', 'Your HOD can message you, or every teacher in the department at once - that is your department\'s teachers group, and you can reply in it.'],
-        tips: ['Clear chat removes the messages from your view only.']
+        steps: ['Open Chats (the speech bubble at the top, or Chats in the menu).', 'Tap the new chat button to message a colleague, a student, one of your classes or a single stream - a class message goes to its group chat, which every student in it sees.', 'To reach the super admin, use the Super admin tab in New chat, or the round message button at the bottom right of any page.', 'Send photos, files and voice notes; grey ticks mean delivered, blue ticks read. A number on a chat counts what you have not read.', 'Your HOD can message you, or every teacher in the department at once - that is your department\'s teachers group, and you can reply in it.'],
+        tips: ['Clear chat, and Clear all chats in the chat list\'s menu, remove messages from your view only - the people you chatted with keep them.', 'Chat look (in the menu) changes your chat colours, light or dark; you can also turn the message sound off.']
       },
       {
         id: 't-notices', title: 'Posting a notice', icon: 'speaker',
@@ -231,7 +238,7 @@ export const GUIDE: GuidePart[] = [
       },
       {
         id: 't-results', title: 'Marksheets and physical exams', icon: 'chart',
-        steps: ['Marksheets: open an assessment for every learner\'s marks, question by question - filter by class and Download Excel.', 'Physical Exams: record a test sat on paper, type in the marks (Enter moves to the next learner) and choose if it counts on report cards.', 'Report cards are made by the school\'s admin.'],
+        steps: ['Marksheets: opens on All marks, one class at a time, with a column for each assessment that has marks. Open one assessment for each learner\'s score, %, grade and status - and Download Excel.', 'Physical Exams: record a test sat on paper, type in the marks (Enter moves to the next learner) and choose if it counts on report cards.', 'Report cards are made by the school\'s admin.'],
       }
     ]
   },
@@ -291,7 +298,7 @@ export const GUIDE: GuidePart[] = [
       },
       {
         id: 'a-dashboard', title: 'Your dashboard and school activity', icon: 'sparkles',
-        steps: ['Finish setting up lists what is still missing in the school\'s setup, each with a Fix button that takes you straight there.', 'Jump in: enrol students, see who is enrolled, Supervision, post a notice, Teachers, bulk enrolment, Reports and Settings.', 'Signed in this week and Enrolment show who is using Tusome and where the learners are.', 'School activity (Today, 7 days or 30 days) shows who signed in, when, from where and on what device, and what each teacher and HOD did - or "Viewed only".', 'Student sign-ins has the full list of students\' sign-ins.']
+        steps: ['Finish setting up lists what is still missing in the school\'s setup, each with a Fix button that takes you straight there.', 'Jump in: enrol students, see who is enrolled, Supervision, post a notice, Teachers, bulk enrolment, Reports and Settings.', 'Signed in this week and Enrolment show who is using Tusome and where the learners are.', 'School activity (Today, 7 days or 30 days) shows who signed in, when, from where and on what device, and what each teacher and HOD did - or "Viewed only".', 'Student sign-ins has the full list of students\' sign-ins. The eye on a row shows what that student did in Tusome - in the chosen period and since they last signed in.', 'Daily teacher report ranks today\'s teachers by the work they did on Tusome, with what each did in one line; Teacher report gives the same for a day, a week or a month, as a PDF too.']
       },
       {
         id: 'a-people', title: 'Accounts and enrolment', icon: 'users',
@@ -304,8 +311,13 @@ export const GUIDE: GuidePart[] = [
         tips: ['A teacher is flagged when they have set nothing this term, have scripts waiting more than 7 days, fewer than half their learners hand in, or have not signed in for 14 days.']
       },
       {
+        id: 'a-assess', title: 'Looking after the school\'s assessments', icon: 'pencil',
+        intro: 'Assessments (under Assessments in the menu) lists every teacher\'s work, with whether students can see it right now.',
+        steps: ['Each card shows its state by the school clock: Open to students, Opens on a date, Past deadline (with late work accepted or not), or Draft.', 'A teacher left one in draft? Tap its Draft badge and choose Publish to students - students are told, and so is the teacher.', 'Need to take one down? Tap the badge of a published assessment and choose Move back to draft. Students stop seeing it, their work is kept, and its marks leave report cards until it is published again.', 'Changes you make to a question\'s marks show everywhere - to students and in every preview.']
+      },
+      {
         id: 'a-content', title: 'The school\'s eLibrary, videos and past papers', icon: 'book',
-        steps: ['Open eLibrary (or Videos, or Item Bank) and choose Add.', 'Pick the department, then who gets it: the whole department, every stream of one class, or a single stream.', 'Give a book a cover: your own picture, the first page of the file, or Design a cover to choose a suggested design and edit it.', 'Everything teachers and HODs upload is listed here as well.'],
+        steps: ['Open eLibrary (or Videos, or Item Bank) and choose Add.', 'Pick the department, then who gets it: the whole department, every stream of one class, or a single stream.', 'Give a book a cover: your own picture, the first page of the file, or Design a cover to choose a suggested design and edit it.', 'Everything teachers and HODs upload is listed here as well.', 'eNotes: each book on the shelf has Publish and Move to draft (for every copy of a shared topic), and opens in the same reader students use.', 'Virtual Lab: withdraw an experiment from a class or a whole department from its class chips, and see each student\'s attempt, mark and the teacher\'s marking on the Student work page.'],
       },
       {
         id: 'a-bulk-enrol', title: 'Enrolling many students in a subject from a spreadsheet', icon: 'users',
@@ -317,17 +329,23 @@ export const GUIDE: GuidePart[] = [
         id: 'a-year', title: 'End of term, promotion and the new year', icon: 'clock',
         intro: 'End of term (Reports in the menu, then the End of term tab; and on the dashboard in a term\'s last four weeks) lists what is left before the term closes.',
         steps: ['Marking finished: open the teacher report to see who still has scripts to mark.', 'Paper exam marks entered: every paper exam set to count on report cards needs a mark for each learner.', 'Report cards made: tap a class to open Reports with it chosen. Read the check at the top - each subject\'s assessments, how many learners have a mark, and who has none - then press Generate all. Download Class PDF puts the whole class in one file to print.', 'In the last term of the year, use Promotion to move students up to their next class. Their history stays in Academic History.', 'Add the next term on Terms, so dashboards and report cards move on.'],
-        tips: ['The current term changes by itself when the next term starts. To choose it by hand instead, turn off "Change the current term by date" on Terms.', 'A learner with no mark at all this term cannot have a report card yet - Generate all skips them and lists their names.']
+        tips: ['The current term changes by itself when the next term starts. To choose it by hand instead, turn off "Change the current term by date" on Terms.', 'A report card needs marks in at least 5 subjects that term - Generate all skips other learners and lists their names.', 'Each assessment counts in the term the teacher set it for. LOA, AOI and EOC columns appear only where teachers set that kind of work for the class this term.']
       },
       {
         id: 'a-run', title: 'Reports, analytics and logs', icon: 'chart',
-        steps: ['Reports: student competency reports (LOA, AOI, EOC) and report cards. The Curriculum mastery tab shows how much of the curriculum has an assessment linked, and how students are doing, subject by subject.', 'Report Cards: pick the term and a class, check what is still missing, then Generate all - or make one learner\'s card at a time. Download Class PDF prints the class.', 'Engagement and analytics show activity across the whole school.', 'Rewards & Badges sets the rules for achievements.', 'Demo requests lists schools that asked for a demo on the website.', 'System Logs shows every sign-in; Chats lets you read conversations across the school.']
+        steps: ['Find any learner on Reports and open or print their report card, LOA / AOI / EOC report, or marks for a term or the whole year - each opens exactly as its PDF.', 'Release reports: choose who may see them (students, teachers, HODs) and for which term. Learners are told, with a little celebration that suits their score; Released now lists what is out, and each can be taken back.', 'Reports: student competency reports (LOA, AOI, EOC) and report cards. The Curriculum mastery tab shows how much of the curriculum has an assessment linked, and how students are doing, subject by subject.', 'Report Cards: pick the term and a class, check what is still missing, then Generate all - or make one learner\'s card at a time. Download Class PDF prints the class.', 'Engagement and analytics show activity across the whole school.', 'Rewards & Badges sets the rules for achievements.', 'Demo requests lists schools that asked for a demo on the website.', 'System Logs shows every sign-in; Chats lets you read conversations across the school.']
       },
       {
         id: 'a-parents', title: 'Parents and the weekly update', icon: 'users',
         intro: 'Give a parent or guardian a private, read-only link to their child\'s week - no account or password.',
         steps: ['Open Parents and tap Add a parent. Find the learner, then type the parent\'s name - and their email for the weekly email.', 'The link is copied for you: send it to the parent by SMS or email.', 'The page shows what was read and handed in this week, results, outcomes achieved and what is due next.', 'Turn off a link at any time - it stops working at once, and the email stops too.'],
         tips: ['Send this week\'s now emails every parent who hasn\'t had one today. For a weekly email on its own, ask whoever runs the server to add the weekly job.']
+      },
+      {
+        id: 'a-messages', title: 'Messages and login help (super admin)', icon: 'chat',
+        intro: 'Students and teachers can write to the super admin from any page, and people who cannot sign in can write from the sign-in page.',
+        steps: ['Open Messages in the menu (or the speech bubble at the top). A number shows what is unread, login help included.', 'Chats with students and teachers work like any chat - answer them there.', 'Tap the Login help chip for messages from the sign-in page, grouped Waiting for you and Sorted out. A notice in the bell opens it straight away.', 'Tap one to read it: their message, the account their username matches (with class), and their phone or email with a Call or Send an email button.', 'Answer in Tusome opens a chat with that account - they see it when they sign in. Reset their password first if that is the problem.', 'Mark sorted out when it is done; Move back to waiting if it isn\'t.'],
+        tips: ['No account matches? Look the person up by name in Students or Teachers, or reach them by the phone or email they gave - it is always there.', 'Messages is your own inbox; Chats is the read-only monitor of conversations across the school.']
       },
       {
         id: 'a-notices', title: 'Noticeboard and exam dates', icon: 'speaker',

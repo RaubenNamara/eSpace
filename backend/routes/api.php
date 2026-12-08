@@ -508,6 +508,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/enotes/topics/{id}/unpublish', 'eSpace\App\Controllers\Teacher\ENoteController@unpublish');
         Router::post('/enotes/topics/{id}/archive', 'eSpace\App\Controllers\Teacher\ENoteController@archive');
         Router::post('/enotes/topics/bulk-status', 'eSpace\App\Controllers\Teacher\ENoteController@bulkStatus');
+        Router::post('/enotes/topics/shelf-order', 'eSpace\App\Controllers\Teacher\ENoteController@shelfOrder');
         Router::post('/enotes/topics/bulk-delete', 'eSpace\App\Controllers\Teacher\ENoteController@bulkDelete');
         Router::post('/enotes/topics/bulk-export', 'eSpace\App\Controllers\Teacher\ENoteController@bulkExport');
         Router::post('/enotes/topics/{id}/duplicate', 'eSpace\App\Controllers\Teacher\ENoteController@duplicateTopic');

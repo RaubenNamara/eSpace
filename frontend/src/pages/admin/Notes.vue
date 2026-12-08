@@ -279,7 +279,7 @@ import ShelfSlot from '@/components/library/ShelfSlot.vue'
 import { apiService } from '../../services/api'
 import { parseCoverDesign } from '@/utils/enoteCover'
 import { subjectTag } from '@/utils/subjectTag'
-import { orderShelves } from '@/utils/shelfOrder'
+import { orderShelves, compareTopics } from '@/utils/shelfOrder'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import type { ENoteTopic } from '../../types/enotes'
 import { useToastStore } from '@/stores/toast'
@@ -409,7 +409,7 @@ const shelves = computed(() => {
     if (!map.has(name)) map.set(name, [])
     map.get(name)!.push(t)
   })
-  return orderShelves(Array.from(map, ([name, list]) => ({ name, topics: list })), g => g.topics)
+  return orderShelves(Array.from(map, ([name, list]) => ({ name, topics: list })), g => g.topics, compareTopics)
     .map(shelf => ({ name: shelf.name, books: toBooks(shelf.topics) }))
 })
 

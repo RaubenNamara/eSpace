@@ -446,7 +446,10 @@ class ENoteController extends Controller
                        (SELECT COUNT(*) FROM enote_progress ep WHERE ep.topic_id = et.id) AS readers,
                        (SELECT COUNT(*) FROM enote_progress ep WHERE ep.topic_id = et.id AND ep.completed_at IS NOT NULL) AS finished,
                        (SELECT ROUND(AVG(ep.percentage_completed)) FROM enote_progress ep WHERE ep.topic_id = et.id) AS avg_read" : '';
-        $sql = "SELECT et.*,
+        // shelf order: the teacher's own (Arrange), else the syllabus
+        \eSpace\App\Utils\ENoteShelf::ensureSchema($db);
+        $shelfColumns = \eSpace\App\Utils\ENoteShelf::columns('et');
+        $sql = "SELECT et.*, {$shelfColumns},
                        CASE WHEN " . $this->editableSql('et.', ':teacher_edit') . " THEN 1 ELSE 0 END AS can_edit,
                        TRIM(CONCAT(COALESCE(ot.first_name, ''), ' ', COALESCE(ot.last_name, ''))) AS owner_name,
                        s.name as subject_name,
@@ -1450,6 +1453,33 @@ class ENoteController extends Controller
         $stmt = $db->prepare("SELECT id FROM enote_topics WHERE id IN ($placeholders) AND " . $this->editableSql('', '?') . " AND deleted_at IS NULL");
         $stmt->execute([...$ids, $teacherId]);
         return array_map('intval', array_column($stmt->fetchAll(), 'id'));
+    }
+
+    /**
+     * The teacher's own order for a shelf (Arrange on the eNotes page).
+     * POST /teacher/enotes/topics/shelf-order   { books: [[id, id...], ...], reset?: bool }
+     * Each entry of `books` is one book in shelf order - the ids of its copies in every stream.
+     * reset puts them back on the default (syllabus) order. Only the teacher's own topics change.
+     */
+    public function shelfOrder(): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $teacherId = $this->getTeacherId();
+        if (!$teacherId) {
+            $this->error('Teacher not found', 403);
+            return;
+        }
+        $books = $this->input('books', []);
+        if (!is_array($books) || !$books || count($books) > 500) {
+            $this->validationError(['books' => 'Send the books in their new order']);
+            return;
+        }
+        $books = array_map(fn($ids) => array_slice(array_map('intval', (array) $ids), 0, 100), $books);
+        $changed = \eSpace\App\Utils\ENoteShelf::save($this->getDb(), (int) $teacherId, $books, (bool) $this->input('reset', false));
+        $this->success(['changed' => $changed], $this->input('reset', false) ? 'Back to the topic order' : 'Shelf order saved');
     }
 
     /**
