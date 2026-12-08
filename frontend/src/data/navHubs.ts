@@ -44,10 +44,12 @@ export const HUBS: Record<string, Hub[]> = {
       key: 'learn', label: 'Learn', icon: 'NoteIcon', divider: true,
       tabs: [
         { path: '/student/enotes', label: 'eNotes', icon: 'NoteIcon' },
+        // the learner's own summaries, with Download PDF - only a dashboard tile led there before
+        { path: '/student/my-notes', label: 'My summaries', icon: 'CloudArrowDownIcon' },
         { path: '/student/live-classes', label: 'Live Classes', icon: 'VideoCameraIcon' },
         { path: '/student/ask', label: 'Ask my notes', icon: 'ChatQuestionIcon' }
       ],
-      also: ['/student/notes', '/student/my-notes', '/student/downloads', '/student/classes']
+      also: ['/student/notes', '/student/downloads', '/student/classes']
     },
     { key: 'assessments', label: 'Assessments', icon: 'DocumentTextIcon', tabs: [{ path: '/student/assignments', label: 'Assessments', icon: 'DocumentTextIcon' }] },
     {
