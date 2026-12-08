@@ -405,6 +405,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/shared-marking', 'eSpace\App\Controllers\Teacher\MarkingController@sharedWithMe');
         Router::get('/assignments/{id}/submissions/{submissionId}/marking', 'eSpace\App\Controllers\Teacher\MarkingController@getSubmissionForMarking');
         Router::put('/assignments/{id}/submissions/{submissionId}/marking-annotations', 'eSpace\App\Controllers\Teacher\MarkingController@saveMarkingAnnotations');
+        Router::post('/assignments/{id}/submissions/{submissionId}/rotate-answer-file', 'eSpace\App\Controllers\Teacher\MarkingController@rotateAnswerFile');
         Router::put('/assignments/{id}/submissions/{submissionId}/marks', 'eSpace\App\Controllers\Teacher\MarkingController@saveQuestionMarks');
         Router::post('/assignments/{id}/submissions/{submissionId}/collect', 'eSpace\App\Controllers\Teacher\AssignmentController@collectSubmission');
         Router::put('/assignments/{id}/submissions/{submissionId}/general-feedback', 'eSpace\App\Controllers\Teacher\MarkingController@saveGeneralFeedback');
@@ -808,6 +809,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/assignments/{id}/preview', 'eSpace\App\Controllers\HOD\AssignmentController@preview');
         Router::get('/assignments/{id}/submissions', 'eSpace\App\Controllers\HOD\AssignmentController@submissions');
         Router::get('/assignments/{id}/submissions/{submissionId}', 'eSpace\App\Controllers\HOD\AssignmentController@submissionDetail');
+        Router::post('/assignments/{id}/submissions/{submissionId}/rotate-answer-file', 'eSpace\App\Controllers\HOD\AssignmentController@rotateAnswerFile');
 
         // Marking: what each of the department's teachers has marked, and what is waiting
         Router::get('/marking', 'eSpace\App\Controllers\HOD\MarkingController@index');
@@ -940,6 +942,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/assignments/{id}/preview', 'eSpace\App\Controllers\Admin\AssignmentController@preview');
         Router::get('/assignments/{id}/submissions', 'eSpace\App\Controllers\Admin\AssignmentController@submissions');
         Router::get('/assignments/{id}/submissions/{submissionId}', 'eSpace\App\Controllers\Admin\AssignmentController@submissionDetail');
+        Router::post('/assignments/{id}/submissions/{submissionId}/rotate-answer-file', 'eSpace\App\Controllers\Admin\AssignmentController@rotateAnswerFile');
         Router::post('/assignments/{id}/submissions/{submissionId}/return', 'eSpace\App\Controllers\Admin\AssignmentController@returnScript');
         Router::delete('/assignments/{id}', 'eSpace\App\Controllers\Admin\AssignmentController@delete');
         Router::post('/assignments/{id}/publish', 'eSpace\App\Controllers\Admin\AssignmentController@publish');

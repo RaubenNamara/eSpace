@@ -845,6 +845,9 @@ watch(() => props.background, loadBackground)
 // only load the initial layer on mount and then manage its own state internally.
 
 watch(() => [props.width, props.height], async () => {
+  // the canvas takes its new size when the page updates, and a canvas given a new size is wiped:
+  // draw the picture after that, or a size learnt after the picture loaded leaves it blank
+  await nextTick()
   redrawBase()
   if (interactiveCanvas) {
     interactiveCanvas.setDimensions({ width: props.width, height: props.height })
