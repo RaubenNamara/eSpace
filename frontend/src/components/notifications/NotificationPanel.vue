@@ -109,6 +109,9 @@ function routeForNotification(n: NotificationItem): { path: string; query?: Reco
       return { path: `${base}/publications`, query: { open: String(data.publication_id || '') } }
     case 'privacy_report':
       return { path: '/admin/privacy-reports' }
+    case 'login_help':
+      // someone who couldn't sign in wrote from the login page: Messages, on its Login help tab
+      return { path: '/admin/messages', query: { tab: 'login-help' } }
     case 'report_card_ready':
       return { path: '/student/report-card', query: { term: String(data.term_id || '') } }
     case 'report_ready':

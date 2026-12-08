@@ -439,7 +439,9 @@ const handleThreadMenuClickOutside = (event: MouseEvent) => {
 // A chat just started or reopened: from the list, or - a chat cleared earlier with nothing said
 // since is left off the list - put at its top for now
 // super admin: the "Login help" list (LoginHelpList) and how many there are still open
-const showLoginHelp = ref(false)
+const showLoginHelp = ref(isAdmin && route.query.tab === 'login-help')
+// the bell's "Login help" notice while Messages is already open
+watch(() => route.query.tab, tab => { if (isAdmin && tab === 'login-help') showLoginHelp.value = true })
 const loginHelpOpen = ref(0)
 if (isAdmin) {
   axios.get(`${API_BASE}/unread-count`).then(r => { loginHelpOpen.value = Number(r.data?.data?.login_help || 0) }).catch(() => {})

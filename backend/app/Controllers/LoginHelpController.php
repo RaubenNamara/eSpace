@@ -135,7 +135,7 @@ class LoginHelpController extends Controller
         foreach ($admins as $adminId) {
             try {
                 $notify->execute([(int) $adminId, $title, $body, json_encode(['login_help_id' => $id])]);
-                WebPushService::queue((int) $adminId, 'super_admin', $title, $body, '/admin/messages', 'login-help-' . $id);
+                WebPushService::queue((int) $adminId, 'super_admin', $title, $body, '/admin/messages?tab=login-help', 'login-help-' . $id);
             } catch (\Throwable $e) {
                 error_log('LoginHelp: could not notify super admin ' . $adminId . ': ' . $e->getMessage());
             }
