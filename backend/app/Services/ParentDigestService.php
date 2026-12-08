@@ -180,14 +180,7 @@ class ParentDigestService
         $subject = "{$first}'s week on Tusome";
         $html = self::emailHtml($sum, (string) $link['guardian_name'], $url);
 
-        $from = (string) (\eSpace\Config\Config::get('MAIL_FROM_ADDRESS') ?: 'no-reply@' . (parse_url($siteUrl, PHP_URL_HOST) ?: 'localhost'));
-        $fromName = (string) (\eSpace\Config\Config::get('MAIL_FROM_NAME') ?: 'Tusome');
-        $headers = implode("\r\n", [
-            'MIME-Version: 1.0',
-            'Content-Type: text/html; charset=UTF-8',
-            'From: ' . self::encode($fromName) . " <{$from}>",
-        ]);
-        $ok = @mail($to, self::encode($subject), $html, $headers);
+        $ok = \eSpace\App\Support\BrandedMail::deliver($to, $subject, $html);
         if ($ok) {
             $db->prepare("UPDATE parent_links SET last_digest_at = NOW() WHERE id = ?")->execute([(int) $link['id']]);
         }
