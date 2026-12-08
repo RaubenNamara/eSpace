@@ -233,6 +233,7 @@
               :start-page="currentPage - 1"
               :muted="isMuted"
               :prefer-single-page="preferSinglePage"
+              :zoom="zoomLevel"
               :style="bookFitStyle"
               class="max-w-full max-h-full transition-shadow duration-300 hover:drop-shadow-2xl"
               @flip="onFlip"
@@ -470,6 +471,61 @@ const ZOOM_STEP = 0.25
 const zoomLevel = ref(MIN_ZOOM)
 const zoomIn = () => { zoomLevel.value = Math.min(MAX_ZOOM, Math.round((zoomLevel.value + ZOOM_STEP) * 100) / 100) }
 const zoomOut = () => { zoomLevel.value = Math.max(MIN_ZOOM, Math.round((zoomLevel.value - ZOOM_STEP) * 100) / 100) }
+
+// Zoomed in, the pages on show are drawn again from the PDF at the zoomed size, so the text is as
+// sharp as at normal size instead of the normal picture stretched up. Only the pages around the
+// reader get a sharp copy (a whole book of them would not fit in a phone's memory); turning on or
+// zooming back out puts the normal pictures back.
+// sharpPages: page index -> { the normal picture, the sharp one, the zoom it was drawn for }
+const sharpPages = new Map<number, { normal: string; sharp: string; zoom: number }>()
+let sharpenRun = 0
+let sharpenTimer: ReturnType<typeof setTimeout> | null = null
+
+function restoreNormal(index: number) {
+  const entry = sharpPages.get(index)
+  if (!entry) return
+  sharpPages.delete(index)
+  if (bookImages.value[index] === entry.sharp) {
+    bookImages.value[index] = entry.normal
+    flipbookRef.value?.setPageImage(index, entry.normal)
+  }
+}
+
+async function sharpenVisiblePages() {
+  const run = ++sharpenRun
+  const zoom = zoomLevel.value
+  const here = currentPage.value - 1
+  // the page in view, and both pages that could be beside it in a two-page spread
+  const wanted = [here, here + 1, here - 1].filter(i => i >= 0 && i < bookImages.value.length)
+  for (const index of [...sharpPages.keys()]) {
+    if (zoom <= MIN_ZOOM || !wanted.includes(index)) restoreNormal(index)
+  }
+  if (zoom <= MIN_ZOOM || !renderSharpPage) return
+  for (const index of wanted) {
+    if (run !== sharpenRun || bookClosed) return
+    const normal = bookImages.value[index]
+    const had = sharpPages.get(index)
+    if (!normal || normal === PENDING_PAGE || (had && had.zoom >= zoom)) continue
+    try {
+      const sharp = await renderSharpPage(index, zoom)
+      // the reader may have turned on, zoomed again, or the page been redrawn meanwhile
+      if (!sharp || run !== sharpenRun || bookClosed || bookImages.value[index] !== normal) continue
+      sharpPages.set(index, { normal: had ? had.normal : normal, sharp, zoom })
+      bookImages.value[index] = sharp
+      flipbookRef.value?.setPageImage(index, sharp)
+    } catch (err) {
+      console.error(`Library PDF: could not sharpen page ${index + 1}`, err)
+    }
+  }
+}
+
+// After the zoom or the page settles (each zoom click doesn't start its own redraw)
+function scheduleSharpen() {
+  if (sharpenTimer) clearTimeout(sharpenTimer)
+  sharpenTimer = setTimeout(() => { sharpenTimer = null; void sharpenVisiblePages() }, 300)
+}
+watch(zoomLevel, scheduleSharpen)
+watch(currentPage, () => { if (zoomLevel.value > MIN_ZOOM || sharpPages.size) scheduleSharpen() })
 
 // Reading focus overlay - shared preference key with the eNotes reader (espace:reading-tint), so
 // picking a tint in one reader carries over to the other.
@@ -748,8 +804,42 @@ async function prepareBook() {
     return placeholder.toDataURL('image/jpeg', 0.85)
   }
 
-  const renderToImage = async (pageNum: number, canvas: HTMLCanvasElement): Promise<string> => {
+  // One page drawn onto a canvas at a given sharpness (renderPage's own scale is shared by every
+  // worker, so a zoomed redraw at a finer scale draws its own way)
+  const drawAt = async (pageNum: number, canvas: HTMLCanvasElement, at: number) => {
+    const page = await pdfDoc.value.getPage(pageNum)
+    const viewport = page.getViewport({ scale: at })
+    canvas.width = Math.floor(viewport.width)
+    canvas.height = Math.floor(viewport.height)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    await page.render({ canvasContext: ctx, viewport }).promise
+  }
+
+  const renderToImage = async (pageNum: number, canvas: HTMLCanvasElement, at?: number): Promise<string> => {
     try {
+      if (at) {
+        // A sharper copy for zooming in - the same page, the same margins cut off, more pixels
+        const full = document.createElement('canvas')
+        await drawAt(pageNum, full, at)
+        if (trim) {
+          const sx = Math.round(full.width * trim.left)
+          const sy = Math.round(full.height * trim.top)
+          const sw = Math.round(full.width * (1 - trim.left - trim.right))
+          const sh = Math.round(full.height * (1 - trim.top - trim.bottom))
+          canvas.width = sw
+          canvas.height = sh
+          canvas.getContext('2d')?.drawImage(full, sx, sy, sw, sh, 0, 0, sw, sh)
+        } else {
+          canvas.width = full.width
+          canvas.height = full.height
+          canvas.getContext('2d')?.drawImage(full, 0, 0)
+        }
+        full.width = full.height = 0
+        return canvas.toDataURL('image/jpeg', 0.9)
+      }
       if (trim) {
         // Draw the whole page, then keep just the printed area
         let full = fullPages.get(canvas)
@@ -781,7 +871,20 @@ async function prepareBook() {
     }
   }
 
+  renderSharpPage = async (index: number, zoom: number) => {
+    const page = await pdfDoc.value.getPage(index + 1)
+    const base = page.getViewport({ scale: 1 })
+    // As sharp as the zoom needs, kept under what a phone can hold as one picture
+    const at = Math.min(scale.value * zoom, Math.sqrt(SHARP_PAGE_PIXELS / (base.width * base.height)))
+    if (at <= scale.value * 1.05) return null
+    const canvas = document.createElement('canvas')
+    const src = await renderToImage(index + 1, canvas, at)
+    canvas.width = canvas.height = 0
+    return src
+  }
+
   const place = (index: number, src: string) => {
+    sharpPages.delete(index)
     done[index] = true
     bookImages.value[index] = src
     flipbookRef.value?.setPageImage(index, src)
@@ -811,6 +914,7 @@ async function prepareBook() {
     const here = currentPage.value - 1
     for (let i = 0; i < totalCount; i++) {
       if (done[i] && Math.abs(i - here) > KEEP_PAGES) {
+        sharpPages.delete(i)
         done[i] = false
         claimed.delete(i)
         bookImages.value[i] = PENDING_PAGE
@@ -867,6 +971,10 @@ async function prepareBook() {
 }
 
 // How far around the reader pages are drawn (ahead and behind), and how far they're kept once drawn
+// The most pixels one zoomed-in page picture may have
+const SHARP_PAGE_PIXELS = 14_000_000
+// Draws one page (0-indexed) sharp enough for a zoom level - null when the normal picture already is
+let renderSharpPage: ((index: number, zoom: number) => Promise<string | null>) | null = null
 const RENDER_AHEAD = 6
 const RENDER_BEHIND = 2
 const KEEP_PAGES = 20
@@ -875,6 +983,8 @@ let wakeWorkers: Array<() => void> = []
 let stopFollowingReader: (() => void) | null = null
 onBeforeUnmount(() => {
   bookClosed = true
+  if (sharpenTimer) clearTimeout(sharpenTimer)
+  sharpPages.clear()
   stopFollowingReader?.()
   wakeWorkers.splice(0).forEach(resolve => resolve())
   pdfDoc.value?.destroy?.()

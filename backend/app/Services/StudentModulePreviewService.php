@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace eSpace\App\Services;
 
+use eSpace\App\Utils\LibraryAudience;
+
 /**
  * Student Module Preview Service
  *
@@ -38,6 +40,7 @@ class StudentModulePreviewService
 
     public function getLibraryBooks(int $departmentId, int $classId): array
     {
+        $ticked = \eSpace\App\Utils\LibraryAudience::exists($this->getDb());
         $stmt = $this->getDb()->prepare(
             "SELECT lb.id, lb.title, lb.description, lb.subject_id, lb.class_id, lb.class_group_name, lb.file_path,
                     lb.file_type, lb.file_size, lb.allow_download, lb.total_pages, lb.published_at, lb.created_at,
@@ -47,10 +50,18 @@ class StudentModulePreviewService
              LEFT JOIN subjects s ON lb.subject_id = s.id
              LEFT JOIN teachers t ON lb.uploaded_by = t.id
              WHERE lb.status = 'published' AND lb.deleted_at IS NULL
-               AND lb.department_id = :department_id AND " . $this->classTargetMatchClause('lb') . "
+               AND lb.department_id = :department_id
+               AND (" . $this->classTargetMatchClause('lb') . ($ticked ? " OR EXISTS (SELECT 1 FROM library_book_classes lbc_p WHERE lbc_p.book_id = lb.id AND lbc_p.class_id = :class_id_ticked)" : '') . ")
+               AND " . LibraryAudience::clause($this->getDb(), 'lb', ':class_id_ticked2') . "
              ORDER BY lb.published_at DESC"
         );
-        $stmt->execute(['department_id' => $departmentId, 'class_id' => $classId, 'class_id_for_name' => $classId]);
+        $params = ['department_id' => $departmentId, 'class_id' => $classId, 'class_id_for_name' => $classId];
+        if ($ticked) {
+            // a book whose classes were ticked shows for exactly those streams
+            $params['class_id_ticked'] = $classId;
+            $params['class_id_ticked2'] = $classId;
+        }
+        $stmt->execute($params);
         return $stmt->fetchAll();
     }
 

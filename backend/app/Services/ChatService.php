@@ -249,18 +249,34 @@ class ChatService
      */
     public function superAdminContacts(): array
     {
-        $rows = $this->getDb()->query(
+        [$in, $names] = $this->messageableSuperAdmins();
+        $stmt = $this->getDb()->prepare(
             "SELECT id, username AS first_name, '' AS last_name, 'super_admin' AS role, 'Super admin' AS department_name
-               FROM users WHERE role = 'super_admin' AND is_active = 1 AND deleted_at IS NULL ORDER BY username"
-        )->fetchAll(PDO::FETCH_ASSOC);
-        return $this->attachPresence($rows);
+               FROM users WHERE role = 'super_admin' AND is_active = 1 AND deleted_at IS NULL AND username IN ({$in}) ORDER BY username"
+        );
+        $stmt->execute($names);
+        return $this->attachPresence($stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
-    /** Whether $id is an active super admin (a contact a student or teacher may message) */
+    /**
+     * Which super admins students and teachers can message: by username, from CHAT_SUPER_ADMINS
+     * in backend/.env (comma separated), else just "superadmin" - other super admin accounts
+     * (a director, a deputy...) are not offered. [placeholders, usernames] for an IN (...).
+     */
+    private function messageableSuperAdmins(): array
+    {
+        $raw = (string) (\eSpace\Config\Config::get('CHAT_SUPER_ADMINS') ?: 'superadmin');
+        $names = array_values(array_unique(array_filter(array_map('trim', explode(',', $raw)), static fn ($n) => $n !== '')));
+        $names = $names ?: ['superadmin'];
+        return [implode(',', array_fill(0, count($names), '?')), $names];
+    }
+
+    /** Whether $id is a super admin students and teachers may message (active, and one of CHAT_SUPER_ADMINS) */
     public function isActiveSuperAdmin(int $id): bool
     {
-        $stmt = $this->getDb()->prepare("SELECT 1 FROM users WHERE id = ? AND role = 'super_admin' AND is_active = 1 AND deleted_at IS NULL");
-        $stmt->execute([$id]);
+        [$in, $names] = $this->messageableSuperAdmins();
+        $stmt = $this->getDb()->prepare("SELECT 1 FROM users WHERE id = ? AND role = 'super_admin' AND is_active = 1 AND deleted_at IS NULL AND username IN ({$in})");
+        $stmt->execute(array_merge([$id], $names));
         return (bool) $stmt->fetchColumn();
     }
 
