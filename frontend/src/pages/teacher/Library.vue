@@ -345,9 +345,12 @@
                 </p>
               </div>
 
-              <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ role === 'teacher' ? 'Class *' : 'Who is it for? *' }}</label>
-                <TeacherClassSelector v-if="role === 'teacher'" v-model="bookForm.classTarget" />
+              <div :class="role === 'teacher' ? 'md:col-span-2' : ''">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ role === 'teacher' ? 'Which classes can see it? *' : 'Who is it for? *' }}</label>
+                <template v-if="role === 'teacher'">
+                  <ClassCheckboxes v-model="bookForm.class_ids!" @loaded="onClassesLoaded" />
+                  <p class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">Only learners in the ticked streams see this book.</p>
+                </template>
                 <DepartmentAudiencePicker v-else v-model="bookForm.classTarget" :levels="formDepartment?.levels || []" :disabled="!formDepartment" />
                 <p v-if="formDepartment && missingLevels.length" class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
                   No {{ missingLevels.join(', ') }} learners are enrolled in {{ formDepartment.name }} yet{{ role === 'admin' ? ' - enrol them (Dashboard → Enrol students) and those classes appear here' : '' }}.
@@ -509,7 +512,7 @@ import LibraryDocumentViewer from '@/components/library/LibraryDocumentViewer.vu
 import { readerPdfPath } from '@/utils/libraryReader'
 import LibraryCoverEditor from '@/components/library/LibraryCoverEditor.vue'
 import { parseCoverDesign } from '@/utils/enoteCover'
-import TeacherClassSelector from '@/components/teacher/TeacherClassSelector.vue'
+import ClassCheckboxes from '@/components/teacher/ClassCheckboxes.vue'
 import DepartmentAudiencePicker, { type AudienceLevel } from '@/components/library/DepartmentAudiencePicker.vue'
 import { useAuthStore } from '@/stores/auth'
 import BulkActionBar from '@/components/common/BulkActionBar.vue'
@@ -585,6 +588,7 @@ const bookForm = ref<LibraryBookForm>({
   description: '',
   subject_id: '',
   classTarget: { scope: 'stream', class_id: null, class_group_name: null },
+  class_ids: [],
   status: 'draft',
   allow_download: false,
   author: '',
@@ -657,7 +661,13 @@ const filteredBooks = computed(() => {
 // One tab per class ("All Streams" books under their class), then one shelf per subject.
 // A class is always open - the last one used, or the first - with "All" beside them.
 const ALL = '__all'
-const classOf = (book: LibraryBook) => book.class_group_name || book.class_name || 'Whole department'
+const classOf = (book: LibraryBook) => book.audience_classes?.length
+  ? [...new Set(book.audience_classes.map(c => c.name))].join(', ')
+  : book.class_group_name || book.class_name || 'Whole department'
+// "S.1 East, S.1 West" - the streams a teacher ticked; a whole class level reads "S.1 (all streams)"
+// when every stream of it that the teacher teaches is ticked
+const tickedLabel = (book: LibraryBook) => (book.audience_classes ?? [])
+  .map(c => c.stream_name ? `${c.name} ${c.stream_name}` : c.name).join(', ')
 const activeClassName = usePersistedRef<string>(`${role}-library:class`, '')
 const classTabs = computed(() => {
   const names = [...new Set(books.value.map(classOf))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
@@ -686,7 +696,9 @@ const readingList = computed(() => [...activeClassBooks.value].sort((a, b) =>
   (a.status === 'published' ? 0 : 1) - (b.status === 'published' ? 0 : 1) || reach(a) - reach(b)))
 
 const audienceLabel = (book: LibraryBook) => {
-  const who = book.class_group_name
+  const who = book.audience_classes?.length
+    ? tickedLabel(book)
+    : book.class_group_name
     ? `${book.class_group_name} (All Streams)`
     : book.class_stream_name ? `${book.class_name}-${book.class_stream_name}` : (book.class_name || 'Whole department')
   return role === 'admin' && book.department_name && book.department_name !== book.subject_name ? `${book.department_name} · ${who}` : who
@@ -955,8 +967,10 @@ const openCreateModal = () => {
     title: '', description: '', subject_id: subjectFilter.value,
     department_id: role === 'admin' ? departmentFilter.value : '',
     classTarget: role === 'teacher' ? { scope: 'stream', class_id: null, class_group_name: null } : { scope: 'department', class_id: null, class_group_name: null },
+    class_ids: [],
     status: 'draft', allow_download: false, author: '', file: null
   }
+  pendingGroupName = null
   showBookModal.value = true
 }
 
@@ -973,12 +987,29 @@ const editBook = (book: LibraryBook) => {
     classTarget: book.class_group_name
       ? { scope: 'all_streams', class_id: null, class_group_name: book.class_group_name }
       : book.class_id ? { scope: 'stream', class_id: book.class_id, class_group_name: null } : { scope: 'department', class_id: null, class_group_name: null },
+    // the streams ticked before; an older book's one stream; an "All Streams" book's streams are
+    // filled in once the class list has loaded (onClassesLoaded)
+    class_ids: book.audience_classes?.length ? book.audience_classes.map(c => c.id) : book.class_id ? [book.class_id] : [],
     status: book.status,
     allow_download: !!book.allow_download,
     author: book.author || '',
     file: null
   }
+  pendingGroupName = !book.audience_classes?.length && book.class_group_name ? book.class_group_name : null
+  if (pendingGroupName && loadedClasses.length) onClassesLoaded(loadedClasses)
   showBookModal.value = true
+}
+
+// The teacher's streams (from the tick boxes); an "All Streams" book being edited ticks all of
+// that level's streams
+let loadedClasses: Array<{ id: number; name: string }> = []
+let pendingGroupName: string | null = null
+function onClassesLoaded(list: Array<{ id: number; name: string }>) {
+  loadedClasses = list
+  if (!pendingGroupName) return
+  const name = pendingGroupName
+  pendingGroupName = null
+  bookForm.value.class_ids = list.filter(c => c.name === name).map(c => c.id)
 }
 
 // A cover picture chosen while adding a book, shown on the little book beside it
@@ -1071,6 +1102,10 @@ const replaceFile = async () => {
 }
 
 const saveBook = async () => {
+  if (role === 'teacher' && !bookForm.value.class_ids?.length) {
+    toast.warning('Tick at least one class that can see this book')
+    return
+  }
   try {
     saving.value = true
     uploadProgress.value = 0
@@ -1081,9 +1116,13 @@ const saveBook = async () => {
         description: bookForm.value.description,
         subject_id: bookForm.value.subject_id,
         ...(role === 'admin' ? { department_id: bookForm.value.department_id } : {}),
-        scope: bookForm.value.classTarget.scope,
-        class_id: bookForm.value.classTarget.class_id,
-        class_group_name: bookForm.value.classTarget.class_group_name,
+        ...(role === 'teacher'
+          ? { class_ids: bookForm.value.class_ids }
+          : {
+              scope: bookForm.value.classTarget.scope,
+              class_id: bookForm.value.classTarget.class_id,
+              class_group_name: bookForm.value.classTarget.class_group_name
+            }),
         status: bookForm.value.status,
         allow_download: bookForm.value.allow_download,
         author: bookForm.value.author
@@ -1098,9 +1137,13 @@ const saveBook = async () => {
       formData.append('description', bookForm.value.description)
       formData.append('subject_id', bookForm.value.subject_id)
       if (role === 'admin') formData.append('department_id', bookForm.value.department_id || '')
-      formData.append('scope', bookForm.value.classTarget.scope)
-      if (bookForm.value.classTarget.class_id !== null) formData.append('class_id', String(bookForm.value.classTarget.class_id))
-      if (bookForm.value.classTarget.class_group_name !== null) formData.append('class_group_name', bookForm.value.classTarget.class_group_name)
+      if (role === 'teacher') {
+        formData.append('class_ids', (bookForm.value.class_ids ?? []).join(','))
+      } else {
+        formData.append('scope', bookForm.value.classTarget.scope)
+        if (bookForm.value.classTarget.class_id !== null) formData.append('class_id', String(bookForm.value.classTarget.class_id))
+        if (bookForm.value.classTarget.class_group_name !== null) formData.append('class_group_name', bookForm.value.classTarget.class_group_name)
+      }
       formData.append('status', bookForm.value.status)
       formData.append('allow_download', bookForm.value.allow_download ? '1' : '0')
       formData.append('author', bookForm.value.author)

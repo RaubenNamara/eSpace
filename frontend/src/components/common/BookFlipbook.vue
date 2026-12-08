@@ -87,8 +87,12 @@ const props = withDefaults(
      *  the corner of a real page. Anywhere else on the page (reading, scrolling, selecting text)
      *  never flips it. The Prev/Next buttons are unaffected. */
     edgeFlipOnly?: boolean
+    /** How far the reader has zoomed the book in with a CSS transform (1 = not zoomed). In image
+     *  mode the page canvas is drawn with that many more pixels, so a zoomed page stays sharp
+     *  instead of being a small drawing stretched up. */
+    zoom?: number
   }>(),
-  { mode: 'image', images: () => [], startPage: 0, showCover: true, muted: false, preferSinglePage: false, edgeFlipOnly: true }
+  { mode: 'image', images: () => [], startPage: 0, showCover: true, muted: false, preferSinglePage: false, edgeFlipOnly: true, zoom: 1 }
 )
 
 // orientation: 'portrait' shows one page at a time, 'landscape' a two-page spread - readers
@@ -102,6 +106,12 @@ const stagingRef = ref<HTMLElement | null>(null)
 let flip: PageFlip | null = null
 let resizeObserver: ResizeObserver | null = null
 let canvasResizeObserver: ResizeObserver | null = null
+// Re-sizes the image-mode canvas's bitmap (set in build()) - called again when the zoom changes,
+// which a ResizeObserver never sees (a CSS transform leaves the element's own size alone)
+let refreshCanvasResolution: (() => void) | null = null
+// The most pixels the page canvas may have (zoomed in on a sharp phone it would otherwise ask for
+// more than phones allow - iOS refuses canvases over about 16.7 million - and redraw slowly)
+const MAX_CANVAS_PIXELS = 12_000_000
 // Shared debounce timer between the host resizeObserver (below, in build()) and the
 // pageWidth/pageHeight watcher further down - both ultimately want the same thing (a rebuild
 // once the container/aspect-ratio has actually settled), and coalescing both sources through one
@@ -431,11 +441,15 @@ function build() {
       // third of the phone's resolution and stretched up blurry. page-flip keeps working in CSS
       // pixels (its layout and pointer maths read the element's CSS size), so every frame is
       // drawn through a matching scale, with high-quality smoothing for the page pictures.
-      const pixelRatio = () => Math.min(3, Math.max(1, window.devicePixelRatio || 1))
-      const wantedSize = () => ({
-        w: Math.round(canvasEl.clientWidth * pixelRatio()),
-        h: Math.round(canvasEl.clientHeight * pixelRatio())
-      })
+      // Zoomed in, the canvas is shown that many times bigger, so it gets that many more pixels
+      const pixelRatio = () => Math.min(3, Math.max(1, window.devicePixelRatio || 1)) * Math.max(1, props.zoom || 1)
+      const wantedSize = () => {
+        const cw = canvasEl.clientWidth
+        const ch = canvasEl.clientHeight
+        let ratio = pixelRatio()
+        if (cw * ch * ratio * ratio > MAX_CANVAS_PIXELS) ratio = Math.max(1, Math.sqrt(MAX_CANVAS_PIXELS / (cw * ch)))
+        return { w: Math.round(cw * ratio), h: Math.round(ch * ratio) }
+      }
       // page-flip re-sizes the canvas to its CSS size on every update(); on this book it sizes it
       // at the screen's real pixel density instead
       const ui = (flip as any).getUI()
@@ -460,6 +474,13 @@ function build() {
         }
       })
       canvasResizeObserver.observe(canvasEl)
+      refreshCanvasResolution = () => {
+        const { w, h } = wantedSize()
+        if (canvasEl.width !== w || canvasEl.height !== h) {
+          ui?.resizeCanvas()
+          flip?.update()
+        }
+      }
       const ctx = canvasEl.getContext('2d')
       const render = (flip as any).getRender() as { drawFrame: () => void }
       const drawFrame = render.drawFrame.bind(render)
@@ -520,6 +541,7 @@ async function destroy() {
   resizeObserver = null
   canvasResizeObserver?.disconnect()
   canvasResizeObserver = null
+  refreshCanvasResolution = null
 
   // In html mode, loadFromHTML() moved our page elements into StPageFlip's own internal
   // ".stf__block" wrapper - its destroy() below detaches that whole wrapper (taking our page
@@ -579,6 +601,8 @@ onBeforeUnmount(() => {
 // After the DOM update: a parent that re-sizes the book for the new choice (LibraryPdfViewer) must
 // have its new size on screen before page-flip measures it
 watch(() => props.preferSinglePage, () => nextTick(rebuild))
+// Zooming in or out re-draws the page canvas at the new sharpness (image mode)
+watch(() => props.zoom, () => refreshCanvasResolution?.())
 
 // PageFlip captures width/height once at construction (`new PageFlip(...)`) and never re-reads
 // them - the host's own resizeObserver below only re-fits the *existing* aspect ratio to a

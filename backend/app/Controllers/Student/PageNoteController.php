@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace eSpace\App\Controllers\Student;
 
+use eSpace\App\Utils\LibraryAudience;
 use eSpace\App\Controllers\Controller;
 
 /**
@@ -71,6 +72,7 @@ class PageNoteController extends Controller
               AND sde.deleted_at IS NULL
               AND sde.status = 'active'
               AND lb.published_at <= COALESCE(sde.end_date, NOW())
+              AND " . LibraryAudience::clause($this->getDb()) . "
         ) AND NOT EXISTS (
             SELECT 1 FROM student_teacher_enrollments ste
             WHERE ste.student_id = :student_id_te

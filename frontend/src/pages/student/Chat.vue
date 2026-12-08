@@ -568,8 +568,15 @@ let conversationPollTimer: number | null = null
 onMounted(() => {
   chatBadge.pageHandlesSound = true
   loadingConversations.value = true
-  Promise.all([loadConversations(), loadContacts(), loadClassGroups()]).finally(() => {
+  Promise.all([loadConversations(), loadContacts(), loadClassGroups()]).finally(async () => {
     loadingConversations.value = false
+    // ?to=super_admin (the floating message button) opens - or starts - the chat with the super admin
+    if (route.query.to === 'super_admin') {
+      router.replace({ query: {} })
+      if (admins.value[0]) await startDirectChat(admins.value[0])
+      else toast.error('The super admin cannot be messaged right now')
+      return
+    }
     // ?conversation=<id> (from Study groups) opens that conversation
     const wanted = Number(route.query.conversation)
     const conv = wanted ? conversations.value.find(c => c.id === wanted) : null

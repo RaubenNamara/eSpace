@@ -506,6 +506,19 @@
       </main>
     </div>
 
+    <!-- Learners and teachers can always reach the super admin: this opens (or starts) their chat -->
+    <RouterLink
+      v-if="showSuperAdminButton"
+      :to="`/${authStore.userRole}/chat?to=super_admin`"
+      class="print:hidden fixed z-30 right-4 bottom-24 lg:bottom-6 w-12 h-12 rounded-full bg-indigo-700 hover:bg-indigo-800 text-white shadow-lg shadow-indigo-900/30 flex items-center justify-center transition-colors"
+      title="Message the super admin"
+      aria-label="Message the super admin"
+    >
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6 1.5-4.5A8 8 0 1 1 8.5 19.4L4 20Z" />
+      </svg>
+    </RouterLink>
+
     <!-- Install Tusome as an app (Android: the browser's own dialog; iPhone/iPad: Safari's steps) -->
     <div
       v-if="showInstallCard && !labAlert && !shouldHideAppChrome"
@@ -648,6 +661,12 @@ const isImmersiveReader = computed(() => !!route.meta.immersiveReader)
 // route never carries immersiveReader meta, even though it should hide the shell's chrome the
 // same way eNotes' Read Mode does.
 const shouldHideAppChrome = computed(() => readModeStore.isActive)
+// The floating "Message the super admin" button (students and teachers; not on the chat itself,
+// in a reader, or in the demo school)
+const showSuperAdminButton = computed(() =>
+  ['student', 'teacher'].includes(String(authStore.userRole)) &&
+  !isFullScreenChat.value && !isImmersiveReader.value && !shouldHideAppChrome.value &&
+  !(() => { try { return localStorage.getItem('tusome_demo') === '1' } catch { return false } })())
 
 // Chat runs full screen like WhatsApp Web (route meta fullScreenChat): no top bar or tabs, and the
 // menu stays closed - on desktop too - until the chat's own menu button asks for it

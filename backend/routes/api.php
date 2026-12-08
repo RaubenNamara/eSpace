@@ -28,6 +28,8 @@ Router::get('/api/demo/link/{token}', 'eSpace\App\Controllers\DemoController@lin
 Router::post('/api/demo/enter', 'eSpace\App\Controllers\DemoController@enter');
 // A privacy or safety concern, from the public Privacy page (signed in or not)
 Router::post('/api/privacy-reports', 'eSpace\App\Controllers\PrivacyReportController@store');
+// "Message the super admin" on the login page, for someone who can't sign in
+Router::post('/api/login-help', 'eSpace\App\Controllers\LoginHelpController@store');
 // Anonymous feedback about Tusome, from /feedback (signed in or not)
 Router::get('/api/feedback/form', 'eSpace\App\Controllers\FeedbackController@form');
 Router::post('/api/feedback', 'eSpace\App\Controllers\FeedbackController@store');
@@ -921,6 +923,9 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/chat/inbox/conversations/{id}/activity', 'eSpace\App\Controllers\Admin\ChatInboxController@activity');
         Router::post('/chat/inbox/conversations/{id}/clear', 'eSpace\App\Controllers\Admin\ChatInboxController@clearChat');
         Router::post('/chat/inbox/clear-all', 'eSpace\App\Controllers\Admin\ChatInboxController@clearAll');
+        Router::get('/chat/inbox/login-help', 'eSpace\App\Controllers\Admin\ChatInboxController@loginHelp');
+        Router::post('/chat/inbox/login-help/{id}/done', 'eSpace\App\Controllers\Admin\ChatInboxController@loginHelpDone');
+        Router::post('/chat/inbox/login-help/{id}/chat', 'eSpace\App\Controllers\Admin\ChatInboxController@loginHelpChat');
 
         // Supervision - every department and teacher: work set, marking, hand-in, reminders
         Router::get('/supervision', 'eSpace\App\Controllers\Admin\SupervisionController@index');

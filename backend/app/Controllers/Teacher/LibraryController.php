@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace eSpace\App\Controllers\Teacher;
 
+use eSpace\App\Utils\LibraryAudience;
 use eSpace\App\Utils\MimeType;
 use eSpace\App\Utils\CoverDesign;
 use eSpace\App\Controllers\Controller;
@@ -122,6 +123,52 @@ class LibraryController extends Controller
              OR sde.class_id = lb.class_id
              OR (lb.class_group_name IS NOT NULL AND sde_c.name = lb.class_group_name))";
 
+    /** AUDIENCE_MATCH, or - for a book whose classes were ticked - exactly those streams */
+    private function audienceMatch(\PDO $db): string
+    {
+        if (!LibraryAudience::exists($db)) {
+            return self::AUDIENCE_MATCH;
+        }
+        return "sde.department_id = lb.department_id AND sde.deleted_at IS NULL AND sde.status = 'active'
+            AND (EXISTS (SELECT 1 FROM library_book_classes lbc_me WHERE lbc_me.book_id = lb.id AND lbc_me.class_id = sde.class_id)
+                 OR (NOT EXISTS (SELECT 1 FROM library_book_classes lbc_any WHERE lbc_any.book_id = lb.id)
+                     AND ((lb.class_id IS NULL AND lb.class_group_name IS NULL)
+                          OR sde.class_id = lb.class_id
+                          OR (lb.class_group_name IS NOT NULL AND sde_c.name = lb.class_group_name))))";
+    }
+
+    /**
+     * The streams ticked in the teacher's form (class_ids): checked against the department, the
+     * first one kept as the book's class (its label). null when the form didn't send a list.
+     * @return array{ok: bool, ids: int[], class_id: ?int, class_group_name: ?string, message: ?string}|null
+     */
+    private function tickedClasses(\PDO $db, array $data, int $departmentId): ?array
+    {
+        $ids = LibraryAudience::fromRequest($data);
+        if ($ids === null) {
+            return null;
+        }
+        $ids = LibraryAudience::validIds($db, $ids, $departmentId);
+        if (!$ids) {
+            return ['ok' => false, 'ids' => [], 'class_id' => null, 'class_group_name' => null, 'message' => 'Tick at least one class that can see this book'];
+        }
+        return ['ok' => true, 'ids' => $ids, 'class_id' => $ids[0], 'class_group_name' => null, 'message' => null];
+    }
+
+    /** Tells the learners of each ticked stream (or the book's one class) about a newly published book */
+    private function notifyNewBook(int $departmentId, array $classIds, ?int $classId, ?string $classGroupName, string $title, int $bookId): void
+    {
+        $service = new NotificationService();
+        $message = "A new library resource \"{$title}\" is now available.";
+        if ($classIds) {
+            foreach ($classIds as $cid) {
+                $service->notifyDepartmentClass($departmentId, (int) $cid, 'new_library_resource', 'New eLibrary resource', $message, ['book_id' => $bookId], null);
+            }
+            return;
+        }
+        $service->notifyDepartmentClass($departmentId, $classId, 'new_library_resource', 'New eLibrary resource', $message, ['book_id' => $bookId], $classGroupName);
+    }
+
     /**
      * Who has read a book: every student it's aimed at, with how far they got
      * GET /teacher/library/{id}/readers
@@ -155,7 +202,7 @@ class LibraryController extends Controller
              LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
              INNER JOIN students st ON st.id = sde.student_id AND st.deleted_at IS NULL
              LEFT JOIN library_progress pr ON pr.book_id = lb.id AND pr.student_id = st.id
-             WHERE lb.id = :id AND " . self::AUDIENCE_MATCH . "
+             WHERE lb.id = :id AND " . $this->audienceMatch($db) . "
              GROUP BY st.id
              ORDER BY st.first_name, st.last_name"
         );
@@ -254,7 +301,7 @@ class LibraryController extends Controller
                        END AS uploader_name,
                        (SELECT COUNT(DISTINCT sde.student_id) FROM student_department_enrollments sde
                         LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
-                        WHERE " . self::AUDIENCE_MATCH . ") AS audience,
+                        WHERE " . $this->audienceMatch($db) . ") AS audience,
                        COALESCE(lp.readers, 0) AS readers,
                        COALESCE(lp.finished, 0) AS finished,
                        lp.avg_read
@@ -276,6 +323,11 @@ class LibraryController extends Controller
         $stmt = $db->prepare($sql);
         $stmt->execute($params);
         $books = $stmt->fetchAll();
+        $ticked = LibraryAudience::forBooks($db, array_column($books, 'id'));
+        foreach ($books as &$b) {
+            $b['audience_classes'] = $ticked[(int) $b['id']] ?? [];
+        }
+        unset($b);
 
         $this->success(['books' => $books]);
     }
@@ -362,6 +414,7 @@ class LibraryController extends Controller
         }
 
         $book['can_edit'] = $this->canEditRow($db, $id);
+        $book['audience_classes'] = LibraryAudience::forBooks($db, [$id])[$id] ?? [];
         $this->success($book);
     }
 
@@ -408,10 +461,15 @@ class LibraryController extends Controller
 
         // Verify class/class-level is real and present in the department (individual stream or
         // "All Streams" for a class level)
-        $classTarget = $this->resolveClassTarget($data, $departmentId, $this->classTargetRequired());
+        $classTarget = $this->tickedClasses($db, $data, $departmentId)
+            ?? $this->resolveClassTarget($data, $departmentId, $this->classTargetRequired());
         if (!$classTarget['ok']) {
             $this->validationError(['class_id' => $classTarget['message']]);
             return;
+        }
+        $tickedIds = $classTarget['ids'] ?? [];
+        if ($tickedIds) {
+            LibraryAudience::ensureSchema($db);
         }
 
         $upload = $this->handleUpload();
@@ -452,17 +510,12 @@ class LibraryController extends Controller
             ]));
 
             $bookId = (int) $db->lastInsertId();
+            if ($tickedIds) {
+                LibraryAudience::save($db, $bookId, $tickedIds);
+            }
 
             if ($sanitizedData['status'] === 'published') {
-                (new NotificationService())->notifyDepartmentClass(
-                    $departmentId,
-                    $sanitizedData['class_id'],
-                    'new_library_resource',
-                    'New eLibrary resource',
-                    "A new library resource \"{$sanitizedData['title']}\" is now available.",
-                    ['book_id' => $bookId],
-                    $sanitizedData['class_group_name']
-                );
+                $this->notifyNewBook($departmentId, $tickedIds, $sanitizedData['class_id'], $sanitizedData['class_group_name'], $sanitizedData['title'], $bookId);
             }
 
             $this->success([
@@ -557,13 +610,17 @@ class LibraryController extends Controller
             $params['subject_id'] = (int) $data['subject_id'];
         }
 
-        if (array_key_exists('class_id', $data) || array_key_exists('class_group_name', $data) || array_key_exists('scope', $data)) {
+        $tickedIds = null; // the new class list, when the form sent one
+        if (array_key_exists('class_ids', $data) || array_key_exists('class_id', $data) || array_key_exists('class_group_name', $data) || array_key_exists('scope', $data)) {
             $departmentId = $this->canMoveDepartment() ? $targetDepartment : $this->writeDepartmentId($data, $bookDepartment);
             if (!$departmentId) {
                 $this->error('Teacher must be assigned to a department', 403);
                 return;
             }
-            $classTarget = $this->resolveClassTarget($data, $departmentId, $this->classTargetRequired());
+            $classTarget = $this->tickedClasses($db, $data, (int) $departmentId)
+                ?? $this->resolveClassTarget($data, $departmentId, $this->classTargetRequired());
+            // a class picked the old way (HOD/admin) clears any ticked list
+            $tickedIds = $classTarget['ids'] ?? [];
             if (!$classTarget['ok']) {
                 $this->validationError(['class_id' => $classTarget['message']]);
                 return;
@@ -613,6 +670,9 @@ class LibraryController extends Controller
         try {
             $stmt = $db->prepare($sql);
             $stmt->execute($params);
+            if ($tickedIds !== null && ($tickedIds || LibraryAudience::exists($db))) {
+                LibraryAudience::save($db, $id, $tickedIds);
+            }
 
             if ($oldStatus !== 'published' && $newStatus === 'published') {
                 $updateSql = "UPDATE library_books SET published_at = NOW() WHERE id = :id";
@@ -620,17 +680,10 @@ class LibraryController extends Controller
                 $updateStmt->execute(['id' => $id]);
 
                 $title = !empty($data['title']) ? trim($data['title']) : $book['title'];
-                $classId = $params['class_id'] ?? (int) $book['class_id'];
+                $classId = $params['class_id'] ?? ($book['class_id'] !== null ? (int) $book['class_id'] : null);
                 $classGroupName = $params['class_group_name'] ?? $book['class_group_name'];
-                (new NotificationService())->notifyDepartmentClass(
-                    (int) ($params['department_id'] ?? $book['department_id']),
-                    $classId,
-                    'new_library_resource',
-                    'New eLibrary resource',
-                    "A new library resource \"{$title}\" is now available.",
-                    ['book_id' => $id],
-                    $classGroupName
-                );
+                $notifyIds = $tickedIds ?? array_column(LibraryAudience::forBooks($db, [$id])[$id] ?? [], 'id');
+                $this->notifyNewBook((int) ($params['department_id'] ?? $book['department_id']), $notifyIds, $classId, $classGroupName, $title, $id);
             }
 
             $this->success([], 'Book updated successfully');

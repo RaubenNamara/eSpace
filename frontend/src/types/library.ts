@@ -48,6 +48,8 @@ export interface LibraryBook {
   readers?: number
   finished?: number
   avg_read?: number | string | null
+  // The streams the teacher ticked as able to see it (none: the whole department)
+  audience_classes?: { id: number; name: string; stream_name: string | null }[]
 }
 
 export interface LibraryBookForm {
@@ -57,6 +59,8 @@ export interface LibraryBookForm {
   // Admin only: which department the book is for
   department_id?: string
   classTarget: ClassTarget
+  // Teacher form: the streams ticked as able to see the book
+  class_ids?: number[]
   status: 'draft' | 'published' | 'archived'
   allow_download: boolean
   author: string

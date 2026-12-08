@@ -410,6 +410,16 @@
 
             <!-- Support message -->
             <div class="mt-7 border-t border-slate-100 pt-6 text-center dark:border-slate-700">
+              <button
+                type="button"
+                class="mb-3 inline-flex items-center gap-2 rounded-xl border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-900/20"
+                @click="showLoginHelp = true"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6 1.5-4.5A8 8 0 1 1 8.5 19.4L4 20Z" />
+                </svg>
+                Can't sign in? Message the super admin
+              </button>
               <p class="text-sm text-slate-500 dark:text-slate-400">
                 Having trouble accessing your account?
                 <a
@@ -449,11 +459,26 @@
         </div>
       </section>
     </div>
+
+    <!-- A message icon that is always there: reach the super admin without signing in -->
+    <button
+      type="button"
+      class="fixed z-40 right-4 bottom-4 w-12 h-12 rounded-full bg-indigo-700 hover:bg-indigo-800 text-white shadow-lg shadow-indigo-900/30 flex items-center justify-center transition-colors"
+      title="Message the super admin"
+      aria-label="Message the super admin"
+      @click="showLoginHelp = true"
+    >
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6 1.5-4.5A8 8 0 1 1 8.5 19.4L4 20Z" />
+      </svg>
+    </button>
+    <LoginHelpDialog v-if="showLoginHelp" :login="form.identifier" @close="showLoginHelp = false" />
   </main>
 </template>
 
 <script setup lang="ts">
 import Wordmark from '@/components/brand/Wordmark.vue'
+import LoginHelpDialog from '@/components/auth/LoginHelpDialog.vue'
 import { SUPPORT_EMAIL } from '@/data/site'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -471,6 +496,9 @@ const identifierInput = ref<HTMLInputElement | null>(null)
 const isLoading = ref(false)
 const error = ref<string | null>(null)
 const showPassword = ref(false)
+
+// "Message the super admin" (LoginHelpDialog)
+const showLoginHelp = ref(false)
 
 const form = reactive({
   identifier: '',

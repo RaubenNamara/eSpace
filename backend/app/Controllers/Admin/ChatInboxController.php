@@ -78,7 +78,14 @@ class ChatInboxController extends Controller
         if ($me === null) {
             return;
         }
-        $this->success(['count' => $this->chat->totalUnreadCount($me, ChatService::SUPER_ADMIN_ROLE)]);
+        // login-page messages not yet sorted out count too, so the badge shows them
+        $loginHelp = 0;
+        try {
+            $loginHelp = (int) \eSpace\Config\Database::getInstance()->query("SELECT COUNT(*) FROM login_help_messages WHERE handled_at IS NULL")->fetchColumn();
+        } catch (\Throwable $e) {
+            // no table yet: nobody has written from the login page
+        }
+        $this->success(['count' => $this->chat->totalUnreadCount($me, ChatService::SUPER_ADMIN_ROLE) + $loginHelp, 'login_help' => $loginHelp]);
     }
 
     /** GET /admin/chat/inbox/conversations/{id} */
@@ -156,5 +163,69 @@ class ChatInboxController extends Controller
         }
         $n = $this->chat->clearAllChats($me, ChatService::SUPER_ADMIN_ROLE);
         $this->success(['cleared' => $n], 'All chats cleared');
+    }
+
+    // --- Login help: messages from the login page, from people who could not sign in ---
+
+    /** GET /admin/chat/inbox/login-help - the newest 200, with the account each login belongs to */
+    public function loginHelp(): void
+    {
+        if ($this->me() === null) {
+            return;
+        }
+        $db = \eSpace\Config\Database::getInstance();
+        \eSpace\App\Controllers\LoginHelpController::ensureSchema($db);
+        $rows = $db->query(
+            "SELECT h.id, h.name, h.login, h.contact, h.message, h.user_id, h.user_role, h.created_at, h.handled_at,
+                    COALESCE(CONCAT(s.first_name, ' ', s.last_name), CONCAT(t.first_name, ' ', t.last_name)) AS account_name,
+                    CONCAT(c.name, IF(c.stream_name IS NULL OR c.stream_name = '', '', CONCAT(' ', c.stream_name))) AS class_label
+               FROM login_help_messages h
+               LEFT JOIN students s ON h.user_role = 'student' AND s.id = h.user_id
+               LEFT JOIN classes c ON c.id = s.class_id
+               LEFT JOIN teachers t ON h.user_role = 'teacher' AND t.id = h.user_id
+              ORDER BY h.handled_at IS NOT NULL, h.created_at DESC
+              LIMIT 200"
+        )->fetchAll(\PDO::FETCH_ASSOC);
+        $open = (int) $db->query("SELECT COUNT(*) FROM login_help_messages WHERE handled_at IS NULL")->fetchColumn();
+        $this->success(['messages' => $rows, 'open' => $open]);
+    }
+
+    /** POST /admin/chat/inbox/login-help/{id}/done { done: bool } - sorted out (or back to open) */
+    public function loginHelpDone($id): void
+    {
+        $me = $this->me();
+        if ($me === null) {
+            return;
+        }
+        $db = \eSpace\Config\Database::getInstance();
+        \eSpace\App\Controllers\LoginHelpController::ensureSchema($db);
+        $done = $this->input('done', true);
+        $done = !in_array($done, [false, 0, '0', 'false'], true);
+        $db->prepare("UPDATE login_help_messages SET handled_at = " . ($done ? 'NOW()' : 'NULL') . ", handled_by = ? WHERE id = ?")
+            ->execute([$done ? $me : null, (int) $id]);
+        $this->success([], $done ? 'Marked as sorted out' : 'Moved back to open');
+    }
+
+    /**
+     * POST /admin/chat/inbox/login-help/{id}/chat - opens (or starts) a chat with the account the
+     * login belongs to, so the answer is waiting when they sign in
+     */
+    public function loginHelpChat($id): void
+    {
+        $me = $this->me();
+        if ($me === null) {
+            return;
+        }
+        $db = \eSpace\Config\Database::getInstance();
+        \eSpace\App\Controllers\LoginHelpController::ensureSchema($db);
+        $stmt = $db->prepare("SELECT user_id, user_role FROM login_help_messages WHERE id = ?");
+        $stmt->execute([(int) $id]);
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$row || !$row['user_id'] || !in_array($row['user_role'], ['student', 'teacher'], true)) {
+            $this->error('That login does not match an account - answer them by their phone or email', 422);
+            return;
+        }
+        $cid = $this->chat->findOrCreateDirectConversation($me, ChatService::SUPER_ADMIN_ROLE, (int) $row['user_id'], (string) $row['user_role']);
+        $this->success(['id' => $cid]);
     }
 }

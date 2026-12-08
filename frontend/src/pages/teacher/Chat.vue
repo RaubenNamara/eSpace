@@ -66,14 +66,23 @@
             :key="f.key"
             type="button"
             class="flex-shrink-0 px-3 py-[5px] rounded-full text-[14px] transition-colors border"
-            :class="chatFilter === f.key ? 'bg-[var(--wa-chip-on)] text-[var(--wa-chip-on-text)] border-transparent font-medium' : 'border-[var(--wa-border)] text-[var(--wa-muted)] hover:bg-[var(--wa-hover)]'"
-            @click="chatFilter = f.key"
+            :class="chatFilter === f.key && !showLoginHelp ? 'bg-[var(--wa-chip-on)] text-[var(--wa-chip-on-text)] border-transparent font-medium' : 'border-[var(--wa-border)] text-[var(--wa-muted)] hover:bg-[var(--wa-hover)]'"
+            @click="chatFilter = f.key; showLoginHelp = false"
           >{{ f.label }}<span v-if="f.count" class="ml-1">{{ f.count }}</span></button>
+          <!-- super admin: messages from the login page, from people who couldn't sign in -->
+          <button
+            v-if="isAdmin"
+            type="button"
+            class="flex-shrink-0 px-3 py-[5px] rounded-full text-[14px] transition-colors border"
+            :class="showLoginHelp ? 'bg-[var(--wa-chip-on)] text-[var(--wa-chip-on-text)] border-transparent font-medium' : 'border-[var(--wa-border)] text-[var(--wa-muted)] hover:bg-[var(--wa-hover)]'"
+            @click="showLoginHelp = !showLoginHelp"
+          >Login help<span v-if="loginHelpOpen" class="ml-1">{{ loginHelpOpen }}</span></button>
         </div>
       </div>
 
       <div class="wa-scroll flex-1 overflow-y-auto px-2 pb-2">
-        <div v-if="loadingConversations" class="text-center py-12 text-[var(--wa-muted)] text-sm">Loading…</div>
+        <LoginHelpList v-if="isAdmin && showLoginHelp" @changed="loginHelpOpen = $event" @open-conversation="answerLoginHelp" />
+        <div v-else-if="loadingConversations" class="text-center py-12 text-[var(--wa-muted)] text-sm">Loading…</div>
         <div v-else-if="conversations.length === 0" class="text-center py-16 px-6">
           <p class="text-sm text-[var(--wa-muted)]">{{ isAdmin ? 'No messages yet. When a student or a teacher writes to you, it shows here.' : isHod ? 'No chats yet. Tap the new chat button to message a teacher, or all your teachers at once.' : 'No chats yet. Tap the new chat button to message a colleague or a student.' }}</p>
         </div>
@@ -231,7 +240,8 @@
 import { niceName } from '@/components/dashboard/teacher/time'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import axios from 'axios'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import LoginHelpList from '@/components/chat/LoginHelpList.vue'
 import ConversationListItem from '@/components/chat/ConversationListItem.vue'
 import MessageBubble from '@/components/chat/MessageBubble.vue'
 import ChatLookPanel from '@/components/chat/ChatLookPanel.vue'
@@ -254,6 +264,7 @@ const toast = useToastStore()
 const confirmDialog = useConfirmStore()
 
 const route = useRoute()
+const router = useRouter()
 // teachers and HODs share this page; the API follows the route
 const isHod = route.path.startsWith('/hod')
 // a super admin's own messages (/admin/messages): students and teachers write to them
@@ -427,6 +438,17 @@ const handleThreadMenuClickOutside = (event: MouseEvent) => {
 
 // A chat just started or reopened: from the list, or - a chat cleared earlier with nothing said
 // since is left off the list - put at its top for now
+// super admin: the "Login help" list (LoginHelpList) and how many there are still open
+const showLoginHelp = ref(false)
+const loginHelpOpen = ref(0)
+if (isAdmin) {
+  axios.get(`${API_BASE}/unread-count`).then(r => { loginHelpOpen.value = Number(r.data?.data?.login_help || 0) }).catch(() => {})
+}
+const answerLoginHelp = async (c: { id: number; name: string; userId: number; role: string }) => {
+  showLoginHelp.value = false
+  await openStarted(c.id, { type: 'direct', name: c.name, other_id: c.userId, other_role: c.role } as Partial<Conversation>)
+}
+
 const openStarted = async (id: number, fallback: Partial<Conversation>) => {
   await loadConversations()
   let conv = conversations.value.find(c => c.id === id)
@@ -563,6 +585,13 @@ onMounted(() => {
   loadingConversations.value = true
   Promise.all([loadConversations(), loadContacts()]).finally(async () => {
     loadingConversations.value = false
+    // ?to=super_admin (the floating message button) opens - or starts - the chat with the super admin
+    if (route.query.to === 'super_admin' && !isAdmin && !isHod) {
+      router.replace({ query: {} })
+      if (admins.value[0]) await startDirectChat(admins.value[0])
+      else toast.error('The super admin cannot be messaged right now')
+      return
+    }
     // ?student=<id> (e.g. "Message" on a class page) opens - or starts - that conversation
     const studentId = Number(route.query.student)
     if (!studentId) return
