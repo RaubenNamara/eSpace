@@ -5,51 +5,67 @@
 -->
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" @click.self="$emit('close')">
-      <div class="w-full sm:max-w-md max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-slate-800 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="login-help-title">
-        <div class="flex items-start justify-between gap-3 px-5 pt-5">
-          <div class="flex items-center gap-3">
-            <span class="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center flex-shrink-0">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6 1.5-4.5A8 8 0 1 1 8.5 19.4L4 20Z" />
-              </svg>
-            </span>
-            <div>
-              <h2 id="login-help-title" class="text-base font-semibold text-slate-900 dark:text-white">Message the super admin</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Can't sign in? Tell the super admin and they will help you.</p>
-            </div>
-          </div>
-          <button type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700" aria-label="Close" @click="$emit('close')">
+    <div class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-0 sm:p-4" @click.self="$emit('close')">
+      <div class="w-full sm:max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-800 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="login-help-title">
+        <div class="sm:hidden flex justify-center pt-2.5"><span class="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600"></span></div>
+
+        <div class="relative px-6 pt-5 sm:pt-6 pb-1">
+          <button type="button" class="absolute right-3 top-3 sm:top-4 p-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 dark:hover:text-slate-200" aria-label="Close" @click="$emit('close')">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
           </button>
+          <span class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6 1.5-4.5A8 8 0 1 1 8.5 19.4L4 20Z" />
+            </svg>
+          </span>
+          <h2 id="login-help-title" class="mt-4 text-lg font-semibold text-slate-900 dark:text-white">Can't sign in?</h2>
+          <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Write to your school's super admin. They'll reset your password or fix your account and get back to you.</p>
         </div>
 
-        <div v-if="sent" class="px-5 py-8 text-center">
-          <p class="text-sm font-semibold text-slate-900 dark:text-white">Your message has been sent.</p>
+        <div v-if="sent" class="px-6 pt-4 pb-7 text-center">
+          <span class="mx-auto w-14 h-14 rounded-full bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg>
+          </span>
+          <p class="mt-4 text-base font-semibold text-slate-900 dark:text-white">Message sent</p>
           <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">The super admin will get back to you - in Tusome once you can sign in, or by the phone or email you gave.</p>
-          <button type="button" class="mt-5 px-4 py-2 rounded-xl bg-indigo-700 text-white text-sm font-semibold hover:bg-indigo-800" @click="$emit('close')">Close</button>
+          <button type="button" class="mt-6 w-full rounded-xl bg-indigo-700 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-800" @click="$emit('close')">Done</button>
         </div>
 
-        <form v-else class="px-5 pb-5 pt-4 space-y-3" @submit.prevent="send">
+        <form v-else class="px-6 pb-6 pt-4 space-y-4" @submit.prevent="send">
           <div>
-            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1" for="lh-name">Your name *</label>
-            <input id="lh-name" v-model="form.name" type="text" maxlength="120" required class="w-full rounded-xl border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5" for="lh-name">Your name</label>
+            <input id="lh-name" v-model="form.name" type="text" maxlength="120" required autocomplete="name" placeholder="e.g. Amos Okello" :class="field" />
+          </div>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5" for="lh-login">Username or Reg No <span class="font-normal text-slate-400">(if you know it)</span></label>
+              <input id="lh-login" v-model="form.login" type="text" maxlength="150" autocomplete="username" :class="field" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5" for="lh-contact">Phone or email <span class="font-normal text-slate-400">(optional)</span></label>
+              <input id="lh-contact" v-model="form.contact" type="text" maxlength="150" autocomplete="tel" :class="field" />
+            </div>
           </div>
           <div>
-            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1" for="lh-login">Your username or Reg No</label>
-            <input id="lh-login" v-model="form.login" type="text" maxlength="150" autocomplete="username" class="w-full rounded-xl border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1" for="lh-contact">Phone or email (to reach you)</label>
-            <input id="lh-contact" v-model="form.contact" type="text" maxlength="150" class="w-full rounded-xl border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1" for="lh-message">Message *</label>
-            <textarea id="lh-message" v-model="form.message" rows="4" maxlength="2000" required placeholder="e.g. I forgot my password" class="w-full rounded-xl border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+            <div class="flex items-baseline justify-between mb-1.5">
+              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300" for="lh-message">What's wrong?</label>
+              <span class="text-xs text-slate-400">{{ form.message.length }}/2000</span>
+            </div>
+            <textarea id="lh-message" v-model="form.message" rows="4" maxlength="2000" required placeholder="e.g. I forgot my password" :class="[field, 'resize-none']"></textarea>
+            <div class="mt-2 flex flex-wrap gap-1.5">
+              <button
+                v-for="q in quick"
+                :key="q"
+                type="button"
+                class="px-2.5 py-1 rounded-full border text-xs transition-colors"
+                :class="form.message === q ? 'border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300' : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700'"
+                @click="form.message = q"
+              >{{ q }}</button>
+            </div>
           </div>
           <!-- people never see this; bots fill it in -->
           <input v-model="form.website" type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" />
-          <p v-if="error" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
+          <p v-if="error" class="rounded-xl bg-red-50 dark:bg-red-900/30 px-3 py-2 text-sm text-red-700 dark:text-red-300">{{ error }}</p>
           <button type="submit" :disabled="sending" class="w-full rounded-xl bg-indigo-700 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-60">
             {{ sending ? 'Sending…' : 'Send to the super admin' }}
           </button>
@@ -70,6 +86,8 @@ const form = reactive({ name: '', login: props.login || '', contact: '', message
 const sending = ref(false)
 const sent = ref(false)
 const error = ref('')
+const field = 'w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 dark:text-white px-3.5 py-2.5 text-sm placeholder-slate-400 focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500'
+const quick = ['I forgot my password', 'My account is locked', "I don't know my username", 'I am in the wrong class']
 
 async function send() {
   error.value = ''

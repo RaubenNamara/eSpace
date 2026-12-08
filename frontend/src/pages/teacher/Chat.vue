@@ -31,9 +31,9 @@
     </nav>
 
     <!-- Chat list -->
-    <section class="w-full md:w-[340px] lg:w-[400px] flex-shrink-0 flex flex-col bg-[var(--wa-panel)] md:border-r border-[var(--wa-border)]" :class="activeConversation ? 'hidden md:flex' : 'flex'">
+    <section class="w-full md:w-[340px] lg:w-[400px] flex-shrink-0 flex flex-col bg-[var(--wa-panel)] md:border-r border-[var(--wa-border)]" :class="activeConversation || openHelp ? 'hidden md:flex' : 'flex'">
       <header class="h-16 flex-shrink-0 pl-4 pr-3 flex items-center justify-between">
-        <div class="flex items-center gap-2"><AppMenuButton class="md:hidden text-[var(--wa-icon)]" /><h1 class="text-[22px] font-bold text-[var(--wa-text)]">Chats</h1></div>
+        <div class="flex items-center gap-2"><AppMenuButton class="md:hidden text-[var(--wa-icon)]" /><h1 class="text-[22px] font-bold text-[var(--wa-text)]">{{ isAdmin ? 'Messages' : 'Chats' }}</h1></div>
         <div class="flex items-center gap-0.5">
           <button v-if="!isAdmin" type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10" title="New chat" aria-label="New chat" @click="showNewChat = true">
             <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="M12 8.5v7M8.5 12h7" /></svg>
@@ -81,7 +81,7 @@
       </div>
 
       <div class="wa-scroll flex-1 overflow-y-auto px-2 pb-2">
-        <LoginHelpList v-if="isAdmin && showLoginHelp" @changed="loginHelpOpen = $event" @open-conversation="answerLoginHelp" />
+        <LoginHelpList v-if="isAdmin && showLoginHelp" ref="loginHelpList" :selected-id="openHelp?.id" @changed="loginHelpOpen = $event" @select="pickLoginHelp" />
         <div v-else-if="loadingConversations" class="text-center py-12 text-[var(--wa-muted)] text-sm">Loading…</div>
         <div v-else-if="conversations.length === 0" class="text-center py-16 px-6">
           <p class="text-sm text-[var(--wa-muted)]">{{ isAdmin ? 'No messages yet. When a student or a teacher writes to you, it shows here.' : isHod ? 'No chats yet. Tap the new chat button to message a teacher, or all your teachers at once.' : 'No chats yet. Tap the new chat button to message a colleague or a student.' }}</p>
@@ -100,8 +100,17 @@
     </section>
 
     <!-- Open conversation -->
-    <section class="flex-1 flex flex-col min-w-0" :class="activeConversation ? 'flex' : 'hidden md:flex'">
-      <template v-if="activeConversation">
+    <section class="flex-1 flex flex-col min-w-0" :class="activeConversation || openHelp ? 'flex' : 'hidden md:flex'">
+      <!-- super admin: one login help message -->
+      <LoginHelpDetail
+        v-if="openHelp && !activeConversation"
+        :key="openHelp.id"
+        :message="openHelp"
+        @close="openHelp = null"
+        @changed="loginHelpChanged"
+        @open-conversation="answerLoginHelp"
+      />
+      <template v-else-if="activeConversation">
         <header class="h-16 flex-shrink-0 px-2 sm:px-4 flex items-center gap-3 bg-[var(--wa-panel)] border-b border-[var(--wa-border)] z-10">
           <button @click="activeConversation = null" class="md:hidden p-1 text-[var(--wa-icon)]" aria-label="Back to chats">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
@@ -190,7 +199,8 @@
         <div class="w-24 h-24 rounded-full bg-[var(--wa-chip-on)] flex items-center justify-center mb-6">
           <svg class="w-12 h-12 text-[var(--wa-green)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
         </div>
-        <h2 class="text-[28px] font-light text-[var(--wa-text)]">Tusome Chat</h2>
+        <h2 class="text-[28px] font-light text-[var(--wa-text)]">{{ isAdmin && showLoginHelp ? 'Login help' : 'Tusome Chat' }}</h2>
+        <p v-if="isAdmin && showLoginHelp" class="mt-3 max-w-sm text-[14px] text-[var(--wa-muted)]">Pick a message on the left to read it, answer the person in Tusome, or call them back.</p>
         <p class="mt-8 text-[13px] text-[var(--wa-muted)] flex items-center gap-1.5">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
           Your messages stay inside your school's Tusome.
@@ -242,6 +252,8 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import axios from 'axios'
 import { useRoute, useRouter } from 'vue-router'
 import LoginHelpList from '@/components/chat/LoginHelpList.vue'
+import LoginHelpDetail from '@/components/chat/LoginHelpDetail.vue'
+import type { LoginHelpMessage } from '@/components/chat/loginHelp'
 import ConversationListItem from '@/components/chat/ConversationListItem.vue'
 import MessageBubble from '@/components/chat/MessageBubble.vue'
 import ChatLookPanel from '@/components/chat/ChatLookPanel.vue'
@@ -446,8 +458,21 @@ const loginHelpOpen = ref(0)
 if (isAdmin) {
   axios.get(`${API_BASE}/unread-count`).then(r => { loginHelpOpen.value = Number(r.data?.data?.login_help || 0) }).catch(() => {})
 }
+// the login help message open in the right pane
+const openHelp = ref<LoginHelpMessage | null>(null)
+const loginHelpList = ref<InstanceType<typeof LoginHelpList> | null>(null)
+watch(showLoginHelp, on => { if (!on) openHelp.value = null })
+const pickLoginHelp = (m: LoginHelpMessage) => {
+  activeConversation.value = null
+  openHelp.value = { ...m }
+}
+const loginHelpChanged = (handledAt: string | null) => {
+  if (openHelp.value) openHelp.value.handled_at = handledAt
+  loginHelpList.value?.load()
+}
 const answerLoginHelp = async (c: { id: number; name: string; userId: number; role: string }) => {
   showLoginHelp.value = false
+  openHelp.value = null
   await openStarted(c.id, { type: 'direct', name: c.name, other_id: c.userId, other_role: c.role } as Partial<Conversation>)
 }
 
