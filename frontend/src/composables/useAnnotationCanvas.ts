@@ -12,6 +12,14 @@ import { ANNOTATION_CUSTOM_PROPS } from '@/types'
  * props) stays in the component itself.
  */
 
+// Sharp-screen (retina) scaling multiplies a canvas's pixels by the screen's pixel ratio (2-3 on
+// phones). Worth it for a page-sized sheet of typed text; a photo canvas is already larger than it
+// is ever shown (up to 1600 px), and multiplying it again cost phones hundreds of MB per layer.
+export function useRetina(width: number): boolean {
+  const ratio = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+  return width * ratio <= 2600
+}
+
 export function createInteractiveCanvas(el: HTMLCanvasElement, width: number, height: number): Canvas {
   const canvas = new Canvas(el, {
     width,
@@ -27,7 +35,7 @@ export function createInteractiveCanvas(el: HTMLCanvasElement, width: number, he
     // so it doesn't fight the percentage-based CSS sizing the way an earlier version of this code
     // apparently once did. Fabric's own upper/lower canvas pair are kept in sync automatically
     // (CanvasDOMManager.setDimensions applies the same retinaScaling to both).
-    enableRetinaScaling: true,
+    enableRetinaScaling: useRetina(width),
     renderOnAddRemove: true
   })
   canvas.freeDrawingBrush = new PencilBrush(canvas)
@@ -50,7 +58,7 @@ export function createInteractiveCanvas(el: HTMLCanvasElement, width: number, he
 }
 
 export function createStaticCanvas(el: HTMLCanvasElement, width: number, height: number): StaticCanvas {
-  const canvas = new StaticCanvas(el, { width, height, enableRetinaScaling: true })
+  const canvas = new StaticCanvas(el, { width, height, enableRetinaScaling: useRetina(width) })
   canvas.lowerCanvasEl.style.cssText = 'position:absolute; top:0; left:0; width:100%; height:100%; display:block;'
   return canvas
 }

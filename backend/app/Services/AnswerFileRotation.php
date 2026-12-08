@@ -57,6 +57,12 @@ class AnswerFileRotation
         if (!is_file($file)) {
             throw new DomainException('The picture file is missing on the server.');
         }
+        // a huge camera picture could run past PHP's memory limit while being turned (a fatal error,
+        // not an exception): refuse it with a message instead
+        $info = @getimagesize($file);
+        if (!$info || $info[0] * $info[1] > 36_000_000) {
+            throw new DomainException('This picture is too large to turn here.');
+        }
 
         // read it upright as people see it (a phone photo may be stored sideways with a note saying
         // how to show it - browsers follow that note, so the marks were made on that view)
@@ -140,6 +146,7 @@ class AnswerFileRotation
         $refs->execute([$url, $url]);
         if ((int) $refs->fetchColumn() === 0) {
             @unlink($file);
+            \eSpace\App\Support\AnswerImages::forget($url);
         }
 
         return ['path' => $newUrl, 'width' => $newW, 'height' => $newH, 'answer_layer' => $answerLayer, 'marking_layer' => $markingLayer];
@@ -247,7 +254,7 @@ class AnswerFileRotation
     }
 
     /** @param \GdImage $img */
-    private static function applyOrientation($img, int $orientation)
+    public static function applyOrientation($img, int $orientation)
     {
         $turn = fn($im, int $deg) => self::turnImage($im, $deg);
         switch ($orientation) {

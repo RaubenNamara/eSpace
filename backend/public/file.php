@@ -95,6 +95,17 @@ if (str_starts_with($rel, 'videos/') && !str_starts_with($rel, 'videos/web/') &&
     $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
 }
 
+// A learner's handed-in photo shown on screen (?v=view): its light copy (App\Support\AnswerImages),
+// made the first time. The access check above was on the photo itself.
+if (str_starts_with($rel, 'assignment_submissions/') && ($_GET['v'] ?? null) === 'view') {
+    @ini_set('memory_limit', '256M');
+    $view = \eSpace\App\Support\AnswerImages::viewFile($rel, $file);
+    if ($view !== null && ($view = realpath($view)) !== false) {
+        $file = $view;
+        $ext = 'webp';
+    }
+}
+
 $types = [
     'pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif',
     'webp' => 'image/webp', 'svg' => 'image/svg+xml', 'ico' => 'image/x-icon', 'bmp' => 'image/bmp',
@@ -112,7 +123,10 @@ $size = (int) filesize($file);
 $etag = '"' . dechex($size) . '-' . dechex((int) filemtime($file)) . '"';
 
 header('X-Content-Type-Options: nosniff');
-header($isENotePicture ? 'Cache-Control: private, max-age=31536000, immutable' : 'Cache-Control: private, max-age=86400');
+// eNote pictures and learners' handed-in files never change under their name (a turned photo gets
+// a new one), so the browser keeps them; anything else is checked again after a day
+$immutable = $isENotePicture || str_starts_with($rel, 'assignment_submissions/');
+header($immutable ? 'Cache-Control: private, max-age=31536000, immutable' : 'Cache-Control: private, max-age=86400');
 header('ETag: ' . $etag);
 header('Accept-Ranges: bytes');
 header('Content-Type: ' . ($types[$ext] ?? 'application/octet-stream'));

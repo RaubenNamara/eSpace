@@ -152,7 +152,7 @@ import RotateFileButtons from './RotateFileButtons.vue'
 import { createTypedAnswerLayer, htmlToPlainText, handwritingFontReady, answerLook, sheetWidth } from '@/composables/useAnnotationCanvas'
 import { resolveAssetUrl } from '@/utils/url'
 import { lastMarkingTool, rememberMarkingTool } from '@/composables/markingToolMemory'
-import { isPlaceholderAttachmentName } from '@/utils/answerAttachment'
+import { isPlaceholderAttachmentName, answerImageView, fitDrawingSize } from '@/utils/answerAttachment'
 
 const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp']
 
@@ -323,14 +323,14 @@ const allFiles = computed<EvidenceFile[]>(() => {
     files.push({
       key: 'primary',
       attachmentId: null,
-      url: primaryUrl.value,
+      url: isPrimaryImage.value ? answerImageView(primaryUrl.value) : primaryUrl.value,
       fileType: isPrimaryImage.value ? 'image' : 'pdf',
       label: props.question.answer?.student_attachment_original_name || 'Submitted file',
       isPrimary: true
     })
   }
   for (const f of props.question.answer_attachments || []) {
-    files.push({ key: `af-${f.id}`, attachmentId: f.id, url: resolveAssetUrl(f.path), fileType: f.file_type, label: f.original_name, isPrimary: false })
+    files.push({ key: `af-${f.id}`, attachmentId: f.id, url: f.file_type === 'image' ? answerImageView(resolveAssetUrl(f.path)) : resolveAssetUrl(f.path), fileType: f.file_type, label: f.original_name, isPrimary: false })
   }
   return files
 })
@@ -381,7 +381,7 @@ function measureEvidenceImage() {
   if (!selectedFile.value || selectedFile.value.fileType !== 'image' || !selectedFile.value.url) return
   const img = new Image()
   img.onload = () => {
-    evidenceImageDims.value = { width: img.naturalWidth, height: img.naturalHeight }
+    evidenceImageDims.value = fitDrawingSize(img.naturalWidth, img.naturalHeight)
   }
   img.src = selectedFile.value.url
 }
@@ -468,7 +468,7 @@ async function rotateSelected(direction: 'left' | 'right') {
     if (r.marking_layer) {
       markingLayersByKey.value = { ...markingLayersByKey.value, [file.key]: { ...(markingLayersByKey.value[file.key] || {}), 1: r.marking_layer } }
     }
-    evidenceImageDims.value = { width: r.width, height: r.height }
+    evidenceImageDims.value = fitDrawingSize(r.width, r.height)
     rotateTick.value++
   } catch (err: any) {
     toast.error(err.response?.data?.message || 'The picture could not be turned. Try again.')

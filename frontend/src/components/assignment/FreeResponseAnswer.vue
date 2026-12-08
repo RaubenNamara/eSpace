@@ -58,7 +58,7 @@
               ref="pdfRef"
               :assignment-id="assignmentId"
               :question-id="question.id"
-              :background="resolveAssetUrl(attachment.path)"
+              :background="answerImageView(resolveAssetUrl(attachment.path))"
               :width="imageDims.width"
               :height="imageDims.height"
               :page-number="1"
@@ -109,7 +109,7 @@
               @click="file.fileType === 'document' ? downloadFile(file) : openPreview(file)"
             >
               <span v-if="file.fileType === 'document'" class="free-response-answer__thumb-icon flex-col gap-0.5" aria-hidden="true"><AppIcon name="document" class="w-6 h-6" /><span class="text-[10px] font-bold uppercase">{{ extOf(file.originalName) }}</span></span>
-              <img v-else-if="file.fileType === 'image'" :src="resolveAssetUrl(file.path)" alt="" class="free-response-answer__thumb-img">
+              <img v-else-if="file.fileType === 'image'" :src="answerImageView(resolveAssetUrl(file.path))" alt="" class="free-response-answer__thumb-img">
               <span v-else class="free-response-answer__thumb-icon" aria-hidden="true"><AppIcon name="document" class="w-6 h-6" /></span>
             </button>
             <p class="mt-1 text-xs text-gray-600 dark:text-gray-400 truncate" :title="file.originalName">{{ file.originalName }}</p>
@@ -178,7 +178,7 @@
     </div>
     <FilePreviewModal
       v-if="previewFile"
-      :url="resolveAssetUrl(previewFile.path)"
+      :url="answerImageView(resolveAssetUrl(previewFile.path))"
       :file-type="previewFile.fileType"
       :title="previewFile.originalName"
       @close="previewFile = null"
@@ -198,7 +198,7 @@ import AnswerModeSelector, { type AnswerMode } from './AnswerModeSelector.vue'
 import TypedAnswerEditor from './TypedAnswerEditor.vue'
 import FilePreviewModal from './FilePreviewModal.vue'
 import { resolveAssetUrl } from '@/utils/url'
-import { isPlaceholderAttachmentName } from '@/utils/answerAttachment'
+import { isPlaceholderAttachmentName, answerImageView, fitDrawingSize } from '@/utils/answerAttachment'
 import { useConfirmStore } from '@/stores/confirm'
 
 const confirmDialog = useConfirmStore()
@@ -398,9 +398,9 @@ function measureAttachmentImage() {
   if (!isImageAttachment.value || !attachment.value) return
   const img = new Image()
   img.onload = () => {
-    imageDims.value = { width: img.naturalWidth, height: img.naturalHeight }
+    imageDims.value = fitDrawingSize(img.naturalWidth, img.naturalHeight)
   }
-  img.src = resolveAssetUrl(attachment.value.path)
+  img.src = answerImageView(resolveAssetUrl(attachment.value.path))
 }
 
 watch(() => attachment.value?.path, measureAttachmentImage, { immediate: true })
