@@ -267,6 +267,42 @@ class MarkingController extends Controller
     }
 
     /**
+     * Turn a learner's handed-in photo a quarter turn, with every mark on it (AnswerFileRotation).
+     * The teacher who set the assessment, or a colleague marking that question.
+     * POST /teacher/assignments/{id}/submissions/{submissionId}/rotate-answer-file
+     * body: question_id, attachment_id (null = the answer's own file), direction 'left' | 'right'
+     */
+    public function rotateAnswerFile(): void
+    {
+        $this->requireAuth();
+        $this->requireRole('teacher');
+
+        $teacherId = (int) $this->getTeacherId();
+        $submissionId = (int) $this->routeParam('submissionId');
+        $data = $this->input();
+        $questionId = (int) ($data['question_id'] ?? 0);
+
+        $submission = $this->verifySubmissionOwnership($submissionId, $teacherId);
+        if (!$submission || (int) $submission['assignment_id'] !== (int) $this->routeParam('id')) {
+            [$sub, $mine] = $this->sharedScript($submissionId, $teacherId);
+            if (!$sub || !in_array($questionId, $mine, true)) {
+                $this->forbidden('You do not have permission to change this submission');
+                return;
+            }
+        }
+
+        try {
+            $attachmentId = !empty($data['attachment_id']) ? (int) $data['attachment_id'] : null;
+            $this->success(\eSpace\App\Services\AnswerFileRotation::rotate($this->getDb(), $submissionId, $questionId, $attachmentId, (string) ($data['direction'] ?? '')));
+        } catch (\DomainException $e) {
+            $this->error($e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            error_log('Rotate answer file: ' . $e->getMessage());
+            $this->error('The picture could not be turned. Try again.', 500);
+        }
+    }
+
+    /**
      * Save (upsert) the teacher's marking annotations for one page of a question.
      * PUT /teacher/assignments/{id}/submissions/{submissionId}/marking-annotations
      */

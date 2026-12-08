@@ -28,6 +28,13 @@
         <p class="teacher-marking-canvas__section-label">
           <template v-if="orderedParts.length > 1">Part {{ index + 1 }} of {{ orderedParts.length }} · </template>{{ part.label }}
         </p>
+        <!-- a page photographed sideways: turn it upright (the learner's photo only) -->
+        <RotateFileButtons
+          v-if="part.file && part.file.fileType === 'image' && part.key === selectedKey && canRotate"
+          :busy="rotating"
+          compact
+          @rotate="rotateSelected"
+        />
         <AnnotationToolbar
           v-if="part.key === 'typed' && typedAnswerLayerInfo"
           variant="marking"
@@ -84,7 +91,7 @@
         <div class="teacher-marking-canvas__workspace">
           <AnnotationCanvas
             v-if="selectedFile.fileType === 'image'"
-            :key="selectedFile.key"
+            :key="`${selectedFile.key}-${rotateTick}`"
             :ref="(el: any) => { evidenceRef = el }"
             :background="selectedFile.url"
             :width="evidenceImageDims.width"
@@ -141,6 +148,7 @@ import AnnotationToolbar from './AnnotationToolbar.vue'
 import AnnotationCanvas from './AnnotationCanvas.vue'
 import PdfAnnotationViewer from './PdfAnnotationViewer.vue'
 import OfficeViewer from './OfficeViewer.vue'
+import RotateFileButtons from './RotateFileButtons.vue'
 import { createTypedAnswerLayer, htmlToPlainText, handwritingFontReady, answerLook, sheetWidth } from '@/composables/useAnnotationCanvas'
 import { resolveAssetUrl } from '@/utils/url'
 import { lastMarkingTool, rememberMarkingTool } from '@/composables/markingToolMemory'
@@ -419,6 +427,54 @@ function onEvidenceImageLayerChange(layer: AnnotationLayerJSON) {
     [file.key]: { ...(markingLayersByKey.value[file.key] || {}), 1: layer }
   }
   persistEvidence(file.attachmentId, 1, layer)
+}
+
+// Turning a photographed page upright. Only the learner's own picture (a question the teacher
+// set on their own PDF/picture is never turned here). The server saves the picture turned and
+// turns every mark on it - the learner's writing and the teacher's marks - so the marks saved
+// so far are sent first, then this view takes the turned picture and marks from the reply.
+const canRotate = computed(() => props.question.response_type !== 'pdf_annotation')
+const rotating = ref(false)
+const rotateTick = ref(0)
+
+async function rotateSelected(direction: 'left' | 'right') {
+  const file = selectedFile.value
+  if (!file || file.fileType !== 'image' || rotating.value) return
+  rotating.value = true
+  try {
+    if (evidenceSaveTimeout) {
+      clearTimeout(evidenceSaveTimeout)
+      evidenceSaveTimeout = null
+    }
+    await pendingEvidenceSave?.()
+    const { data } = await axios.post(`${API_BASE}/teacher/assignments/${props.assignmentId}/submissions/${props.submissionId}/rotate-answer-file`, {
+      question_id: props.question.id,
+      attachment_id: file.attachmentId,
+      direction
+    })
+    const r = data.data as { path: string; width: number; height: number; answer_layer: AnnotationLayerJSON | null; marking_layer: AnnotationLayerJSON | null }
+    const q = props.question as any
+    if (file.isPrimary) {
+      if (q.answer) q.answer.student_attachment_path = r.path
+      if (r.answer_layer) q.answer_annotations = { ...(q.answer_annotations || {}), 1: r.answer_layer }
+      if (r.marking_layer) q.marking_annotations = { ...(q.marking_annotations || {}), 1: r.marking_layer }
+    } else {
+      const extra = (q.answer_attachments || []).find((a: any) => a.id === file.attachmentId)
+      if (extra) {
+        extra.path = r.path
+        if (r.marking_layer) extra.marking_annotations = { ...(extra.marking_annotations || {}), 1: r.marking_layer }
+      }
+    }
+    if (r.marking_layer) {
+      markingLayersByKey.value = { ...markingLayersByKey.value, [file.key]: { ...(markingLayersByKey.value[file.key] || {}), 1: r.marking_layer } }
+    }
+    evidenceImageDims.value = { width: r.width, height: r.height }
+    rotateTick.value++
+  } catch (err: any) {
+    toast.error(err.response?.data?.message || 'The picture could not be turned. Try again.')
+  } finally {
+    rotating.value = false
+  }
 }
 
 function onEvidencePdfLayersChange(pages: Record<number, AnnotationLayerJSON>) {

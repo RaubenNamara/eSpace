@@ -193,15 +193,21 @@
                     :download="item.originalName"
                     class="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-gray-50 dark:hover:bg-gray-700/50"
                   >Download {{ item.originalName }}</a>
-                  <AnnotationCanvas
-                    v-else-if="item.fileType === 'image'"
-                    :background="item.path"
-                    :width="(item.isPrimary ? evidenceImageDims[question.id] : additionalFileImageDims[item.file.id])?.width || 800"
-                    :height="(item.isPrimary ? evidenceImageDims[question.id] : additionalFileImageDims[item.file.id])?.height || 1000"
-                    :readonly-layers="item.isPrimary ? (combinedLayersByPage(question)[1] || []) : [item.file.marking_annotations?.[1] || { objects: [] }]"
-                    mode="readonly"
-                    readonly
-                  />
+                  <template v-else-if="item.fileType === 'image'">
+                    <!-- a page photographed sideways: the HOD or admin can turn it upright -->
+                    <div v-if="canRotate(question)" class="mb-2 flex justify-end">
+                      <RotateFileButtons :busy="rotatingKey === `${question.id}-${item.key}`" @rotate="rotateItem(question, item, $event)" />
+                    </div>
+                    <AnnotationCanvas
+                      :key="`${item.key}-${item.path}`"
+                      :background="item.path"
+                      :width="(item.isPrimary ? evidenceImageDims[question.id] : additionalFileImageDims[item.file.id])?.width || 800"
+                      :height="(item.isPrimary ? evidenceImageDims[question.id] : additionalFileImageDims[item.file.id])?.height || 1000"
+                      :readonly-layers="item.isPrimary ? (combinedLayersByPage(question)[1] || []) : [item.file.marking_annotations?.[1] || { objects: [] }]"
+                      mode="readonly"
+                      readonly
+                    />
+                  </template>
                   <PdfAnnotationViewer
                     v-else
                     :pdf-url="item.path"
@@ -238,6 +244,8 @@ import type { AnnotationLayerJSON } from '@/types'
 import { TYPED_ANSWER_PAGE } from '@/types'
 import AnnotationCanvas from '@/components/assignment/AnnotationCanvas.vue'
 import PdfAnnotationViewer from '@/components/assignment/PdfAnnotationViewer.vue'
+import RotateFileButtons from '@/components/assignment/RotateFileButtons.vue'
+import { useToastStore } from '@/stores/toast'
 import { createTypedAnswerLayer, htmlToPlainText, handwritingFontReady, answerLook, sheetWidth } from '@/composables/useAnnotationCanvas'
 import { isPlaceholderAttachmentName } from '@/utils/answerAttachment'
 import { objectiveAnswerText } from '@/utils/objectiveAnswer'
@@ -502,6 +510,41 @@ function galleryFilesFor(question: any): ResultGalleryItem[] {
     })
   }
   return items
+}
+
+// The HOD and admin can turn a learner's photographed page upright (the teacher does it while
+// marking). The server saves the picture turned with every mark on it; this view takes the new
+// picture and marks from the reply.
+function canRotate(question: any): boolean {
+  return (oversightRole.value === 'admin' || oversightRole.value === 'hod') && question.response_type !== 'pdf_annotation'
+}
+const rotatingKey = ref<string | null>(null)
+const toast = useToastStore()
+
+async function rotateItem(question: any, item: ResultGalleryItem, direction: 'left' | 'right') {
+  if (rotatingKey.value) return
+  rotatingKey.value = `${question.id}-${item.key}`
+  try {
+    const { data } = await axios.post(
+      `${API_BASE}/${oversightRole.value}/assignments/${route.params.id}/submissions/${route.params.submissionId}/rotate-answer-file`,
+      { question_id: question.id, attachment_id: item.isPrimary ? null : item.file?.id, direction }
+    )
+    const r = data.data as { path: string; width: number; height: number; answer_layer: AnnotationLayerJSON | null; marking_layer: AnnotationLayerJSON | null }
+    if (item.isPrimary) {
+      evidenceImageDims.value[question.id] = { width: r.width, height: r.height }
+      if (question.answer) question.answer.student_attachment_path = r.path
+      if (r.answer_layer) question.answer_annotations = { ...(question.answer_annotations || {}), 1: r.answer_layer }
+      if (r.marking_layer) question.marking_annotations = { ...(question.marking_annotations || {}), 1: r.marking_layer }
+    } else if (item.file) {
+      additionalFileImageDims.value[item.file.id] = { width: r.width, height: r.height }
+      item.file.path = r.path
+      if (r.marking_layer) item.file.marking_annotations = { ...(item.file.marking_annotations || {}), 1: r.marking_layer }
+    }
+  } catch (err: any) {
+    toast.error(err.response?.data?.message || 'The picture could not be turned. Try again.')
+  } finally {
+    rotatingKey.value = null
+  }
 }
 
 function measureImages() {

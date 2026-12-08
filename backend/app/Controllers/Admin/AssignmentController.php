@@ -388,4 +388,32 @@ class AssignmentController extends Controller
         }
         $this->success($script);
     }
+
+    /**
+     * Turn a learner's handed-in photo a quarter turn, with every mark on it (AnswerFileRotation).
+     * POST /admin/assignments/{id}/submissions/{submissionId}/rotate-answer-file
+     */
+    public function rotateAnswerFile($id, $submissionId): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $stmt = $this->getDb()->prepare('SELECT 1 FROM assignment_submissions WHERE id = ? AND assignment_id = ?');
+        $stmt->execute([(int) $submissionId, (int) $id]);
+        if (!$stmt->fetchColumn()) {
+            $this->notFound('Submission not found');
+            return;
+        }
+        $data = $this->input();
+        try {
+            $attachmentId = !empty($data['attachment_id']) ? (int) $data['attachment_id'] : null;
+            $this->success(\eSpace\App\Services\AnswerFileRotation::rotate($this->getDb(), (int) $submissionId, (int) ($data['question_id'] ?? 0), $attachmentId, (string) ($data['direction'] ?? '')));
+        } catch (\DomainException $e) {
+            $this->error($e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            error_log('Rotate answer file: ' . $e->getMessage());
+            $this->error('The picture could not be turned. Try again.', 500);
+        }
+    }
 }
