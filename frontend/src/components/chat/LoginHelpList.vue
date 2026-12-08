@@ -1,80 +1,80 @@
 <!--
-  The super admin's "Login help": messages written on the login page by people who could not sign
-  in (LoginHelpController). Open ones first. Each can be answered in Tusome when the login matched
-  an account (the chat is waiting when they sign in), or by the phone/email they gave, and marked
-  as sorted out.
+  The super admin's "Login help" inbox: messages written on the login page by people who could not
+  sign in (LoginHelpController). Rows look like the chat list; picking one opens it in the right
+  pane (LoginHelpDetail). Waiting ones first, then the sorted-out ones.
 -->
 <template>
-  <div class="px-2 pb-2">
+  <div class="pb-2">
     <div v-if="loading && !messages.length" class="text-center py-10 text-[var(--wa-muted)] text-sm">Loading…</div>
-    <div v-else-if="!messages.length" class="text-center py-12 px-6 text-sm text-[var(--wa-muted)]">
-      No login help messages. When someone who can't sign in writes from the login page, it shows here.
+
+    <div v-else-if="!messages.length" class="flex flex-col items-center text-center py-14 px-8">
+      <span class="w-14 h-14 rounded-full bg-[var(--wa-chip-on)] text-[var(--wa-green)] flex items-center justify-center mb-4">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" /></svg>
+      </span>
+      <p class="text-[15px] font-semibold text-[var(--wa-text)]">No login help messages</p>
+      <p class="mt-1 text-sm text-[var(--wa-muted)]">When someone who can't sign in writes from the login page, their message shows here.</p>
     </div>
-    <div
-      v-for="m in messages"
-      :key="m.id"
-      class="mx-1 my-2 rounded-xl border border-[var(--wa-border)] p-3"
-      :class="m.handled_at ? 'opacity-60' : 'bg-[var(--wa-hover)]'"
-    >
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <p class="text-[15px] font-semibold text-[var(--wa-text)] truncate">{{ m.name }}</p>
-          <p class="text-xs text-[var(--wa-muted)]">
-            {{ when(m.created_at) }}<template v-if="m.login"> · login: {{ m.login }}</template>
-          </p>
-        </div>
-        <span v-if="m.handled_at" class="flex-shrink-0 text-[11px] font-semibold text-green-700 dark:text-green-400">Sorted out</span>
-        <span v-else class="flex-shrink-0 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">New</span>
-      </div>
-      <p class="mt-2 text-sm text-[var(--wa-text)] whitespace-pre-line break-words">{{ m.message }}</p>
-      <p class="mt-2 text-xs text-[var(--wa-muted)]">
-        <template v-if="m.account_name">Account: {{ m.account_name }} ({{ m.user_role }}<template v-if="m.class_label">, {{ m.class_label }}</template>)</template>
-        <template v-else>No account matches that login</template>
-        <template v-if="m.contact"> · reach them: <a :href="contactHref(m.contact)" class="underline">{{ m.contact }}</a></template>
-      </p>
-      <div class="mt-2 flex flex-wrap gap-2">
+
+    <template v-else>
+      <template v-for="group in groups" :key="group.key">
+        <p v-if="group.items.length" class="px-4 pt-3 pb-1 text-[12px] font-semibold uppercase tracking-wide text-[var(--wa-muted)]">
+          {{ group.label }} <span class="font-medium">· {{ group.items.length }}</span>
+        </p>
         <button
-          v-if="m.user_id && (m.user_role === 'student' || m.user_role === 'teacher')"
+          v-for="m in group.items"
+          :key="m.id"
           type="button"
-          class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-700 text-white hover:bg-indigo-800 disabled:opacity-60"
-          :disabled="busy === m.id"
-          @click="answer(m)"
-        >Answer in Tusome</button>
-        <button
-          type="button"
-          class="px-3 py-1 rounded-full text-xs font-semibold border border-[var(--wa-border)] text-[var(--wa-text)] hover:bg-[var(--wa-hover)] disabled:opacity-60"
-          :disabled="busy === m.id"
-          @click="markDone(m, !m.handled_at)"
-        >{{ m.handled_at ? 'Move back to open' : 'Mark sorted out' }}</button>
-      </div>
-    </div>
+          class="w-full flex items-center gap-3 pl-3 pr-3 py-2.5 text-left rounded-xl transition-colors"
+          :class="selectedId === m.id ? 'bg-[var(--wa-active)]' : 'hover:bg-[var(--wa-hover)]'"
+          @click="emit('select', m)"
+        >
+          <span
+            class="w-[46px] h-[46px] flex-shrink-0 rounded-full flex items-center justify-center text-[15px] font-semibold"
+            :class="m.handled_at ? 'bg-[var(--wa-hover)] text-[var(--wa-muted)]' : 'bg-[var(--wa-chip-on)] text-[var(--wa-green)]'"
+          >{{ initials(m.name) }}</span>
+          <span class="min-w-0 flex-1">
+            <span class="flex items-baseline justify-between gap-2">
+              <span class="text-[15.5px] leading-[21px] text-[var(--wa-text)] truncate" :class="m.handled_at ? '' : 'font-semibold'">{{ m.name }}</span>
+              <span class="text-[12px] flex-shrink-0" :class="m.handled_at ? 'text-[var(--wa-muted)]' : 'text-[var(--wa-green)] font-semibold'">{{ shortWhen(m.created_at) }}</span>
+            </span>
+            <span class="flex items-center justify-between gap-2 mt-0.5">
+              <span class="text-[14px] leading-5 text-[var(--wa-muted)] truncate">{{ m.message }}</span>
+              <span v-if="!m.handled_at" class="w-2.5 h-2.5 flex-shrink-0 rounded-full bg-[var(--wa-green)]" aria-label="Waiting"></span>
+              <svg v-else class="w-4 h-4 flex-shrink-0 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-label="Sorted out"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg>
+            </span>
+            <span class="block mt-0.5 text-[12px] text-[var(--wa-muted)] truncate">
+              <template v-if="m.account_name">{{ roleLabel(m.user_role) }}{{ sameName(m) ? ' account' : ` · ${m.account_name}` }}<template v-if="m.class_label"> · {{ m.class_label }}</template></template>
+              <template v-else>No matching account<template v-if="m.login"> for "{{ m.login }}"</template></template>
+            </span>
+          </span>
+        </button>
+      </template>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { useToastStore } from '@/stores/toast'
+import type { LoginHelpMessage } from './loginHelp'
+import { initials, roleLabel, shortWhen } from './loginHelp'
 
-interface LoginHelpMessage {
-  id: number
-  name: string
-  login: string | null
-  contact: string | null
-  message: string
-  user_id: number | null
-  user_role: string | null
-  account_name: string | null
-  class_label: string | null
-  created_at: string
-  handled_at: string | null
-}
-
-const emit = defineEmits<{ (e: 'open-conversation', value: { id: number; name: string; userId: number; role: string }): void; (e: 'changed', open: number): void }>()
+defineProps<{ selectedId?: number | null }>()
+const emit = defineEmits<{
+  (e: 'select', value: LoginHelpMessage): void
+  (e: 'changed', open: number): void
+  (e: 'loaded', messages: LoginHelpMessage[]): void
+}>()
 const toast = useToastStore()
 const messages = ref<LoginHelpMessage[]>([])
 const loading = ref(false)
-const busy = ref<number | null>(null)
+const sameName = (m: LoginHelpMessage) => (m.account_name || '').trim().toLowerCase() === m.name.trim().toLowerCase()
+
+const groups = computed(() => [
+  { key: 'open', label: 'Waiting for you', items: messages.value.filter(m => !m.handled_at) },
+  { key: 'done', label: 'Sorted out', items: messages.value.filter(m => m.handled_at) },
+])
 
 async function load() {
   loading.value = true
@@ -82,41 +82,12 @@ async function load() {
     const r = await axios.get('/api/admin/chat/inbox/login-help')
     messages.value = r.data?.data?.messages || []
     emit('changed', Number(r.data?.data?.open || 0))
+    emit('loaded', messages.value)
   } catch {
     toast.error('Could not load the login help messages')
   } finally {
     loading.value = false
   }
-}
-
-async function markDone(m: LoginHelpMessage, done: boolean) {
-  busy.value = m.id
-  try {
-    await axios.post(`/api/admin/chat/inbox/login-help/${m.id}/done`, { done })
-    await load()
-  } catch (e: any) {
-    toast.error(e.response?.data?.message || 'Could not update it')
-  } finally {
-    busy.value = null
-  }
-}
-
-async function answer(m: LoginHelpMessage) {
-  busy.value = m.id
-  try {
-    const r = await axios.post(`/api/admin/chat/inbox/login-help/${m.id}/chat`)
-    emit('open-conversation', { id: r.data.data.id, name: m.account_name || m.name, userId: m.user_id!, role: m.user_role! })
-  } catch (e: any) {
-    toast.error(e.response?.data?.message || 'Could not open a chat')
-  } finally {
-    busy.value = null
-  }
-}
-
-const contactHref = (c: string) => (c.includes('@') ? `mailto:${c}` : `tel:${c.replace(/[^\d+]/g, '')}`)
-const when = (s: string) => {
-  const d = new Date(s.replace(' ', 'T'))
-  return isNaN(d.getTime()) ? s : d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 onMounted(load)
