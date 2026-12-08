@@ -247,7 +247,7 @@ import PdfAnnotationViewer from '@/components/assignment/PdfAnnotationViewer.vue
 import RotateFileButtons from '@/components/assignment/RotateFileButtons.vue'
 import { useToastStore } from '@/stores/toast'
 import { createTypedAnswerLayer, htmlToPlainText, handwritingFontReady, answerLook, sheetWidth } from '@/composables/useAnnotationCanvas'
-import { isPlaceholderAttachmentName } from '@/utils/answerAttachment'
+import { isPlaceholderAttachmentName, answerImageView, fitDrawingSize } from '@/utils/answerAttachment'
 import { objectiveAnswerText } from '@/utils/objectiveAnswer'
 
 const route = useRoute()
@@ -493,7 +493,7 @@ function galleryFilesFor(question: any): ResultGalleryItem[] {
   if (showPdf(question)) {
     items.push({
       key: 'primary',
-      path: pdfUrlFor(question),
+      path: isEvidenceImage(question) ? answerImageView(pdfUrlFor(question)) : pdfUrlFor(question),
       originalName: question.answer?.student_attachment_original_name || 'Uploaded file',
       fileType: isEvidenceImage(question) ? 'image' : 'pdf',
       isPrimary: true
@@ -502,7 +502,7 @@ function galleryFilesFor(question: any): ResultGalleryItem[] {
   for (const file of question.answer_attachments || []) {
     items.push({
       key: `file-${file.id}`,
-      path: resolveAssetUrl(file.path),
+      path: file.file_type === 'image' ? answerImageView(resolveAssetUrl(file.path)) : resolveAssetUrl(file.path),
       originalName: file.original_name,
       fileType: file.file_type,
       isPrimary: false,
@@ -531,12 +531,12 @@ async function rotateItem(question: any, item: ResultGalleryItem, direction: 'le
     )
     const r = data.data as { path: string; width: number; height: number; answer_layer: AnnotationLayerJSON | null; marking_layer: AnnotationLayerJSON | null }
     if (item.isPrimary) {
-      evidenceImageDims.value[question.id] = { width: r.width, height: r.height }
+      evidenceImageDims.value[question.id] = fitDrawingSize(r.width, r.height)
       if (question.answer) question.answer.student_attachment_path = r.path
       if (r.answer_layer) question.answer_annotations = { ...(question.answer_annotations || {}), 1: r.answer_layer }
       if (r.marking_layer) question.marking_annotations = { ...(question.marking_annotations || {}), 1: r.marking_layer }
     } else if (item.file) {
-      additionalFileImageDims.value[item.file.id] = { width: r.width, height: r.height }
+      additionalFileImageDims.value[item.file.id] = fitDrawingSize(r.width, r.height)
       item.file.path = r.path
       if (r.marking_layer) item.file.marking_annotations = { ...(item.file.marking_annotations || {}), 1: r.marking_layer }
     }
@@ -552,18 +552,18 @@ function measureImages() {
     if (showPdf(question) && isEvidenceImage(question)) {
       const img = new Image()
       img.onload = () => {
-        evidenceImageDims.value[question.id] = { width: img.naturalWidth, height: img.naturalHeight }
+        evidenceImageDims.value[question.id] = fitDrawingSize(img.naturalWidth, img.naturalHeight)
       }
-      img.src = pdfUrlFor(question)
+      img.src = answerImageView(pdfUrlFor(question))
     }
 
     for (const file of question.answer_attachments || []) {
       if (file.file_type !== 'image') continue
       const img = new Image()
       img.onload = () => {
-        additionalFileImageDims.value[file.id] = { width: img.naturalWidth, height: img.naturalHeight }
+        additionalFileImageDims.value[file.id] = fitDrawingSize(img.naturalWidth, img.naturalHeight)
       }
-      img.src = resolveAssetUrl(file.path)
+      img.src = answerImageView(resolveAssetUrl(file.path))
     }
   }
 }

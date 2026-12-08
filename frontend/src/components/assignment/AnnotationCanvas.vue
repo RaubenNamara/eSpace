@@ -97,6 +97,7 @@ import {
   createCommentMarker,
   createImageObject,
   createScoreBoxObject,
+  useRetina,
   configureFreeDrawingBrush,
   DEFAULT_TEXT_FONT_SIZE,
   DEFAULT_TEXT_BOX_WIDTH
@@ -849,13 +850,21 @@ watch(() => [props.width, props.height], async () => {
   // draw the picture after that, or a size learnt after the picture loaded leaves it blank
   await nextTick()
   redrawBase()
+  // backstoreOnly: only the drawing's pixel size changes - on screen every layer stays 100% of the
+  // frame (createInteractiveCanvas/createStaticCanvas). Without it Fabric also set the layer's CSS
+  // width to the picture's full size (a 1600px photo = a 1600px layer), pushing the page sideways
+  // on a phone.
   if (interactiveCanvas) {
-    interactiveCanvas.setDimensions({ width: props.width, height: props.height })
+    // a canvas made at the default size before the photo's size was known decides sharp-screen
+    // scaling again for its real size (see useRetina)
+    ;(interactiveCanvas as any).enableRetinaScaling = useRetina(props.width)
+    interactiveCanvas.setDimensions({ width: props.width, height: props.height }, { backstoreOnly: true })
     await loadLayer(interactiveCanvas, props.editableLayer, props.width, props.height)
     history.reset(interactiveCanvas)
   }
   if (readonlyEditStaticCanvas) {
-    readonlyEditStaticCanvas.setDimensions({ width: props.width, height: props.height })
+    ;(readonlyEditStaticCanvas as any).enableRetinaScaling = useRetina(props.width)
+    readonlyEditStaticCanvas.setDimensions({ width: props.width, height: props.height }, { backstoreOnly: true })
     await loadLayer(readonlyEditStaticCanvas, props.editableLayer, props.width, props.height)
   }
   try {

@@ -1,0 +1,1 @@
+const s=[/^Assignment file\./i,/^Blank canvas\.png$/i];function i(t){return t?s.some(n=>n.test(t)):!0}function r(t){return!t||!/\/uploads\/assignment_submissions\/[^?#]+\.(jpe?g|png|webp)$/i.test(t)?t:`${t}?v=view`}function o(t,n,a=1600){const e=Math.min(1,a/Math.max(t||1,n||1));return{width:Math.max(1,Math.round(t*e)),height:Math.max(1,Math.round(n*e))}}export{r as a,o as f,i};
