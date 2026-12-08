@@ -8,6 +8,9 @@ import type { ClassTarget } from '@/components/teacher/TeacherClassSelector.vue'
 export interface ENoteTopic {
   id: number
   teacher_id: number
+  // Shelf order: the teacher's own (Arrange; null = default) and the syllabus place (backend Utils/ENoteShelf)
+  shelf_order?: number | null
+  curriculum_rank?: number | null
   // May this teacher change it: their own, or a colleague's when the HOD allows (Services/DepartmentContent)
   can_edit?: boolean | number
   // The teacher who wrote it (on a department list)

@@ -160,7 +160,7 @@ import { useRouter } from 'vue-router'
 import type { ENoteTopic } from '@/types/enotes'
 import { parseCoverDesign } from '@/utils/enoteCover'
 import { subjectTag } from '@/utils/subjectTag'
-import { orderShelves, isRecent } from '@/utils/shelfOrder'
+import { orderShelves, isRecent, compareTopics } from '@/utils/shelfOrder'
 import SaveOfflineButton from '@/components/offline/SaveOfflineButton.vue'
 import { offline } from '@/utils/offline/enotes'
 import ReadingInsights, { type ReadingItem } from '@/components/reading/ReadingInsights.vue'
@@ -197,7 +197,7 @@ const subjectGroups = computed<SubjectGroup[]>(() => {
     map.get(sid)!.topics.push(topic)
   })
   // Only subjects with something on them get a shelf
-  return orderShelves(Array.from(map.values()).filter(g => g.topics.length > 0), g => g.topics)
+  return orderShelves(Array.from(map.values()).filter(g => g.topics.length > 0), g => g.topics, compareTopics)
 })
 
 // Search narrows each shelf to its matching topics (a subject-name match keeps the whole shelf),

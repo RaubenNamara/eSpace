@@ -510,7 +510,8 @@
     <RouterLink
       v-if="showSuperAdminButton"
       :to="`/${authStore.userRole}/chat?to=super_admin`"
-      class="print:hidden fixed z-30 right-4 bottom-24 lg:bottom-6 w-12 h-12 rounded-full bg-indigo-700 hover:bg-indigo-800 text-white shadow-lg shadow-indigo-900/30 flex items-center justify-center transition-colors"
+      class="print:hidden fixed z-30 bottom-24 lg:bottom-6 w-11 h-11 rounded-full bg-indigo-700/90 hover:bg-indigo-800 text-white shadow-lg shadow-indigo-900/30 flex items-center justify-center transition-[background-color,left] duration-200"
+      :style="{ left: superAdminButtonLeft }"
       title="Message the super admin"
       aria-label="Message the super admin"
     >
@@ -677,6 +678,9 @@ const isFullScreenChat = computed(() => !!route.meta.fullScreenChat)
 // which is 12px (the `lg:left-3` inset) plus the sidebar's own width - since the button is 24px
 // wide, centering it there means its own `left` equals the width exactly (the two 12s cancel).
 const sidebarToggleLeftPx = computed(() => (isIconOnly.value ? 64 : 224))
+// "Message the super admin" sits bottom-LEFT, just past the menu on laptops: on the right it sat
+// where readers turn pages and write their summaries
+const superAdminButtonLeft = computed(() => (sidebarOpen.value && !isFullScreenChat.value ? `${sidebarToggleLeftPx.value + 28}px` : '16px'))
 
 const applyResponsiveSidebar = () => {
   sidebarOpen.value = !isFullScreenChat.value && window.innerWidth >= DESKTOP_BREAKPOINT

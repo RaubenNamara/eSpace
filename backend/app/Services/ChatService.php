@@ -801,7 +801,84 @@ class ChatService
         // the message is out, so the sender is no longer "typing..."
         $this->setActivity($conversationId, $senderId, $senderRole, null);
 
+        if ($attachment === null && ($senderRole === 'student' || $senderRole === 'teacher')) {
+            try {
+                $this->greetingAutoReply($conversationId, $message);
+            } catch (\Throwable $e) {
+                error_log('Chat auto-reply: ' . $e->getMessage());
+            }
+        }
+
         return $messageId;
+    }
+
+    // What the super admin's chat says, by itself, to a message that is only a greeting
+    public const GREETING_REPLY = "Hello, and thank you for reaching out. How may we help you? Please write your question or the problem you have, and we will get back to you as soon as we can.\n\n(Automatic reply)";
+
+    /**
+     * A student or teacher who only greets the super admin ("hi", "good morning sir") gets an
+     * automatic reply asking how we may help. A message about a problem gets none - a person answers
+     * it. Only in a direct chat with a messageable super admin, and not when the super admin has
+     * written in that chat in the last 12 hours (no repeat replies, none mid-conversation).
+     */
+    private function greetingAutoReply(int $conversationId, string $message): void
+    {
+        if (!self::isOnlyGreeting($message)) {
+            return;
+        }
+        $db = $this->getDb();
+        $stmt = $db->prepare(
+            "SELECT p.user_id FROM chat_conversations c
+               JOIN chat_participants p ON p.conversation_id = c.id AND p.user_role = :role
+              WHERE c.id = :cid AND c.type = 'direct' LIMIT 1"
+        );
+        $stmt->execute(['role' => self::SUPER_ADMIN_ROLE, 'cid' => $conversationId]);
+        $adminId = (int) $stmt->fetchColumn();
+        if (!$adminId || !$this->isActiveSuperAdmin($adminId)) {
+            return;
+        }
+        $recent = $db->prepare(
+            "SELECT 1 FROM chat_messages WHERE conversation_id = :cid AND sender_role = :role
+               AND created_at > (NOW() - INTERVAL 12 HOUR) LIMIT 1"
+        );
+        $recent->execute(['cid' => $conversationId, 'role' => self::SUPER_ADMIN_ROLE]);
+        if ($recent->fetchColumn()) {
+            return;
+        }
+        $this->sendMessage($conversationId, $adminId, self::SUPER_ADMIN_ROLE, htmlspecialchars(self::GREETING_REPLY, ENT_QUOTES, 'UTF-8'), null, null);
+    }
+
+    /**
+     * True when a message is nothing but a greeting - "hi", "Hello sir!", "good morning admin",
+     * "hey, how are you?", "oli otya" - with no question or problem in it.
+     */
+    public static function isOnlyGreeting(string $message): bool
+    {
+        $text = mb_strtolower(trim(html_entity_decode(strip_tags($message), ENT_QUOTES, 'UTF-8')));
+        if ($text === '' || mb_strlen($text) > 80) {
+            return false;
+        }
+        // letters and spaces only (punctuation and emoji dropped); "good morning" -> words
+        $words = preg_split('/\s+/u', trim((string) preg_replace('/[^\p{L}\s]+/u', ' ', $text)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (!$words) {
+            return false;
+        }
+        $greetings = ['hi', 'hii', 'hiii', 'hello', 'helo', 'hallo', 'hey', 'heyy', 'greetings', 'morning', 'afternoon',
+            'evening', 'howdy', 'yo', 'sup', 'wassup', 'whatsup', 'salut', 'jambo', 'habari', 'otya', 'gyebale', 'wasuze',
+            'osiibye', 'mwasuze', 'mwasibye', 'agandi', 'oraire', 'oriregye', 'kopere', 'mirembe'];
+        $fillers = ['good', 'day', 'night', 'sir', 'madam', 'maam', 'mam', 'admin', 'superadmin', 'super', 'dear', 'there',
+            'mr', 'mrs', 'ms', 'teacher', 'and', 'how', 'are', 'you', 'u', 'r', 'doing', 'is', 'it', 'going', 'fine', 'well',
+            'hope', 'im', 'i', 'am', 'all', 'everyone', 'team', 'tusome', 'oli', 'ko', 'nyabo', 'ssebo', 'mukama', 'nnyabo',
+            'please', 'pliz', 'plz', 'o', 'oh', 'your', 'the', 'a', 'to', 'very', 'nice', 'kale', 'ota', 'ki', 'sana', 'ne'];
+        $sawGreeting = false;
+        foreach ($words as $w) {
+            if (in_array($w, $greetings, true)) {
+                $sawGreeting = true;
+            } elseif (!in_array($w, $fillers, true)) {
+                return false; // a word that says something more - a person should answer
+            }
+        }
+        return $sawGreeting || in_array('good', $words, true) && (in_array('day', $words, true) || in_array('night', $words, true));
     }
 
     /**

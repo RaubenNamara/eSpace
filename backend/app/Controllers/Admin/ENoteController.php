@@ -79,10 +79,14 @@ class ENoteController extends Controller
 
         $whereClause = implode(' AND ', $where);
 
+        // shelf order: the teacher's own, else the syllabus
+        \eSpace\App\Utils\ENoteShelf::ensureSchema($this->db);
+        $shelfColumns = \eSpace\App\Utils\ENoteShelf::columns('et');
+
         $sql = "SELECT et.id, et.title, et.description, et.total_pages, et.estimated_reading_time,
                        et.status, et.published_at, et.archived_at, et.created_at, et.updated_at,
                        et.subject_id, et.class_id, et.department_id, et.teacher_id,
-                       et.class_group_name, et.content_group_id, et.cover_design,
+                       et.class_group_name, et.content_group_id, et.cover_design, {$shelfColumns},
                        s.name as subject_name, s.code as subject_code,
                        c.name as class_name, c.level as class_level, c.stream_name as class_stream_name,
                        d.name as department_name, d.code as department_code,

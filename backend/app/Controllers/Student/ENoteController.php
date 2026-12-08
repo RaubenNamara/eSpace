@@ -181,8 +181,12 @@ class ENoteController extends Controller
 
         $whereClause = implode(' AND ', $where);
 
+        // shelf order: the teacher's own, else the syllabus (frontend utils/shelfOrder.ts)
+        \eSpace\App\Utils\ENoteShelf::ensureSchema($db);
+        $shelfColumns = \eSpace\App\Utils\ENoteShelf::columns('et');
+
         $sql = "SELECT et.id, et.title, et.description, et.learning_outcomes, et.subject_id, et.class_id, et.department_id, et.total_pages,
-                       et.estimated_reading_time, et.published_at, et.created_at, et.cover_design,
+                       et.estimated_reading_time, et.published_at, et.created_at, et.cover_design, {$shelfColumns},
                        GREATEST(et.updated_at, COALESCE((SELECT MAX(vp.updated_at) FROM enote_pages vp WHERE vp.topic_id = et.id), et.updated_at)) AS content_version,
                        s.name as subject_name, s.code as subject_code,
                        t.first_name as teacher_first_name, t.last_name as teacher_last_name,

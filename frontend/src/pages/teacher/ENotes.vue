@@ -91,6 +91,18 @@
             :count="shelf.books.length"
             spines
           >
+            <!-- Arrange: the teacher's own order for this shelf (default: the syllabus order) -->
+            <template v-if="shelf.books.length > 1" #actions>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border border-gray-200 dark:border-gray-700 bg-white/80 dark:bg-gray-800/80 text-gray-600 dark:text-gray-300 hover:border-indigo-300 hover:text-indigo-700 dark:hover:text-indigo-300"
+                title="Choose the order of these topics on the shelf"
+                @click="arrangeShelf = shelf"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3" /></svg>
+                Arrange
+              </button>
+            </template>
             <!-- A topic duplicated to other streams of this class is one book here (its copies are
                  linked - editing the content updates them all); its card lists every class/stream
                  it's in with each copy's status, and Select/Delete cover all the copies. -->
@@ -785,6 +797,14 @@
         </div>
       </div>
     </div>
+    <ShelfArrangeDialog
+      v-if="arrangeShelf"
+      :shelf-name="arrangeShelf.name"
+      :books="arrangeShelf.books"
+      :class-label="classLabel"
+      @close="arrangeShelf = null"
+      @saved="loadTopics"
+    />
   </div>
 </template>
 
@@ -817,7 +837,8 @@ import ENoteInsightsModal from '@/components/enotes/ENoteInsightsModal.vue'
 import SharedENotesModal, { type SharedTopic } from '@/components/enotes/SharedENotesModal.vue'
 import { parseCoverDesign } from '@/utils/enoteCover'
 import { subjectTag } from '@/utils/subjectTag'
-import { orderShelves } from '@/utils/shelfOrder'
+import { orderShelves, compareTopics } from '@/utils/shelfOrder'
+import ShelfArrangeDialog from '@/components/teacher/ShelfArrangeDialog.vue'
 import { timeAgo } from '@/components/dashboard/teacher/time'
 import ShelfBook from '@/components/library/ShelfBook.vue'
 import ShelfSlot from '@/components/library/ShelfSlot.vue'
@@ -1156,10 +1177,14 @@ const activeClassSubjectShelves = computed(() => {
     if (!map.has(name)) map.set(name, [])
     map.get(name)!.push(topic)
   })
-  // Shelf order (newest first) looks at each book's newest copy
-  return orderShelves(Array.from(map, ([name, topics]) => ({ name, topics })), g => g.topics)
+  // Each shelf in topic order (the teacher's own order from Arrange, else the syllabus); a
+  // duplicated topic's copies share one place, so the book stands where its first copy sorts
+  return orderShelves(Array.from(map, ([name, topics]) => ({ name, topics })), g => g.topics, compareTopics)
     .map(shelf => ({ name: shelf.name, books: toBooks(shelf.topics) }))
 })
+
+// the shelf being arranged (ShelfArrangeDialog)
+const arrangeShelf = ref<{ name: string; books: TopicBook[] } | null>(null)
 
 const classLabel = (topic: ENoteTopic) => topic.class_group_name
   ? `${topic.class_group_name} (All Streams)`
