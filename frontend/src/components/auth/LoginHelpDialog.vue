@@ -42,8 +42,9 @@
               <input id="lh-login" v-model="form.login" type="text" maxlength="150" autocomplete="username" :class="field" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5" for="lh-contact">Phone or email <span class="font-normal text-slate-400">(optional)</span></label>
-              <input id="lh-contact" v-model="form.contact" type="text" maxlength="150" autocomplete="tel" :class="field" />
+              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5" for="lh-contact">Phone or email</label>
+              <input id="lh-contact" v-model="form.contact" type="text" maxlength="150" required autocomplete="tel" placeholder="e.g. 0772 123456 or you@example.com" :class="field" />
+              <p class="mt-1 text-xs text-slate-400">So the super admin can reach you while you can't sign in.</p>
             </div>
           </div>
           <div>
@@ -89,8 +90,15 @@ const error = ref('')
 const field = 'w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 dark:text-white px-3.5 py-2.5 text-sm placeholder-slate-400 focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500'
 const quick = ['I forgot my password', 'My account is locked', "I don't know my username", 'I am in the wrong class']
 
+// a phone number (at least 9 digits) or an email address - the same check as the server
+const contactOk = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.trim()) || (c.replace(/\D/g, '').length >= 9 && !/[A-Za-z]/.test(c))
+
 async function send() {
   error.value = ''
+  if (!contactOk(form.contact)) {
+    error.value = 'Please give a phone number or an email address so the super admin can reach you.'
+    return
+  }
   sending.value = true
   try {
     await axios.post('/api/login-help', form)

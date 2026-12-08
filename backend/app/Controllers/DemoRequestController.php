@@ -204,11 +204,7 @@ class DemoRequestController extends Controller
   </div>
   <p style=\"color:#94a3b8;font-size:12px;margin:16px 4px\">You get this because you asked for a demo on the Tusome website.</p>
 </div></body></html>";
-        $from = (string) (\eSpace\Config\Config::get('MAIL_FROM_ADDRESS') ?: 'no-reply@tusome.ug');
-        $fromName = (string) (\eSpace\Config\Config::get('MAIL_FROM_NAME') ?: 'Tusome');
-        $enc = fn(string $s) => '=?UTF-8?B?' . base64_encode($s) . '?=';
-        $headers = implode("\r\n", ['MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'From: ' . $enc($fromName) . " <{$from}>"]);
-        return @mail((string) $r['email'], $enc('Your Tusome demo is ready'), $html, $headers);
+        return \eSpace\App\Support\BrandedMail::deliver((string) $r['email'], 'Your Tusome demo is ready', $html);
     }
 
     /**

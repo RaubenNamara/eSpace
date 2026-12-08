@@ -40,7 +40,7 @@ class LoginHelpController extends Controller
     }
 
     /**
-     * POST /api/login-help   { name, login?, contact?, message, website? }
+     * POST /api/login-help   { name, login?, contact, message, website? }
      */
     public function store(): void
     {
@@ -63,6 +63,10 @@ class LoginHelpController extends Controller
         $errors = [];
         if (mb_strlen($name) < 2) $errors['name'] = 'Please write your name';
         if (mb_strlen($message) < 5) $errors['message'] = 'Please write your message';
+        // a phone number or an email, so the super admin can reach someone who can't sign in
+        $isEmail = filter_var($contact, FILTER_VALIDATE_EMAIL) !== false;
+        $isPhone = strlen((string) preg_replace('/\D/', '', $contact)) >= 9 && !preg_match('/[A-Za-z]/', $contact);
+        if (!$isEmail && !$isPhone) $errors['contact'] = 'Please give a phone number or an email address so the super admin can reach you.';
         if ($errors) {
             $this->validationError($errors);
             return;
@@ -115,7 +119,7 @@ class LoginHelpController extends Controller
         )->execute([
             'name' => $name,
             'login' => $login ?: null,
-            'contact' => $contact ?: null,
+            'contact' => $contact,
             'message' => $message,
             'uid' => $userId,
             'role' => $userRole,
