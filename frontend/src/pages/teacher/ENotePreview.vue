@@ -605,11 +605,6 @@
                          pushes the footer to the foot of a short page lives on this inner wrapper -->
                     <div class="enote-page-inner enote-sheet">
                     <div class="enote-fit">
-                      <div class="paper-meta">
-                        <span class="paper-label">Page {{ pageIdx + 1 }} of {{ pages.length }}</span>
-                        <span>{{ getPageWordCount(page.content) }} words</span>
-                        <span>{{ getReadingTime(page.content) }} min read</span>
-                      </div>
                       <h2 v-if="hasMeaningfulTitle(page.title)" class="paper-title">
                         {{ page.title }}
                       </h2>
