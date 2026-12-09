@@ -119,6 +119,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/notices', 'eSpace\App\Controllers\NoticeController@store');
         Router::post('/notices/{id}/read', 'eSpace\App\Controllers\NoticeController@read');
         Router::get('/notices/{id}/readers', 'eSpace\App\Controllers\NoticeController@readers');
+        Router::post('/notices/{id}/hidden', 'eSpace\App\Controllers\NoticeController@setHidden');
         Router::delete('/notices/{id}', 'eSpace\App\Controllers\NoticeController@destroy');
         // Dashboard
         Router::get('/dashboard', 'eSpace\App\Controllers\Student\DashboardController@index');
@@ -327,6 +328,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/notices', 'eSpace\App\Controllers\NoticeController@store');
         Router::post('/notices/{id}/read', 'eSpace\App\Controllers\NoticeController@read');
         Router::get('/notices/{id}/readers', 'eSpace\App\Controllers\NoticeController@readers');
+        Router::post('/notices/{id}/hidden', 'eSpace\App\Controllers\NoticeController@setHidden');
         Router::delete('/notices/{id}', 'eSpace\App\Controllers\NoticeController@destroy');
         // Dashboard
         Router::get('/dashboard', 'eSpace\App\Controllers\Teacher\DashboardController@index');
@@ -684,6 +686,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/notices', 'eSpace\App\Controllers\NoticeController@store');
         Router::post('/notices/{id}/read', 'eSpace\App\Controllers\NoticeController@read');
         Router::get('/notices/{id}/readers', 'eSpace\App\Controllers\NoticeController@readers');
+        Router::post('/notices/{id}/hidden', 'eSpace\App\Controllers\NoticeController@setHidden');
         Router::delete('/notices/{id}', 'eSpace\App\Controllers\NoticeController@destroy');
         // Dashboard
         Router::get('/mastery-overview', 'eSpace\App\Controllers\HOD\MasteryOverviewController@index');
@@ -878,6 +881,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/notices', 'eSpace\App\Controllers\NoticeController@store');
         Router::post('/notices/{id}/read', 'eSpace\App\Controllers\NoticeController@read');
         Router::get('/notices/{id}/readers', 'eSpace\App\Controllers\NoticeController@readers');
+        Router::post('/notices/{id}/hidden', 'eSpace\App\Controllers\NoticeController@setHidden');
         Router::delete('/notices/{id}', 'eSpace\App\Controllers\NoticeController@destroy');
         // Demo requests from the landing page
         Router::get('/demo-requests', 'eSpace\App\Controllers\DemoRequestController@index');

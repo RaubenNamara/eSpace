@@ -54,7 +54,7 @@ import AppIcon from '@/components/common/AppIcon.vue'
 import { niceName } from '@/components/dashboard/teacher/time'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
 
-interface Notice { id: number; title: string; body: string; author_name: string; pinned: boolean; created_at: string; is_read: boolean; mine: boolean }
+interface Notice { id: number; title: string; body: string; author_name: string; pinned: boolean; hidden?: boolean; created_at: string; is_read: boolean; mine: boolean }
 
 const props = defineProps<{ role: 'student' | 'teacher' | 'hod' | 'admin' }>()
 
@@ -84,7 +84,7 @@ async function show(n: Notice) {
 const load = async () => {
   try {
     const res = await axios.get(`/api/${props.role}/notices`)
-    notices.value = res.data.data.notices || []
+    notices.value = ((res.data.data.notices || []) as Notice[]).filter(n => !n.hidden)
   } catch { /* no ticker */ }
 }
 useLiveRefresh(load)

@@ -21,18 +21,27 @@
 
     <ul v-else class="space-y-3">
       <li v-for="n in shown" :key="n.id" class="rounded-2xl border bg-white dark:bg-gray-800 overflow-hidden" :class="!n.is_read && !n.mine ? 'border-indigo-300 dark:border-indigo-700 ring-1 ring-indigo-100 dark:ring-indigo-900/40' : 'border-gray-200 dark:border-gray-700'">
-        <button type="button" class="w-full text-left p-4 sm:p-5 flex items-start gap-3" :aria-expanded="openId === n.id" @click="toggle(n)">
+        <div class="flex items-start" :class="n.hidden ? 'opacity-60' : ''">
+        <button type="button" class="flex-1 min-w-0 text-left p-4 sm:p-5 flex items-start gap-3" :aria-expanded="openId === n.id" @click="toggle(n)">
           <span class="mt-1.5 w-2 h-2 flex-shrink-0 rounded-full" :class="!n.is_read && !n.mine ? 'bg-indigo-500' : 'bg-transparent'"></span>
           <div class="min-w-0 flex-1">
             <p class="flex flex-wrap items-center gap-2">
               <span class="font-semibold text-gray-900 dark:text-white" :class="!n.is_read && !n.mine ? '' : 'font-medium'">{{ n.title }}</span>
               <span v-if="n.pinned" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">Pinned</span>
+              <span v-if="n.hidden" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">Hidden</span>
             </p>
             <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ niceName(n.author_name) }} · {{ n.audience_label }} · {{ timeAgo(n.created_at) }}<template v-if="n.expires_on"> · until {{ shortDate(n.expires_on) }}</template></p>
             <p v-if="openId !== n.id" class="mt-1.5 text-sm text-gray-600 dark:text-gray-300 line-clamp-2">{{ n.body }}</p>
           </div>
           <svg class="w-4 h-4 mt-1 flex-shrink-0 text-gray-400 transition" :class="openId === n.id ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
         </button>
+        <!-- Show / hide the notice (author or admin): hidden ones stay here for you, nobody else sees them -->
+        <label v-if="n.can_manage" class="flex-shrink-0 flex items-center gap-2 pt-4 sm:pt-5 pr-4 sm:pr-5 cursor-pointer select-none" :title="n.hidden ? 'Hidden from everyone - switch on to show it' : 'Shown - switch off to hide it'">
+          <span class="hidden sm:inline text-xs font-semibold text-gray-500 dark:text-gray-400">{{ n.hidden ? 'Hidden' : 'Shown' }}</span>
+          <input type="checkbox" role="switch" class="sr-only peer" :checked="!n.hidden" :disabled="hiding === n.id" :aria-label="n.hidden ? `Show ${n.title}` : `Hide ${n.title}`" @change="setHidden(n, !n.hidden)">
+          <span class="relative w-10 h-6 rounded-full transition bg-gray-300 dark:bg-gray-600 peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-400 peer-disabled:opacity-50 after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-4"></span>
+        </label>
+        </div>
         <div v-if="openId === n.id" class="px-4 sm:px-5 pb-5 pl-9 sm:pl-10">
           <p class="text-sm text-gray-700 dark:text-gray-200 whitespace-pre-line leading-relaxed">{{ n.body }}</p>
 
@@ -126,6 +135,7 @@ interface Notice {
   audience: string
   audience_label: string
   pinned: boolean
+  hidden: boolean
   expires_on: string | null
   created_at: string
   is_read: boolean
@@ -190,6 +200,21 @@ const remove = async (n: Notice) => {
     toast.success('Notice removed')
   } catch (err: any) {
     toast.error(err.response?.data?.message || 'Could not remove it')
+  }
+}
+
+// Hide / show a notice without removing it
+const hiding = ref<number | null>(null)
+const setHidden = async (n: Notice, hidden: boolean) => {
+  hiding.value = n.id
+  try {
+    await axios.post(`${api.value}/${n.id}/hidden`, { hidden })
+    n.hidden = hidden
+    toast.success(hidden ? 'Notice hidden - only you can see it now' : 'Notice shown again')
+  } catch (err: any) {
+    toast.error(err.response?.data?.message || 'Could not change it')
+  } finally {
+    hiding.value = null
   }
 }
 
