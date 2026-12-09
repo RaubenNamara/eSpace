@@ -20,13 +20,33 @@ use eSpace\App\Services\ClassHealthService;
  * POST   /{role}/notices                 { title, body, audience, class_id?, class_level?, pinned?, expires_on? }
  * POST   /{role}/notices/{id}/read
  * GET    /{role}/notices/{id}/readers    read receipts (author / admin)
+ * POST   /{role}/notices/{id}/hidden     { hidden } hide / show again (author / admin)
  * DELETE /{role}/notices/{id}            author / admin
  */
 class NoticeController extends Controller
 {
     private function getDb()
     {
-        return \eSpace\Config\Database::getInstance();
+        $db = \eSpace\Config\Database::getInstance();
+        self::ensureSchema($db);
+        return $db;
+    }
+
+    /** The `hidden` column (migration 184), added on first use */
+    private static function ensureSchema($db): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+        try {
+            if (!$db->query("SHOW COLUMNS FROM notices LIKE 'hidden'")->fetch()) {
+                $db->exec("ALTER TABLE notices ADD COLUMN hidden TINYINT(1) NOT NULL DEFAULT 0 AFTER pinned");
+            }
+        } catch (\Throwable $e) {
+            error_log('NoticeController::ensureSchema: ' . $e->getMessage());
+        }
     }
 
     private static function in(array $v): string
@@ -87,10 +107,13 @@ class NoticeController extends Controller
             return [$base, []];
         }
         $mine = "(n.author_role = ? AND n.author_id = ?)";
+        // A hidden notice is seen only by admins and its author
+        $base .= " AND (n.hidden = 0 OR $mine)";
+        $baseParams = [$role, $this->me()];
         if ($role === 'student') {
             [$ids, $levels] = $this->studentClasses($db, $this->me());
             $parts = ["n.audience IN ('everyone','students')"];
-            $params = [];
+            $params = $baseParams;
             if ($ids) {
                 $parts[] = "(n.audience = 'class' AND n.class_id IN (" . self::in($ids) . "))";
                 $params = array_merge($params, $ids);
@@ -101,7 +124,7 @@ class NoticeController extends Controller
             }
             return ["$base AND (" . implode(' OR ', $parts) . ")", $params];
         }
-        return ["$base AND (n.audience IN ('everyone','staff') OR $mine)", [$role, $this->me()]];
+        return ["$base AND (n.audience IN ('everyone','staff') OR $mine)", array_merge($baseParams, [$role, $this->me()])];
     }
 
     private function audienceLabel(array $n): string
@@ -138,6 +161,7 @@ class NoticeController extends Controller
             'audience' => $n['audience'],
             'audience_label' => $this->audienceLabel($n),
             'pinned' => (bool) $n['pinned'],
+            'hidden' => (bool) ($n['hidden'] ?? false),
             'expires_on' => $n['expires_on'],
             'created_at' => $n['created_at'],
             'is_read' => (bool) $n['is_read'],
@@ -303,6 +327,16 @@ class NoticeController extends Controller
                 $read = $count("SELECT COUNT(*) FROM notice_reads WHERE notice_id = ? AND reader_role IN ('student','teacher','hod')", [$id]);
         }
         $this->success(['read' => $read, 'total' => $total, 'not_read' => array_slice($notRead, 0, 300)]);
+    }
+
+    public function setHidden(): void
+    {
+        $db = $this->getDb();
+        if ($n = $this->managed($db)) {
+            $hidden = (bool) $this->input('hidden', true);
+            $db->prepare("UPDATE notices SET hidden = ? WHERE id = ?")->execute([$hidden ? 1 : 0, (int) $n['id']]);
+            $this->success(['hidden' => $hidden], $hidden ? 'Notice hidden' : 'Notice shown again');
+        }
     }
 
     public function destroy(): void
