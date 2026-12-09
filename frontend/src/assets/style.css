@@ -924,3 +924,109 @@ html body #app :is(.dash-bar, .sd-card-head) :is(a, button, span:not(.sd-card-ti
 .enote-ph { image-rendering: auto; }
 .enote-ph.enote-ph-done { background-image: none !important; }
 video.enote-gif { max-width: 100%; height: auto; display: inline-block; vertical-align: middle; object-fit: contain; }
+
+/* ---------------------------------------------------------------------------------------------
+   Card hovers. Every card answers the pointer, nothing else about it changes:
+   - panels (.card, dashboard boxes, the student dashboard's cards, white framed panels) stay
+     where they are - their shadow deepens and their edge takes a faint brand-blue tint;
+   - cards you can click (stat tiles, dashboard tiles, and cards whose own classes already ask for
+     a hover - hover:border / hover:shadow on a roomy rounded card) rise a little with a soft
+     blue shadow, and press back down when clicked;
+   - stat tiles also stretch their gold top bar and nudge the emblem in the corner.
+   Only with a real pointer (no sticky hovers on phones); nothing moves with reduced motion.
+   --------------------------------------------------------------------------------------------- */
+:root {
+  --card-ease: cubic-bezier(0.22, 0.8, 0.25, 1);
+  --card-glow-border: rgba(27, 63, 160, 0.22);
+  --card-lift-shadow: 0 2px 6px rgba(12, 24, 66, 0.06), 0 18px 34px -16px rgba(27, 63, 160, 0.38);
+}
+html.dark {
+  --card-glow-border: rgba(129, 153, 232, 0.32);
+  --card-lift-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 18px 34px -14px rgba(0, 0, 0, 0.75);
+}
+
+  .card, .dash-box, .sd-card, .stat-card, .sd-tile, .sd-jump, .usage-card,
+:is(div, section, article, li)[class~="bg-white"]:is([class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"]):is([class~="shadow"], [class~="shadow-sm"], [class~="shadow-md"]) {
+  transition: box-shadow 0.3s var(--card-ease), border-color 0.3s var(--card-ease), transform 0.3s var(--card-ease), background-color 0.3s var(--card-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* panels: a deeper shadow and a tinted edge */
+  :is(.dash-box, .sd-card):hover {
+    border-color: var(--card-glow-border);
+    box-shadow: var(--frame-shadow-hover);
+  }
+  html:not(.dark) .card:not([class*="ring-"]):hover,
+  html:not(.dark) :is(div, section, article, li)[class~="bg-white"]:is([class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"]):is([class~="shadow"], [class~="shadow-sm"], [class~="shadow-md"]):not([class~="border"], [class*="border-"]):hover {
+    --tw-ring-color: var(--card-glow-border);
+    --tw-ring-shadow: 0 0 0 1px var(--card-glow-border);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--frame-shadow-hover);
+  }
+  html.dark .card:not([class*="ring-"]):hover { --tw-ring-color: var(--card-glow-border); }
+
+  /* cards you can click: rise with a soft blue shadow */
+  :is(a, button, [role="button"]).card:hover,
+  .card[class~="cursor-pointer"]:hover,
+  :is(a, button, [role="button"], div, li, article):is([class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"]):is([class*="hover:border"], [class*="hover:shadow"]):is([class^="p-3"], [class*=" p-3"], [class^="p-4"], [class*=" p-4"], [class^="p-5"], [class*=" p-5"], [class^="p-6"], [class*=" p-6"], [class*=" py-3"], [class*=" py-4"]):not([class*="translate"], [class~="absolute"], [class~="fixed"], [class~="sticky"], [class*="text-white"], :disabled):hover {
+    transform: translateY(-3px);
+    box-shadow: var(--card-lift-shadow);
+  }
+  :is(a, button, [role="button"]).card:active,
+  :is(a, button, [role="button"]):is([class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"]):is([class*="hover:border"], [class*="hover:shadow"]):is([class^="p-3"], [class*=" p-3"], [class^="p-4"], [class*=" p-4"], [class^="p-5"], [class*=" p-5"], [class^="p-6"], [class*=" p-6"], [class*=" py-3"], [class*=" py-4"]):not([class*="translate"], [class~="absolute"], [class~="fixed"], [class~="sticky"], [class*="text-white"], :disabled):active {
+    transform: translateY(-1px);
+  }
+
+  /* dashboard tiles (they already rise a touch - a little more, with a shadow) */
+  .sd-tile:is(a, button):hover, .sd-jump:hover {
+    --tw-translate-y: -3px;
+    transform: translateY(-3px);
+    box-shadow: var(--card-lift-shadow);
+  }
+
+  /* dashboard chips you can open (a class, an assessment, a learner) */
+  :is(a, button).dash-chip:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 20px -12px rgba(27, 63, 160, 0.45);
+  }
+  :is(a, button).dash-chip:active { transform: translateY(0); }
+
+  /* the usage cards at the top of staff dashboards */
+  .usage-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--card-lift-shadow);
+  }
+
+  /* Jump in: the icon lifts and turns blue (the tile already tints) */
+  .dash-box :is(a, button)[class~="group"] > [class~="rounded-2xl"]:first-child {
+    transition: transform 0.3s var(--card-ease), box-shadow 0.3s var(--card-ease), background-color 0.2s ease, color 0.2s ease;
+  }
+  .dash-box :is(a, button)[class~="group"]:hover > [class~="rounded-2xl"]:first-child {
+    transform: translateY(-3px) scale(1.06);
+    box-shadow: 0 10px 18px -10px rgba(27, 63, 160, 0.6);
+  }
+
+  /* stat tiles that filter: rise, the gold bar stretches, the emblem leans in */
+  .stat-card-action { transition: transform 0.3s var(--card-ease), box-shadow 0.3s var(--card-ease), border-color 0.3s var(--card-ease); }
+  .stat-card-action:hover { transform: translateY(-3px); }
+  .stat-card-action:not(.stat-card-on):hover { box-shadow: var(--card-lift-shadow); border-color: var(--card-glow-border); }
+  .stat-card-action:active { transform: translateY(-1px); }
+  .stat-card::before { transition: width 0.35s var(--card-ease); }
+  .stat-card-action:hover::before { width: 3rem; }
+  .stat-card .stat-crest { transition: transform 0.45s var(--card-ease), opacity 0.3s ease; }
+  .stat-card-action:hover .stat-crest { transform: scale(1.08) rotate(-4deg); }
+}
+
+/* keyboard users get the same lift on the card they are on */
+:is(a, button).card:focus-visible, .stat-card-action:focus-visible, .sd-tile:is(a, button):focus-visible {
+  outline: 2px solid rgba(27, 63, 160, 0.55);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .dash-box, .sd-card, .stat-card, .stat-card-action, .sd-tile, .sd-jump, .dash-chip, .usage-card,
+  .stat-card::before, .stat-card .stat-crest { transition: none !important; }
+  .card:hover, .stat-card-action:hover, .sd-tile:hover, .sd-jump:hover, .dash-chip:hover, .usage-card:hover,
+  .dash-box [class~="group"]:hover > [class~="rounded-2xl"]:first-child,
+  [class*="hover:border"]:hover, [class*="hover:shadow"]:hover { transform: none !important; }
+  .stat-card-action:hover .stat-crest { transform: none !important; }
+}
