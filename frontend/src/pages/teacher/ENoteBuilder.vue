@@ -16,8 +16,33 @@
         <button @click="loadTopic" class="px-3 py-1.5 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Try again</button>
       </div>
     </div>
+    <!-- Header hidden: the save state and "Show bar" sit at the far right of the section tabs
+         (eNotes ... Item Bank) above; in full screen, where those tabs are hidden, in a slim strip -->
+    <Teleport v-if="headerHidden && hubTabsEnd && !maximized" :to="hubTabsEnd">
+      <OutcomesButton :outcomes="topicOutcomes" />
+      <span v-if="autosaveStatus === 'saving'" class="hidden sm:inline text-xs text-yellow-600 dark:text-yellow-400">Saving...</span>
+      <span v-else-if="autosaveStatus === 'error'" class="hidden sm:inline text-xs text-red-600 dark:text-red-400">Not saved</span>
+      <span v-else-if="hasUnsavedChanges" class="hidden sm:inline text-xs text-amber-600 dark:text-amber-400">Unsaved changes</span>
+      <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold text-indigo-700 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-900/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 whitespace-nowrap" title="Show the eNote's top bar (Save draft, Preview, Publish...)" :aria-expanded="false" @click="setHeaderHidden(false)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+        Show bar
+      </button>
+    </Teleport>
+    <div v-if="headerHidden && (!hubTabsEnd || maximized)" class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-3 sm:px-6 py-1 flex items-center justify-between gap-3 text-xs">
+      <span class="min-w-0 flex items-center gap-2"><span class="truncate font-semibold text-gray-700 dark:text-gray-200">{{ topic?.title }}</span><OutcomesButton :outcomes="topicOutcomes" /></span>
+      <div class="flex items-center gap-3 flex-shrink-0">
+        <span v-if="autosaveStatus === 'saving'" class="text-yellow-600 dark:text-yellow-400">Saving...</span>
+        <span v-else-if="autosaveStatus === 'error'" class="text-red-600 dark:text-red-400">Not saved</span>
+        <span v-else-if="hasUnsavedChanges" class="text-amber-600 dark:text-amber-400">Unsaved changes</span>
+        <span v-else class="text-gray-400">Saved</span>
+        <button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-md font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/40" title="Show the top bar" :aria-expanded="false" @click="setHeaderHidden(false)">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+          Show bar
+        </button>
+      </div>
+    </div>
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-3 sm:px-6 py-3 sm:py-4 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3">
+    <div v-if="!headerHidden" class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-3 sm:px-6 py-3 sm:py-4 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3">
       <div class="flex items-center gap-2 sm:gap-4 min-w-0">
         <button
           @click="goBack"
@@ -28,7 +53,10 @@
           </svg>
         </button>
         <div class="min-w-0">
-          <h1 class="text-base sm:text-xl font-semibold text-gray-900 dark:text-white truncate">{{ topic?.title }}</h1>
+          <div class="flex items-center gap-2 min-w-0">
+            <h1 class="text-base sm:text-xl font-semibold text-gray-900 dark:text-white truncate">{{ topic?.title }}</h1>
+            <OutcomesButton :outcomes="topicOutcomes" />
+          </div>
           <p class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 truncate">
             {{ topic?.subject_name }}<template v-if="lastEditedLabel"><span class="mx-1 text-gray-300 dark:text-gray-600">·</span><button type="button" class="hover:underline" title="See everything you changed" @click="openHistory">{{ lastEditedLabel }}</button></template>
           </p>
@@ -154,6 +182,18 @@
           class="px-2.5 sm:px-4 py-2 text-sm sm:text-base bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {{ topic?.status === 'published' ? 'Published' : 'Publish' }}
+        </button>
+
+        <!-- Hide this bar for more writing room -->
+        <button
+          type="button"
+          @click="setHeaderHidden(true)"
+          class="p-2 rounded-lg transition-colors bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+          title="Hide this bar"
+          aria-label="Hide this bar"
+          :aria-expanded="true"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"></path></svg>
         </button>
       </div>
     </div>
@@ -348,28 +388,6 @@
                       <span>{{ getReadingTime(page.content) }} min read</span>
                     </div>
                     <h2 v-if="hasMeaningfulPageTitle(page.title)" class="paper-title">{{ page.title }}</h2>
-                    <!-- folded, as students first see it; it opens to the outcomes as in the reader -->
-                    <div v-if="index === 0 && topicOutcomes.length" class="paper-outcomes" :class="{ 'is-open': outcomesOpen }">
-                      <button
-                        type="button"
-                        class="paper-outcomes-head paper-outcomes-toggle"
-                        :aria-expanded="outcomesOpen"
-                        @mousedown.stop.prevent
-                        @click.stop="outcomesOpen = !outcomesOpen"
-                      >
-                        <span>In this topic you will</span>
-                        <span class="paper-outcomes-count">{{ topicOutcomes.length }}</span>
-                        <svg class="paper-outcomes-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
-                      </button>
-                      <ul v-show="outcomesOpen">
-                        <li v-for="(outcome, i) in topicOutcomes" :key="i">
-                          <span class="paper-tick" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
-                          </span>
-                          <span>{{ outcome }}</span>
-                        </li>
-                      </ul>
-                    </div>
                     <div class="prose dark:prose-invert max-w-none enote-doc" :class="{ 'notebook-paper rounded-lg': isNotebook }">
                       <div v-if="page === currentPage" :id="editSlotId(page)" class="enote-edit-slot"></div>
                       <div v-else v-html="formatSheetContent(page.content)"></div>
@@ -956,13 +974,6 @@
               <span>1 min read</span>
             </div>
             <h2 ref="probeTitleRef" class="paper-title" hidden></h2>
-            <div ref="probeOutcomesRef" class="paper-outcomes" hidden>
-              <button type="button" tabindex="-1" class="paper-outcomes-head paper-outcomes-toggle">
-                <span>In this topic you will</span>
-                <span class="paper-outcomes-count">1</span>
-                <svg class="paper-outcomes-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 9l-7 7-7-7"></path></svg>
-              </button>
-            </div>
             <div class="prose dark:prose-invert max-w-none enote-doc" :class="{ 'notebook-paper rounded-lg': isNotebook }">
               <div ref="probeContentRef"></div>
             </div>
@@ -1032,6 +1043,7 @@ import ENoteHistoryPanel, { type HistoryVersion } from '@/components/enotes/ENot
 import { timeAgo } from '@/components/dashboard/teacher/time'
 import NarrationControls from '@/components/enotes/NarrationControls.vue'
 import PagePracticeLinks from '@/components/enotes/PagePracticeLinks.vue'
+import OutcomesButton from '@/components/enotes/OutcomesButton.vue'
 import AoiScenarioSuggest from '@/components/assignment/AoiScenarioSuggest.vue'
 import { addScenarioQuestion, markingGuideJson, totalMarks, type AoiSuggestion } from '@/utils/aoiDraft'
 import { autoEmbedYoutube, resolveContentAssetUrls } from '@/utils/richContent'
@@ -1614,8 +1626,6 @@ const getReadingTime = (content: string): number => {
 // ---- The page as the reader draws it (assets/enote-sheet.css) ----
 const isNotebook = computed(() => topic.value?.page_style === 'notebook')
 const topicOutcomes = computed(() => cleanOutcomes(topic.value?.learning_outcomes))
-// page 1's "In this topic you will", opened (the measuring page keeps it folded, as readers first see it)
-const outcomesOpen = ref(false)
 
 // Mirrors ENotePreview.vue's formatContent() (embeds turned into players, asset addresses fixed), so
 // a page is measured and shown with the real height of what the reader shows
@@ -1685,6 +1695,16 @@ watch(() => [pages.value.length, ...pages.value.map(p => p.content)], () => next
 // (a new key: a size picked under the old default doesn't keep the page small)
 const DESK_ZOOM_KEY = 'espace:enote-desk-zoom-v8'
 
+// ---- Hide the top bar (more room to write). Hidden every time the builder opens (a refresh
+//      too); the "Show bar" button brings it back until the next load ----
+const headerHidden = ref(true)
+// the slot at the far right of the section tabs (MainLayout), found once the page is on screen
+const hubTabsEnd = ref<HTMLElement | null>(null)
+onMounted(() => { hubTabsEnd.value = document.getElementById('hub-tabs-end') })
+const setHeaderHidden = (v: boolean) => {
+  headerHidden.value = v
+}
+
 // ---- Full screen ----
 const maximized = ref(false)
 const toggleMaximized = async () => {
@@ -1747,7 +1767,6 @@ watch(deskRef, el => {
 const probeSheetRef = ref<HTMLElement | null>(null)
 const probeContentRef = ref<HTMLElement | null>(null)
 const probeTitleRef = ref<HTMLElement | null>(null)
-const probeOutcomesRef = ref<HTMLElement | null>(null)
 const probeFooterRef = ref<HTMLElement | null>(null)
 // true once every picture in `el` has loaded (or failed); false if it gave up waiting
 const imagesReady = (el: Element | null, timeout = 2500): Promise<boolean> => {
@@ -1772,7 +1791,7 @@ const probeSplit = (owner: BuilderPage | null, index: number, html: string, safe
   probeLock = run.catch(() => undefined)
   return run
 }
-const measureOnProbe = async (owner: BuilderPage | null, index: number, html: string, safety: number): Promise<Split | null | 'unknown'> => {
+const measureOnProbe = async (owner: BuilderPage | null, _index: number, html: string, safety: number): Promise<Split | null | 'unknown'> => {
   const sheet = probeSheetRef.value
   const content = probeContentRef.value
   if (!sheet || !content) return 'unknown'
@@ -1781,7 +1800,6 @@ const measureOnProbe = async (owner: BuilderPage | null, index: number, html: st
     probeTitleRef.value.textContent = title
     probeTitleRef.value.hidden = !title
   }
-  if (probeOutcomesRef.value) probeOutcomesRef.value.hidden = !(index === 0 && topicOutcomes.value.length)
   const count = blockCount(html)
   const fill = (markup: string) => {
     // laid out without loading anything that isn't needed for its size (no players)

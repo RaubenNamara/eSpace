@@ -479,7 +479,8 @@
         :style="{ top: headerHidden ? '0px' : `${headerHeight}px` }"
         :aria-label="`${currentHub.label} pages`"
       >
-        <div ref="hubTabsEl" class="hub-tabs-scroll font-nav flex items-center gap-2 overflow-x-auto px-4 sm:px-6 py-2.5" :class="{ 'hub-tabs-few': hubTabs.length <= 3 }">
+        <div class="flex items-center">
+        <div ref="hubTabsEl" class="hub-tabs-scroll flex-1 min-w-0 font-nav flex items-center gap-2 overflow-x-auto px-4 sm:px-6 py-2.5" :class="{ 'hub-tabs-few': hubTabs.length <= 3 }">
           <router-link
             v-for="tab in hubTabs"
             :key="tab.path"
@@ -492,6 +493,10 @@
             <span>{{ tab.label }}</span>
             <span v-if="badgeFor(tab.path)" class="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-semibold leading-[18px] text-center">{{ badgeFor(tab.path) > 9 ? '9+' : badgeFor(tab.path) }}</span>
           </router-link>
+        </div>
+        <!-- A page can put its own buttons at the far right of the tabs (Teleport to #hub-tabs-end),
+             e.g. the eNote builder's "Show bar" -->
+        <div id="hub-tabs-end" class="flex-shrink-0 flex items-center gap-2 pr-4 sm:pr-6 empty:hidden"></div>
         </div>
       </nav>
 
