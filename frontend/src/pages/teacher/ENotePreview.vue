@@ -40,6 +40,8 @@
         <!-- title and subject on one line, so the bar stays slim and the book gets the room -->
         <div class="min-w-0 flex items-baseline gap-2">
           <h1 class="text-sm sm:text-base font-bold text-[#061a55] dark:text-white truncate leading-tight">{{ topic?.title }}</h1>
+          <!-- the topic's learning outcomes ("In this topic you will"), in a popup -->
+          <OutcomesButton class="self-center" :outcomes="topic?.learning_outcomes || []" />
           <div class="flex items-center gap-2 flex-shrink-0">
             <span class="text-xs text-[#6b5a35] dark:text-gray-300 truncate">{{ topic?.subject_name }}</span>
             <span v-if="isPreviewMode" class="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#ecdfbd] dark:bg-gray-700 text-[#6b5a35] dark:text-gray-200">
@@ -611,30 +613,6 @@
                       <h2 v-if="hasMeaningfulTitle(page.title)" class="paper-title">
                         {{ page.title }}
                       </h2>
-                      <!-- First page: the topic's learning outcomes, as on the book's opening page -
-                           folded away (the book already listed them as it opened); a tap opens them -->
-                      <div v-if="page.id === pages[0]?.id && topic?.learning_outcomes?.length" class="paper-outcomes" :class="{ 'is-open': outcomesOpen }">
-                        <button
-                          type="button"
-                          class="paper-outcomes-head paper-outcomes-toggle"
-                          :aria-expanded="outcomesOpen"
-                          @mousedown.stop
-                          @touchstart.stop
-                          @click.stop="outcomesOpen = !outcomesOpen"
-                        >
-                          <span>In this topic you will</span>
-                          <span class="paper-outcomes-count" :title="`${topic.learning_outcomes.length} learning outcome${topic.learning_outcomes.length === 1 ? '' : 's'}`">{{ topic.learning_outcomes.length }}</span>
-                          <svg class="paper-outcomes-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
-                        </button>
-                        <ul v-show="outcomesOpen">
-                          <li v-for="(outcome, i) in topic.learning_outcomes" :key="i">
-                            <span class="paper-tick" aria-hidden="true">
-                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
-                            </span>
-                            <span>{{ outcome }}</span>
-                          </li>
-                        </ul>
-                      </div>
                       <div class="prose dark:prose-invert max-w-none enote-doc" :class="{ 'notebook-paper rounded-lg': topic?.page_style === 'notebook' }">
                         <!-- Every page, the one being read included, is drawn the same way, so a
                              highlight lands on the same words wherever it was made; the AI Tutor
@@ -1085,6 +1063,7 @@
 
 <script setup lang="ts">
 import { safeRichHtml } from '@/utils/safeHtml'
+import OutcomesButton from '@/components/enotes/OutcomesButton.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import TopicQuestions from '@/components/enotes/TopicQuestions.vue'
 import ExplainItBack from '@/components/enotes/ExplainItBack.vue'
@@ -1212,7 +1191,6 @@ const isMuted = usePersistedRef('espace:flipbook-muted', false)
 const preferSinglePage = usePersistedRef('espace:flipbook-single-page-preferred', false)
 const showIntro = ref(false)
 // The learning outcomes box on the first page starts folded (see its template)
-const outcomesOpen = ref(false)
 const showCompletion = ref(false)
 const flipbookRef = ref<InstanceType<typeof BookFlipbook> | null>(null)
 
@@ -2333,7 +2311,7 @@ watch(bookWrapRef, (el) => {
 })
 
 // The book is (re)built, resized, or its pages change: fit them all again
-watch(() => [pages.value, effectivePageWidth.value, effectivePageHeight.value, bookOrientation.value, orientationKnown.value, preferSinglePage.value, outcomesOpen.value, readMode.value], () => scheduleFit(250))
+watch(() => [pages.value, effectivePageWidth.value, effectivePageHeight.value, bookOrientation.value, orientationKnown.value, preferSinglePage.value, readMode.value], () => scheduleFit(250))
 // the book's new size and its writing's new scale go on screen together (see fitPages)
 watch(() => [effectivePageWidth.value, effectivePageHeight.value, bookOrientation.value], () => fitPages(), { flush: 'post' })
 // a picture finishing loading makes its page taller
