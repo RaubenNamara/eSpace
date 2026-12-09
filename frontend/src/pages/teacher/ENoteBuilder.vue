@@ -23,8 +23,8 @@
       <span v-if="autosaveStatus === 'saving'" class="hidden sm:inline text-xs text-yellow-600 dark:text-yellow-400">Saving...</span>
       <span v-else-if="autosaveStatus === 'error'" class="hidden sm:inline text-xs text-red-600 dark:text-red-400">Not saved</span>
       <span v-else-if="hasUnsavedChanges" class="hidden sm:inline text-xs text-amber-600 dark:text-amber-400">Unsaved changes</span>
-      <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold text-indigo-700 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-900/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 whitespace-nowrap" title="Show the eNote's top bar (Save draft, Preview, Publish...)" :aria-expanded="false" @click="setHeaderHidden(false)">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+      <button type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md ring-2 ring-indigo-200 dark:ring-indigo-800 whitespace-nowrap" title="Show the eNote's top bar (Save draft, Preview, Publish...)" :aria-expanded="false" @click="setHeaderHidden(false)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
         Show bar
       </button>
     </Teleport>
@@ -35,7 +35,7 @@
         <span v-else-if="autosaveStatus === 'error'" class="text-red-600 dark:text-red-400">Not saved</span>
         <span v-else-if="hasUnsavedChanges" class="text-amber-600 dark:text-amber-400">Unsaved changes</span>
         <span v-else class="text-gray-400">Saved</span>
-        <button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-md font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/40" title="Show the top bar" :aria-expanded="false" @click="setHeaderHidden(false)">
+        <button type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-md font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow" title="Show the top bar" :aria-expanded="false" @click="setHeaderHidden(false)">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
           Show bar
         </button>
@@ -361,7 +361,7 @@
         <div ref="deskRef" class="enote-desk flex-1 overflow-auto" :class="{ 'is-notebook': isNotebook }">
           <div v-if="currentPage" class="enote-desk-pages" :style="{ zoom: deskZoom }">
             <template v-for="(page, index) in pages" :key="page._key">
-              <div class="enote-desk-gap">
+              <div class="enote-desk-gap" :class="{ 'is-first': index === 0 }">
                 <button
                   v-if="index > 0"
                   type="button"
@@ -382,11 +382,6 @@
               >
                 <div :ref="el => setSheetRef(page._key, el)" class="enote-page-inner enote-sheet">
                   <div class="enote-fit">
-                    <div class="paper-meta">
-                      <span class="paper-label">Page {{ index + 1 }} of {{ pages.length }}</span>
-                      <span>{{ getPageWordCount(page.content) }} words</span>
-                      <span>{{ getReadingTime(page.content) }} min read</span>
-                    </div>
                     <h2 v-if="hasMeaningfulPageTitle(page.title)" class="paper-title">{{ page.title }}</h2>
                     <div class="prose dark:prose-invert max-w-none enote-doc" :class="{ 'notebook-paper rounded-lg': isNotebook }">
                       <div v-if="page === currentPage" :id="editSlotId(page)" class="enote-edit-slot"></div>
@@ -968,11 +963,6 @@
       <div class="enote-paper">
         <div ref="probeSheetRef" class="enote-page-inner enote-sheet">
           <div class="enote-fit">
-            <div class="paper-meta">
-              <span class="paper-label">Page 1 of 1</span>
-              <span>0 words</span>
-              <span>1 min read</span>
-            </div>
             <h2 ref="probeTitleRef" class="paper-title" hidden></h2>
             <div class="prose dark:prose-invert max-w-none enote-doc" :class="{ 'notebook-paper rounded-lg': isNotebook }">
               <div ref="probeContentRef"></div>
@@ -2929,7 +2919,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 4px 8px 64px;
+  padding: 0 8px 64px;
   width: max-content;
   min-width: 100%;
   box-sizing: border-box;
@@ -3007,8 +2997,8 @@ onUnmounted(() => {
 .enote-page-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 6px;
+  padding: 4px 8px;
   margin-top: -1px;
   border-radius: 0 0 8px 8px;
   background: rgba(255, 255, 255, 0.92);
@@ -3021,12 +3011,12 @@ onUnmounted(() => {
 .enote-bar-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 4px;
   max-width: 100%;
   min-width: 0;
-  padding: 8px 18px;
+  padding: 2px 10px;
   border-radius: 999px;
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 600;
   color: #4b5563;
   background: #f3f4f6;
@@ -3036,8 +3026,8 @@ onUnmounted(() => {
   background: #e5e7eb;
 }
 .enote-bar-btn :deep(svg) {
-  width: 18px;
-  height: 18px;
+  width: 13px;
+  height: 13px;
 }
 /* all three plain (no colours); one already made is marked by its tick */
 .enote-bar-btn {
@@ -3063,17 +3053,12 @@ onUnmounted(() => {
 /* smaller on a phone, so LO, AOI and Lab stay on one line under a narrow page */
 @media (max-width: 640px) {
   .enote-page-bar {
-    gap: 6px;
-    padding: 8px;
+    gap: 5px;
+    padding: 4px 6px;
   }
   .enote-bar-btn {
-    gap: 5px;
-    padding: 6px 12px;
-    font-size: 13px;
-  }
-  .enote-bar-btn :deep(svg) {
-    width: 15px;
-    height: 15px;
+    padding: 2px 9px;
+    font-size: 12px;
   }
 }
 
@@ -3081,15 +3066,25 @@ onUnmounted(() => {
 .enote-desk-gap {
   position: relative;
   width: var(--enote-page-w);
-  height: 30px;
+  height: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.enote-desk-gap.is-first {
+  height: 6px;
 }
 .enote-desk-gap.is-last {
   height: 48px;
 }
 .enote-insert-btn {
+  /* floats over the narrow gap between pages */
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -3120,8 +3115,9 @@ onUnmounted(() => {
 .enote-flow-tag {
   position: absolute;
   left: 2px;
-  bottom: 3px;
-  font-size: 10px;
+  bottom: 0;
+  font-size: 9px;
+  line-height: 10px;
   color: #78716c;
 }
 
