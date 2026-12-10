@@ -565,6 +565,11 @@ html .enote-doc > div > :first-child {
 html .enote-doc table.ck-table-resized {
   table-layout: fixed;
 }
+/* ...and a long word (e.g. "Antennae/feelers") wraps inside its cell rather than running into the next */
+html .enote-doc table.ck-table-resized td,
+html .enote-doc table.ck-table-resized th {
+  overflow-wrap: break-word;
+}
 /* nor does a page's last block push the foot of the page down with its margin */
 html .enote-doc > div > :last-child {
   margin-bottom: 0;

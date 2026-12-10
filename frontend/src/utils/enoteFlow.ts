@@ -93,12 +93,78 @@ export type Split =
   | { i: number; kind: 'text'; cut: number; move: number; units: number }
   /** list i, before its item `item` */
   | { i: number; kind: 'item'; item: number }
-  /** table i (a figure.table, or a bare table), before its row `row` (never inside its header rows) */
-  | { i: number; kind: 'row'; row: number }
+  /** table i (a figure.table, or a bare table), before its row `row` (never inside its header rows);
+   *  with its columns' widths as drawn (TableSize), so both parts are drawn as one table */
+  | ({ i: number; kind: 'row'; row: number } & Partial<TableSize>)
   /** block i and everything after it */
   | { i: number; kind: 'block' }
   /** the page's first block is taller than a whole page: nothing can move */
   | { i: number; kind: 'stuck' }
+
+/** A table's size as drawn: each column's share of the table (%), and the table's share of the page's
+ *  writing width (%). Written into both parts of a table split across pages, so the part carried on
+ *  has the same columns and width as the first part - one table, as in Word. */
+export type TableSize = { cols: number[]; width: number }
+
+/** The size of a drawn table block (a figure.table or a bare table) - null when it can't be told */
+export function measureTable(el: Element): TableSize | null {
+  const table = tableOf(el)
+  const area = el.parentElement?.getBoundingClientRect().width || 0
+  const box = el.getBoundingClientRect().width
+  if (!table || !area || !box) return null
+  // each column's width, from a cell spanning just that column (rowspans and colspans counted)
+  const widths: number[] = []
+  const taken: boolean[][] = []
+  Array.from(table.rows).forEach((row, r) => {
+    let c = 0
+    for (const cell of Array.from(row.cells)) {
+      while (taken[r]?.[c]) c++
+      const cs = Math.max(1, cell.colSpan || 1)
+      const rs = Math.max(1, cell.rowSpan || 1)
+      for (let dr = 0; dr < rs; dr++) for (let dc = 0; dc < cs; dc++) (taken[r + dr] ||= [])[c + dc] = true
+      if (cs === 1 && widths[c] === undefined) widths[c] = cell.getBoundingClientRect().width
+      c += cs
+    }
+  })
+  const n = Math.max(0, ...taken.map(t => t.length))
+  if (!n || widths.length !== n || widths.some(w => !(w > 0))) return null
+  const sum = widths.reduce((a, b) => a + b, 0)
+  const round = (v: number) => Math.round(v * 100) / 100
+  return { cols: widths.map(w => round((w / sum) * 100)), width: Math.min(100, round((box / area) * 100)) }
+}
+
+/** Gives a table block (in an inert document) the size `m`, unless its columns are sized already */
+function freezeTable(block: Element, m: TableSize): void {
+  const table = tableOf(block)
+  if (!table || table.querySelector(':scope > colgroup')) return
+  const doc = table.ownerDocument
+  const group = doc.createElement('colgroup')
+  for (const c of m.cols) {
+    const col = doc.createElement('col')
+    col.setAttribute('style', `width:${c}%;`)
+    group.appendChild(col)
+  }
+  table.insertBefore(group, table.firstChild)
+  table.classList.add('ck-table-resized')
+  const holder = block as HTMLElement
+  if (!/(^|;)\s*width\s*:/.test(holder.getAttribute('style') || '')) {
+    holder.setAttribute('style', `${holder.getAttribute('style') || ''}width:${m.width}%;`)
+  }
+}
+
+/** A table already split across two pages (its second part marked as carried on) given the size of
+ *  its first part as drawn, in both pages' HTML - for tables split before parts kept their size */
+export function freezeSplitTable(prevHtml: string, nextHtml: string, m: TableSize): [string, string] | null {
+  const A = parseBlocks(prevHtml)
+  const B = parseBlocks(nextHtml)
+  const last = A.blocks[A.blocks.length - 1]
+  const first = B.blocks[0]
+  if (!last || !first || !first.classList.contains(CONT_CLASS) || !tableOf(last) || !tableOf(first)) return null
+  if (tableOf(first)!.querySelector(':scope > colgroup')) return null
+  freezeTable(last, m)
+  freezeTable(first, m)
+  return [outer(A.blocks), outer(B.blocks)]
+}
 
 const isHeading = (el: Element) => /^H[1-6]$/.test(el.tagName)
 /** The table a block is (a bare table) or holds (CKEditor's figure.table) */
@@ -137,7 +203,7 @@ export function findSplit(blocks: Element[], limit: number): Split | null {
       const rows = Array.from(table.rows)
       const head = table.tHead ? table.tHead.rows.length : 0
       const j = rows.findIndex(row => row.getBoundingClientRect().bottom > limit + 0.5)
-      if (j > head) return { i, kind: 'row', row: j }
+      if (j > head) return { i, kind: 'row', row: j, ...(measureTable(el) ?? {}) }
     }
     // the whole block goes on - with the heading just above it, so a heading never ends a page
     let s = i
@@ -171,6 +237,8 @@ export function splitHtml(html: string, s: Split): [string, string] | null {
     const table = tableOf(el)
     const rows = table ? Array.from(table.rows) : []
     if (!table || s.row <= 0 || s.row >= rows.length) return [outer(blocks.slice(0, s.i)), outer(blocks.slice(s.i))]
+    // both parts keep the columns and width the table has as drawn (copied to the part that goes on)
+    if (s.cols && s.width) freezeTable(el, { cols: s.cols, width: s.width })
     const tableCopy = table.cloneNode(false) as Element
     const cols = table.querySelector(':scope > colgroup')
     if (cols) tableCopy.appendChild(cols.cloneNode(true))
