@@ -1040,8 +1040,8 @@ import { autoEmbedYoutube, resolveContentAssetUrls } from '@/utils/richContent'
 import { ENOTE_PAGE_W, ENOTE_PAGE_H, ENOTE_PAGE_PAD_BOTTOM, ENOTE_MAX_READER_ZOOM, hasMeaningfulPageTitle, cleanOutcomes } from '@/utils/enotePage'
 import { downloadENoteBookPdf } from '@/utils/enoteBookPdf'
 import {
-  boundaries, blockCount, findSplit, hasContent, joinFlow, mapSplitToNext, markContinued, pageLimitY, splitHtml, takeContinued,
-  type Split
+  boundaries, blockCount, findSplit, freezeSplitTable, hasContent, joinFlow, mapSplitToNext, markContinued, measureTable, pageLimitY, splitHtml, takeContinued,
+  type Split, type TableSize
 } from '@/utils/enoteFlow'
 import type { ENoteTopic, ENotePage, ENotePageForm, ENotePageNarration } from '@/types/enotes'
 import { useToastStore } from '@/stores/toast'
@@ -2053,6 +2053,60 @@ const flowOnce = async () => {
   }
 }
 
+// A table in the open page given fixed column widths and a width (unless its columns are sized)
+const sizeModelTable = (table: any, m: TableSize) => {
+  const ed = editorInstance
+  if (!ed?.commands.get('resizeColumnWidths') || !table?.is?.('element', 'table')) return false
+  if (Array.from(table.getChildren()).some((c: any) => c.is('element', 'tableColumnGroup'))) return false
+  ed.execute('resizeColumnWidths', { table, columnWidths: m.cols.map(c => `${c}%`), tableWidth: table.getAttribute('tableWidth') || `${m.width}%` })
+  return true
+}
+
+// Tables split across pages before both parts kept their size: the part carried on was drawn with
+// its own columns (another width, another place). Each such pair gets the size of its first part as
+// drawn on the desk, saved like any change.
+const deskBlocks = (page: BuilderPage): Element[] => {
+  if (page === currentPage.value) {
+    const ed = editableEl()
+    return ed ? Array.from(ed.children).filter(el => !el.classList.contains('ck-fake-selection-container')) : []
+  }
+  const doc = sheetEls[page._key]?.querySelector('.enote-doc > div')
+  return doc ? Array.from(doc.children) : []
+}
+const repairSplitTables = async () => {
+  await nextTick()
+  await imagesReady(document.querySelector('.enote-desk-pages'))
+  for (let i = 1; i < pages.value.length; i++) {
+    const prev = pages.value[i - 1]
+    const next = pages.value[i]
+    if (!next.flows_on || next === currentPage.value || !(next.content || '').includes('enote-cont')) continue
+    const blocks = deskBlocks(prev)
+    const last = blocks[blocks.length - 1]
+    const m = last ? measureTable(last) : null
+    const res = m ? freezeSplitTable(prev.content || '', next.content || '', m) : null
+    if (!m || !res) continue
+    if (prev === currentPage.value) {
+      const ed = editorInstance
+      const root = ed?.model.document.getRoot()
+      const table = root?.getChild(root.childCount - 1)
+      let done = false
+      applyingFlow = true
+      try {
+        ed?.model.enqueueChange({ isUndoable: false }, () => { done = sizeModelTable(table, m) })
+      } finally {
+        applyingFlow = false
+      }
+      if (!done) continue
+      prev.content = ed.getData()
+    } else {
+      prev.content = res[0]
+    }
+    next.content = res[1]
+    markDirty(prev)
+    markDirty(next)
+  }
+}
+
 // The open page is too long: the rest goes to the top of the next page
 const pushOverflow = async (page: BuilderPage, f: LiveSplit) => {
   const ed = editorInstance
@@ -2079,6 +2133,9 @@ const pushOverflow = async (page: BuilderPage, f: LiveSplit) => {
     model.enqueueChange({ isUndoable: false }, (w: any) => {
       if (f.s.kind === 'row') {
         const table = f.cut.parent
+        // the part that stays keeps the columns and width it has now, as the part going on does
+        // (splitHtml), so the two are drawn as one table
+        if (f.s.cols && f.s.width) sizeModelTable(table, { cols: f.s.cols, width: f.s.width })
         w.remove(w.createRange(w.createPositionAfter(table), w.createPositionAt(root, 'end')))
         for (let k = table.childCount - 1; k >= f.cut.offset; k--) {
           const child = table.getChild(k)
@@ -2437,6 +2494,7 @@ const onEditorReady = (editor: any) => {
   nextTick(() => {
     if (currentPage.value) noteLongPage(currentPage.value)
     measureLongSheets()
+    repairSplitTables().catch(err => console.warn('Split table repair skipped', err))
   })
 }
 
