@@ -361,26 +361,37 @@ html .enote-doc table {
   margin: 1em 0;
 }
 
+/* Tables: clear on the cream paper - firm borders, near-black writing, a bold header row (the
+   text size stays as it was, so pages already laid out still fit). !important beats CKEditor's
+   own pale table borders, so the builder shows them the same. */
 html .enote-doc th,
 html .enote-doc td {
-  border: 1px solid #e5e7eb;
+  border: 1px solid #8b7a5c !important;
   padding: 0.5em 0.75em;
   text-align: left;
   vertical-align: top;
+  color: #111827;
+  font-weight: 500;
 }
 
 .dark .enote-doc th,
 .dark .enote-doc td {
-  border-color: #4b5563;
+  border-color: #6b7280 !important;
+  color: #f3f4f6;
 }
 
-html .enote-doc th {
-  background: #f9fafb;
-  font-weight: 600;
+html .enote-doc th,
+html .enote-doc table > thead td,
+html .enote-doc table > tbody > tr:first-child > th {
+  background: #efe3c4 !important;
+  color: #1f1a10;
+  font-weight: 700;
 }
 
-.dark .enote-doc th {
-  background: #374151;
+.dark .enote-doc th,
+.dark .enote-doc table > thead td {
+  background: #374151 !important;
+  color: #fff;
 }
 
 html .enote-doc th p,
