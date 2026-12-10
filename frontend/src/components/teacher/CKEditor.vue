@@ -58,6 +58,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { attachTableCornerResize } from '@/utils/tableCornerResize'
 import { Ckeditor } from '@ckeditor/ckeditor5-vue'
 import 'ckeditor5/ckeditor5.css'
 
@@ -1254,6 +1255,7 @@ const emitUpdate = (...args: unknown[]) => {
 
 // ---- Insert Table... (from the Table drop-down) ----
 let editorInstance: any = null
+let detachTableResize: (() => void) | null = null
 const tableDialog = ref<{ columns: number; rows: number; header: boolean } | null>(null)
 const openTableDialog = () => { tableDialog.value = { columns: 3, rows: 3, header: false } }
 const insertTableFromDialog = () => {
@@ -1285,6 +1287,8 @@ const placeToolbar = (editor: any) => {
 const onReady = (editor: any) => {
   emit('ready', editor)
   editorInstance = editor
+  // Word-like corner handle: drag a table's bottom-right corner to size the whole table
+  try { detachTableResize?.(); detachTableResize = attachTableCornerResize(editor) } catch (err) { console.warn('Table corner resize skipped', err) }
   try { buildRibbon(editor, openTableDialog, ribbonGroups(props.pageMode)) } catch (err) { console.warn('Ribbon layout skipped', err) }
   if (props.pageMode) {
     placeToolbar(editor)
@@ -1364,6 +1368,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  detachTableResize?.()
+  detachTableResize = null
   editorConfig.value = null
   movedToolbar?.remove()
   movedToolbar = null
