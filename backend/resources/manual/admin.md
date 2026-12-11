@@ -1,0 +1,254 @@
+# Audience: admin
+<!-- Tusome user manual - school administrators and the super admin. Format: see everyone.md. -->
+
+## My admin dashboard
+Q: What is on the admin dashboard?
+Q: How do I see what is happening in the school?
+Keywords: admin dashboard, school activity, overview, finish setting up
+
+1. **Finish setting up** lists what is still missing in the school's setup, each with a **Fix** button.
+2. **Jump in**: enrol students, see who is enrolled, Supervision, post a notice, Teachers, bulk enrolment, Reports and Settings.
+3. **Signed in this week** and **Enrolment** show who is using Tusome and where the learners are.
+4. **School activity** (Today, 7 days or 30 days) shows who signed in, when, from where and on what device, and what each teacher and HOD did - or "Viewed only".
+5. **Daily teacher report** ranks today's teachers by the work they did; **Teacher report** gives the same for a day, a week or a month, as a PDF too.
+
+## Student sign-ins
+Q: How do I see which students signed in?
+Q: What did a student do on Tusome?
+Keywords: student sign-ins, login history, student activity
+
+1. From the dashboard, open **Student sign-ins** - the full list of students' sign-ins.
+2. The eye on a row shows what that student did in Tusome, in the chosen period and since they last signed in.
+
+## Setting up the school
+Q: How do I set up a new school?
+Q: How do I add terms and classes?
+Keywords: setup, academic year, terms, classes, streams, departments, subjects
+
+1. **School setup > Academic Years**: add the year. **Terms**: add its terms. The current term follows the calendar - when a term starts it becomes the current one by itself (you can turn that off on Terms).
+2. **School setup > Classes**: add classes and their streams (e.g. S.1 A, S.1 B).
+3. **School setup > Departments** and **Subjects**: add departments and their subjects.
+4. **System > Settings**: set the school details and crest - they appear on report cards.
+
+## The curriculum and exam dates
+Q: How do I add the curriculum topics?
+Q: How do I add exam dates?
+Keywords: curriculum, topics, exam dates, syllabus
+
+1. **School setup > Curriculum** holds the curriculum topics that eNotes and assessments link to (and that order the eNotes shelf).
+2. **School setup > Exam dates**: add each exam, for one class or every class. Learners see the countdown.
+
+## Adding a student
+Q: How do I add a student?
+Q: How do I register a new learner?
+Keywords: add student, new student, register learner, enrol
+
+1. Open **People**, then **Students**, and add the student with their class.
+2. Enrol them in their class and departments so they see their subjects.
+
+Tip: At St Mark's, learners also come in from SMIS; the super admin can sync them.
+
+## Adding teachers and HODs
+Q: How do I add a teacher?
+Q: How do I import teachers?
+Q: How do I make someone an HOD?
+Keywords: add teacher, import teachers, spreadsheet, hod, head of department
+
+1. **People > Teachers**: add a teacher, or import teachers from a spreadsheet.
+2. **People > Assign Teachers**: assign teachers to departments, subjects and classes.
+3. **People > HODs**: choose the HOD who leads each department.
+
+## Resetting someone's password
+Q: How do I reset a password?
+Q: A teacher is locked out
+Q: A student forgot their password
+Keywords: reset password, locked out, unlock account, forgot password
+
+1. Open **People**, then **Students** or **Teachers**, and find the person.
+2. Open **Edit** and reset their password. Teachers choose their own new one when they next sign in.
+3. The lock from too many wrong passwords lifts at once after a reset.
+4. Tell them the new password privately (call or message them), never in a group.
+
+## Suspending or deleting a teacher
+Q: How do I stop a teacher from signing in?
+Q: A teacher has left, what do I do?
+Q: How do I restore a deleted teacher?
+Keywords: suspend teacher, delete teacher, teacher left, deactivate, restore
+
+1. **Suspend** a teacher to stop them signing in at once (they are signed out everywhere). Their eNotes, assessments and other work stay for students.
+2. **Delete** a teacher who has left: they can no longer sign in and their work disappears from Tusome, but students keep the marks they earned.
+3. Restore a deleted teacher, with their work, within 30 days if it was a mistake. After 30 days it is gone for good.
+
+## Removing a profile photo
+Q: How do I remove someone's photo?
+Keywords: remove photo, profile picture, unsuitable photo
+
+1. Open **Edit** on the student, teacher, HOD or admin (super admin only).
+2. Choose **Remove photo**. Their initials show until a new photo is uploaded.
+
+## Enrolling many students in a subject from a spreadsheet
+Q: How do I enrol students in an optional subject?
+Q: How do I bulk enrol students?
+Keywords: bulk enrolment, spreadsheet, excel, optional subject, sitting plan, class list
+
+1. Open **People**, then **Bulk enrolment**, and choose the file. Check the class and the academic year.
+2. Each sheet shows how many students it lists, with its subject picked when the sheet name matches one.
+3. Press **Check the names**. Tusome finds each student by name and stream, even with small spelling slips.
+4. Names it is not sure of come first: choose the right student or leave them out.
+5. Press **Enrol**. Running the same sheet again never enrols anyone twice.
+
+Tip: The sheet needs a NAME (or NAMES) column and a STREAM column.
+
+## Promoting students to the next class
+Q: How do I promote students?
+Q: How do I move students to the next class?
+Keywords: promotion, promote, new year, next class
+
+1. In the last term of the year, open **People**, then **Promotion**.
+2. Move students up to their next class. Their history stays in Academic History.
+3. Add the next term on **Terms**, so dashboards and report cards move on.
+
+## Parents' weekly update links
+Q: How do I give a parent access?
+Q: How do parents see their child's progress?
+Keywords: parents, guardian, parent link, weekly email, weekly update
+
+1. Open **People**, then **Parents**, and tap **Add a parent**.
+2. Find the learner, then type the parent's name - and their email for the weekly email.
+3. The link is copied for you: send it to the parent by SMS or email. No account or password is needed.
+4. Turn off a link at any time - it stops working at once.
+
+Tip: **Send this week's now** emails every parent who hasn't had one today.
+
+## Supervising departments and teachers
+Q: How do I supervise teachers?
+Q: Which teachers have not set work?
+Q: How do I print the teacher follow-up report?
+Keywords: supervision, follow up teachers, not marking, set nothing, teacher report
+
+1. Open **Assessment**, then **Supervision**, and pick the term.
+2. The figures at the top count the teachers to follow up - tap one to list only those teachers.
+3. Each department card shows work set, scripts waiting, how many learners handed in, and teachers who set nothing.
+4. Tap a teacher for every assessment they set: handed in, waiting (and for how long), and marked.
+5. **Send a reminder** notifies the teacher, with a message already written.
+6. **Print report** opens the teacher follow-up report for the term, with lines for the Director of Studies and the head teacher to sign.
+
+Tip: A teacher is flagged when they set nothing this term, have scripts waiting more than 7 days, fewer than half their learners hand in, or have not signed in for 14 days.
+
+## Looking after the school's assessments
+Q: How do I publish a teacher's draft assessment?
+Q: How do I take down an assessment?
+Keywords: assessments, publish draft, move back to draft, take down
+
+1. Open **Assessment**, then **Assessments** - every teacher's work, with whether students can see it now.
+2. A teacher left one in draft? Tap its **Draft** badge and choose **Publish to students**.
+3. To take one down, tap the badge of a published assessment and choose **Move back to draft**. Students stop seeing it, their work is kept, and its marks leave report cards until it is published again.
+
+## The school's content
+Q: How do I add books for the whole school?
+Q: How do I unpublish eNotes?
+Keywords: content, elibrary, videos, item bank, enotes, publish
+
+1. Open **Content**, then **eLibrary** (or **Videos**, or **Item Bank**), and choose **Add**.
+2. Pick the department, then who gets it: the whole department, every stream of one class, or a single stream.
+3. **Content > eNotes**: each book on the shelf has **Publish** and **Move to draft**, and opens in the reader students use.
+
+## Making report cards
+Q: How do I make report cards?
+Q: How do I generate report cards for a class?
+Q: Why is a student missing a report card?
+Keywords: report cards, generate, class pdf, termly report, missing report
+
+1. Open **Reports**, then **Reports** (Report Cards), and pick the term and a class.
+2. Read the check at the top: each subject's assessments, how many learners have a mark, and who has none.
+3. Press **Generate all** - or make one learner's card at a time.
+4. **Download Class PDF** puts the whole class in one file to print.
+
+Tip: A report card needs marks in at least 5 subjects that term - Generate all skips other learners and lists their names.
+
+## Releasing report cards
+Q: How do I release reports to students?
+Q: How do students see their report cards?
+Keywords: release reports, publish reports, show reports to students
+
+1. On **Reports**, choose **Release reports**.
+2. Choose who may see them (students, teachers, HODs) and for which term.
+3. Learners are told, with a little celebration that suits their score.
+4. **Released now** lists what is out; each can be taken back.
+
+## End of term
+Q: What do I do at the end of term?
+Q: How do I close the term?
+Keywords: end of term, close term, checklist
+
+1. Open **Reports**, then **End of term** (it also shows on the dashboard in a term's last four weeks).
+2. **Marking finished**: open the teacher report to see who still has scripts to mark.
+3. **Paper exam marks entered**: every paper exam set to count on report cards needs a mark for each learner.
+4. **Report cards made**: tap a class to open Reports with it chosen, check, then **Generate all**.
+5. In the last term, use **Promotion**; then add the next term on **Terms**.
+
+## School impact report
+Q: How do I show the board how Tusome is used?
+Keywords: school impact, monthly report, board report
+
+1. Open **Reports**, then **School impact** - a month of learning on Tusome against the month before.
+2. Pick the month and press **Print / save PDF**.
+
+## Engagement and rewards
+Q: How do I see engagement across the school?
+Q: How do I set badges?
+Keywords: engagement, analytics, rewards, badges
+
+1. **Reports > Engagement** shows activity across the school.
+2. **Reports > Rewards & Badges** sets the rules for achievements.
+
+## Discipline cases (admin)
+Q: How do I see all discipline cases?
+Q: How do I print the disciplinary report?
+Keywords: cases, discipline, disciplinary report, committee
+
+1. Open **People**, then **Cases**: every learner with a discipline case, with evidence.
+2. Print the disciplinary report for a learner, a stream, a class or the whole school.
+3. Admins resolve cases and note decisions; only the super admin deletes.
+
+## Noticeboard for the school
+Q: How do I post a notice to everyone?
+Q: How do I pin a notice?
+Keywords: noticeboard, notice, announcement, pin
+
+1. Open **Notices**, then **Noticeboard**.
+2. Post to everyone, all students, all staff, or a class. Pin important ones to the top, and set a date for it to come down.
+3. Notices slide across everyone's dashboard until they have read them.
+
+## Messages and login help (super admin)
+Q: Where are login help messages?
+Q: How do I answer people who can't sign in?
+Q: How do I reply to students who message me?
+Keywords: messages, login help, inbox, super admin messages, can't sign in
+
+1. Open **Messages** in the menu. A number shows what is unread, login help included.
+2. Chats with students and teachers work like any chat - answer them there.
+3. Tap the **Login help** chip for messages from the sign-in page, grouped **Waiting for you** and **Sorted out**.
+4. Tap one: their message, the account their username matches (with class), and their phone or email with **Call** or **Send an email**.
+5. **Answer in Tusome** opens a chat with that account. Reset their password first if that is the problem.
+6. **Mark sorted out** when it is done.
+
+Tip: A learner or teacher who only greets you gets an automatic reply asking how you can help.
+
+## Reading chats across the school
+Q: How do I see students' chats?
+Q: Can I monitor conversations?
+Keywords: chats monitor, read chats, conversations, safeguarding
+
+1. Open **Chats** - the read-only monitor of conversations across the school.
+2. Blocked chats stay visible here too.
+
+## System logs and settings
+Q: Where are the sign-in logs?
+Q: How do I change school settings?
+Keywords: system logs, settings, admins, privacy reports, feedback, demo requests
+
+1. **System > System logs** shows every sign-in.
+2. **System > Settings**: school details, crest and options.
+3. **System > Admins** manages administrator accounts.
+4. **System > Demo requests**, **Privacy reports** and **Feedback** list what people sent from the website.

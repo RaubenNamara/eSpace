@@ -243,6 +243,20 @@
               </div>
             </div>
             
+            <!-- Tusome Assistant: chat about using Tusome (answers from the knowledge base for this role) -->
+            <button
+              type="button"
+              @click="showHelp = true"
+              class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+              title="Tusome Assistant - ask how to do anything"
+              aria-label="Tusome Assistant"
+            >
+              <svg class="w-6 h-6 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+            </button>
+            <AssistantPanel :open="showHelp" @close="showHelp = false" />
+
             <!-- Dark Mode toggle -->
             <button
               @click="toggleTheme"
@@ -622,6 +636,7 @@ import { useChatBadgeStore } from '../stores/chatBadge'
 import { useReadModeStore } from '../stores/readMode'
 import ProfileSettingsModal from '../components/profile/ProfileSettingsModal.vue'
 import NotificationPanel from '../components/notifications/NotificationPanel.vue'
+import AssistantPanel from '../components/help/AssistantPanel.vue'
 import GlobalSearchBar from '../components/search/GlobalSearchBar.vue'
 import CommandPalette, { type PaletteAction } from '../components/common/CommandPalette.vue'
 import { resolveAssetUrl } from '@/utils/url'
@@ -739,6 +754,7 @@ const sendPresencePing = () => {
 const NOTIFICATIONS_POLL_INTERVAL_MS = 30000
 const unreadNotificationCount = ref(0)
 const showNotifications = ref(false)
+const showHelp = ref(false)
 const notificationsContainer = ref<HTMLElement | null>(null)
 let notificationsTimer: ReturnType<typeof setInterval> | null = null
 
@@ -1021,7 +1037,7 @@ const showStudentTabs = computed(() => menuRole.value === 'student' && !shouldHi
 // ---- The command palette (Ctrl/Cmd + K) ----
 const paletteActions = computed<PaletteAction[]>(() => {
   const go = (path: string) => () => router.push(path)
-  const common: PaletteAction[] = [{ label: themeStore.isDarkMode ? 'Switch to light mode' : 'Switch to dark mode', hint: 'Appearance', run: () => themeStore.toggleTheme() }]
+  const common: PaletteAction[] = [{ label: themeStore.isDarkMode ? 'Switch to light mode' : 'Switch to dark mode', hint: 'Appearance', run: () => themeStore.toggleTheme() }, { label: 'Ask the Tusome Assistant', hint: 'How do I...', run: () => { showHelp.value = true } }]
   const byRole: Record<string, PaletteAction[]> = {
     student: [
       { label: 'Create a study group', hint: 'Chats', run: go('/student/chat?group=new') },

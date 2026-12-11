@@ -280,6 +280,114 @@ class ChatService
         return (bool) $stmt->fetchColumn();
     }
 
+    // ---- Blocking -------------------------------------------------------------------------------
+    // A student, teacher or HOD can block the other person in a direct chat: from then on neither
+    // can send there (the blocked person is told they can't message this person) until the
+    // blocker unblocks. Group and class chats are not affected, and the super admin can't be
+    // blocked (that is where learners and staff go for help). Nothing is deleted: the admin's
+    // chat monitor still sees the whole chat. An HOD is the same person as their teacher account,
+    // so 'hod' is kept as 'teacher' (the id is teachers.id in both).
+
+    private bool $blockTableReady = false;
+
+    private function ensureBlockTable(): void
+    {
+        if ($this->blockTableReady) {
+            return;
+        }
+        $this->getDb()->exec(
+            "CREATE TABLE IF NOT EXISTS chat_blocks (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                blocker_id INT UNSIGNED NOT NULL,
+                blocker_role VARCHAR(20) NOT NULL,
+                blocked_id INT UNSIGNED NOT NULL,
+                blocked_role VARCHAR(20) NOT NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_chat_block (blocker_id, blocker_role, blocked_id, blocked_role),
+                KEY idx_chat_blocked (blocked_id, blocked_role)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+        $this->blockTableReady = true;
+    }
+
+    private static function blockRole(string $role): string
+    {
+        return $role === 'hod' ? 'teacher' : $role;
+    }
+
+    /** The other person in a direct chat, or null (group/class chat, or nobody else) */
+    private function directOther(int $conversationId, int $userId, string $userRole): ?array
+    {
+        $stmt = $this->getDb()->prepare(
+            "SELECT cp.user_id, cp.user_role FROM chat_conversations c
+             INNER JOIN chat_participants cp ON cp.conversation_id = c.id AND NOT (cp.user_id = :uid AND cp.user_role = :role)
+             WHERE c.id = :cid AND c.type = 'direct' LIMIT 1"
+        );
+        $stmt->execute(['cid' => $conversationId, 'uid' => $userId, 'role' => $userRole]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ? ['id' => (int) $row['user_id'], 'role' => (string) $row['user_role']] : null;
+    }
+
+    /**
+     * Who has blocked whom in this chat, for the person looking:
+     * can_block (a direct chat with a student or teacher), blocked_by_me, blocked_me.
+     */
+    public function blockState(int $conversationId, int $userId, string $userRole): array
+    {
+        $other = $this->directOther($conversationId, $userId, $userRole);
+        if ($other === null || !in_array(self::blockRole($other['role']), ['student', 'teacher'], true)) {
+            return ['can_block' => false, 'blocked_by_me' => false, 'blocked_me' => false];
+        }
+        $this->ensureBlockTable();
+        $me = [$userId, self::blockRole($userRole)];
+        $them = [$other['id'], self::blockRole($other['role'])];
+        $stmt = $this->getDb()->prepare(
+            "SELECT blocker_id, blocker_role FROM chat_blocks
+             WHERE (blocker_id = ? AND blocker_role = ? AND blocked_id = ? AND blocked_role = ?)
+                OR (blocker_id = ? AND blocker_role = ? AND blocked_id = ? AND blocked_role = ?)"
+        );
+        $stmt->execute([...$me, ...$them, ...$them, ...$me]);
+        $byMe = false;
+        $byThem = false;
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $b) {
+            if ((int) $b['blocker_id'] === $me[0] && $b['blocker_role'] === $me[1]) {
+                $byMe = true;
+            } else {
+                $byThem = true;
+            }
+        }
+        return ['can_block' => true, 'blocked_by_me' => $byMe, 'blocked_me' => $byThem];
+    }
+
+    /** Why this person can't send in this chat right now, or null if they can */
+    public function sendBlockedReason(int $conversationId, int $userId, string $userRole): ?string
+    {
+        $state = $this->blockState($conversationId, $userId, $userRole);
+        if ($state['blocked_by_me']) {
+            return 'You blocked this person. Unblock them to send a message.';
+        }
+        if ($state['blocked_me']) {
+            return "You can't send messages to this person.";
+        }
+        return null;
+    }
+
+    /** Block or unblock the other person in a direct chat. False when this chat can't be blocked. */
+    public function setBlocked(int $conversationId, int $userId, string $userRole, bool $blocked): bool
+    {
+        $other = $this->directOther($conversationId, $userId, $userRole);
+        if ($other === null || !in_array(self::blockRole($other['role']), ['student', 'teacher'], true)) {
+            return false;
+        }
+        $this->ensureBlockTable();
+        $params = [$userId, self::blockRole($userRole), $other['id'], self::blockRole($other['role'])];
+        $sql = $blocked
+            ? "INSERT IGNORE INTO chat_blocks (blocker_id, blocker_role, blocked_id, blocked_role) VALUES (?, ?, ?, ?)"
+            : "DELETE FROM chat_blocks WHERE blocker_id = ? AND blocker_role = ? AND blocked_id = ? AND blocked_role = ?";
+        $this->getDb()->prepare($sql)->execute($params);
+        return true;
+    }
+
     /**
      * Clears every chat this person is in, for them only (chat_participants.cleared_at, as
      * clearChat) - nothing is deleted, so the admin's chat monitor still has it all. Returns how
@@ -491,7 +599,11 @@ class ChatService
             ? $this->getUserPresence((int) $row['user_id'], $row['user_role'])
             : null;
 
-        return ['activity' => $this->getActivity($conversationId, $userId, $userRole), 'presence' => $presence];
+        return [
+            'activity' => $this->getActivity($conversationId, $userId, $userRole),
+            'presence' => $presence,
+            'block' => $this->blockState($conversationId, $userId, $userRole),
+        ];
     }
 
     /**

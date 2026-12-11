@@ -55,7 +55,8 @@ export const GUIDE: GuidePart[] = [
         id: 'help', title: 'Getting help', icon: 'chat',
         intro: `Stuck? This guide is open from the menu at any time (User guide). For anything else, here is who to ask.`,
         steps: [
-          'Your account, password, class or subjects: ask your school\'s Tusome administrator - they can reset a password or move you to the right class straight away. Students and teachers can write to the super admin with the round message button at the bottom right of every page (it opens your chat with them), or from the sign-in page if you can\'t get in.',
+          'How do I...? Tap the ? button at the top of any page for the Tusome Assistant and ask in your own words - it chats with you and writes the steps out, from the Tusome manual for your role. It only helps with using Tusome, not schoolwork.',
+          'Your account, password, class or subjects: ask your school\'s Tusome administrator - they can reset a password or move you to the right class straight away. Students and teachers can write to the super admin with the round message button at the bottom left of every page (it opens your chat with them), or from the sign-in page if you can\'t get in.',
           'Your work, marks or a lesson: ask your teacher, or message them in Chats.',
           `Something in Tusome is not working: write to Tusome support at ${SUPPORT_EMAIL} (Support, at the bottom of the menu, opens an email for you).`,
           'In your email, say your school, whether you are a student, teacher, HOD or admin, the page you were on and what happened - a screenshot helps a lot.'
@@ -133,8 +134,8 @@ export const GUIDE: GuidePart[] = [
       },
       {
         id: 's-more', title: 'Achievements, history and chats', icon: 'trophy',
-        steps: ['Achievements shows your badges and your class growth board - improvement counts, not just top marks.', 'Academic History lists every class and year you\'ve been part of.', 'Chats lets you message your teachers and classmates, with photos and voice notes. A number on a chat counts the messages you have not read yet.', 'Need the super admin? The round message button at the bottom right opens your chat with them.'],
-        tips: ['In the chat menu, Chat look changes the colours of your chats, and you can turn the message sound off.']
+        steps: ['Achievements shows your badges and your class growth board - improvement counts, not just top marks.', 'Academic History lists every class and year you\'ve been part of.', 'Chats lets you message your teachers and classmates, with photos and voice notes. A number on a chat counts the messages you have not read yet.', 'Need the super admin? The round message button at the bottom left opens your chat with them.'],
+        tips: ['In the chat menu, Chat look changes the colours of your chats, and you can turn the message sound off.', 'Someone bothering you? Open the chat, tap the menu and Block them - they can\'t message you again until you Unblock (the super admin can\'t be blocked). Tell a teacher too if it is serious.']
       }
     ]
   },
@@ -229,8 +230,8 @@ export const GUIDE: GuidePart[] = [
       },
       {
         id: 't-chat', title: 'Chats', icon: 'chat',
-        steps: ['Open Chats (the speech bubble at the top, or Chats in the menu).', 'Tap the new chat button to message a colleague, a student, one of your classes or a single stream - a class message goes to its group chat, which every student in it sees.', 'To reach the super admin, use the Super admin tab in New chat, or the round message button at the bottom right of any page.', 'Send photos, files and voice notes; grey ticks mean delivered, blue ticks read. A number on a chat counts what you have not read.', 'Your HOD can message you, or every teacher in the department at once - that is your department\'s teachers group, and you can reply in it.'],
-        tips: ['Clear chat, and Clear all chats in the chat list\'s menu, remove messages from your view only - the people you chatted with keep them.', 'Chat look (in the menu) changes your chat colours, light or dark; you can also turn the message sound off.']
+        steps: ['Open Chats (the speech bubble at the top, or Chats in the menu).', 'Tap the new chat button to message a colleague, a student, one of your classes or a single stream - a class message goes to its group chat, which every student in it sees.', 'To reach the super admin, use the Super admin tab in New chat, or the round message button at the bottom left of any page.', 'Send photos, files and voice notes; grey ticks mean delivered, blue ticks read. A number on a chat counts what you have not read.', 'Your HOD can message you, or every teacher in the department at once - that is your department\'s teachers group, and you can reply in it.'],
+        tips: ['Clear chat, and Clear all chats in the chat list\'s menu, remove messages from your view only - the people you chatted with keep them.', 'Block (in the chat menu) stops a student or colleague messaging you, and you them, until you Unblock. The chat stays, and the school can still see it.', 'Chat look (in the menu) changes your chat colours, light or dark; you can also turn the message sound off.']
       },
       {
         id: 't-notices', title: 'Posting a notice', icon: 'speaker',

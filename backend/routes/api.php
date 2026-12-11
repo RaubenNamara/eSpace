@@ -93,6 +93,9 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
 
     // Notifications (shared across every role - each request is scoped to the signed-in user's
     // own id+role from the session, same pattern as the /auth/* routes above)
+    // Tusome Assistant: chats about using Tusome, answering from the knowledge base (the user manual) for the asker's role
+    Router::get('/assistant', 'eSpace\App\Controllers\AssistantController@index');
+    Router::post('/assistant/ask', 'eSpace\App\Controllers\AssistantController@ask');
     Router::get('/notifications', 'eSpace\App\Controllers\NotificationController@index');
     Router::get('/notifications/unread-count', 'eSpace\App\Controllers\NotificationController@unreadCount');
     Router::put('/notifications/{id}/read', 'eSpace\App\Controllers\NotificationController@markAsRead');
@@ -233,6 +236,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/chat/conversations/{id}', 'eSpace\App\Controllers\Student\ChatController@messages');
         Router::post('/chat/conversations/{id}/send', 'eSpace\App\Controllers\Student\ChatController@sendMessage');
         Router::post('/chat/conversations/{id}/clear', 'eSpace\App\Controllers\Student\ChatController@clearChat');
+        Router::post('/chat/conversations/{id}/block', 'eSpace\App\Controllers\Student\ChatController@block');
         Router::post('/chat/conversations/{id}/activity', 'eSpace\App\Controllers\Student\ChatController@activity');
         Router::post('/chat/conversations', 'eSpace\App\Controllers\Student\ChatController@createConversation');
 
@@ -614,6 +618,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/chat/conversations/{id}', 'eSpace\App\Controllers\Teacher\ChatController@messages');
         Router::post('/chat/conversations/{id}/send', 'eSpace\App\Controllers\Teacher\ChatController@sendMessage');
         Router::post('/chat/conversations/{id}/clear', 'eSpace\App\Controllers\Teacher\ChatController@clearChat');
+        Router::post('/chat/conversations/{id}/block', 'eSpace\App\Controllers\Teacher\ChatController@block');
         Router::post('/chat/conversations/{id}/activity', 'eSpace\App\Controllers\Teacher\ChatController@activity');
         Router::post('/chat/conversations', 'eSpace\App\Controllers\Teacher\ChatController@createConversation');
         Router::post('/chat/clear-all', 'eSpace\App\Controllers\Teacher\ChatController@clearAll');
@@ -830,6 +835,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/chat/conversations/{id}/send', 'eSpace\App\Controllers\HOD\ChatController@sendMessage');
         Router::post('/chat/conversations/{id}/activity', 'eSpace\App\Controllers\HOD\ChatController@activity');
         Router::post('/chat/conversations/{id}/clear', 'eSpace\App\Controllers\HOD\ChatController@clearChat');
+        Router::post('/chat/conversations/{id}/block', 'eSpace\App\Controllers\HOD\ChatController@block');
         Router::post('/chat/clear-all', 'eSpace\App\Controllers\HOD\ChatController@clearAll');
 
         // Assignments - read-only oversight + "Preview as Student"

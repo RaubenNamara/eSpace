@@ -1,0 +1,378 @@
+# Audience: student
+<!-- Tusome user manual - students (learners). Format: see everyone.md. -->
+
+## My dashboard (eClass)
+Q: What is on my dashboard?
+Q: What is eClass?
+Q: What do the cards on my home page mean?
+Keywords: dashboard, eclass, home page, overview, cards
+
+Your dashboard (eClass) shows what matters today, in a few small cards.
+
+1. A welcome banner greets you, and the school's notices slide past under it - tap one to read it.
+2. **My Learning Overview** shows your classes, finished lessons, assessments waiting and overall progress, plus the notes and eLibrary books you have read, your learning time and your average score. Tap one of the top four to open it.
+3. **Continue Learning** opens the eNote you were reading, at your page.
+4. **Need Attention** lists what is most useful next, overdue work first.
+5. **Jump In** takes you straight to eNotes, Live classes, the eLibrary, the Item Bank and more.
+6. **General performance** shows what you did each day this week (Activity), your marks and their trend (Performance), or your marks as a list (Table).
+7. If a live class has started, a red banner at the top lets you join in one tap.
+
+## Reading eNotes
+Q: How do I read my notes?
+Q: Where are my eNotes?
+Q: How do I open notes from my teacher?
+Keywords: enotes, notes, read, topic, shelf, book
+
+eNotes are your teachers' notes, read page by page like a book.
+
+1. Open **Learn**, then **eNotes**.
+2. Tap a topic on the shelf, or **Continue reading** for the one you were on.
+3. Turn pages with **Prev** and **Next** at the foot of the book, or swipe from the edge of the page. The bar shows "Page x of y".
+4. Tusome remembers the farthest page you read, so Continue Learning opens it next time.
+
+Tip: Topics stand on the shelf in syllabus order, first topic on the left (unless your teacher arranged them differently).
+Tip: Some pages end with a quick assessment on that page - try it while it is fresh.
+
+## I can't see any eNotes
+Q: My eNotes are empty
+Q: Why can't I see notes?
+Q: My teacher's notes are not showing
+Keywords: no notes, empty shelf, missing notes, not showing
+
+1. eNotes appear once a teacher publishes them to your class and stream. A topic still in draft does not show.
+2. You only see subjects you are enrolled in. If a whole subject is missing, ask your class teacher or the school administrator to check your enrolment.
+3. Pull down or refresh the page in case it was just published.
+4. Still missing? Message your subject teacher in Chats.
+
+## Listening to a page read aloud
+Q: Can Tusome read the notes for me?
+Q: How do I listen to notes?
+Keywords: voice, read aloud, audio, listen, narration
+
+1. Open the eNote.
+2. Tap **Voice** to listen to the page read aloud.
+
+## Highlighting in eNotes
+Q: How do I highlight?
+Q: Can I mark important words?
+Keywords: highlight, colour, mark text
+
+1. Select the words on the page.
+2. Pick a highlight colour.
+
+Tip: Only you see your highlights.
+
+## Read Mode (full screen)
+Q: How do I read in full screen?
+Q: What is Read Mode?
+Keywords: full screen, read mode, bigger, immersive
+
+1. In an eNote, tap **Read Mode**. The book fills the whole screen.
+2. The bars tuck away as you scroll down and come back when you scroll up.
+
+## Summarising a page
+Q: How do I write a summary?
+Q: What does Summarise do?
+Q: How do I make my own notes on a page?
+Keywords: summary, summarise, my summary, own notes
+
+1. At the foot of every eNote page there is a small **Summarise** button (two pages side by side each have one).
+2. Tap it and write what you understood from that page.
+3. Save. The button then says **My summary**.
+
+Tip: All your summaries are kept together under My summaries, ready to download.
+
+## My summaries and downloading them
+Q: Where are my summaries?
+Q: How do I download my summaries?
+Q: Can I save my summaries as PDF?
+Keywords: my summaries, download, pdf, notebook, export
+
+Every summary you write on an eNote page, a library book or a past paper is kept in one place.
+
+1. Open **Learn**, then the **My summaries** tab (or the Summaries tile on your dashboard).
+2. Pick a subject - your summaries are grouped by topic, each on its own page.
+3. Tap **Download PDF** to save them to your phone or computer, plain or as a notebook.
+4. Delete one you no longer need with the **Delete** button on its page.
+
+Tip: Search or filter first to download just one subject. Your summaries are yours to keep, even after you finish school.
+
+## Ask my notes
+Q: Can I ask a question about my notes?
+Q: What is Ask my notes?
+Q: How do I find something in my notes?
+Keywords: ask my notes, revise, question about topic, search notes
+
+Ask my notes answers revision questions from your school's own eNotes.
+
+1. Open **Learn**, then **Ask my notes**.
+2. Type a question, for example "What is osmosis?".
+3. You get a short answer drawn only from your eNotes, with the pages it came from - tap one to read it.
+4. If your notes don't cover it yet, it says so - then ask your teacher.
+
+Tip: There is a daily limit of AI answers; after it, Ask my notes still shows the best matching pages.
+
+## Asking a question on an eNote
+Q: How do I ask my teacher about a page?
+Q: How do I post a question on notes?
+Keywords: question on notes, ask teacher, discussion, comment
+
+1. While reading, tap the speech-bubble button at the top.
+2. Write your question - tick **About page** to say which page.
+3. Classmates and your teacher answer; the teacher can mark the best answer.
+4. You get a notification when someone answers.
+
+## eLibrary books
+Q: Where are the textbooks?
+Q: How do I read a book?
+Q: How do I open the eLibrary?
+Keywords: elibrary, library, textbook, book, slides, pdf
+
+1. Open **Library** in the menu, then **eLibrary**.
+2. You see the books your teachers chose for your class.
+3. Tap a book to open it in the reader.
+4. Each page on show has an **Add my note** tab - tap it to write as you read.
+5. Zoom in for small print - after a moment the page sharpens.
+6. Books your teacher allows can be downloaded.
+
+Tip: Find the page hard to read? The **Reading focus** colour button lays a soft colour over the page.
+
+## Past papers (Item Bank)
+Q: Where are the past papers?
+Q: How do I find practice papers?
+Keywords: item bank, past papers, practice, exams, revision papers
+
+1. Open **Library** in the menu, then **Item Bank**.
+2. You see your department's past papers and practice packs.
+3. Tap one to open it in the reader. You can add notes on its pages too.
+
+## Videos
+Q: Where are the videos?
+Q: How do I watch a lesson video?
+Q: Can I download a video?
+Keywords: videos, watch, lesson video
+
+1. Open **Library**, then **Videos**.
+2. Tap a video - it starts playing straight away.
+3. Some videos have a button to save them to watch offline.
+
+## Publications (A level)
+Q: What are Publications?
+Q: Where can I read other students' work?
+Keywords: publications, gp, a level, student work
+
+Publications are work by A level students, published by the GP department. Only A level students see them.
+
+1. Open **Library**, then the **Publications** tab, or tap one under Publications on your dashboard.
+2. Each one shows the student who wrote it and their class.
+3. Tap a cover to read it page by page.
+
+Tip: New ones carry a NEW tag for two weeks, and you get a notification when one is published.
+
+## Joining a live class
+Q: How do I join a live class?
+Q: Where is my online lesson?
+Q: I missed a live class
+Keywords: live class, online lesson, zoom, meeting, join, recording
+
+1. Open **Learn**, then **Live Classes** - "Next up" shows the next lesson and how long until it starts.
+2. When the teacher starts, a red **Live now** banner appears with **Join now** (also on your dashboard).
+3. The lesson opens in a new tab; close it when you are done.
+4. Missed one? Look under **Past classes** - recorded lessons have a **Watch** button.
+
+## Doing an assessment
+Q: How do I do an assessment?
+Q: How do I answer an assignment?
+Q: How do I start a test?
+Keywords: assessment, assignment, test, quiz, homework, start, attempt
+
+Assessments are grouped by what needs doing: Overdue, In progress, To do, Waiting for marks, Marked.
+
+1. Open **Assessments** in the menu (**Work** on a phone).
+2. Tap **Start** (or **Continue** for one you began).
+3. Answer each question - type, choose, draw or upload a photo, as the question asks.
+4. Your answers save as you go, so you can leave and come back.
+5. Tap **Submit** when you are finished.
+
+Tip: Multiple-choice quizzes open like a book, one question to a page - picking an answer turns to the next.
+
+## Handing in (submitting) my work
+Q: How do I hand in my work?
+Q: How do I submit?
+Q: I finished my assessment, what next?
+Keywords: hand in, submit, send work, finish
+
+1. When you have answered everything, tap **Submit** at the end of the assessment.
+2. Confirm. It moves to **Waiting for marks** (or straight to Marked for multiple choice).
+
+Tip: You can't change your answers after submitting - check them first.
+Tip: Late work can only be handed in if your teacher allows it.
+
+## Uploading a photo of my answer
+Q: How do I upload a photo?
+Q: How do I attach my written work?
+Q: How do I take a picture of my answer?
+Keywords: upload, photo, picture, camera, attach, scan, image
+
+1. On a question that asks for an upload, tap the upload button.
+2. Take a photo with your camera or choose one from your phone.
+3. Check the photo is clear and the right way up, then carry on.
+4. Submit the assessment when you have finished everything.
+
+Tip: Take the photo in good light, straight over the page.
+
+## Timed assessments
+Q: What happens when the time runs out?
+Q: My assessment has a timer
+Keywords: timer, time limit, timed, countdown
+
+1. A timed assessment shows how long you have left.
+2. When the time runs out, what you have answered is handed in and marked for you - even if you closed the page.
+
+## Seeing my marks and feedback
+Q: Where are my marks?
+Q: How do I see my results?
+Q: Where is my teacher's feedback?
+Keywords: marks, results, score, grade, feedback, marked
+
+1. Open **Assessments** and look under **Marked**.
+2. Tap **See result** for your score and your teacher's feedback.
+3. Multiple-choice work is marked as soon as you hand it in: you see your mark straight away, with each answer shown right or not right, and the correct answer for any you got wrong (after your last try, if you are allowed more than one).
+4. Your marks over time are also on your dashboard under **General performance**.
+
+## My work has not been marked yet
+Q: Why is my work not marked?
+Q: When will I get my marks?
+Keywords: waiting for marks, not marked yet, pending, still waiting
+
+1. Typed, drawn and uploaded answers are marked by your teacher, so they wait under **Waiting for marks** until then.
+2. You get a notification when your work is returned.
+3. Waited a long time? Message your teacher politely in Chats.
+
+## A redo
+Q: What is a redo?
+Q: My teacher gave me a redo
+Q: Can I do the assessment again?
+Keywords: redo, retake, try again, second attempt
+
+1. Your teacher may give you a redo - a fresh start with a new deadline.
+2. You are told, and it shows as **Redo - not started** in Assessments.
+3. Open it and start again from the beginning.
+
+Tip: The mark of the new try is the one that counts; your first mark is still shown as "1st try".
+
+## Writing my own answers
+Q: Can I copy and paste answers?
+Q: Will my teacher know if I copy?
+Keywords: copy, paste, cheating, own work, plagiarism
+
+Write your answers yourself. Your teacher sees how much of an answer was typed and how much was pasted, and answers that are very like a classmate's.
+
+## LOA, AOI and EOC
+Q: What does LOA mean?
+Q: What is AOI?
+Q: What is EOC?
+Keywords: loa, aoi, eoc, activity of integration, assessment types
+
+These labels show what kind of assessment it is. Each one counts on your Learning Map and report.
+
+1. **LOA** - an assessment of a learning outcome.
+2. **AOI** - an Activity of Integration.
+3. **EOC** - an end-of-chapter / end-of-topic assessment.
+
+## New assessment notifications
+Q: How do I know when there is a new assessment?
+Q: What does the red number on Assessments mean?
+Keywords: new assessment, notification, red number, pending
+
+1. When a teacher sets a new assessment you get a notification.
+2. It shows under **Pending assessments** on your dashboard.
+3. A red number on **Assessments** in the menu (**Work** on a phone) counts the new ones you have not started.
+
+## My Learning Map
+Q: What is the Learning Map?
+Q: How do I see my progress?
+Q: What do the colours on the Learning Map mean?
+Keywords: learning map, progress, outcomes, competency, green amber red
+
+Your Learning Map shows every learning outcome for your class this year, and how you are doing on each.
+
+1. Open **My Progress**, then the Learning Map.
+2. Pick a subject, then a term, to see its topics.
+3. Green means achieved, amber developing, red needs support, grey not assessed yet.
+4. Open a topic to see each outcome and the assessments behind it.
+5. **My report** prints a summary of what you can do.
+
+## Report cards
+Q: Where is my report card?
+Q: How do I see my report?
+Keywords: report card, end of term report, termly report
+
+1. Your report card appears once the school releases it - you get a notification.
+2. Open **My Progress**, then the **My reports** tab (or tap the notification).
+3. Not released yet? The school makes and releases report cards at the end of term.
+
+## Achievements and badges
+Q: How do I get badges?
+Q: What is the growth board?
+Keywords: achievements, badges, rewards, growth board, trophy
+
+1. Open **My Progress**, then **Achievements**.
+2. You see your badges and your class growth board - improvement counts, not just top marks.
+
+## Academic history
+Q: Where can I see my old classes?
+Keywords: academic history, previous class, past years
+
+1. Open **My Progress**, then **Academic History** - every class and year you have been part of.
+
+## The ICT Lab
+Q: What is the ICT Lab?
+Q: How do I use the ICT Lab?
+Q: How do I get my lab pass?
+Keywords: ict lab, computer lab, practical, 3d, lab pass, lab rules
+
+The ICT Lab has hands-on computer activities in 3D.
+
+1. Open **Labs** in the menu, then the **ICT Lab** tab.
+2. Start with **Computer lab rules**: tap each of the 12 rules, then choose **Check what I know**. 80% earns your lab pass.
+3. Explore the **Parts and devices showroom**: pick a group and a device, drag to turn it, pinch or scroll to zoom, and tap numbered dots for details. **Test yourself** asks 10 questions.
+4. Other activities: Connecting a computer, Parts of a computer, Assembling one, Cleaning a dusty one, Troubleshooting, Boot-up and BIOS, Laptop repair, Is it safe online?, Spot the hazard and Inside a computer.
+5. Pick an activity and a level (Simple, Intermediate, Advanced), read each step, then do it.
+6. A hint costs 3 points, a mistake 5. After two tries on a step the hint shows by itself, free.
+7. Your best score for each level shows on the ICT Lab page.
+
+Tip: "Read about this" on a step opens your teacher's eNote page that explains it.
+Tip: Practicals your teacher set show at the top under **Set by your teacher** - overdue ones in red.
+
+## The Anatomy Explorer
+Q: How do I use the 3D body?
+Q: What is the Anatomy Explorer?
+Keywords: anatomy, human body, biology, 3d body, heart
+
+1. Open **Labs**, then the **Anatomy** tab.
+2. Choose a body system (skeleton, muscles, heart and blood vessels and more), or search for a part.
+3. Click a part to read its name and what it does.
+4. Open the heart close-up to watch it pump.
+5. **Modules, tours & quizzes** has step-by-step tours and quizzes.
+
+## Chats for students
+Q: Who can I chat with?
+Q: How do I message my teacher?
+Q: How do I message a classmate?
+Keywords: chat teacher, message teacher, classmates, class group
+
+1. Open **Chats** (Chats in the menu or on the bottom bar of a phone).
+2. Tap the new chat button: you can message your classmates and the teachers of your subjects.
+3. Your class may also have a class group chat that your teacher started.
+
+Tip: Need the super admin? The round message button at the bottom left opens your chat with them.
+
+## Study groups
+Q: How do I make a study group?
+Q: Can I chat with a group of classmates?
+Keywords: study group, group chat, revision group
+
+1. Open **Chats** and tap the new chat button.
+2. Choose to make a study group, pick classmates and give it a name.
+3. Everyone in the group can message the group.
