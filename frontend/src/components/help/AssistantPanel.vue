@@ -91,6 +91,7 @@
 <script setup lang="ts">
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { apiService } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{ open: boolean }>()
 defineEmits<{ close: [] }>()
@@ -123,9 +124,18 @@ function stopThinking() {
 }
 onBeforeUnmount(stopThinking)
 
-const STORE = 'tusome-assistant-chat'
+// Each signed-in person has their own saved chat, so the next person on a shared
+// computer never sees it (logout also wipes all of them, see stores/auth.ts)
+const auth = useAuthStore()
+const owner = computed(() => auth.user ? `${auth.user.id}:${auth.user.username}:${auth.userRole}` : '')
+const storeKey = () => `tusome-assistant-chat:${owner.value}`
 const info = ref<{ name: string; ai: boolean; left: number; suggestions: string[] } | null>(null)
 const turns = ref<Turn[]>(readSaved())
+watch(owner, () => {
+  turns.value = readSaved()
+  info.value = null
+  draft.value = ''
+})
 const draft = ref('')
 const busy = ref(false)
 const scroller = ref<HTMLElement | null>(null)
@@ -134,13 +144,15 @@ const suggestions = computed(() => info.value?.suggestions ?? [])
 
 function readSaved(): Turn[] {
   try {
-    const raw = sessionStorage.getItem(STORE)
+    if (!owner.value) return []
+    const raw = sessionStorage.getItem(storeKey())
     const list = raw ? JSON.parse(raw) : []
     return Array.isArray(list) ? list.filter((t: Turn) => t && typeof t.q === 'string' && !t.pending).slice(-30) : []
   } catch { return [] }
 }
 function save() {
-  try { sessionStorage.setItem(STORE, JSON.stringify(turns.value.filter(t => !t.pending).map(t => ({ q: t.q, answer: t.answer, error: t.error })).slice(-30))) } catch { /* private mode */ }
+  if (!owner.value) return
+  try { sessionStorage.setItem(storeKey(), JSON.stringify(turns.value.filter(t => !t.pending).map(t => ({ q: t.q, answer: t.answer, error: t.error })).slice(-30))) } catch { /* private mode */ }
 }
 
 watch(() => props.open, async on => {
