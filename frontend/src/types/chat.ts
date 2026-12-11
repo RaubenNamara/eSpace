@@ -95,4 +95,6 @@ export interface ChatThreadStatus {
   activity: ChatActivity[]
   /** Direct chats: the other person */
   presence: { is_online: boolean; last_active_at: string | null; seen_seconds_ago?: number | null } | null
+  /** Direct chats with a student or teacher: who has blocked whom (ChatService blocking) */
+  block?: { can_block: boolean; blocked_by_me: boolean; blocked_me: boolean }
 }

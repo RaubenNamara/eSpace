@@ -217,6 +217,11 @@ class ChatController extends Controller
             $this->notFound('Conversation not found');
             return;
         }
+        // blocked either way in this direct chat: nothing is sent (ChatService blocking)
+        if ($blocked = $this->chat->sendBlockedReason($conversationId, $me['id'], 'hod')) {
+            $this->error($blocked, 403);
+            return;
+        }
         $data = $this->input();
         // a formatted message comes as message_html (cleaned on the server, ChatHtml); message is
         // then worked out from it here, never taken from the browser
@@ -287,5 +292,28 @@ class ChatController extends Controller
             return;
         }
         $this->success([], 'Chat cleared');
+    }
+
+    /**
+     * Block or unblock the other person in a direct chat - they can't message you, nor you them,
+     * until you unblock. POST /hod/chat/conversations/{id}/block  {blocked: true|false}
+     */
+    public function block($id): void
+    {
+        $me = $this->me();
+        if (!$me) {
+            return;
+        }
+        $conversationId = (int) $id;
+        if (!$this->chat->isParticipant($conversationId, $me['id'], 'hod')) {
+            $this->notFound('Conversation not found');
+            return;
+        }
+        $blocked = filter_var($this->input()['blocked'] ?? true, FILTER_VALIDATE_BOOLEAN);
+        if (!$this->chat->setBlocked($conversationId, $me['id'], 'hod', $blocked)) {
+            $this->error('Only a direct chat with a student or teacher can be blocked', 422);
+            return;
+        }
+        $this->success(['block' => $this->chat->blockState($conversationId, $me['id'], 'hod')], $blocked ? 'Blocked' : 'Unblocked');
     }
 }

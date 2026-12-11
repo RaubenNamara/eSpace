@@ -1,0 +1,395 @@
+# Audience: teacher
+<!-- Tusome user manual - teachers (HODs also see these). Format: see everyone.md. -->
+
+## My dashboard as a teacher
+Q: What is on my teacher dashboard?
+Q: What do the cards on my dashboard mean?
+Keywords: dashboard, home, to mark, today, need attention
+
+Your day in a few small cards - each shows a few things and opens up with **Show more**.
+
+1. The school's notices slide across the top; tap one to read it.
+2. **To mark** lists each assessment with scripts waiting, with a **Mark** button. **Mark next** opens the oldest script.
+3. **Jump in** goes straight to Assessments, eNotes, Live classes, My week, the Marksheet and more.
+4. **Today** shows your live lessons and the assessments closing soon.
+5. **Need attention** lists learners who may be slipping (from Early warning), each with a **Message** button.
+6. **My classes** shows each class with how many learners need support - tap one for its Learning Map.
+
+Tip: Tap the students figure beside your department's name to see everyone enrolled.
+
+## Finding my classes and learners
+Q: Where are my classes?
+Q: How do I see the learners in a class?
+Q: How do I find a student?
+Keywords: my classes, class list, learners, students, stream, register
+
+1. Open **My Classes**.
+2. Tap a level (O Level or A Level), then a class, then a stream.
+3. Its learners show below, with a search box.
+
+Tip: In each class you only see, and reach, the learners who take your subject.
+
+## Student View
+Q: How do I see what my students see?
+Q: What is Student View?
+Keywords: student view, preview as student
+
+1. Open **My Classes** and choose **Student View**.
+2. Pick one of your classes - Tusome shows it exactly as its students see it.
+
+## Writing a new eNote topic
+Q: How do I create notes?
+Q: How do I write an eNote?
+Q: How do I add notes for my class?
+Keywords: create enote, new topic, write notes, make notes, add notes
+
+1. Open **Teaching**, then **eNotes**, and choose **New topic**.
+2. Pick the subject, the class stream(s) and (ideally) the curriculum topic.
+3. Add pages: text, pictures, equations, tables and more. Add narration if you like.
+4. The page is the size and shape students read (A4's shape), so what you see is what they get.
+5. Design a cover.
+6. Press **Publish** when it is ready - students are told.
+
+Tip: Linking the topic to its curriculum topic puts it in the right place on the shelf and on the Learning Map.
+
+## The eNote editor ribbon
+Q: How do I format my notes?
+Q: How do I put pictures side by side?
+Q: How do I add a table or an equation?
+Keywords: ribbon, format, font, table, equation, picture, side by side, find and replace
+
+The ribbon works like Word.
+
+1. Use it for fonts, bold and colours, change case, and find & replace.
+2. Insert tables, pictures, videos and equations from the Insert tab.
+3. To put pictures, videos or tables next to each other, choose **Insert > Position > Side by side**.
+
+## Publishing or unpublishing an eNote
+Q: How do I publish my notes?
+Q: My students can't see my notes
+Q: How do I take notes down?
+Keywords: publish, draft, unpublish, students cant see notes, not visible, hidden, missing notes
+
+1. Open the topic and press **Publish**. Students in the chosen streams see it and are told.
+2. A topic in draft is hidden from students - check it says published.
+3. Check you chose the right class streams for the topic.
+
+## Giving an eNote to other streams (Duplicate)
+Q: How do I give the same notes to another stream?
+Q: How do I copy notes to another class?
+Keywords: duplicate, copy notes, other stream, another class
+
+1. On the topic, choose **Duplicate**.
+2. Tick the streams that should get it. Streams that already have it are greyed out, so a stream never gets it twice.
+3. Copies of a published topic can be published straight away or kept as drafts.
+4. When a topic has draft copies, **Publish them** publishes them all in one click and tells the students.
+
+## Arranging the order of eNotes on the shelf
+Q: How do I change the order of my notes?
+Q: How do I arrange my eNotes?
+Q: Why are my topics in this order?
+Keywords: arrange, order, shelf order, sort topics, rearrange
+
+Topics stand on the shelf in syllabus order, first topic on the left - each takes the place of its curriculum topic (or one with the same title).
+
+1. On your eNotes shelf, press **Arrange**.
+2. Move topics up or down.
+3. Press **Save order**. Students see your order too.
+4. To go back to the syllabus order, press **Use topic order**.
+
+## Who is reading my eNotes
+Q: How do I know who read my notes?
+Q: Can I see which students opened my notes?
+Keywords: who's reading, reading insights, opened notes, readers
+
+1. Open the topic and choose **Who's reading** - who has opened it.
+2. **Reading insights** shows the pages where students stop.
+
+## Using a colleague's eNotes
+Q: How do I use another teacher's notes?
+Q: How do I share notes with colleagues?
+Keywords: share notes, colleague notes, shared by colleagues, department notes
+
+1. To let others copy your topic, use **Share with colleagues**.
+2. To use a colleague's topic, open **Shared by colleagues** and copy it - the copy is yours to change.
+3. The **Department** tab on eNotes, eLibrary, Item Bank and Videos shows everything colleagues have added, grouped by teacher. You can only change your own work unless your HOD lets you edit colleagues' work.
+
+## Student questions on my eNotes
+Q: How do I answer students' questions on notes?
+Q: Where are student questions?
+Keywords: student questions, answer question, discussion
+
+1. Open **Student questions** - questions on your eNotes that still need an answer.
+2. Open one to answer it, or mark a classmate's good answer as the best.
+3. You can also open questions from the speech-bubble button while previewing a topic.
+
+## Uploading a book, past paper or video
+Q: How do I upload a book?
+Q: How do I add a past paper?
+Q: How do I upload a video?
+Q: How do I add slides?
+Keywords: upload, elibrary, item bank, video, pdf, powerpoint, slides, add book
+
+1. Open **Teaching**, then **eLibrary** (or **Item Bank**, or **Videos**), and choose **Add** / **Upload**.
+2. Drop in the file. Books and past papers are PDF only - save a PowerPoint as PDF first. Videos can be up to 100 MB.
+3. For a book, tick the classes under **Which classes can see it?** - single streams, or "All of S.5" for every stream.
+4. Add a cover: your own picture, the first page of the file, or **Design a cover**.
+5. Press **Publish** to put it on students' shelves, or keep it as a draft.
+
+Tip: Past papers in the Item Bank are seen by every learner in the department.
+Tip: The reach bar on each item shows how many students opened or watched it - tap it for the list.
+
+## Publications (GP teachers)
+Q: How do I publish a student's work?
+Q: How do I add a publication?
+Keywords: publications, gp, a level work, publish student work
+
+Teachers in GP publish A level students' work; every A level student sees it.
+
+1. Open **Teaching**, then **Publications**, and choose **New publication**.
+2. Give it a title and search for the A level student who wrote it.
+3. Choose the PDF (up to 50 MB) and add a line about it if you like.
+4. **Publish**, or **Save draft** to finish later.
+5. The ⋯ button on your own publications lets you publish a draft, take one down, edit or remove it.
+
+## Scheduling a live class
+Q: How do I start a live class?
+Q: How do I schedule an online lesson?
+Q: How do I take attendance in a live class?
+Keywords: live class, schedule, online lesson, start lesson, attendance, record
+
+1. Open **Teaching**, then **Live Classes**, and choose **Schedule class**.
+2. Set the time and the class, and whether to record.
+3. Students see it under Coming up and get a reminder.
+4. Tap **Start** when it is time. The **Live now** banner shows **Join**, **Attendance** and **End**.
+5. Past classes keep attendance and recordings; **Schedule again** repeats a lesson a week later.
+
+## Setting a new assessment
+Q: How do I set an assessment?
+Q: How do I create an assignment?
+Q: How do I give my class a test?
+Keywords: new assessment, create assignment, set test, quiz, homework
+
+1. Open **Assessments** and choose **New assessment**.
+2. **Who it is for**: the subject and class.
+3. **What it covers**: pick LOA, AOI or EOC, then the learning outcomes, topics or construct. The term is filled in for you.
+4. **When it is due**: a deadline if you want one - leave it empty and it stays open until you close it.
+5. **Questions**: multiple choice, typed, drawn, annotated PDFs or file uploads - type the marks for every question.
+6. The **To publish** list beside the form ticks off what is done. Press **Publish** to send it to the class.
+
+Tip: A new question starts at 0 marks - type its marks.
+Tip: Linking assessments to the curriculum fills in the Learning Map and report cards.
+
+## Assessment options: time limit, attempts, pass mark
+Q: How do I add a time limit?
+Q: How do I allow more than one attempt?
+Q: How do I set a pass mark?
+Q: How do I make an assessment open later?
+Keywords: time limit, attempts, pass mark, opening time, late work, more options
+
+1. In the assessment form, under **When it is due**, open **More options**.
+2. Set the opening time, the time limit, the pass mark, the number of attempts and whether late work is accepted.
+3. Save or publish.
+
+## Importing many multiple-choice questions
+Q: How do I import questions from Word?
+Q: How do I add many questions at once?
+Keywords: bulk import, multiple choice, word file, paste questions
+
+1. In the questions step, choose **Multiple Choice**, then **Bulk import**.
+2. Paste the questions, or open a Word or text file: numbered questions, A-D choices, and optionally "Answer: B".
+3. Check them and save. A question can have one correct answer or several.
+
+## Saving drafts of an assessment
+Q: Is my assessment saved?
+Q: I lost my assessment
+Q: The internet went off while I was setting an assessment
+Keywords: autosave, draft, save, restore, lost work
+
+1. A draft saves itself a few seconds after each change - the line under the title says when.
+2. A new assessment starts saving once it has a question with marks.
+3. A published one saves only when you press **Save**, so students never see half-made changes.
+4. If the internet goes off or the page closes first, your work is kept on that device and offered back (**Restore it**) next time you open the assessment.
+
+## Giving an assessment to other streams (Duplicate)
+Q: How do I copy an assessment to another stream?
+Keywords: duplicate assessment, copy assessment, another class
+
+1. On the assessment, choose **Duplicate**.
+2. Pick the classes or streams for the copy - streams that already have it are crossed out.
+
+## Assessments from another term or class
+Q: How do I set a topic from last term?
+Q: Can I assess an S.5 topic in S.6?
+Keywords: counts in, topic from, previous term, catch up, work ahead
+
+1. Under **What it covers**, press **Change**.
+2. **Counts in** is the term whose marks and report cards it goes into (the current term).
+3. **Topic from** can be any year, class and term - for example an S.5 topic for your S.6 class.
+4. The topic shows on the class's Learning Map, marked like "From S.5 · 2025".
+
+## Marking handed-in work
+Q: How do I mark?
+Q: How do I mark students' work?
+Q: Where are the scripts to mark?
+Keywords: mark, marking, scripts, grade, correct work, submissions
+
+1. Tap **Mark** on an assessment (or on your dashboard's **To mark** card).
+2. Mark each answer on screen. Write on drawings, photos and PDFs in red, blue or green ink with the tools beside the part's label.
+3. A photographed page on its side? Turn it left or right - it stays turned for everyone.
+4. Your marks save as you go ("Marks saved" pops up). **Mark next** opens the next learner.
+5. Add feedback, then **return** the script to the student.
+
+Tip: Returned results update the student's Learning Map straight away.
+
+## Own-work checks (pasted or copied answers)
+Q: What does Mostly pasted mean?
+Q: How do I know if a student copied?
+Keywords: mostly pasted, copied, like classmate, plagiarism, own work
+
+1. An answer shows **Mostly pasted** when most of it was pasted in.
+2. It shows **Like <name>** when it is very like a classmate's.
+3. Open it and judge for yourself.
+
+## Returning, taking back or messaging about a script
+Q: How do I return a script?
+Q: How do I mark a script again?
+Keywords: return to student, take back, remark, message student
+
+On the submissions list, the **more** button on each script holds:
+
+1. **Return to student**
+2. **Take back to mark again**
+3. **Message** the learner
+4. **Redo** - clears the script so the learner can do it again.
+
+## Letting learners who failed try again (redo)
+Q: How do I give a redo?
+Q: How do I let students retake an assessment?
+Keywords: redo, retake, try again, failed students
+
+1. Open the assessment's submissions, on the **Marked** tab.
+2. Tick the learners who should redo it, or tap **Everyone who failed** (below the pass mark, or below half marks when there is none).
+3. Choose **Redo**, set a new deadline and add a message if you like.
+4. Each learner is told and starts again. Until they start it shows "Redo - not started".
+
+Tip: The first mark is kept and shown as "1st try: 12/60"; the new attempt's mark counts.
+
+## My comment bank for feedback
+Q: How do I save a comment I use often?
+Q: Can I reuse feedback?
+Keywords: comment bank, saved comments, feedback, reuse
+
+1. Under every feedback box, tap a saved comment to add it.
+2. Wrote something you will use again? Tap **+ Save**.
+3. Tap **All** to search your comments or delete ones you don't need. The ones you use most come first.
+
+## Marksheet
+Q: Where is the marksheet?
+Q: How do I download marks to Excel?
+Keywords: marksheet, marks, excel, download marks, scores
+
+1. Open **Assessments**, then **Marksheet**. It opens on **All marks**, one class at a time, with a column for each assessment.
+2. Open one assessment for each learner's score, %, grade and status.
+3. Press **Download Excel**.
+
+## Physical (paper) exams
+Q: How do I enter marks for a paper exam?
+Q: How do I record a test done on paper?
+Keywords: physical exams, paper exam, enter marks, offline test
+
+1. Open **Assessments**, then **Physical Exams**.
+2. Record the test and type the marks (Enter moves to the next learner).
+3. Choose whether it counts on report cards.
+
+## Class Learning Map
+Q: How do I see how my class is doing?
+Q: What is Reteach next?
+Q: How do I make a support group?
+Keywords: class learning map, outcomes, reteach, support group, mastery
+
+1. Open **Insights**, then **Class Learning Map**, and pick a stream.
+2. It shows each outcome; **Reteach next** lists the ones most students need help with.
+3. Create a support group from any outcome to send revision to the students who need it.
+
+## Coverage and engagement
+Q: Which topics have I not assessed?
+Q: Who is not reading my notes?
+Keywords: coverage, engagement, quiet students, topics not covered
+
+1. **Insights > Coverage** shows which topics still need an assessment, an AOI, EOCs or eNotes.
+2. **Insights > Engagement** shows who is reading, watching and attending - message the quiet ones.
+
+## Early warning
+Q: Which students are struggling?
+Q: What is Early warning?
+Keywords: early warning, slipping, at risk, struggling, gone quiet
+
+1. Open **Insights**, then **Early warning** (or Need attention on your dashboard).
+2. Each learner shows why: low results (under 50%), falling results this term, gone quiet (not signed in for 14 days) or 2+ missed deadlines.
+3. Tap a figure at the top to see only that kind; pick a class to narrow it down.
+4. Message a learner straight from the list.
+
+Tip: "Never signed in" is kept apart - those learners need their login, not a nudge.
+
+## Scheme of work
+Q: How do I plan my scheme of work?
+Q: How do I mark a topic as taught?
+Keywords: scheme of work, plan, weeks, taught, behind
+
+1. Open **Insights**, then **Scheme of work**, and pick the subject and class.
+2. Give each topic a week - or tap **Auto-plan** to spread the unplanned ones over the term.
+3. Tick a topic when you have taught it. Topics whose week passed without a tick show as **Behind**.
+
+## ICT Lab for teachers
+Q: How do I link the ICT Lab to my notes?
+Q: How do I set an ICT practical?
+Q: How do I see ICT Lab results?
+Keywords: ict lab, practical, class results, link notes, lab pass
+
+1. Open **Labs**, then the **ICT Lab** tab. Try any activity - your own runs are not saved.
+2. Beside every step is a page icon: tap it to link that step to one of your eNotes. Students then see **Read about this**.
+3. **Class results**: pick the class - each practical has a column with the learner's best score (green is 80%+).
+4. **Set a practical**: pick the practical, the level, the classes, a due date and a note, then **Set it**. Learners are told.
+5. Under **Set for the class**, see how many have done it; tap "not done yet" for their names.
+
+## Messaging a class or a student
+Q: How do I message my whole class?
+Q: How do I send a message to a stream?
+Q: How do I message a student?
+Keywords: class message, message class, group chat, message student, colleague
+
+1. Open **Chats** and tap the new chat button.
+2. Choose a colleague, a student, one of your classes, or a single stream.
+3. A class message goes to that class's group chat, which every student in it sees.
+
+Tip: Your HOD can message you, or every teacher in the department at once in the department's teachers group - you can reply there.
+
+## Posting a notice to my class
+Q: How do I post a notice?
+Q: How do I announce something to my students?
+Keywords: notice, announcement, noticeboard, post notice
+
+1. Open the **Noticeboard** and tap **Post a notice**.
+2. Choose one of your classes (or all its streams), write the notice, and post.
+3. It slides across the top of your students' dashboards until they read it.
+4. Open your notice to see how many have read it, and who hasn't.
+
+## Recording a discipline case
+Q: How do I report a student's case?
+Q: How do I record indiscipline?
+Keywords: cases, discipline, indiscipline, report student, misconduct
+
+1. Open **Cases** in the menu.
+2. Under **Record a case**, find the learner, say what happened and what was done.
+3. Attach evidence if you have it (a photo or PDF, such as an apology letter) and save.
+4. Your reported cases are listed below. HODs and the school administration see all cases.
+
+## Report cards (teachers)
+Q: How do I make report cards?
+Q: Where are released reports?
+Keywords: report cards, released reports, termly reports
+
+1. Report cards are made by the school's admin from the marks teachers enter.
+2. Once released to teachers, open **Insights**, then **Released reports** to see them.
+3. Make sure your assessments and paper exam marks are in before the end of term.

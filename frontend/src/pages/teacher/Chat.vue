@@ -138,6 +138,7 @@
                 <button @click="showThreadMenu = false; toggleThreadSearch()" class="w-full text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]">Search</button>
                 <button @click="showThreadMenu = false; showLook = true" class="w-full text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]">Chat look</button>
                 <button @click="clearActiveChat" class="w-full text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]">Clear chat</button>
+                <button v-if="block?.can_block && !isAdmin" @click="toggleBlock" class="w-full text-left px-5 py-2.5 text-[14.5px] hover:bg-[var(--wa-hover)]" :class="block.blocked_by_me ? 'text-[var(--wa-text)]' : 'text-rose-600 dark:text-rose-400'">{{ block.blocked_by_me ? 'Unblock' : 'Block' }} {{ blockName }}</button>
                 <button @click="showThreadMenu = false; activeConversation = null" class="w-full text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]">Close chat</button>
               </div>
             </div>
@@ -190,7 +191,15 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
           </button>
           </div>
-          <MessageComposer class="relative" :replying-to="replyingTo" :sending="sending" @send="sendMessage" @cancel-reply="replyingTo = null" @activity="live.reportActivity" />
+          <!-- blocked either way: no composer, just why (and Unblock for the one who blocked) -->
+          <div v-if="block?.blocked_by_me && !isAdmin" class="relative px-4 py-3 text-center text-[13.5px] text-[var(--wa-muted)] bg-[var(--wa-panel)] border-t border-[var(--wa-border)]">
+            You blocked {{ blockName }}. You can't message each other.
+            <button type="button" class="ml-1 font-medium text-[var(--wa-green-dark)] dark:text-[var(--wa-green)] hover:underline" @click="toggleBlock">Unblock</button>
+          </div>
+          <div v-else-if="block?.blocked_me && !isAdmin" class="relative px-4 py-3 text-center text-[13.5px] text-[var(--wa-muted)] bg-[var(--wa-panel)] border-t border-[var(--wa-border)]">
+            You can't send messages to this person.
+          </div>
+          <MessageComposer v-else class="relative" :replying-to="replyingTo" :sending="sending" @send="sendMessage" @cancel-reply="replyingTo = null" @activity="live.reportActivity" />
         </div>
       </template>
 
@@ -423,6 +432,33 @@ const openConversation = async (conv: Conversation) => {
   chatBadge.refresh()
   // straight to where the new messages begin, as WhatsApp does
   if (unreadFrom.value) nextTick(() => document.getElementById('wa-unread')?.scrollIntoView({ block: 'center' }))
+}
+
+// Blocking (direct chats with a student or teacher): neither can message the other until the
+// blocker unblocks - ChatService on the server enforces it, this only shows it
+const block = computed(() => live.status.value?.block ?? null)
+const blockName = computed(() => {
+  const name = activeConversation.value ? niceName(activeConversation.value.name || '') : ''
+  return name.split(' ')[0] || 'this person'
+})
+const toggleBlock = async () => {
+  showThreadMenu.value = false
+  const conv = activeConversation.value
+  if (!conv || !block.value) return
+  const blocking = !block.value.blocked_by_me
+  if (blocking && !await confirmDialog.open({
+    title: `Block ${blockName.value}?`,
+    message: `${blockName.value} won't be able to message you, and you won't be able to message them, until you unblock. The chat stays, and the school can still see it.`,
+    confirmLabel: 'Block',
+    danger: true
+  })) return
+  try {
+    const response = await axios.post(`${API_BASE}/conversations/${conv.id}/block`, { blocked: blocking })
+    if (live.status.value && activeConversation.value?.id === conv.id) live.status.value = { ...live.status.value, block: response.data.data.block }
+    toast.success(blocking ? `${blockName.value} is blocked` : `${blockName.value} is unblocked`)
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || (blocking ? 'Could not block' : 'Could not unblock'))
+  }
 }
 
 const clearActiveChat = async () => {
