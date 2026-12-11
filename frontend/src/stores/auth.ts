@@ -232,6 +232,10 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.removeItem('user')
       localStorage.removeItem('active_role')
       localStorage.removeItem('tusome_demo')
+      // Tusome Assistant chats: the next person on this computer must not see them
+      try {
+        Object.keys(sessionStorage).filter(k => k.startsWith('tusome-assistant-chat')).forEach(k => sessionStorage.removeItem(k))
+      } catch { /* storage blocked */ }
 
       isLoading.value = false
     }
