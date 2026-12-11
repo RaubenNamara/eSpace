@@ -2,6 +2,10 @@
 /**
  * Seeds Chemistry Virtual Lab practicals.
  *
+ * S.5 volumetric analysis: relative atomic mass of M in MHSO4 (FA1, made from 3.40 g of Q in 250 cm³)
+ * by titration against FA2 (0.1 M NaOH) with methyl orange, on the same guided bench in its indicator
+ * mode (flask1 reaction 'indicator', 20 cm³ pipette). The weighing and making up are given as data.
+ *
  * S.3 scenario task: which detergent (A or B) removes the purple colour of potassium permanganate
  * ("dye water") using the least volume. Runs on the titration bench (render_component 'titration')
  * in its decolourising mode (flask1 reaction 'decolourise'): no indicator, the purple fades as the
@@ -54,6 +58,36 @@ function detergentTrial(string $key, int $trial, bool $first = false): array
         ['Click the pipette, then "Pour into Flask" and "Pour".', 'flask1', 'pour', '25', 0.5, 'The 25 cm³ of purple solution runs into the conical flask on the white tile.'],
         ["Click the burette and press \"Half\" to let $name run in while you swirl. The tap closes by itself when the purple turns pale: then press \"Add Drop\" one drop at a time (about 6 drops) until the purple just disappears.", 'flask1', 'pour', 'decolourised', null, 'The white tile helps you see the colour. Stop at the first drop that makes the flask colourless: that is the end point. Each drop is 0.05 cm³.'],
         ['Click the burette, then "Read Burette" and "Record". This is your FINAL reading.', 'burette1', 'measure', null, null, 'Volume used (titre) = final reading - initial reading. It goes into your Results Table by itself.'],
+    ]);
+}
+
+/**
+ * One titration of FA1 (the metal hydrogen sulphate, MHSO4) against FA2 (0.1 M sodium hydroxide)
+ * with methyl orange: wash the flask (not before the first), rinse the burette with water and then
+ * FA2 (first trial only), fill through the funnel, remove the funnel, read, pipette 20 cm³ of FA1
+ * from the beaker into the flask, add methyl orange, titrate until it just turns yellow, read.
+ */
+function fa1Trial(int $trial): array
+{
+    $label = "Titration $trial: ";
+    $steps = [];
+    if ($trial > 1) {
+        $steps[] = [$label . 'Click the wash bottle, then "Wash the conical flask".', 'flask1', 'pour', 'water', null, 'This empties the flask and washes it with distilled water, so every titration starts clean.'];
+        $label = '';
+    } else {
+        $steps[] = [$label . 'Click the wash bottle, then "Rinse the burette".', 'burette1', 'pour', 'rinse_water', null, 'Distilled water washes out anything left in the burette.'];
+        $steps[] = ['Click the FA2 bottle, then "Rinse the burette with FA2".', 'burette1', 'pour', 'rinse_FA2', null, 'A little FA2 removes the water left inside, so FA2 is not diluted.'];
+        $label = '';
+    }
+    return array_merge($steps, [
+        [$label . 'Click the FA2 bottle, then "' . ($trial === 1 ? 'Fill' : 'Refill') . ' the burette (through the funnel)".', 'burette1', 'pour', 'FA2', null, 'The funnel sits in the top of the burette while you pour. Fill to just below the 0 mark with the tap closed.'],
+        ['Click the burette, then "Remove funnel".', 'funnel1', 'move', 'bench', null, 'Always take the funnel out before reading: drops left in it would run in later and spoil your reading.'],
+        ['Click the burette, then "Read Burette" and "Record". This is your INITIAL reading.', 'burette1', 'measure', null, null, 'Read at eye level, at the bottom of the curved surface (meniscus) of the liquid.'],
+        ['Click the pipette, then "Fill from the beaker (20 cm³)".', 'pipette1', 'measure', '20', 0.5, 'The pipette filler draws exactly 20.0 cm³ of FA1. Never suck with your mouth.'],
+        ['Click the pipette, then "Pour into Flask".', 'flask1', 'pour', '20', 0.5, 'The 20.0 cm³ of FA1 runs into the conical flask on the white tile.'],
+        ['Click the methyl orange dropper bottle beside the flask to add 2-3 drops.', 'flask1', 'pour', 'indicator', null, 'Methyl orange is red in the acidic FA1.'],
+        ['Click the burette and press "Half" to let FA2 run in while you swirl. The tap closes by itself when the colour starts to change: then press "Add Drop" one drop at a time until the solution just turns yellow.', 'flask1', 'pour', 'end_point', null, 'The white tile helps you see the colour. Stop at the first drop that turns the solution yellow: that is the end point. Each drop is 0.05 cm³.'],
+        ['Click the burette, then "Read Burette" and "Record". This is your FINAL reading.', 'burette1', 'measure', null, null, 'Volume of FA2 used = final reading - initial reading. It goes into your Results Table by itself.'],
     ]);
 }
 
@@ -125,6 +159,71 @@ $templates = [
             ['Give two risks in this experiment and how you reduced each one.', 'short_answer', 'Potassium permanganate stains skin/clothes: wore lab coat and gloves. Glassware can break: handled with care, clamped the burette. Spills: cleaned up at once and reported to the teacher.', 2, 'after_experiment'],
         ],
         'conclusion' => 'Write your conclusion: which detergent is more effective for treating the waste water, and how do your results show it?',
+    ],
+    [
+        'template_key' => 'chemistry_s5_mhso4_relative_atomic_mass',
+        'title' => 'S.5 Volumetric Analysis: Relative Atomic Mass of M in MHSO₄',
+        'topic' => 'Volumetric analysis: acid-base titration',
+        'difficulty' => 'intermediate',
+        'minutes' => 75, 'marks' => 40,
+        'skills' => ['recording_observations', 'lab_safety', 'experimental_analysis'],
+        'objective' => 'To determine the relative atomic mass of the metal, M, in the metal hydrogen sulphate, MHSO₄.',
+        'introduction' => "You are provided with\n- Substance Q: crystals of a metal hydrogen sulphate, MHSO₄.\n- FA2: 0.1 M sodium hydroxide solution.\n\n"
+            . "You are required to determine the relative atomic mass of the metal, M, in the metal hydrogen sulphate.\n\n"
+            . "Procedure\na) 3.4 g of Q was weighed accurately and dissolved in about 100 cm³ of water in a beaker. The weighing gave:\n   Mass of weighing bottle + Q = 13.10 g\n   Mass of weighing bottle = 9.70 g\n   Mass of Q used = 3.40 g\n"
+            . "b) The solution was transferred into a 250 cm³ volumetric flask and made up to the mark with water. This is solution FA1, in the bottle on the bench.\n"
+            . "c) In the lab: pipette 20.0 cm³ of FA1 into a conical flask, add 2-3 drops of methyl orange indicator and titrate with FA2 from the burette until the solution just turns yellow.\n"
+            . "d) Repeat the titration until you obtain consistent results. Each titration goes into your Results Table by itself.\n\n"
+            . "Tips\n- Volume of FA2 used = final burette reading - initial burette reading.\n- Swirl the flask all the time. When the colour starts to change the tap closes: add the last drops one at a time. The end point is the first drop that turns the solution yellow.\n- Use two titres that agree within 0.20 cm³ to work out the average.",
+        'apparatus' => 'Burette (50 cm³), pipette (20 cm³) and pipette filler, conical flask, clamp and stand, white tile, beaker, funnel. (Balance, weighing bottle and 250 cm³ volumetric flask used to make FA1.)',
+        'materials' => 'Substance Q (metal hydrogen sulphate, MHSO₄) made up as FA1, FA2 (0.1 M sodium hydroxide), methyl orange indicator, distilled water.',
+        'safety' => 'Sodium hydroxide is corrosive and the hydrogen sulphate is acidic: wear a lab coat, gloves and goggles. Glass can break: handle it with care and clamp the burette to the stand. Clean up any spill at once and tell the teacher. Never suck with your mouth: always use a pipette filler.',
+        'scene' => [
+            trayItem('stand1', 'retort_stand', 'Retort stand and clamp'),
+            trayItem('burette1', 'burette', 'Burette', [
+                'liquid' => 'FA2 (sodium hydroxide)', 'color' => '#7dd3fc', 'capacity_ml' => 50, 'concordance_tolerance_ml' => 0.2,
+                // end_ml is per 25 cm³ of FA1: 25.06 gives 20.05 cm³ for the 20 cm³ pipette (0.1 M FA1)
+                'solutions' => [['key' => 'FA2', 'label' => 'FA2', 'end_ml' => 25.06, 'color' => '#7dd3fc']],
+            ]),
+            trayItem('tile1', 'white_tile', 'White tile'),
+            trayItem('flask1', 'conical_flask', 'Conical flask', [
+                'reaction' => 'indicator', 'liquid' => 'FA1', 'color' => '#eff6ff', 'capacity_ml' => 100, 'current_volume' => 0,
+                'analyte_name' => 'FA1', 'bottle_key' => 'fa1', 'bottle_label' => 'FA1',
+                'bottle_title' => 'FA1 (metal hydrogen sulphate solution)',
+                'bottle_info' => 'FA1: 3.40 g of Q (MHSO₄) made up to 250 cm³ of solution. Pour some into the beaker and pipette from it.',
+                'indicator' => ['label' => 'Methyl orange', 'start_color' => '#ef4444', 'pale_color' => '#f97316', 'end_color' => '#facc15', 'start_name' => 'red', 'pale_name' => 'orange', 'end_name' => 'yellow'],
+            ]),
+            trayItem('beaker1', 'beaker', 'Beaker'),
+            trayItem('funnel1', 'filter_funnel', 'Funnel'),
+            trayItem('pipette1', 'pipette', 'Pipette (20 cm³) and filler', ['capacity_ml' => 20]),
+        ],
+        'steps' => array_merge(
+            [
+                ['Safety first: put on your lab coat, gloves and goggles. Sodium hydroxide is corrosive.', null, 'acknowledge', null, null, null],
+                ['Set up: click "Retort stand and clamp" in the Apparatus Tray (top left).', 'stand1', 'move', 'stand1', null, 'It goes on the bench and holds the burette.'],
+                ['Click "Burette" in the tray.', 'burette1', 'move', 'burette1', null, 'It is clamped to the stand with its tap closed.'],
+                ['Click "White tile" in the tray.', 'tile1', 'move', 'tile1', null, 'It goes under the burette so the colour change is easy to see.'],
+                ['Click "Conical flask" in the tray.', 'flask1', 'move', 'flask1', null, 'It stands on the white tile under the burette tap.'],
+                ['Click "Beaker" in the tray.', 'beaker1', 'move', 'beaker1', null, 'FA1 goes in here, and you pipette from it.'],
+                ['Click "Funnel" in the tray.', 'funnel1', 'move', 'funnel1', null, 'You fill the burette through it.'],
+                ['Click "Pipette (20 cm³) and filler" in the tray.', 'pipette1', 'move', 'pipette1', null, 'It measures exactly 20.0 cm³.'],
+                ['Click the FA1 bottle, then "Pour into the beaker".', 'beaker1', 'pour', 'fa1', null, 'FA1 is the solution of Q (3.40 g made up to 250 cm³).'],
+            ],
+            fa1Trial(1), fa1Trial(2), fa1Trial(3),
+        ),
+        'questions' => [
+            ['What colour is methyl orange in FA1, and what colour shows the end point?', 'short_answer', 'Red (pink) in the acidic FA1; the end point is when the solution just turns yellow.', 2, 'before_experiment'],
+            ['Record the results of the weighing: mass of weighing bottle + Q, mass of weighing bottle, and mass of Q used (g).', 'observation', 'Mass of weighing bottle + Q = 13.10 g; mass of weighing bottle = 9.70 g; mass of Q used = 13.10 - 9.70 = 3.40 g.', 3, 'after_experiment'],
+            ['Complete the results table: volume of pipette used, and for each titration the final burette reading, initial burette reading and volume of FA2 used (cm³).', 'observation', 'Volume of pipette = 20.0 cm³. Three titrations, each volume = final - initial, about 20.0-20.1 cm³ (e.g. 20.30, 20.10, 20.00 cm³), readings to 2 decimal places.', 4, 'after_experiment'],
+            ['State the values used to calculate the average volume of FA2, and calculate the average volume of FA2 used.', 'calculation', 'Two (or more) titres agreeing within 0.20 cm³, e.g. 20.10 and 20.00 cm³. Average = (20.10 + 20.00) / 2 = 20.05 cm³.', 2, 'after_experiment'],
+            ['Write the balanced equation for the reaction between the metal hydrogen sulphate and sodium hydroxide.', 'short_answer', '2MHSO₄(aq) + 2NaOH(aq) → M₂SO₄(aq) + Na₂SO₄(aq) + 2H₂O(l)', 2, 'after_experiment'],
+            ['Calculate the number of moles of sodium hydroxide in the average volume of FA2.', 'calculation', '1000 cm³ of FA2 contain 0.1 mol, so 20.05 cm³ contain (0.1 × 20.05) / 1000 = 2.005 × 10⁻³ mol.', 2, 'after_experiment'],
+            ['Calculate the number of moles of metal hydrogen sulphate that reacted with FA2.', 'calculation', 'Mole ratio MHSO₄ : NaOH = 2 : 2 = 1 : 1, so moles of MHSO₄ = 2.005 × 10⁻³ mol.', 2, 'after_experiment'],
+            ['Calculate the molarity of the metal hydrogen sulphate, MHSO₄, in FA1.', 'calculation', '20 cm³ of FA1 contain 2.005 × 10⁻³ mol, so 1000 cm³ contain (2.005 × 10⁻³ × 1000) / 20 = 0.1 mol. Molarity = 0.1 M (0.1 mol per litre).', 2, 'after_experiment'],
+            ['Calculate the concentration of MHSO₄ in FA1 in grams per litre.', 'calculation', '250 cm³ contain 3.4 g, so 1000 cm³ contain (3.4 × 1000) / 250 = 13.60 g. Concentration = 13.60 g per litre.', 2, 'after_experiment'],
+            ['Calculate the molar mass of MHSO₄ and hence the relative atomic mass of the metal, M. (H = 1, S = 32, O = 16)', 'calculation', '0.1 mol contains 13.6 g, so 1 mol contains 13.6 / 0.1 = 136 g: molar mass of MHSO₄ = 136. M + 1 + 32 + (16 × 4) = M + 97 = 136, so M = 39.', 4, 'after_experiment'],
+        ],
+        'conclusion' => 'Write your conclusion: what is the relative atomic mass of the metal M, and how did your titration results lead to it?',
     ],
 ];
 

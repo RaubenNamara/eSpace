@@ -91,7 +91,8 @@ export const HUBS: Record<string, Hub[]> = {
       ],
       also: ['/teacher/notes', '/teacher/enote-questions']
     },
-    labs('teacher'),
+    // the Simulation Studio is the teacher's own (students meet simulations on eNote pages)
+    { ...labs('teacher'), tabs: [...labs('teacher').tabs, { path: '/teacher/simulations', label: 'Simulation Studio', icon: 'FlaskIcon' }] },
     {
       key: 'assessments', label: 'Assessments', icon: 'DocumentTextIcon',
       tabs: [
@@ -212,7 +213,8 @@ export const HUBS: Record<string, Hub[]> = {
         { path: '/admin/itembank', label: 'Item Bank', icon: 'QuestionMarkCircleIcon' }
       ]
     },
-    labs('admin'),
+    // every teacher's simulations, all departments and subjects
+    { ...labs('admin'), tabs: [...labs('admin').tabs, { path: '/admin/simulations', label: 'Simulations', icon: 'FlaskIcon' }] },
     {
       key: 'assessment', label: 'Assessment', icon: 'DocumentTextIcon',
       tabs: [

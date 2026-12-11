@@ -167,6 +167,7 @@ import {
 // SimpleUploadAdapterPlugin below wires in its own custom behavior.
 import { ButtonView, createDropdown, addListToDropdown, UIModel, Collection, FindAndReplace, ShowBlocks } from 'ckeditor5'
 import { useToastStore } from '@/stores/toast'
+import { simEditorPreview } from '@/simulation/embed'
 
 const toast = useToastStore()
 
@@ -188,7 +189,7 @@ interface Props {
   pageMode?: boolean
   toolbarTarget?: HTMLElement | null
   /** Insert > Pages in the ribbon (page mode) */
-  pageActions?: { blankPage: () => void; pageBreak: () => void } | null
+  pageActions?: { blankPage: () => void; pageBreak: () => void; simulation?: () => void } | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -739,12 +740,17 @@ const RIBBON_BIG_LABELS: Record<string, string> = {
 }
 // Page mode (the eNote builder): Insert > Pages, as in Word
 const PAGE_GROUP: RibbonGroup = { tab: 'insert', label: 'Pages', big: ['enoteBlankPage', 'enotePageBreak'], items: [] }
+// ... and Insert > Simulation (a Simulation Studio simulation placed on this page)
+const SIM_GROUP: RibbonGroup = { tab: 'insert', label: 'Interactive', big: ['enoteSimulation'], items: [] }
+RIBBON_BIG_LABELS.enoteSimulation = 'Simulation'
 RIBBON_BIG_LABELS.enoteBlankPage = 'Blank Page'
 RIBBON_BIG_LABELS.enotePageBreak = 'Page Break'
 const ribbonGroups = (pageMode: boolean): RibbonGroup[] => {
   if (!pageMode) return RIBBON_GROUPS
   const at = RIBBON_GROUPS.findIndex(g => g.tab === 'insert')
-  return [...RIBBON_GROUPS.slice(0, at), PAGE_GROUP, ...RIBBON_GROUPS.slice(at)]
+  const media = RIBBON_GROUPS.findIndex(g => g.label === 'Media')
+  const rest = [...RIBBON_GROUPS.slice(at, media + 1), SIM_GROUP, ...RIBBON_GROUPS.slice(media + 1)]
+  return [...RIBBON_GROUPS.slice(0, at), PAGE_GROUP, ...rest]
 }
 // toolbar config items: each group's big then small buttons, groups split by separators
 const ribbonItems = (groups: RibbonGroup[] = RIBBON_GROUPS) => groups.flatMap((g, i) => {
@@ -877,11 +883,11 @@ const buildRibbon = (editor: any, openTableDialog: () => void = () => {}, groups
 // Insert > Pages (page mode): a blank page after this one, or a page break at the cursor (Ctrl+Enter)
 // - what they do is the builder's (the pageActions prop; not passed through the editor's config,
 // which copies its values and would lose the functions)
-type PageActions = { blankPage: () => void; pageBreak: () => void }
+type PageActions = { blankPage: () => void; pageBreak: () => void; simulation?: () => void }
 const pageActionsPlugin = (getActions: () => PageActions | null) => class PageActionsPlugin {
   constructor(editor: any) {
     const actions = () => getActions() ?? undefined
-    const add = (name: string, label: string, icon: string, run: (a: { blankPage: () => void; pageBreak: () => void }) => void, keystroke?: string) => {
+    const add = (name: string, label: string, icon: string, run: (a: PageActions) => void, keystroke?: string) => {
       editor.ui.componentFactory.add(name, (locale: any) => {
         const button = new ButtonView(locale)
         button.set({ label, icon, tooltip: true, withText: false, keystroke })
@@ -892,6 +898,7 @@ const pageActionsPlugin = (getActions: () => PageActions | null) => class PageAc
     add('enoteBlankPage', 'Blank page after this page', '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M5 2h7l4 4v12H5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 2v4h4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 9v6M7.5 12h6" stroke="currentColor" stroke-width="1.4"/></svg>', a => a.blankPage())
     // (Ctrl+Enter itself is caught by the builder's own key handling)
     add('enotePageBreak', 'Page break: start a new page here', '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M5 1v5h10V1M5 19v-5h10v5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 10h3M7 10h2M11 10h2M15 10h3" stroke="currentColor" stroke-width="1.4"/></svg>', a => a.pageBreak(), 'Ctrl+Enter')
+    add('enoteSimulation', 'Insert Simulation: a working simulation from your Simulation Studio, on this page', '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="3" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v3" stroke="currentColor" stroke-width="1.4"/><circle cx="13" cy="10" r="1.8" fill="currentColor"/><path d="M10 6l3 4" stroke="currentColor" stroke-width="1.2"/><path d="M6 17h8" stroke="currentColor" stroke-width="1.4"/></svg>', a => a.simulation?.())
   }
 
   static get pluginName() {
@@ -1133,6 +1140,13 @@ const configureEditor = () => {
     mediaEmbed: {
       previewsInData: false,
       extraProviders: [
+        {
+          // a Simulation Studio simulation placed on an eNote page (see simulation/embed.ts): in
+          // the editor a box of the height it has on the page, so the page lays out as it will read
+          name: 'tusomeSim',
+          url: /^\/tusome-sim\/(\d+)(?:\?(.*))?$/,
+          html: (match: any) => simEditorPreview(String(match[0]))
+        },
         {
           name: 'youtube',
           url: /^https?:\/\/(www\.)?youtube\.com\/watch\?v=([^&]+)/,
