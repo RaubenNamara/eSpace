@@ -10,7 +10,20 @@
     @wheel.stop
   >
     <div v-if="showBar" class="sim-player__bar">
-      <span v-if="showTitle && title" class="sim-player__title" :title="title">{{ title }}</span>
+      <!-- on an eNote page in the builder the teacher renames it here (the page keeps the name) -->
+      <input
+        v-if="showTitle && titleEditable"
+        class="sim-player__title sim-player__title-input"
+        v-model="titleDraft"
+        maxlength="60"
+        placeholder="Name this simulation"
+        aria-label="Simulation name"
+        title="Click to change the name students see"
+        @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+        @keydown.esc="titleDraft = title; ($event.target as HTMLInputElement).blur()"
+        @change="onTitle(titleDraft)"
+      />
+      <span v-else-if="showTitle && title" class="sim-player__title" :title="title">{{ title }}</span>
       <span class="sim-player__spacer"></span>
       <span v-if="engine.doc.settings.showTime" class="sim-player__time" aria-live="off">t = {{ timeText }} s</span>
       <button type="button" class="sim-player__btn sim-player__btn--main" :aria-label="playing ? 'Pause' : 'Start'" @click="toggle">
@@ -22,8 +35,10 @@
         <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M4 10a6 6 0 1 0 2-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /><path d="M3.5 3v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
         <span v-if="!narrow">Reset</span>
       </button>
-      <button v-if="hasPanel && narrow" type="button" class="sim-player__btn" :aria-pressed="panelOpen" @click="panelOpen = !panelOpen">
-        {{ panelOpen ? 'Hide controls' : 'Controls' }}
+      <!-- the sliders and live values start hidden on every simulation: this shows / hides them -->
+      <button v-if="hasPanel" type="button" class="sim-player__btn" :class="{ 'sim-player__btn--on': panelOpen }" :aria-pressed="panelOpen" :title="panelOpen ? 'Hide the controls' : 'Show the controls (sliders and live values)'" @click="panelOpen = !panelOpen">
+        <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /><circle cx="13" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="7" cy="14" r="2" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
+        <span>{{ panelOpen ? 'Hide' : 'Controls' }}</span>
       </button>
     </div>
 
@@ -46,7 +61,7 @@
         </transition>
       </div>
 
-      <div v-if="hasPanel && (!narrow || panelOpen)" class="sim-player__panel">
+      <div v-if="hasPanel && panelOpen" class="sim-player__panel">
         <template v-for="c in engine.doc.controls" :key="c.id">
           <div v-if="c.type === 'slider' && varOf(c.variable)" class="sim-ctl">
             <label class="sim-ctl__label" :for="uid + c.id">
@@ -104,7 +119,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { SimEngine, normalizeDoc } from '@/simulation/engine'
 import { formatNumber } from '@/simulation/expr'
 import type { ObjRt } from '@/simulation/registry'
@@ -118,7 +133,23 @@ const props = withDefaults(defineProps<{
   autoplay?: boolean
   /** the editor's Preview: runs while the page is hidden too */
   alwaysRun?: boolean
-}>(), { title: '', showTitle: true, showControls: true, autoplay: false, alwaysRun: false })
+  /** how big the parts are drawn in the box, % of fitted (the eNote page's zoom) */
+  zoom?: number
+  /** the eNote builder: the name in the bar can be changed */
+  titleEditable?: boolean
+}>(), { title: '', showTitle: true, showControls: true, autoplay: false, alwaysRun: false, zoom: 100, titleEditable: false })
+// fit: the box height (px) at which the drawing fills the box's width (no empty bands), the
+// controls panel closed: the page sizes its box to it
+const emit = defineEmits<{ (e: 'title', v: string): void; (e: 'fit', height: number): void }>()
+let lastFit = 0
+// its own copy while typed: the player redraws many times a second (the clock), which would put
+// :value back over what is being typed
+const titleDraft = ref(props.title)
+watch(() => props.title, v => { titleDraft.value = v })
+const onTitle = (v: string) => {
+  const t = v.replace(/\s+/g, ' ').trim().slice(0, 60)
+  if (t && t !== props.title) emit('title', t)
+}
 
 // Each player has its own copy: dragging and rules change it, never the teacher's document
 const engine = shallowRef(new SimEngine(normalizeDoc(JSON.parse(JSON.stringify(props.doc)))))
@@ -141,7 +172,8 @@ const vals = reactive<Record<string, number>>({})
 
 // students' players play by themselves; the bar (Pause) is then always there, so they can stop it
 const autoRun = computed(() => props.autoplay || !!engine.value.doc.settings.autoplay)
-const showBar = computed(() => autoRun.value || engine.value.doc.settings.showToolbar !== false || props.showTitle)
+// shown whenever there are controls too: the button that opens them is on it
+const showBar = computed(() => autoRun.value || engine.value.doc.settings.showToolbar !== false || props.showTitle || hasPanel.value)
 // paused by the student (not by scrolling away): it then stays paused until they press Start
 let userPaused = false
 const hasPanel = computed(() => props.showControls && (engine.value.doc.controls.length > 0 || engine.value.doc.derived.some(d => d.label)))
@@ -220,7 +252,8 @@ function layout() {
   const st = engine.value.doc.stage
   const aw = Math.max(40, el.clientWidth - 4)
   const ah = Math.max(40, el.clientHeight - 4)
-  const k = Math.min(aw / st.width, ah / st.height)
+  // fitted to the box, then the page's zoom (bigger parts are cut at the box's edges)
+  const k = Math.min(aw / st.width, ah / st.height) * Math.max(0.5, Math.min(2, (props.zoom || 100) / 100))
   cssW.value = Math.max(10, Math.floor(st.width * k))
   cssH.value = Math.max(10, Math.floor(st.height * k))
   const c = canvas.value
@@ -230,6 +263,10 @@ function layout() {
     c.height = Math.round(cssH.value * dpr)
   }
   dirty = true
+  if (!(hasPanel.value && panelOpen.value)) {
+    const fit = Math.round(rootEl.offsetHeight - el.clientHeight + aw * (st.height / st.width) + 4)
+    if (fit > 0 && Math.abs(fit - lastFit) > 1) { lastFit = fit; emit('fit', fit) }
+  }
 }
 
 // ---- running: only while it is on screen ----
@@ -380,6 +417,10 @@ defineExpose({ reset, engine })
   flex: none;
 }
 .sim-player__title { font-weight: 700; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sim-player__title-input { flex: 0 1 260px; font: inherit; font-weight: 700; font-size: 12.5px; color: inherit; background: transparent; border: 1px dashed transparent; border-radius: 6px; padding: 3px 6px; margin-left: -6px; outline: none; }
+.sim-player__title-input:hover { border-color: #94a3b8; }
+.sim-player__title-input:focus { border: 1px solid #3b82f6; background: #fff; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18); }
+.sim-player--dark .sim-player__title-input:focus { background: #0f172a; }
 .sim-player__spacer { flex: 1; }
 .sim-player__time { font-variant-numeric: tabular-nums; color: #475569; white-space: nowrap; }
 .sim-player__btn {
@@ -400,10 +441,12 @@ defineExpose({ reset, engine })
 .sim-player__btn:hover { background: #f1f5f9; }
 .sim-player__btn--main { background: #2563eb; border-color: #2563eb; color: #fff; }
 .sim-player__btn--main:hover { background: #1d4ed8; }
+/* Controls while the panel is open */
+.sim-player__btn--on { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
 .sim-player__body { flex: 1; min-height: 0; display: flex; }
 .sim-player--narrow .sim-player__body { flex-direction: column; }
-.sim-player__stage { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
-.sim-player__canvas { display: block; touch-action: none; border-radius: 4px; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06); }
+.sim-player__stage { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.sim-player__canvas { flex: none; display: block; touch-action: none; border-radius: 4px; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06); }
 .sim-player__msg {
   position: absolute;
   left: 50%;
@@ -470,6 +513,7 @@ defineExpose({ reset, engine })
 .sim-player--dark .sim-player__bar, .sim-player--dark .sim-player__panel { background: #1e293b; border-color: #334155; }
 .sim-player--dark .sim-player__btn { background: #1e293b; color: #e2e8f0; border-color: #475569; }
 .sim-player--dark .sim-player__btn--main { background: #2563eb; border-color: #2563eb; color: #fff; }
+.sim-player--dark .sim-player__btn--on { background: #1e3a8a; border-color: #3b82f6; color: #dbeafe; }
 .sim-player--dark .sim-player__time, .sim-player--dark .sim-ctl__label, .sim-player--dark .sim-ctl--toggle { color: #cbd5e1; }
 .sim-player--dark .sim-ctl__label b { color: #93c5fd; }
 .sim-player--dark .sim-values__row b { color: #f1f5f9; }

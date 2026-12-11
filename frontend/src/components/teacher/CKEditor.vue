@@ -952,6 +952,27 @@ const configureEditor = () => {
       return 'SimpleUploadAdapter'
     }
   }
+
+  // CKEditor's media embed puts "https://" before any address without one, so a Simulation Studio
+  // simulation (/tusome-sim/5?...) came out as https:///tusome-sim/5: opening a page changed it
+  // (and saved it) and nothing else read it. An address starting with one "/" stays as it is.
+  class RelativeMediaUrlPlugin {
+    editor: any
+    constructor(editor: any) { this.editor = editor }
+    static get pluginName() { return 'RelativeMediaUrl' }
+    afterInit() {
+      const plugins = this.editor.plugins
+      if (!plugins.has('MediaEmbedEditing')) return
+      const registry = plugins.get('MediaEmbedEditing').registry
+      const get = registry._getMedia.bind(registry)
+      registry._getMedia = (url: string) => {
+        const media = get(url)
+        const raw = (url || '').trim()
+        if (media && /^\/[^/]/.test(raw)) media.url = raw
+        return media
+      }
+    }
+  }
   
   editorConfig.value = {
     licenseKey: LICENSE_KEY,
@@ -1011,6 +1032,7 @@ const configureEditor = () => {
       PasteFromOffice,
       WordCount,
       SimpleUploadAdapterPlugin,
+      RelativeMediaUrlPlugin,
       InsertVideoPlugin,
       NoNegativeIndentPlugin,
       CaseChangePlugin,

@@ -888,6 +888,81 @@ figure.media:has(.tusome-sim-box) { display: block; margin: 12px 0 !important; m
 figure.media.media-left:has(.tusome-sim-box) { margin: 0.2em 1.2em 0.6em 0 !important; clear: none; }
 figure.media.media-right:has(.tusome-sim-box) { margin: 0.2em 0 0.6em 1.2em !important; clear: none; }
 figure.media:has(.tusome-sim-box) .ck-media__wrapper { margin: 0 !important; padding: 0 !important; }
+/* A simulation's page frame is as wide as the simulation (data-w = its width %, embed.ts): CKEditor's
+   blue frame is its edge, dragged to resize it (simulation/mount.ts), and students' pages lay it out
+   the same. Centred; one positioned left / right keeps its half page. */
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w]) { margin-left: auto !important; margin-right: auto !important; max-width: 100%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row) .tusome-sim-box[data-w] { width: 100% !important; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="30"]) { width: 30%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="31"]) { width: 31%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="32"]) { width: 32%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="33"]) { width: 33%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="34"]) { width: 34%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="35"]) { width: 35%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="36"]) { width: 36%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="37"]) { width: 37%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="38"]) { width: 38%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="39"]) { width: 39%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="40"]) { width: 40%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="41"]) { width: 41%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="42"]) { width: 42%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="43"]) { width: 43%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="44"]) { width: 44%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="45"]) { width: 45%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="46"]) { width: 46%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="47"]) { width: 47%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="48"]) { width: 48%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="49"]) { width: 49%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="50"]) { width: 50%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="51"]) { width: 51%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="52"]) { width: 52%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="53"]) { width: 53%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="54"]) { width: 54%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="55"]) { width: 55%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="56"]) { width: 56%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="57"]) { width: 57%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="58"]) { width: 58%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="59"]) { width: 59%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="60"]) { width: 60%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="61"]) { width: 61%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="62"]) { width: 62%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="63"]) { width: 63%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="64"]) { width: 64%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="65"]) { width: 65%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="66"]) { width: 66%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="67"]) { width: 67%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="68"]) { width: 68%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="69"]) { width: 69%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="70"]) { width: 70%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="71"]) { width: 71%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="72"]) { width: 72%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="73"]) { width: 73%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="74"]) { width: 74%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="75"]) { width: 75%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="76"]) { width: 76%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="77"]) { width: 77%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="78"]) { width: 78%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="79"]) { width: 79%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="80"]) { width: 80%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="81"]) { width: 81%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="82"]) { width: 82%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="83"]) { width: 83%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="84"]) { width: 84%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="85"]) { width: 85%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="86"]) { width: 86%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="87"]) { width: 87%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="88"]) { width: 88%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="89"]) { width: 89%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="90"]) { width: 90%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="91"]) { width: 91%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="92"]) { width: 92%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="93"]) { width: 93%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="94"]) { width: 94%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="95"]) { width: 95%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="96"]) { width: 96%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="97"]) { width: 97%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="98"]) { width: 98%; }
+figure.media:not(.media-left):not(.media-right):not(.media-row):has(.tusome-sim-box[data-w="99"]) { width: 99%; }
 .tusome-sim-box { position: relative; box-sizing: border-box; margin: 0 auto; max-width: 100%; overflow: hidden; border-radius: 10px; text-indent: 0; }
 figure.media-left .tusome-sim-box, figure.media-right .tusome-sim-box, figure.media-row .tusome-sim-box { width: 100% !important; }
 .tusome-sim-editor:not(.tusome-sim-live), .tusome-sim-static:not(.tusome-sim-live), .tusome-sim-slot:not(.tusome-sim-live) {
@@ -900,6 +975,41 @@ figure.media-left .tusome-sim-box, figure.media-right .tusome-sim-box, figure.me
 .tusome-sim-failed { background: #fef2f2 !important; border-color: #fca5a5 !important; }
 .tusome-sim-live { display: block; }
 .tusome-sim-host { width: 100%; height: 100%; }
+/* the eNote builder: a placed simulation's edges drag to resize it, "- 100% +" zooms its parts
+   (simulation/mount.ts addBuilderTools); shown when the pointer is over it */
+/* CKEditor turns clicks off inside media boxes on the page being written: a live simulation takes
+   them (Start, Controls, its sliders, renaming, the edges and zoom below) */
+.ck-editor__editable:not(.ck-read-only) .ck-media__wrapper > .tusome-sim-box.tusome-sim-live { pointer-events: auto !important; }
+.tusome-sim-tools { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.tusome-sim-handle { position: absolute; pointer-events: auto; touch-action: none; z-index: 2; }
+/* whole edges: an invisible strip along each side, with a blue grip in its middle when shown */
+.tusome-sim-handle.is-e, .tusome-sim-handle.is-w { top: 0; bottom: 18px; width: 12px; cursor: ew-resize; }
+.tusome-sim-handle.is-e { right: 0; }
+.tusome-sim-handle.is-w { left: 0; }
+.tusome-sim-handle.is-se, .tusome-sim-handle.is-sw { bottom: 0; width: 18px; height: 18px; }
+.tusome-sim-handle.is-se { right: 0; cursor: nwse-resize; }
+.tusome-sim-handle.is-sw { left: 0; cursor: nesw-resize; }
+.tusome-sim-handle::after { content: ''; position: absolute; background: #2563eb; opacity: 0; transition: opacity .15s; }
+.tusome-sim-handle.is-e::after, .tusome-sim-handle.is-w::after { top: 50%; width: 6px; height: 48px; margin-top: -24px; border-radius: 4px; }
+.tusome-sim-handle.is-e::after { right: 2px; }
+.tusome-sim-handle.is-w::after { left: 2px; }
+.tusome-sim-handle.is-se::after, .tusome-sim-handle.is-sw::after { bottom: 2px; width: 10px; height: 10px; border-radius: 3px; }
+.tusome-sim-handle.is-se::after { right: 2px; }
+.tusome-sim-handle.is-sw::after { left: 2px; }
+.tusome-sim-handle:hover::after { opacity: 1 !important; }
+.tusome-sim-zoom { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; pointer-events: auto; opacity: 0; transition: opacity .15s; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 2px 6px rgba(15,23,42,.15); overflow: hidden; }
+.tusome-sim-zoom button { font: 600 12px/1 system-ui, sans-serif; color: #1e293b; background: none; border: 0; padding: 6px 9px; cursor: pointer; }
+.tusome-sim-zoom button:hover:not(:disabled) { background: #eff6ff; color: #1d4ed8; }
+.tusome-sim-zoom button:disabled { color: #cbd5e1; cursor: default; }
+.tusome-sim-zoom .is-value { min-width: 46px; border-left: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; }
+.tusome-sim-tip { position: absolute; right: 26px; bottom: 8px; font: 600 12px/1 system-ui, sans-serif; color: #fff; background: rgba(15,23,42,.8); border-radius: 6px; padding: 5px 8px; }
+.tusome-sim-tip:empty { display: none; }
+.tusome-sim-live:hover .tusome-sim-handle::after, .tusome-sim-live:hover .tusome-sim-zoom, .tusome-sim-live.is-resizing .tusome-sim-handle::after,
+.ck-widget_selected .tusome-sim-handle::after, .ck-widget_selected .tusome-sim-zoom { opacity: .85; }
+.tusome-sim-live.is-resizing { outline: 2px dashed #2563eb; outline-offset: -2px; }
+html.dark .tusome-sim-zoom { background: #1e293b; border-color: #475569; }
+html.dark .tusome-sim-zoom button { color: #e2e8f0; }
+html.dark .tusome-sim-zoom .is-value { border-color: #475569; }
 html.dark .tusome-sim-editor:not(.tusome-sim-live), html.dark .tusome-sim-static:not(.tusome-sim-live), html.dark .tusome-sim-slot:not(.tusome-sim-live) { background: #172554; border-color: #3b82f6; color: #bfdbfe; }
 html.dark .tusome-sim-ph strong { color: #bfdbfe; }
 html.dark .tusome-sim-ph span { color: #94a3b8; }

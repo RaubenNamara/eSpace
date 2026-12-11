@@ -22,12 +22,25 @@ use PDO;
 class SimulationPlacements
 {
     /** a whole placement figure in a page's writing (group 1: the placement id) */
-    public const EMBED_RE = '#<figure\b[^>]*>\s*<oembed\b[^>]*\burl="/tusome-sim/(\d+)(?:\?[^"]*)?"[^>]*>\s*</oembed>\s*</figure>#i';
+    public const EMBED_RE = '#<figure\b[^>]*>\s*<oembed\b[^>]*\burl="(?:https?://)?/tusome-sim/(\d+)(?:\?[^"]*)?"[^>]*>\s*</oembed>\s*</figure>#i';
 
     public static function embedHtml(int $placementId, int $height, int $width, string $title): string
     {
         $t = rawurlencode(mb_substr(trim($title), 0, 60));
         return '<figure class="media"><oembed url="/tusome-sim/' . $placementId . '?h=' . $height . '&amp;w=' . $width . '&amp;t=' . $t . '"></oembed></figure>';
+    }
+
+    /**
+     * CKEditor's media embed puts "https://" before any address without one, so a simulation
+     * inserted in the builder came back as url="https:///tusome-sim/5..": written back as
+     * /tusome-sim/5.. (the form every page, check and player looks for)
+     */
+    public static function normalize(string $html): string
+    {
+        if (stripos($html, 'tusome-sim/') === false) {
+            return $html;
+        }
+        return (string) preg_replace('#(\burl=")https?://(?=/tusome-sim/)#i', '$1', $html);
     }
 
     /** @return int[] the placement ids in a page's writing, in order */
@@ -36,13 +49,13 @@ class SimulationPlacements
         if (stripos($html, '/tusome-sim/') === false) {
             return [];
         }
-        preg_match_all('#\burl="/tusome-sim/(\d+)#i', $html, $m);
+        preg_match_all('#\burl="(?:https?://)?/tusome-sim/(\d+)#i', $html, $m);
         return array_values(array_unique(array_map('intval', $m[1] ?? [])));
     }
 
     public static function contains(string $html, int $placementId): bool
     {
-        return (bool) preg_match('#\burl="/tusome-sim/' . $placementId . '(?:\?|")#', $html);
+        return (bool) preg_match('#\burl="(?:https?://)?/tusome-sim/' . $placementId . '(?:\?|")#', $html);
     }
 
     public static function remove(string $html, int $placementId): string
@@ -50,13 +63,24 @@ class SimulationPlacements
         return (string) preg_replace_callback(self::EMBED_RE, fn($m) => (int) $m[1] === $placementId ? '' : $m[0], $html);
     }
 
-    /** the figure with a new size / title (its place and position classes kept) */
+    /**
+     * the figure with a new size (its place and position classes kept); the title the teacher gave
+     * it on the page and its zoom stay, $title is only for one that has none
+     */
     public static function resize(string $html, int $placementId, int $height, int $width, string $title): string
     {
-        $t = rawurlencode(mb_substr(trim($title), 0, 60));
-        return (string) preg_replace(
-            '#(\burl="/tusome-sim/' . $placementId . ')(?:\?[^"]*)?"#',
-            '${1}?h=' . $height . '&amp;w=' . $width . '&amp;t=' . $t . '"',
+        return (string) preg_replace_callback(
+            '#(\burl=")(?:https?://)?/tusome-sim/' . $placementId . '(?:\?([^"]*))?"#',
+            function ($m) use ($placementId, $height, $width, $title) {
+                parse_str(str_replace('&amp;', '&', $m[2] ?? ''), $q);
+                $t = trim((string) ($q['t'] ?? '')) !== '' ? (string) $q['t'] : $title;
+                $url = '/tusome-sim/' . $placementId . '?h=' . $height . '&amp;w=' . $width . '&amp;t=' . rawurlencode(mb_substr(trim($t), 0, 60));
+                $z = (int) ($q['z'] ?? 100);
+                if ($z >= 50 && $z <= 200 && $z !== 100) {
+                    $url .= '&amp;z=' . $z;
+                }
+                return $m[1] . $url . '"';
+            },
             $html
         );
     }
