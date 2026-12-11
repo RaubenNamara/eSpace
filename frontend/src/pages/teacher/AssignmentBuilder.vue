@@ -3043,7 +3043,7 @@ const addImportedMcqs = (items: ImportedMcq[]) => {
       updated_at: now,
       deleted_at: undefined,
       question_type: q.multiple && q.options.filter(o => o.is_correct).length > 1 ? 'multiple_choice_multiple' : 'multiple_choice_single',
-      question_text: `<p>${escapeHtml(q.question_text)}</p>`,
+      question_text: q.question_html || `<p>${escapeHtml(q.question_text)}</p>`,
       scenario_title: '',
       scenario_description: '',
       scenario_image: '',

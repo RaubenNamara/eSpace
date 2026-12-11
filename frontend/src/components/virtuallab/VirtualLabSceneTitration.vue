@@ -24,25 +24,25 @@
 
       <div class="flex flex-wrap gap-1.5 mb-2">
         <LabButton v-if="selectedKey === 'burette1'" size="sm" :disabled="readOnly" @click="inspectBurette">Inspect</LabButton>
-        <template v-if="selectedKey === 'burette1' && isDecolourise">
+        <template v-if="selectedKey === 'burette1' && isGuided">
           <LabButton v-if="funnelInBurette" size="sm" class="w-full" :disabled="readOnly" @click="removeFunnel">Remove funnel</LabButton>
         </template>
-        <LabButton v-if="selectedKey === 'burette1' && !pendingReading" size="sm" :disabled="readOnly || (isDecolourise && !buretteSolutionKey)" @click="armBuretteMeasure">Read Burette</LabButton>
-        <LabButton v-if="selectedKey === 'pipette1' && !pendingReading" size="sm" :disabled="readOnly" @click="armPipetteMeasure">{{ isDecolourise ? 'Fill from the beaker (25 cm³)' : 'Measure' }}</LabButton>
+        <LabButton v-if="selectedKey === 'burette1' && !pendingReading" size="sm" :disabled="readOnly || (isGuided && !buretteSolutionKey)" @click="armBuretteMeasure">Read Burette</LabButton>
+        <LabButton v-if="selectedKey === 'pipette1' && !pendingReading" size="sm" :disabled="readOnly" @click="armPipetteMeasure">{{ isGuided ? `Fill from the beaker (${PIPETTE_CAPACITY_ML} cm³)` : 'Measure' }}</LabButton>
         <LabButton v-if="selectedKey === 'pipette1'" size="sm" variant="secondary" :disabled="readOnly || !isPlaced('flask1') || (pipetteFilledMl <= 0 && !flaskReadyToTitrate)" @click="beginPourToFlask">Pour into Flask</LabButton>
         <LabButton v-if="selectedKey === 'flask1'" size="sm" :disabled="readOnly" @click="inspectFlask">Inspect</LabButton>
         <LabButton v-if="selectedKey === 'flask1'" size="sm" variant="secondary" :disabled="readOnly || totalFlaskVolume <= 0" @click="swirlFlask">Swirl</LabButton>
-        <LabButton v-if="selectedKey === 'flask1' && isDecolourise" size="sm" variant="secondary" class="w-full" :disabled="readOnly" @click="washFlask">Wash with distilled water</LabButton>
-        <LabButton v-if="selectedKey === 'beaker1'" size="sm" class="w-full" :disabled="readOnly" @click="fillBeaker">Pour in potassium permanganate</LabButton>
+        <LabButton v-if="selectedKey === 'flask1' && isGuided" size="sm" variant="secondary" class="w-full" :disabled="readOnly" @click="washFlask">Wash with distilled water</LabButton>
+        <LabButton v-if="selectedKey === 'beaker1'" size="sm" class="w-full" :disabled="readOnly" @click="fillBeaker">Pour in {{ analyteName }}</LabButton>
         <LabButton v-if="selectedKey === 'funnel1' && funnelInBurette" size="sm" class="w-full" :disabled="readOnly" @click="removeFunnel">Remove from burette</LabButton>
       </div>
 
-      <p v-if="selectedKey === 'beaker1'" class="mb-2 text-[11px] text-gray-500 dark:text-gray-400">{{ beakerMl > 0 ? `Holds ${beakerMl} cm³ of potassium permanganate` : 'Empty' }}</p>
+      <p v-if="selectedKey === 'beaker1'" class="mb-2 text-[11px] text-gray-500 dark:text-gray-400">{{ beakerMl > 0 ? `Holds ${beakerMl} cm³ of ${analyteName}` : 'Empty' }}</p>
       <div v-if="selectedKey === 'wash'" class="flex flex-col gap-1.5 mb-2">
         <LabButton size="sm" :variant="currentStep?.expected_value === 'rinse_water' ? 'primary' : 'secondary'" :disabled="readOnly" @click="rinseWater">Rinse the burette</LabButton>
         <LabButton size="sm" :variant="currentStep?.target_object_key === 'flask1' && currentStep?.expected_value === 'water' ? 'primary' : 'secondary'" :disabled="readOnly" @click="washFlask">Wash the conical flask</LabButton>
       </div>
-      <div v-if="selectedKey === 'bottle_kmno4'" class="flex flex-col gap-1.5 mb-2">
+      <div v-if="selectedKey === analyteBottleKey" class="flex flex-col gap-1.5 mb-2">
         <LabButton size="sm" :disabled="readOnly" @click="fillBeaker">Pour into the beaker</LabButton>
       </div>
       <template v-for="s in solutionOptions" :key="s.key">
@@ -60,7 +60,7 @@
         <LabButton size="sm" variant="success" class="mt-1.5 w-full" @click="confirmPipetteFill">Record</LabButton>
       </div>
 
-      <p v-if="selectedKey === 'burette1' && isDecolourise" class="mb-2 text-[11px] text-gray-500 dark:text-gray-400">{{ buretteSolutionKey ? `Holds ${solutionLabel(buretteSolutionKey)}` : rinsedWith && rinsedWith !== 'water' ? `Rinsed with ${solutionLabel(rinsedWith)}: fill it from the ${solutionLabel(rinsedWith)} bottle.` : 'Empty: rinse and fill it using the wash bottle and the detergent bottles.' }}</p>
+      <p v-if="selectedKey === 'burette1' && isGuided" class="mb-2 text-[11px] text-gray-500 dark:text-gray-400">{{ buretteSolutionKey ? `Holds ${solutionLabel(buretteSolutionKey)}` : rinsedWith && rinsedWith !== 'water' ? `Rinsed with ${solutionLabel(rinsedWith)}: fill it from the ${solutionLabel(rinsedWith)} bottle.` : `Empty: rinse and fill it using the wash bottle and the ${isIndicator ? solutionLabel(solutionOptions[0]?.key ?? '') : 'detergent'} bottle${solutionOptions.length > 1 ? 's' : ''}.` }}</p>
       <div v-if="selectedKey === 'burette1'" class="space-y-2 mb-2">
         <p class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">Tap</p>
         <div class="grid grid-cols-4 gap-1">
@@ -69,7 +69,7 @@
           <LabButton size="sm" :variant="tapRate === TAP_MEDIUM ? 'primary' : 'secondary'" :disabled="tapLocked || dropsOnly" @click="setTap(TAP_MEDIUM)">Half</LabButton>
           <LabButton size="sm" :variant="tapRate === TAP_FAST ? 'primary' : 'secondary'" :disabled="tapLocked || dropsOnly" @click="setTap(TAP_FAST)">Full</LabButton>
         </div>
-        <p v-if="dropsOnly && !endpointReached" class="text-[11px] font-semibold text-amber-600">The purple is pale: add one drop at a time.</p>
+        <p v-if="dropsOnly && !endpointReached" class="text-[11px] font-semibold text-amber-600">{{ words.pale }}</p>
         <LabButton size="sm" :variant="dropsOnly ? 'primary' : 'secondary'" class="w-full" :disabled="tapLocked" @click="addDrop">Add Drop (0.05 {{ volUnit }})</LabButton>
       </div>
 
@@ -92,7 +92,7 @@
     </div>
 
     <button @click="room?.resetView()" class="absolute left-2 bottom-2 sm:left-3 sm:bottom-3 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/95 dark:bg-gray-800/95 shadow-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">Reset View</button>
-    <p class="hidden sm:block absolute right-3 bottom-3 text-[10px] text-gray-500 bg-white/70 rounded px-2 py-1 pointer-events-none">Click apparatus to use it<template v-if="!isDecolourise"> &middot; click the dropper bottle to add indicator</template></p>
+    <p class="hidden sm:block absolute right-3 bottom-3 text-[10px] text-gray-500 bg-white/70 rounded px-2 py-1 pointer-events-none">Click apparatus to use it<template v-if="!isGuided || isIndicator"> &middot; click the dropper bottle to add indicator</template></p>
 
     <transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0 -translate-y-1" leave-active-class="transition duration-150 ease-in" leave-to-class="opacity-0">
       <div v-if="hint" class="absolute left-1/2 -translate-x-1/2 top-2 sm:top-3 bg-amber-500 text-white text-xs font-medium px-4 py-2 rounded-2xl shadow-lg text-center max-w-[calc(100vw-2rem)]">{{ hint }}</div>
@@ -145,13 +145,50 @@ function mergedProps(key: string): Record<string, any> {
 // Only the moment the colour has gone is sent as the titration step ('decolourised'), so a slow,
 // careful student is never marked wrong for the small amounts added on the way.
 type TitrantSolution = { key: string; label: string; end_ml: number; color?: string }
-const isDecolourise = computed(() => mergedProps('flask1').reaction === 'decolourise')
+// flask1.props.reaction === 'indicator' runs the same guided bench as an acid-base titration with an
+// indicator (e.g. methyl orange, red in the acid turning yellow): the flask's solution is poured into
+// the beaker from its own bottle (flask1 bottle_key / bottle_label / analyte_name), pipetted, the
+// indicator added from the dropper bottle (step value 'indicator'), and the end point is sent as
+// 'end_point' when the colour changes. flask1.props.indicator = { label, start_color, pale_color,
+// end_color, start_name, pale_name, end_name }. pipette1.props.capacity_ml sets the pipette (25 by
+// default); burette solutions' end_ml stay per 25 cm³ of the flask's solution.
+const reaction = String(mergedProps('flask1').reaction || '')
+/** The guided bench (decolourising or indicator titration): every step is pointed at and checked */
+const isGuided = computed(() => reaction === 'decolourise' || reaction === 'indicator')
+const isIndicator = computed(() => reaction === 'indicator')
+const FLASK_P = mergedProps('flask1')
+const IND = { label: 'Phenolphthalein', start_color: '#dc2626', pale_color: '#f97316', end_color: '#facc15', start_name: 'red', pale_name: 'orange', end_name: 'yellow', ...(FLASK_P.indicator || {}) } as Record<string, string>
+const analyteKey = String(FLASK_P.bottle_key || 'kmno4')
+const analyteBottleKey = `bottle_${analyteKey}`
+const analyteName = String(FLASK_P.analyte_name || 'potassium permanganate')
+const ANALYTE_COLOR = new THREE.Color(isIndicator.value ? (FLASK_P.color || '#e0f2fe') : '#7e22ce')
+const END_VALUE = isIndicator.value ? 'end_point' : 'decolourised'
+const titrantWord = isIndicator.value ? String(mergedProps('burette1').liquid || 'solution') : 'detergent'
+const words = isIndicator.value ? {
+  pale: `The colour is turning ${IND.pale_name}: add one drop at a time.`,
+  tapClosed: `The colour is turning ${IND.pale_name}: the tap has closed. Now press "Add Drop", one drop at a time, until it just turns ${IND.end_name}.`,
+  gone: `The solution has turned ${IND.end_name}: close the tap now!`,
+  near: `Keep swirling: watch for the first change from ${IND.start_name} to ${IND.pale_name}.`,
+  over: `You went past the end point (too much ${titrantWord}). In the next trial add drop by drop once the colour starts to change.`,
+  end: `The solution has just turned ${IND.end_name}: this is the end point. Now read the burette.`,
+  fillFirst: `Fill the burette with ${titrantWord} first.`,
+} : {
+  pale: 'The purple is pale: add one drop at a time.',
+  tapClosed: 'The purple is pale: the tap has closed. Now press "Add Drop", one drop at a time, until the colour just disappears.',
+  gone: 'The purple colour has gone: close the tap now!',
+  near: 'The purple is getting lighter: keep swirling.',
+  over: 'You went past the end point (too much detergent). In the next trial add drop by drop once the colour turns pale.',
+  end: 'The purple colour has just disappeared: this is the end point. Now read the burette.',
+  fillFirst: 'Fill the burette with a detergent first.',
+}
 const solutionOptions = computed<TitrantSolution[]>(() => (mergedProps('burette1').solutions ?? []) as TitrantSolution[])
 const buretteSolutionKey = ref<string | null>(null)
 const solutionLabel = (k: string) => solutionOptions.value.find(s => s.key === k)?.label ?? k
 const flaskSolutionName = computed(() => String(mergedProps('flask1').liquid || 'the purple solution'))
-const volUnit = computed(() => (isDecolourise.value ? 'cm³' : 'ml'))
-const tapLocked = computed(() => !!props.readOnly || !isPlaced('flask1') || (isDecolourise.value && (!buretteSolutionKey.value || funnelInBurette.value)))
+/** What is in the flask, as said in messages: "the purple solution" or e.g. "FA1" */
+const flaskStuff = isIndicator.value ? analyteName : 'the purple solution'
+const volUnit = computed(() => (isGuided.value ? 'cm³' : 'ml'))
+const tapLocked = computed(() => !!props.readOnly || !isPlaced('flask1') || (isGuided.value && (!buretteSolutionKey.value || funnelInBurette.value)))
 const PURPLE = new THREE.Color(0x7e22ce)
 const CLEAR = new THREE.Color(0xe0f2fe)
 /** Dilute permanganate (the last few drops' worth): a clear pink-purple, gone at once on the last drop */
@@ -172,9 +209,9 @@ const flaskTitrantStart = ref(0)
 const titrantInFlask = computed(() => Math.max(0, dispensedMl.value - flaskTitrantStart.value))
 const BOTTLE_INFO = computed<Record<string, string>>(() => {
   const out: Record<string, string> = {}
-  if (!isDecolourise.value) return out
+  if (!isGuided.value) return out
   solutionOptions.value.forEach(s => { out[`bottle_${s.key}`] = `${s.label} solution: rinse the burette with a little of it first, then fill the burette.` })
-  out.bottle_kmno4 = 'Potassium permanganate (purple): the "dye water".'
+  out[analyteBottleKey] = FLASK_P.bottle_info || 'Potassium permanganate (purple): the "dye water".'
   out.wash = 'Distilled water: used to rinse the burette and wash the conical flask.'
   out.waste = 'Rinsings from the burette and old flask contents are poured into it.'
   return out
@@ -183,7 +220,7 @@ function titleFor(key: string | null): string {
   if (!key) return ''
   const sol = solutionOptions.value.find(s => `bottle_${s.key}` === key)
   if (sol) return sol.label
-  if (key === 'bottle_kmno4') return 'Potassium permanganate'
+  if (key === analyteBottleKey) return FLASK_P.bottle_title || 'Potassium permanganate'
   if (key === 'wash') return 'Wash bottle (distilled water)'
   if (key === 'waste') return 'Waste beaker'
   const cfg = props.sceneObjects.find(o => o.key === key)
@@ -192,14 +229,14 @@ function titleFor(key: string | null): string {
 /** What the current step needs clicked: a scene object key, or 'tray:<key>' for the Apparatus Tray. */
 const guideKey = computed<string | null>(() => {
   const st = props.currentStep
-  if (!st || props.readOnly || !isDecolourise.value) return null
+  if (!st || props.readOnly || !isGuided.value) return null
   const t = st.target_object_key, v = st.expected_value ?? ''
   if (st.required_action === 'move' && t && !isPlaced(t)) return `tray:${t}`
   if (t === 'funnel1' && funnelInBurette.value) return 'burette1' // the funnel is up out of view: the burette's panel removes it
   if (st.required_action === 'pour') {
-    if (t === 'beaker1') return 'bottle_kmno4'
+    if (t === 'beaker1') return analyteBottleKey
     if (t === 'burette1') return v === 'rinse_water' ? 'wash' : `bottle_${v.replace('rinse_', '')}`
-    if (t === 'flask1') return v === 'water' ? 'wash' : v === 'decolourised' ? 'burette1' : 'pipette1'
+    if (t === 'flask1') return v === 'water' ? 'wash' : v === 'indicator' ? (indicatorAdded.value ? 'flask1' : 'indicator') : v === END_VALUE ? 'burette1' : 'pipette1'
   }
   return t
 })
@@ -211,8 +248,8 @@ const DROP_ML = 0.05
 const dropsAtClose = ref(6)
 function newDropsAtClose() { dropsAtClose.value = 5 + Math.floor(Math.random() * 3) }
 const mlToEnd = computed(() => endpointMl.value - titrantInFlask.value)
-const dropsOnly = computed(() => isDecolourise.value && flaskNaohMl.value > 0 && endpointMl.value > 0 && mlToEnd.value <= dropsAtClose.value * DROP_ML + 1e-6)
-const endpointReached = computed(() => isDecolourise.value && flaskNaohMl.value > 0 && purpleLeft.value <= 0)
+const dropsOnly = computed(() => isGuided.value && flaskNaohMl.value > 0 && endpointMl.value > 0 && mlToEnd.value <= dropsAtClose.value * DROP_ML + 1e-6)
+const endpointReached = computed(() => isGuided.value && flaskNaohMl.value > 0 && purpleLeft.value <= 0)
 
 /**
  * Rinsing, filling, pouring and washing are shown being done by a gloved hand: it picks the container
@@ -260,7 +297,7 @@ const tapRate = ref(0)
 let lastEmittedPourMl = 0
 
 function recordPourIfChanged() {
-  if (isDecolourise.value) { checkDecolourised(); return }
+  if (isGuided.value) { checkDecolourised(); return }
   if (dispensedMl.value === lastEmittedPourMl) return
   lastEmittedPourMl = dispensedMl.value
   emit('action', { objectKey: 'flask1', action: 'pour', value: String(Math.round(dispensedMl.value * 100) / 100) })
@@ -270,7 +307,7 @@ function setTap(rate: number) {
   if (tapLocked.value) {
     if (!isPlaced('flask1')) flash('Place the conical flask under the burette first.')
     else if (!props.readOnly && funnelInBurette.value) flash('Remove the funnel from the burette first.')
-    else if (!props.readOnly) flash('Fill the burette with a detergent first.')
+    else if (!props.readOnly) flash(words.fillFirst)
     return
   }
   const wasFlowing = tapRate.value > 0
@@ -283,7 +320,7 @@ function addDrop() {
   const drop = Math.min(DROP_ML, 100 - totalFlaskVolume.value, buretteCapacityMl.value - currentPhysicalReadingMl.value)
   if (drop <= 0) return
   dispensedMl.value = Math.round((dispensedMl.value + drop) * 100) / 100
-  if (isDecolourise.value) dropSound()
+  if (isGuided.value) dropSound()
   singleDrop = 0
   recordPourIfChanged()
 }
@@ -293,12 +330,12 @@ function flowStep(dt: number) {
   const room_ = 100 - totalFlaskVolume.value
   const remaining = buretteCapacityMl.value - currentPhysicalReadingMl.value
   let increment = Math.min(tapRate.value * dt, Math.max(0, room_), Math.max(0, remaining))
-  if (isDecolourise.value && flaskNaohMl.value > 0 && endpointMl.value > 0) {
+  if (isGuided.value && flaskNaohMl.value > 0 && endpointMl.value > 0) {
     // Never run past "pale": from there the student goes on drop by drop
     const toPale = mlToEnd.value - dropsAtClose.value * DROP_ML
     if (toPale <= 1e-6) {
       tapRate.value = 0
-      flash('The purple is pale: the tap has closed. Now press "Add Drop", one drop at a time, until the colour just disappears.', true)
+      flash(words.tapClosed, true)
       return
     }
     increment = Math.min(increment, toPale)
@@ -310,9 +347,9 @@ function flowStep(dt: number) {
     return
   }
   dispensedMl.value = Math.round((dispensedMl.value + increment) * 1000) / 1000
-  if (isDecolourise.value && flaskNaohMl.value > 0) {
-    if (purpleLeft.value <= 0 && !goneAnnounced) { goneAnnounced = nearAnnounced = true; flash('The purple colour has gone: close the tap now!') }
-    else if (purpleLeft.value < 0.4 && !nearAnnounced) { nearAnnounced = true; flash('The purple is getting lighter: keep swirling.') }
+  if (isGuided.value && flaskNaohMl.value > 0) {
+    if (purpleLeft.value <= 0 && !goneAnnounced) { goneAnnounced = nearAnnounced = true; flash(words.gone) }
+    else if (purpleLeft.value < 0.4 && !nearAnnounced) { nearAnnounced = true; flash(words.near) }
   }
 }
 
@@ -331,9 +368,9 @@ const purpleLeft = computed(() => {
 function checkDecolourised() {
   if (endpointRecorded || flaskNaohMl.value <= 0 || purpleLeft.value > 0) return
   endpointRecorded = goneAnnounced = nearAnnounced = true
-  emit('action', { objectKey: 'flask1', action: 'pour', value: 'decolourised', label: 'End point' })
-  if (titrantInFlask.value - endpointMl.value > 1) flashWarning('You went past the end point (too much detergent). In the next trial add drop by drop once the colour turns pale.')
-  else flash('The purple colour has just disappeared: this is the end point. Now read the burette.', true)
+  emit('action', { objectKey: 'flask1', action: 'pour', value: END_VALUE, label: 'End point' })
+  if (titrantInFlask.value - endpointMl.value > 1) flashWarning(words.over)
+  else flash(words.end, true)
 }
 
 /** Empties/refills the burette to a new level while keeping what has already run into the flask. */
@@ -355,7 +392,7 @@ function resetBurette(offset: number) {
  */
 function notThisStep(target: string, value: string): boolean {
   const st = props.currentStep
-  if (!st || !isDecolourise.value) return false
+  if (!st || !isGuided.value) return false
   if (st.required_action === 'pour' && st.target_object_key === target && st.expected_value === value) return false
   flashWarning('Not now: that would undo your work. Do the step shown on the right (the orange "Click here" shows where).')
   return true
@@ -421,7 +458,7 @@ function fillBurette(key: string) {
   const sol = solutionOptions.value.find(s => s.key === key)
   if (!sol) return
   if (hasObject('funnel1') && !isPlaced('funnel1')) { flash('Put the funnel on the bench first: you fill the burette through it.'); return }
-  if (rinsedWith.value !== key) { flashWarning(`Rinse the burette with a little ${sol.label} first, so the detergent is not diluted or mixed.`); return }
+  if (rinsedWith.value !== key) { flashWarning(`Rinse the burette with a little ${sol.label} first, so the ${titrantWord} is not diluted or mixed.`); return }
   const funnelAlreadyIn = funnelInBurette.value
   resetBurette(Math.round(Math.random() * 40) / 100) // just below 0.00, as a freshly filled burette
   buretteSolutionKey.value = key
@@ -465,6 +502,7 @@ function washFlask() {
   const fromMl = totalFlaskVolume.value
   const fromColor = flaskLiquidMat.color.clone()
   flaskNaohMl.value = 0
+  indicatorAdded.value = false
   flaskTitrantStart.value = dispensedMl.value
   nearAnnounced = goneAnnounced = endpointRecorded = false
   vis.flaskMl = fromMl
@@ -496,23 +534,23 @@ function fillBeaker() {
   if (props.readOnly || !isPlaced('beaker1')) return
   if (beakerMl.value >= PIPETTE_CAPACITY_ML) {
     // Already poured (perhaps ahead of the step): count it, nothing to pour
-    flash('The beaker already has enough potassium permanganate.')
-    emit('action', { objectKey: 'beaker1', action: 'pour', value: 'kmno4', label: 'Potassium permanganate in beaker' })
+    flash(`The beaker already has enough ${analyteName}.`)
+    emit('action', { objectKey: 'beaker1', action: 'pour', value: analyteKey, label: `${analyteName} in beaker` })
     return
   }
   vis.beakerMl = beakerMl.value
   const from = beakerMl.value
   beakerMl.value = BEAKER_FILL_ML
-  flash('Pouring potassium permanganate into the beaker...')
+  flash(`Pouring ${analyteName} into the beaker...`)
   queue(
-    ...pourFrom('bottle_kmno4', {
-      target: () => BEAKER_POS.clone().add(V(0, 0.088, 0)), surfaceY: () => BEAKER_POS.y + ((vis.beakerMl ?? 0) / 250) * 0.075, color: PURPLE.clone(), tilt: 1.9, dur: 1.6,
+    ...pourFrom(analyteBottleKey, {
+      target: () => BEAKER_POS.clone().add(V(0, 0.088, 0)), surfaceY: () => BEAKER_POS.y + ((vis.beakerMl ?? 0) / 250) * 0.075, color: ANALYTE_COLOR.clone(), tilt: 1.9, dur: 1.6,
       onPour: (u) => { vis.beakerMl = from + (BEAKER_FILL_ML - from) * u },
     }),
     awaySeg(),
-    doneSeg(`About ${BEAKER_FILL_ML} cm³ of potassium permanganate poured into the beaker.`),
+    doneSeg(`About ${BEAKER_FILL_ML} cm³ of ${analyteName} poured into the beaker.`),
   )
-  emit('action', { objectKey: 'beaker1', action: 'pour', value: 'kmno4', label: 'Potassium permanganate in beaker' })
+  emit('action', { objectKey: 'beaker1', action: 'pour', value: analyteKey, label: `${analyteName} in beaker` })
 }
 
 // --- Flask chemistry: simplified acid-base model driven by the configured concentrations ------------
@@ -543,7 +581,17 @@ const ZONE_COLOR: Record<ColorZone, { color: number; opacity: number }> = {
 }
 
 function addIndicator() {
-  if (isDecolourise.value || props.readOnly || indicatorAdded.value || !isPlaced('flask1')) return
+  if ((isGuided.value && !isIndicator.value) || props.readOnly || !isPlaced('flask1')) return
+  if (isIndicator.value) {
+    if (busy.value) return
+    if (indicatorAdded.value) { flash(`The ${IND.label.toLowerCase()} is already in the flask.`); return }
+    if (flaskNaohMl.value <= 0) { flash(`Put ${analyteName} in the flask with the pipette first, then add the indicator.`); return }
+    indicatorAdded.value = true
+    flash(`Three drops of ${IND.label.toLowerCase()} added: the solution is ${IND.start_name}.`, true)
+    emit('action', { objectKey: 'flask1', action: 'pour', value: 'indicator', label: `${IND.label} added` })
+    return
+  }
+  if (indicatorAdded.value) return
   indicatorAdded.value = true
   displayedColorZone.value = trueColorZone.value
   flash('Two drops of phenolphthalein added.')
@@ -558,7 +606,7 @@ function swirlFlask() {
 }
 
 // --- Pipette: fixed calibrated capacity, bounded fill, real transfer into the flask -----------------
-const PIPETTE_CAPACITY_ML = 25.0
+const PIPETTE_CAPACITY_ML = Number(mergedProps('pipette1').capacity_ml ?? 25)
 const pipetteFilledMl = ref(0)
 const measureSliderOpen = ref(false)
 const measureSliderValue = ref(0)
@@ -568,9 +616,9 @@ const pourMax = computed(() => Math.min(pipetteFilledMl.value, 100 - totalFlaskV
 
 function armPipetteMeasure() {
   if (props.readOnly) return
-  if (isDecolourise.value) {
+  if (isGuided.value) {
     // Filled straight to the 25 cm³ line with the pipette filler - no slider to get wrong
-    if (hasObject('beaker1') && beakerMl.value < PIPETTE_CAPACITY_ML) { flash('Pour some potassium permanganate into the beaker first, then fill the pipette from it.'); return }
+    if (hasObject('beaker1') && beakerMl.value < PIPETTE_CAPACITY_ML) { flash(`Pour some ${analyteName} into the beaker first, then fill the pipette from it.`); return }
     if (pipetteFilledMl.value >= PIPETTE_CAPACITY_ML) {
       // Filled ahead of the step: it already holds 25 cm³, so this step is done
       flash(`The pipette already holds ${PIPETTE_CAPACITY_ML} cm³. Next, run it into the conical flask.`)
@@ -611,24 +659,24 @@ function confirmPipetteFill() {
   emit('action', { objectKey: 'pipette1', action: 'measure', value: String(pipetteFilledMl.value), unit: 'ml', label: 'Pipette' })
 }
 /** The flask holds the purple solution with no detergent in it yet: ready to titrate. */
-const flaskReadyToTitrate = computed(() => isDecolourise.value && flaskNaohMl.value > 0 && titrantInFlask.value === 0)
+const flaskReadyToTitrate = computed(() => isGuided.value && flaskNaohMl.value > 0 && titrantInFlask.value === 0)
 function beginPourToFlask() {
   if (props.readOnly || !isPlaced('flask1')) return
   if (flaskReadyToTitrate.value) {
     // Poured ahead of the step: the flask already has its 25 cm³, so this step is done
-    flash(`The flask already holds ${flaskNaohMl.value} cm³ of the purple solution. Next, titrate.`)
+    flash(`The flask already holds ${flaskNaohMl.value} cm³ of ${flaskStuff}. Next, ${isIndicator.value && !indicatorAdded.value ? 'add the indicator' : 'titrate'}.`)
     emit('action', { objectKey: 'flask1', action: 'pour', value: String(flaskNaohMl.value) })
     return
   }
   if (pipetteFilledMl.value <= 0) return
-  if (isDecolourise.value && totalFlaskVolume.value > 0) { flashWarning('The flask is not empty. Wash it with distilled water first to start a new trial.'); return }
-  if (isDecolourise.value) {
+  if (isGuided.value && totalFlaskVolume.value > 0) { flashWarning('The flask is not empty. Wash it with distilled water first to start a new trial.'); return }
+  if (isGuided.value) {
     // The whole 25 cm³ is run in by the hand (no amount to choose)
     pourAmount.value = pipetteFilledMl.value
     const amount = pipetteFilledMl.value
     vis.pipetteMl = amount
     vis.flaskMl = 0
-    vis.flaskColor = PURPLE.clone()
+    vis.flaskColor = ANALYTE_COLOR.clone()
     const rot = -0.35
     const tipAt = V(BURETTE_X + 0.012, STAND_BASE_TOP + 0.006 + FLASK.hc + 0.02, 0)
     const inNeck = originFor(V(0, PIPETTE.tipY, 0), tipAt, rot)
@@ -645,7 +693,7 @@ function beginPourToFlask() {
       moveSeg('pipette1', () => ({ pos: home.clone(), rot: 0 }), 0.4),
       releaseSeg(),
       awaySeg(),
-      doneSeg(`${amount} cm³ of the purple solution is in the conical flask.`),
+      doneSeg(`${amount} cm³ of ${flaskStuff} is in the conical flask.`),
     )
     confirmPour()
     return
@@ -656,7 +704,7 @@ function beginPourToFlask() {
 function confirmPour() {
   const amount = Math.round(pourAmount.value * 10) / 10
   pipetteFilledMl.value = Math.max(0, Math.round((pipetteFilledMl.value - amount) * 10) / 10)
-  if (isDecolourise.value && flaskNaohMl.value <= 0) {
+  if (isGuided.value && flaskNaohMl.value <= 0) {
     newDropsAtClose()
     flaskTitrantStart.value = dispensedMl.value
     nearAnnounced = goneAnnounced = endpointRecorded = false
@@ -990,7 +1038,7 @@ function buildBeaker(): THREE.Group {
   const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0012, 8, 40), new THREE.MeshStandardMaterial({ color: 0x0369a1, transparent: true, opacity: 0.85 }))
   rim.rotation.x = Math.PI / 2
   rim.position.y = h
-  beakerLiquid = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.002, r - 0.002, 1, 32), new THREE.MeshStandardMaterial({ color: PURPLE, transparent: true, opacity: 0.85, roughness: 0.1, depthWrite: false }))
+  beakerLiquid = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.002, r - 0.002, 1, 32), new THREE.MeshStandardMaterial({ color: ANALYTE_COLOR, transparent: true, opacity: 0.85, roughness: 0.1, depthWrite: false }))
   beakerLiquid.visible = false
   g.add(glass, base, rim, beakerLiquid, grabZone(0, h, r + 0.004))
   g.position.copy(BEAKER_POS)
@@ -1085,7 +1133,7 @@ function buildPipette(): THREE.Group {
   const filler = new THREE.Mesh(new THREE.SphereGeometry(0.014, 20, 14), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 }))
   filler.scale.y = 1.3
   filler.position.y = topY + 0.012
-  const liquidMat = new THREE.MeshStandardMaterial({ color: isDecolourise.value ? PURPLE : 0xfbcfe8, transparent: true, opacity: 0.6, roughness: 0.1, depthWrite: false })
+  const liquidMat = new THREE.MeshStandardMaterial({ color: isGuided.value ? ANALYTE_COLOR : 0xfbcfe8, transparent: true, opacity: 0.6, roughness: 0.1, depthWrite: false })
   pipetteStemLiquid = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0024, 1, 10), liquidMat)
   pipetteBulbLiquid = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 20, 14), liquidMat)
   pipetteBulbLiquid.scale.y = 2.4
@@ -1110,7 +1158,7 @@ function buildIndicator(): THREE.Group {
     map: canvasTexture(256, 64, (ctx, w, h) => {
       ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, w, h)
       ctx.fillStyle = '#111827'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-      ctx.fillText('Phenolphthalein', w / 4, h / 2)
+      ctx.fillText(IND.label, w / 4, h / 2)
     }),
   }))
   label.position.y = 0.025
@@ -1134,10 +1182,10 @@ function buildScene(scene: THREE.Scene) {
   groups.indicator = buildIndicator()
   if (hasObject('beaker1')) groups.beaker1 = buildBeaker()
   if (hasObject('funnel1')) groups.funnel1 = buildFunnel()
-  if (isDecolourise.value) {
+  if (isGuided.value) {
     const bottleColors = ['#38bdf8', '#4ade80', '#facc15']
     solutionOptions.value.forEach((sol, i) => { groups[`bottle_${sol.key}`] = buildBottle(sol.label, sol.color || bottleColors[i % 3], new THREE.Vector3(-0.41 + i * 0.085, 0, -0.12), false, (i % 2) * 0.03) })
-    groups.bottle_kmno4 = buildBottle('KMnO4', PURPLE, new THREE.Vector3(-0.41 + solutionOptions.value.length * 0.085, 0, -0.12), false, (solutionOptions.value.length % 2) * 0.03)
+    groups[analyteBottleKey] = buildBottle(String(FLASK_P.bottle_label || 'KMnO4'), ANALYTE_COLOR, new THREE.Vector3(-0.41 + solutionOptions.value.length * 0.085, 0, -0.12), false, (solutionOptions.value.length % 2) * 0.03)
     groups.wash = buildBottle('Distilled water', 0xe0f2fe, new THREE.Vector3(0.31, 0, -0.09), true)
   }
   if (tileGroup) scene.add(tileGroup)
@@ -1146,7 +1194,7 @@ function buildScene(scene: THREE.Scene) {
   scene.add(guideTag)
   scene.add(pipetteRack)
   if (groups.funnel1) scene.add(funnelBlock)
-  if (isDecolourise.value) {
+  if (isGuided.value) {
     // A waste beaker on the bench: rinsings and old flask contents go into it
     const waste = new THREE.Group()
     const wr = 0.032, wh = 0.065
@@ -1189,13 +1237,13 @@ function syncScene(dt: number) {
     hand.visible = true
   } else if (!choreo.busy) {
     // A hand on the burette tap while it runs or a drop is being added
-    const onTap = isDecolourise.value && (tapRate.value > 0 || singleDrop < 1)
+    const onTap = isGuided.value && (tapRate.value > 0 || singleDrop < 1)
     hand.visible = onTap
     if (onTap) { hand.position.copy(TAP_HAND_POS); hand.rotation.set(0, 0, 0) }
   }
   pourStream.visible = pourStreams.length > 0
   // Liquid running: a pour by the hand, the burette tap open, or rinsings running out
-  if (isDecolourise.value) pourSound(pourStreams.length > 0 || tapRate.value > 0 || !!vis.tapOpen)
+  if (isGuided.value) pourSound(pourStreams.length > 0 || tapRate.value > 0 || !!vis.tapOpen)
   if (pourStreams[0]) {
     const ps = pourStreams[0]
     const len = Math.max(0.002, ps.top - ps.bottom)
@@ -1245,10 +1293,10 @@ function syncScene(dt: number) {
     if (groups[k] && !controlled.has(k)) groups[k].rotation.z = Math.sin(Math.PI * tilts[k]) * 0.7
   }
   groups.flask1.visible = isPlaced('flask1')
-  groups.indicator.visible = isPlaced('flask1') && !isDecolourise.value
+  groups.indicator.visible = isPlaced('flask1') && (!isGuided.value || isIndicator.value)
   groups.pipette1.visible = pipetteRack.visible = isPlaced('pipette1')
   if (groups.waste) {
-    groups.waste.visible = isDecolourise.value
+    groups.waste.visible = isGuided.value
     const wl = wasteLevel()
     wasteLiquid.visible = wl > 0.0005
     wasteLiquid.scale.y = Math.max(0.0001, wl)
@@ -1265,12 +1313,12 @@ function syncScene(dt: number) {
   const topY = readingToY(shownReading)
   buretteLiquid.scale.y = Math.max(0.0001, topY - TAP_Y)
   buretteLiquid.position.set(BURETTE_X, (topY + TAP_Y) / 2, 0)
-  buretteLiquid.visible = shownBuretteOn ?? (!isDecolourise.value || !!buretteSolutionKey.value)
+  buretteLiquid.visible = shownBuretteOn ?? (!isGuided.value || !!buretteSolutionKey.value)
   tapHandle.rotation.z = tapRate.value > 0 || rinseStream ? Math.PI / 2 : 0
 
   // Falling drops while the tap is open (or one after "Add Drop")
   const liquidTop = STAND_BASE_TOP + 0.006 + builtLiquidH
-  const streaming = isDecolourise.value && tapRate.value > 0
+  const streaming = isGuided.value && tapRate.value > 0
   stream.visible = streaming
   if (streaming) {
     const bottom = Math.max(liquidTop, 0.02)
@@ -1291,9 +1339,15 @@ function syncScene(dt: number) {
   rebuildFlaskLiquid(flaskLiquidHeight(shownFlaskMl ?? totalFlaskVolume.value))
   // A decolourising titration shows its colour as it changes; acid-base only once swirled
   // Any purple left still shows as a clear pale purple; it goes at once on the last drop (a sharp end point)
-  const tint = isDecolourise.value ? Math.sqrt(purpleLeft.value) : 0
-  const purpleShowing = isDecolourise.value && purpleLeft.value > 0
-  const zc = isDecolourise.value
+  const tint = isGuided.value ? Math.sqrt(purpleLeft.value) : 0
+  const purpleShowing = isGuided.value && purpleLeft.value > 0
+  const zc = isIndicator.value
+    ? (flaskNaohMl.value <= 0 || !indicatorAdded.value
+      ? { color: ANALYTE_COLOR.clone(), opacity: 0.35 }
+      : purpleLeft.value <= 0 ? { color: new THREE.Color(IND.end_color), opacity: 0.7 }
+      : dropsOnly.value ? { color: new THREE.Color(IND.pale_color), opacity: 0.72 }
+      : { color: new THREE.Color(IND.start_color), opacity: 0.75 })
+    : isGuided.value
     ? (purpleShowing ? { color: PALE_PURPLE.clone().lerp(PURPLE, tint), opacity: 0.62 + 0.28 * tint } : { color: CLEAR.clone(), opacity: 0.35 })
     : { color: new THREE.Color(ZONE_COLOR[displayedColorZone.value].color), opacity: ZONE_COLOR[displayedColorZone.value].opacity }
   if (shownFlaskColor) zc.color = shownFlaskColor.clone()
@@ -1346,13 +1400,13 @@ const warning = ref<string | null>(null)
 function flash(text: string, say = false) {
   hint.value = text
   setTimeout(() => { if (hint.value === text) hint.value = null }, 3000)
-  if (say && isDecolourise.value) speak(text)
+  if (say && isGuided.value) speak(text)
 }
 /** Warnings are always read aloud in the guided practical: they tell the student something went wrong */
 function flashWarning(text: string) {
   warning.value = text
   setTimeout(() => { if (warning.value === text) warning.value = null }, 4500)
-  if (isDecolourise.value) speak(text)
+  if (isGuided.value) speak(text)
 }
 
 function selectObject(key: string) {
@@ -1370,12 +1424,21 @@ function deselect() {
 
 function inspectBurette() {
   inspectText.value = catalogFor('burette')?.description
-    ? `${catalogFor('burette')!.description} ${isDecolourise.value ? (buretteSolutionKey.value ? `Currently filled with ${solutionLabel(buretteSolutionKey.value)}.` : 'It is empty.') : `Currently filled with ${mergedProps('burette1').liquid || 'a titrant'}.`}`
+    ? `${catalogFor('burette')!.description} ${isGuided.value ? (buretteSolutionKey.value ? `Currently filled with ${solutionLabel(buretteSolutionKey.value)}.` : 'It is empty.') : `Currently filled with ${mergedProps('burette1').liquid || 'a titrant'}.`}`
     : 'A graduated tube with a tap, used to dispense precise liquid volumes.'
   emit('action', { objectKey: 'burette1', action: 'inspect', value: null })
 }
 function inspectFlask() {
-  if (isDecolourise.value) {
+  if (isIndicator.value) {
+    inspectText.value = flaskNaohMl.value <= 0 ? `The flask is empty. Use the pipette to put ${PIPETTE_CAPACITY_ML} cm³ of ${analyteName} in it.`
+      : !indicatorAdded.value ? `${analyteName} is colourless. Add 2-3 drops of ${IND.label.toLowerCase()} from the dropper bottle.`
+      : purpleLeft.value <= 0 ? `The solution is ${IND.end_name}: the end point has been reached.`
+      : dropsOnly.value ? `The solution is ${IND.pale_name}: nearly there, add drop by drop.`
+      : `The solution is ${IND.start_name}.`
+    emit('action', { objectKey: 'flask1', action: 'inspect', value: null })
+    return
+  }
+  if (isGuided.value) {
     const f = purpleLeft.value
     inspectText.value = flaskNaohMl.value <= 0 ? `The flask is empty. Use the pipette to put 25 cm³ of ${flaskSolutionName.value} in it.`
       : f > 0.5 ? 'The solution is deep purple.'
@@ -1395,7 +1458,7 @@ function inspectFlask() {
 
 function armBuretteMeasure() {
   if (props.readOnly) return
-  if (isDecolourise.value && funnelInBurette.value) { flashWarning('Remove the funnel first: drops still running out of it would change your reading.'); return }
+  if (isGuided.value && funnelInBurette.value) { flashWarning('Remove the funnel first: drops still running out of it would change your reading.'); return }
   const noise = (Math.random() - 0.5) * 0.04
   pendingReading.value = { value: String(Math.round((currentPhysicalReadingMl.value + noise) * 100) / 100) }
 }
@@ -1419,14 +1482,14 @@ const { room, unsupported, pick, handleFurnitureClick } = useLabScene(
   (r) => {
     buildScene(r.scene)
     r.onFrame(syncScene)
-    if (!props.readOnly) flash(isDecolourise.value ? 'Take each piece of apparatus from the tray and set it up on the bench.' : 'Take the apparatus from the tray, then set up the burette and flask to begin titrating.')
+    if (!props.readOnly) flash(isGuided.value ? 'Take each piece of apparatus from the tray and set it up on the bench.' : 'Take the apparatus from the tray, then set up the burette and flask to begin titrating.')
   },
 )
 
 onMounted(() => {
   props.sceneObjects.forEach((o) => { if (!o.in_tray) placedKeys.add(o.key) })
   // a fresh burette starts just below 0.00 ml; a decolourising titration starts with it empty
-  buretteFillOffset.value = isDecolourise.value ? buretteCapacityMl.value : Math.round(Math.random() * 40) / 100
+  buretteFillOffset.value = isGuided.value ? buretteCapacityMl.value : Math.round(Math.random() * 40) / 100
 })
 onBeforeUnmount(() => {
   window.removeEventListener('pointerup', onPointerUp)

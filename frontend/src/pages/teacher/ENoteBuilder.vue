@@ -447,6 +447,14 @@
                   :title="page.lab_experiment ? `Students open &quot;${page.lab_experiment.title}&quot; from this page. Click to change it.` : 'Link a Virtual Lab experiment to this page'"
                   @click="openLabPicker(page)"
                 ><svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 006.2 21h11.6a2 2 0 001.7-2.5L14 9V3M7.5 15h9"></path></svg><span>Lab</span><svg v-if="page.lab_experiment" class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg></button>
+
+                <button
+                  type="button"
+                  class="enote-bar-btn is-sim"
+                  :class="{ 'is-set': simIdsIn(page.content || '').length }"
+                  :title="simIdsIn(page.content || '').length ? 'The simulations on this page: size, version, take off' : 'Insert a working simulation from your Simulation Studio into this page'"
+                  @click="openSimFor(page)"
+                ><svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"></rect><path stroke-linecap="round" d="M12 4v4l3.5 4.5M8 21h8"></path></svg><span>Sim<template v-if="simIdsIn(page.content || '').length"> ({{ simIdsIn(page.content || '').length }})</template></span></button>
               </div>
             </template>
             <div class="enote-desk-gap is-last">
@@ -990,6 +998,26 @@
       />
     </Teleport>
 
+    <SimPagePicker
+      v-if="simPicker"
+      :page-id="simPicker.page.id"
+      :page-number="simPicker.page.order_number"
+      :topic-title="topic?.title"
+      :subject-hint="simSubjectHint"
+      @close="simPicker = null"
+      @inserted="onSimInserted"
+    />
+    <SimPageManager
+      v-if="simManager"
+      :page-id="simManager.page.id"
+      :page-number="simManager.page.order_number"
+      :placement-ids="simIdsIn(simManager.page.content || '')"
+      @close="simManager = null"
+      @insert="simPicker = { page: simManager!.page }; simManager = null"
+      @resize="onSimResize"
+      @remove="onSimRemove"
+    />
+
     <ENoteCoverEditor
       v-if="showCoverEditor && topic"
       :topic="topic"
@@ -1028,6 +1056,9 @@ import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import axios from 'axios'
 import CKEditor from '@/components/teacher/CKEditor.vue'
+import SimPagePicker from '@/components/simulation/SimPagePicker.vue'
+import SimPageManager from '@/components/simulation/SimPageManager.vue'
+import { simIdsIn, simStaticHtml, resizeSimInHtml, removeSimFromHtml } from '@/simulation/embed'
 import ENoteCoverEditor from '@/components/enotes/ENoteCoverEditor.vue'
 import ENoteHistoryPanel, { type HistoryVersion } from '@/components/enotes/ENoteHistoryPanel.vue'
 import { timeAgo } from '@/components/dashboard/teacher/time'
@@ -1626,7 +1657,8 @@ const formatProbeContent = (content: string): string => {
     /<oembed url="https:\/\/vimeo\.com\/(\d+)"><\/oembed>/gi,
     '<iframe width="560" height="315" src="https://player.vimeo.com/video/$1" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>'
   )
-  return resolveContentAssetUrls(formatted)
+  // simulations: a still box of the height they have on the page (the reader's player is as high)
+  return simStaticHtml(resolveContentAssetUrls(formatted))
 }
 // The pages not being written, drawn on the desk: their pictures and videos load as they come near
 const sheetCache = new Map<string, string>()
@@ -2350,7 +2382,8 @@ const pageBreakAtCaret = async () => {
 }
 const pageActions = {
   blankPage: () => insertPageAfter(currentPage.value),
-  pageBreak: () => pageBreakAtCaret()
+  pageBreak: () => pageBreakAtCaret(),
+  simulation: () => { if (currentPage.value) void openSimPicker(currentPage.value) }
 }
 
 // ---- Moving between pages from the keyboard and the mouse ----
@@ -2769,6 +2802,64 @@ const openAoiFor = async (page: BuilderPage) => {
   openAoiModal()
 }
 
+// ---- Simulations on a page (Simulation Studio) ----
+// Placed in the page's writing where the cursor is (a figure CKEditor shows as a box of its height);
+// the page's save tells the server which placements the page holds (SimulationPlacements::syncPage)
+const simPicker = ref<{ page: BuilderPage } | null>(null)
+const simManager = ref<{ page: BuilderPage } | null>(null)
+const SIM_SUBJECTS: [RegExp, string][] = [[/phys/i, 'physics'], [/math/i, 'mathematics'], [/geog/i, 'geography'], [/econ|entre/i, 'economics'], [/chem/i, 'chemistry'], [/bio/i, 'biology'], [/agric/i, 'agriculture'], [/\bict\b|computer/i, 'ict']]
+const simSubjectHint = computed(() => {
+  const name = String(topic.value?.subject_name || '')
+  return SIM_SUBJECTS.find(([re]) => re.test(name))?.[1] || ''
+})
+const openSimPicker = async (page: BuilderPage) => {
+  // a page just added gets its id from the server first
+  if (page.id < 0 && (!await flushAutosave() || page.id < 0)) return
+  simPicker.value = { page }
+}
+const openSimFor = async (page: BuilderPage) => {
+  if (!simIdsIn(page.content || '').length) return openSimPicker(page)
+  // the list comes from the saved page
+  if (!await flushAutosave() || page.id < 0) return
+  simManager.value = { page }
+}
+const onSimInserted = async (v: { url: string; placementId: number; title: string }) => {
+  const page = simPicker.value?.page
+  simPicker.value = null
+  if (!page) return
+  if (page !== currentPage.value || !editorInstance) await openPage(page, { atEnd: true })
+  if (!editorInstance) return
+  editorInstance.editing.view.focus()
+  editorInstance.execute('mediaEmbed', v.url)
+  syncFromEditor()
+  toast.success(`"${v.title}" is on page ${page.order_number}. Use Sim on the page bar to change its size or take it off.`)
+  // saved now, so the placement is the page's at once
+  await flushAutosave()
+}
+// change the page's own copy (the open page through the editor, as an edit the teacher can undo)
+const changeSimInPage = (page: BuilderPage, change: (html: string) => string) => {
+  if (page === editorPage && editorInstance) {
+    const next = change(editorInstance.getData())
+    setEditorData(next)
+    syncFromEditor()
+  } else {
+    const next = change(page.content || '')
+    if (next !== page.content) {
+      page.content = next
+      markDirty(page)
+    }
+  }
+  void flushAutosave()
+}
+const onSimResize = (v: { id: number; height: number; width: number; title: string }) => {
+  const page = simManager.value?.page
+  if (page) changeSimInPage(page, html => resizeSimInHtml(html, v.id, v.height, v.width, v.title))
+}
+const onSimRemove = (id: number) => {
+  const page = simManager.value?.page
+  if (page) changeSimInPage(page, html => removeSimFromHtml(html, id))
+}
+
 // ---- A page's Virtual Lab experiment ----
 interface LabExperiment { id: number; title: string; category?: string | null; status?: string | null; subject_id?: number | null; subject_name?: string | null }
 const labPicker = ref<{ page: BuilderPage; search: string; loading: boolean; saving: boolean; error: string } | null>(null)
@@ -2937,7 +3028,20 @@ onBeforeRouteLeave(async () => {
   await flushAutosave()
 })
 
+// Simulations placed on the pages play right here on the desk, as students will see them (they start
+// by themselves; the page being written and the others alike)
+let stopSimulations: (() => void) | null = null
+watch(deskRef, async el => {
+  stopSimulations?.()
+  stopSimulations = null
+  if (!el) return
+  const { mountSimulations } = await import('@/simulation/mount')
+  if (deskRef.value !== el) return
+  stopSimulations = mountSimulations(el, { role: () => 'teacher', topicId: () => topicId.value, builder: true })
+})
+
 onUnmounted(() => {
+  stopSimulations?.()
   if (autosaveTimeout.value) {
     clearTimeout(autosaveTimeout.value)
   }

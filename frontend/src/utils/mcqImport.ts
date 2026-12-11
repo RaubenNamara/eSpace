@@ -13,6 +13,8 @@
  */
 export interface ImportedMcq {
   question_text: string
+  /** the question as rich HTML (tables, pictures) - from a Word file; plain text otherwise */
+  question_html?: string
   options: { option_text: string; is_correct: boolean }[]
   marks: number
   /** more than one correct answer (learners choose all that are correct) */

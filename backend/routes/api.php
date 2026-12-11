@@ -195,6 +195,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/publications/access', 'eSpace\App\Controllers\PublicationController@access');
         Router::get('/publications', 'eSpace\App\Controllers\PublicationController@studentIndex');
         Router::get('/enotes/topics/{id}', 'eSpace\App\Controllers\Student\ENoteController@show');
+        Router::get('/simulations/play/{pid}', 'eSpace\App\Controllers\SimulationPlayerController@student');
         Router::post('/enotes/topics/{id}/progress', 'eSpace\App\Controllers\Student\ENoteController@saveProgress');
         Router::get('/enotes/topics/{topicId}/my-pages', 'eSpace\App\Controllers\Student\PageNoteController@topicPageData');
         Router::post('/enotes/pages/{pageId}/tutor-explain', 'eSpace\App\Controllers\Student\ENoteController@tutorExplain');
@@ -519,6 +520,29 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/enotes/topics/{topic_id}/pages', 'eSpace\App\Controllers\Teacher\ENoteController@createPage');
         Router::put('/enotes/pages/{id}', 'eSpace\App\Controllers\Teacher\ENoteController@updatePage');
         Router::put('/enotes/pages/{id}/lab', 'eSpace\App\Controllers\Teacher\ENoteController@setPageLab');
+
+        // Simulation Studio (static paths before /simulations/{id})
+        Router::get('/simulations', 'eSpace\App\Controllers\Teacher\SimulationController@index');
+        Router::post('/simulations', 'eSpace\App\Controllers\Teacher\SimulationController@store');
+        Router::get('/simulations/picker', 'eSpace\App\Controllers\Teacher\SimulationController@picker');
+        Router::get('/simulations/subjects', 'eSpace\App\Controllers\Teacher\SimulationController@subjects');
+        Router::get('/simulations/enotes', 'eSpace\App\Controllers\Teacher\SimulationController@enotes');
+        Router::get('/simulations/enotes/{topicId}/pages', 'eSpace\App\Controllers\Teacher\SimulationController@enotePages');
+        Router::get('/simulations/pages/{pageId}', 'eSpace\App\Controllers\Teacher\SimulationController@pagePlacements');
+        Router::post('/simulations/placements/update-version', 'eSpace\App\Controllers\Teacher\SimulationController@updateVersions');
+        Router::put('/simulations/placements/{pid}', 'eSpace\App\Controllers\Teacher\SimulationController@updatePlacement');
+        Router::post('/simulations/placements/{pid}/move', 'eSpace\App\Controllers\Teacher\SimulationController@movePlacement');
+        Router::delete('/simulations/placements/{pid}', 'eSpace\App\Controllers\Teacher\SimulationController@deletePlacement');
+        Router::get('/simulations/play/{pid}', 'eSpace\App\Controllers\SimulationPlayerController@teacher');
+        Router::get('/simulations/{id}', 'eSpace\App\Controllers\Teacher\SimulationController@show');
+        Router::put('/simulations/{id}', 'eSpace\App\Controllers\Teacher\SimulationController@update');
+        Router::delete('/simulations/{id}', 'eSpace\App\Controllers\Teacher\SimulationController@destroy');
+        Router::post('/simulations/{id}/duplicate', 'eSpace\App\Controllers\Teacher\SimulationController@duplicate');
+        Router::post('/simulations/{id}/publish', 'eSpace\App\Controllers\Teacher\SimulationController@publish');
+        Router::get('/simulations/{id}/versions/{vid}', 'eSpace\App\Controllers\Teacher\SimulationController@version');
+        Router::post('/simulations/{id}/versions/{vid}/restore', 'eSpace\App\Controllers\Teacher\SimulationController@restore');
+        Router::get('/simulations/{id}/placements', 'eSpace\App\Controllers\Teacher\SimulationController@placements');
+        Router::post('/simulations/{id}/placements', 'eSpace\App\Controllers\Teacher\SimulationController@addPlacement');
         Router::delete('/enotes/pages/{id}', 'eSpace\App\Controllers\Teacher\ENoteController@deletePage');
         Router::post('/enotes/pages/{id}/duplicate', 'eSpace\App\Controllers\Teacher\ENoteController@duplicatePage');
         Router::post('/enotes/topics/{topic_id}/reorder', 'eSpace\App\Controllers\Teacher\ENoteController@reorderPages');
@@ -826,6 +850,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/enotes', 'eSpace\App\Controllers\HOD\ENoteController@index');
         Router::post('/enotes/bulk-export', 'eSpace\App\Controllers\HOD\ENoteController@bulkExport');
         Router::get('/enotes/{id}', 'eSpace\App\Controllers\HOD\ENoteController@show');
+        Router::get('/simulations/play/{pid}', 'eSpace\App\Controllers\SimulationPlayerController@hod');
 
         // Report Cards (CBC assessment report - read-only, department-scoped)
         Router::get('/report-cards/access', 'eSpace\App\Controllers\HOD\ReportCardController@access');
@@ -1049,6 +1074,32 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         // eNotes
         Router::get('/enotes', 'eSpace\App\Controllers\Admin\ENoteController@index');
         Router::get('/enotes/{id}', 'eSpace\App\Controllers\Admin\ENoteController@show');
+        Router::get('/simulations/play/{pid}', 'eSpace\App\Controllers\SimulationPlayerController@admin');
+        Router::get('/simulations/meta', 'eSpace\App\Controllers\Admin\SimulationController@meta');
+        // the Studio for admins (the same as teachers', with the whole school in reach)
+        Router::get('/simulations/studio', 'eSpace\App\Controllers\Teacher\SimulationController@index');
+        Router::post('/simulations/upload-image', 'eSpace\App\Controllers\Teacher\ENoteImageController@upload');
+        Router::post('/simulations', 'eSpace\App\Controllers\Teacher\SimulationController@store');
+        Router::get('/simulations/picker', 'eSpace\App\Controllers\Teacher\SimulationController@picker');
+        Router::get('/simulations/subjects', 'eSpace\App\Controllers\Teacher\SimulationController@subjects');
+        Router::get('/simulations/enotes', 'eSpace\App\Controllers\Teacher\SimulationController@enotes');
+        Router::get('/simulations/enotes/{topicId}/pages', 'eSpace\App\Controllers\Teacher\SimulationController@enotePages');
+        Router::get('/simulations/pages/{pageId}', 'eSpace\App\Controllers\Teacher\SimulationController@pagePlacements');
+        Router::post('/simulations/placements/update-version', 'eSpace\App\Controllers\Teacher\SimulationController@updateVersions');
+        Router::put('/simulations/placements/{pid}', 'eSpace\App\Controllers\Teacher\SimulationController@updatePlacement');
+        Router::post('/simulations/placements/{pid}/move', 'eSpace\App\Controllers\Teacher\SimulationController@movePlacement');
+        Router::delete('/simulations/placements/{pid}', 'eSpace\App\Controllers\Teacher\SimulationController@deletePlacement');
+        Router::get('/simulations/{id}/edit', 'eSpace\App\Controllers\Teacher\SimulationController@show');
+        Router::put('/simulations/{id}', 'eSpace\App\Controllers\Teacher\SimulationController@update');
+        Router::delete('/simulations/{id}', 'eSpace\App\Controllers\Teacher\SimulationController@destroy');
+        Router::post('/simulations/{id}/duplicate', 'eSpace\App\Controllers\Teacher\SimulationController@duplicate');
+        Router::post('/simulations/{id}/publish', 'eSpace\App\Controllers\Teacher\SimulationController@publish');
+        Router::get('/simulations/{id}/versions/{vid}', 'eSpace\App\Controllers\Teacher\SimulationController@version');
+        Router::post('/simulations/{id}/versions/{vid}/restore', 'eSpace\App\Controllers\Teacher\SimulationController@restore');
+        Router::get('/simulations/{id}/placements', 'eSpace\App\Controllers\Teacher\SimulationController@placements');
+        Router::post('/simulations/{id}/placements', 'eSpace\App\Controllers\Teacher\SimulationController@addPlacement');
+        Router::get('/simulations', 'eSpace\App\Controllers\Admin\SimulationController@index');
+        Router::get('/simulations/{id}', 'eSpace\App\Controllers\Admin\SimulationController@show');
         Router::put('/enotes/{id}', 'eSpace\App\Controllers\Admin\ENoteController@update');
         Router::get('/enotes/{id}/readers', 'eSpace\App\Controllers\Admin\ENoteController@readers');
         Router::put('/enotes/{id}/class', 'eSpace\App\Controllers\Admin\ENoteController@assignClass');

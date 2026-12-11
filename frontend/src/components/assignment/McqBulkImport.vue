@@ -41,6 +41,7 @@
           <div class="rounded-xl bg-indigo-50/70 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-900 px-3.5 py-3 text-xs text-gray-700 dark:text-gray-300 space-y-1">
             <p class="font-semibold text-gray-900 dark:text-white">How to write them</p>
             <p>Number each question (1. or 1) or Q1.), then put its choices on their own lines starting A. B. C. D. (or a) b) c) d)).</p>
+            <p><strong>A Word file</strong> keeps its tables and pictures: a table whose rows are A, B, C, D becomes the question's choices, and an instruction such as "use the table to answer questions 15 to 18" goes with those questions.</p>
             <p>To give the answer, add a line like <span class="font-mono">Answer: B</span> or put a <span class="font-mono">*</span> before the right choice. If you leave it out, you can pick it on the next screen.</p>
             <p>A question with more than one right answer: <span class="font-mono">Answer: A, C</span>, or a <span class="font-mono">*</span> before each right choice. You can also tick "More than one correct answer" on the next screen.</p>
           </div>
@@ -62,7 +63,9 @@
           <div v-for="(q, qi) in items" :key="q.key" class="rounded-xl border p-3 sm:p-4" :class="q.options.some(o => o.is_correct) ? 'border-gray-200 dark:border-gray-700' : 'border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-amber-900/10'">
             <div class="flex items-start gap-2">
               <span class="mt-2 w-6 flex-shrink-0 text-sm font-semibold text-gray-500 dark:text-gray-400 tabular-nums">{{ qi + 1 }}.</span>
-              <textarea v-model="q.question_text" rows="2" class="flex-1 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white" :aria-label="`Question ${qi + 1}`"></textarea>
+              <!-- from a Word file: the question as it will look (tables, pictures); it can be changed after adding -->
+              <div v-if="q.question_html" class="mcq-rich flex-1 min-w-0 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-800/60 text-sm text-gray-900 dark:text-white overflow-x-auto" v-html="previewHtml(q.question_html)"></div>
+              <textarea v-else v-model="q.question_text" rows="2" class="flex-1 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white" :aria-label="`Question ${qi + 1}`"></textarea>
               <input v-model.number="q.marks" type="number" min="1" class="w-16 mt-0.5 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm" :aria-label="`Marks for question ${qi + 1}`" title="Marks">
               <button type="button" class="mt-0.5 p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20" :aria-label="`Remove question ${qi + 1}`" @click="items.splice(qi, 1)">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 7h12M9 7V5h6v2m-7 0l1 12h6l1-12" /></svg>
@@ -105,8 +108,8 @@
           <template v-else>
             <button type="button" class="px-3 py-2 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800" @click="step = 'paste'">Back</button>
             <span v-if="blocker" class="text-xs text-amber-700 dark:text-amber-300 truncate">{{ blocker }}</span>
-            <button type="button" class="ml-auto px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="!!blocker" @click="add">
-              Add {{ items.length }} {{ items.length === 1 ? 'question' : 'questions' }}
+            <button type="button" class="ml-auto px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="!!blocker || adding" @click="add">
+              {{ adding ? 'Adding the pictures...' : `Add ${items.length} ${items.length === 1 ? 'question' : 'questions'}` }}
             </button>
           </template>
         </div>
@@ -118,6 +121,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { parseMcqText, type ImportedMcq } from '@/utils/mcqImport'
+import { safeHtml } from '@/utils/safeHtml'
 
 const props = defineProps<{ marksLeft: number; defaultMarks?: number }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'add', questions: ImportedMcq[]): void }>()
@@ -156,8 +160,21 @@ const openFile = async (e: Event) => {
   fileName.value = file.name
   try {
     if (/\.docx$/i.test(file.name)) {
+      // read as Word shows it (numbering, tables, pictures); a file that yields nothing that way is
+      // read as plain text, as before
+      const buffer = await file.arrayBuffer()
+      const { parseDocxQuestions } = await import('@/utils/docxQuestions')
+      const rich = await parseDocxQuestions(buffer).catch(() => null)
+      if (rich && rich.questions.length) {
+        media.value = rich.media
+        previews.value = new Map()
+        for (const [path, blob] of rich.media) previews.value.set(path, await blobToDataUrl(blob))
+        items.value = rich.questions.map((q, i) => ({ ...q, marks: marksEach.value, key: Date.now() + i }))
+        step.value = 'check'
+        return
+      }
       const mammoth = await import('mammoth')
-      const { value } = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })
+      const { value } = await mammoth.extractRawText({ arrayBuffer: buffer })
       text.value = value
     } else {
       text.value = await file.text()
@@ -166,6 +183,26 @@ const openFile = async (e: Event) => {
   } catch {
     fileError.value = 'That file could not be read. Try saving it as .docx or .txt, or paste the questions instead.'
   }
+}
+
+// ---- pictures from a Word file: shown while checking, uploaded when the questions are added ----
+const media = ref(new Map<string, Blob>())
+const previews = ref(new Map<string, string>())
+const adding = ref(false)
+const blobToDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
+  const r = new FileReader()
+  r.onload = () => resolve(String(r.result))
+  r.onerror = () => reject(r.error)
+  r.readAsDataURL(blob)
+})
+const previewHtml = (html: string) => safeHtml(html.replace(/docx-media:([^"]+)/g, (_, p) => previews.value.get(p) || ''))
+const uploadPicture = async (path: string, blob: Blob): Promise<string> => {
+  const data = new FormData()
+  data.append('upload', new File([blob], path.split('/').pop() || 'picture.png', { type: blob.type }))
+  const res = await fetch(import.meta.env.BASE_URL.replace(/\/$/, '') + '/api/teacher/enotes/upload-image', { method: 'POST', body: data, credentials: 'include' })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || !json.url) throw new Error(json.error?.message || json.message || 'upload failed')
+  return json.url as string
 }
 
 const toCheck = () => {
@@ -200,8 +237,36 @@ const blocker = computed(() => {
   return ''
 })
 
-const add = () => {
-  if (blocker.value) return
-  emit('add', items.value.map(({ key: _key, ...q }) => ({ ...q, options: q.options.filter(o => o.option_text.trim()) })))
+const add = async () => {
+  if (blocker.value || adding.value) return
+  // the Word file's pictures go up once each; the questions then point at them
+  const urls = new Map<string, string>()
+  const used = new Set<string>()
+  for (const q of items.value) for (const m of (q.question_html || '').matchAll(/docx-media:([^"]+)/g)) used.add(m[1])
+  if (used.size) {
+    adding.value = true
+    try {
+      for (const path of used) {
+        const blob = media.value.get(path)
+        if (blob) urls.set(path, await uploadPicture(path, blob))
+      }
+    } catch {
+      adding.value = false
+      fileError.value = ''
+      alert('A picture from the Word file could not be uploaded. Check your connection and try again.')
+      return
+    }
+    adding.value = false
+  }
+  emit('add', items.value.map(({ key: _key, ...q }) => ({
+    ...q,
+    ...(q.question_html ? { question_html: q.question_html.replace(/<img src="docx-media:([^"]+)"[^>]*>/g, (tag, p) => (urls.has(p) ? tag.replace(`docx-media:${p}`, urls.get(p)!) : '')) } : {}),
+    options: q.options.filter(o => o.option_text.trim())
+  })))
 }
 </script>
+
+<style scoped>
+/* a picture inside a sentence ("represented as; ³⁵₁₇Q") sits in the line, as Word shows it */
+.mcq-rich :deep(img) { display: inline-block; vertical-align: middle; }
+</style>

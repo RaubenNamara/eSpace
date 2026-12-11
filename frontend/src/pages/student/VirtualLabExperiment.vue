@@ -1583,7 +1583,7 @@ const titrationTrials = computed(() => resultRows.value.filter(r => r.extra && '
  *  (flask1 reaction 'decolourise'): each row says which solution it was, numbered within it, and
  *  is added by itself once the final reading is taken. */
 const isDecolouriseTitration = computed(() => attempt.value?.experiment.render_component === 'titration'
-  && attempt.value.experiment.scene_objects.some(o => o.key === 'flask1' && o.props?.reaction === 'decolourise'))
+  && attempt.value.experiment.scene_objects.some(o => o.key === 'flask1' && (o.props?.reaction === 'decolourise' || o.props?.reaction === 'indicator')))
 const titrantLabel = (key: string | null) => {
   const burette = attempt.value?.experiment.scene_objects.find(o => o.object_type === 'burette')
   const sols = (burette?.props?.solutions ?? []) as { key: string; label: string }[]

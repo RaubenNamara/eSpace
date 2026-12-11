@@ -1969,6 +1969,12 @@ class ENoteController extends Controller
                 );
             }
 
+            // Simulations placed on the page follow its writing (a cut-and-pasted one moves here,
+            // one deleted from the writing is marked taken off; the simulation itself is kept)
+            if (isset($params['content'])) {
+                \eSpace\App\Services\SimulationPlacements::syncPage($db, $id, $topicId, (string) $params['content']);
+            }
+
             $this->success([
                 'revision' => (int) $page['revision'] + ($contentChanged ? 1 : 0),
             ], 'Page updated successfully');

@@ -1080,6 +1080,7 @@ import AITutorPlayer from '@/components/enotes/AITutorPlayer.vue'
 import BookFlipbook from '@/components/common/BookFlipbook.vue'
 import { ENOTE_PAGE_W, ENOTE_PAGE_H, ENOTE_MAX_READER_ZOOM, hasMeaningfulPageTitle, cleanOutcomes } from '@/utils/enotePage'
 import { parseCoverDesign } from '@/utils/enoteCover'
+import { hasSimEmbeds, simSlotHtml } from '@/simulation/embed'
 import UnfoldingNote from '@/components/common/UnfoldingNote.vue'
 import { readerChromeHidden } from '@/composables/useReaderChrome'
 import { takePrefetchedTopic } from '@/utils/enotePrefetch'
@@ -1213,6 +1214,21 @@ const MOBILE_QUERY = '(max-width: 1023px)'
 const mq = typeof window !== 'undefined' ? window.matchMedia(MOBILE_QUERY) : null
 const isMobileForAspect = ref(mq?.matches ?? false)
 const bookWrapRef = ref<HTMLElement | null>(null)
+
+// Simulations on the pages: the player code is fetched only for an eNote that has some, and each
+// simulation only when its page comes near the screen
+let stopSimulations: (() => void) | null = null
+watch([bookWrapRef, () => pages.value.some(p => hasSimEmbeds(p.content || ''))], async ([el, any]) => {
+  stopSimulations?.()
+  stopSimulations = null
+  if (!el || !any) return
+  const { mountSimulations } = await import('@/simulation/mount')
+  if (bookWrapRef.value !== el || stopSimulations) return
+  stopSimulations = mountSimulations(el, {
+    role: () => (isStudentMode.value ? 'student' : previewRole.value || 'teacher'),
+    topicId: () => topicId.value
+  })
+})
 const dynamicPageWidth = ref(700)
 const dynamicPageHeight = ref(900)
 let bookWrapResizeObserver: ResizeObserver | null = null
@@ -1994,6 +2010,10 @@ const formatContentUncached = (content: string): string => {
   formatted = resolveContentAssetUrls(formatted)
   formatted = fastPictures(formatted, pictureFacts.value)
 
+  // Simulation Studio simulations placed on the page: a slot of the height they have on the page,
+  // given a live player when it comes into view (simulation/mount.ts, below)
+  formatted = simSlotHtml(formatted, null)
+
   // BookFlipbook's html mode mounts every page's content into the DOM at once (so the reader can
   // flip between pages instantly), not just the current one - without this, the browser eagerly
   // fetches every image on every page in the topic the moment it opens, not just the page being
@@ -2351,6 +2371,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  stopSimulations?.()
+  stopSimulations = null
   readerChromeHidden.value = false
   if (completionTimer) clearTimeout(completionTimer)
   document.removeEventListener('error', hideBrokenImages, true)
