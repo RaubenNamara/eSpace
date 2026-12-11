@@ -1757,7 +1757,7 @@ class ENoteController extends Controller
         // Sanitize input
         $sanitizedData = [
             'title' => htmlspecialchars(trim($data['title']), ENT_QUOTES, 'UTF-8'),
-            'content' => isset($data['content']) ? HtmlSanitizer::sanitize($data['content']) : '', // Sanitize HTML content
+            'content' => isset($data['content']) ? \eSpace\App\Services\SimulationPlacements::normalize(HtmlSanitizer::sanitize($data['content'])) : '', // Sanitize HTML content
             'order_number' => $nextOrder
         ];
 
@@ -1907,7 +1907,8 @@ class ENoteController extends Controller
         if (array_key_exists('content', $data)) {
             $updates[] = 'content = :content';
             // Sanitize HTML content to prevent XSS
-            $params['content'] = HtmlSanitizer::sanitize((string) ($data['content'] ?? ''));
+            // a simulation's address as CKEditor writes it (https:///tusome-sim/..) back to /tusome-sim/..
+            $params['content'] = \eSpace\App\Services\SimulationPlacements::normalize(HtmlSanitizer::sanitize((string) ($data['content'] ?? '')));
         }
 
         if (isset($data['is_active'])) {

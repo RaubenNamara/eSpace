@@ -1058,7 +1058,7 @@ import axios from 'axios'
 import CKEditor from '@/components/teacher/CKEditor.vue'
 import SimPagePicker from '@/components/simulation/SimPagePicker.vue'
 import SimPageManager from '@/components/simulation/SimPageManager.vue'
-import { simIdsIn, simStaticHtml, resizeSimInHtml, removeSimFromHtml } from '@/simulation/embed'
+import { simIdsIn, simStaticHtml, updateSimInHtml, removeSimFromHtml } from '@/simulation/embed'
 import ENoteCoverEditor from '@/components/enotes/ENoteCoverEditor.vue'
 import ENoteHistoryPanel, { type HistoryVersion } from '@/components/enotes/ENoteHistoryPanel.vue'
 import { timeAgo } from '@/components/dashboard/teacher/time'
@@ -2853,7 +2853,15 @@ const changeSimInPage = (page: BuilderPage, change: (html: string) => string) =>
 }
 const onSimResize = (v: { id: number; height: number; width: number; title: string }) => {
   const page = simManager.value?.page
-  if (page) changeSimInPage(page, html => resizeSimInHtml(html, v.id, v.height, v.width, v.title))
+  // the name the teacher gave it on the page stays
+  if (page) changeSimInPage(page, html => updateSimInHtml(html, v.id, { height: v.height, width: v.width }))
+}
+// changed right on the page: an edge dragged, its parts zoomed, renamed in its bar (one undo step)
+const onDeskSimChange = (id: number, change: { height?: number; width?: number; title?: string; zoom?: number }) => {
+  const page = editorPage && editorInstance && simIdsIn(editorInstance.getData()).includes(id)
+    ? editorPage
+    : pages.value.find(pg => simIdsIn(pg.content || '').includes(id))
+  if (page) changeSimInPage(page, html => updateSimInHtml(html, id, change))
 }
 const onSimRemove = (id: number) => {
   const page = simManager.value?.page
@@ -3037,7 +3045,7 @@ watch(deskRef, async el => {
   if (!el) return
   const { mountSimulations } = await import('@/simulation/mount')
   if (deskRef.value !== el) return
-  stopSimulations = mountSimulations(el, { role: () => 'teacher', topicId: () => topicId.value, builder: true })
+  stopSimulations = mountSimulations(el, { role: () => 'teacher', topicId: () => topicId.value, builder: true, onChange: onDeskSimChange })
 })
 
 onUnmounted(() => {
