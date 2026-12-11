@@ -1,49 +1,112 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
+/** Skin tone of the hand (warm medium brown). */
+export const HAND_SKIN = 0x9a6440
+
 /**
- * A gloved hand (blue nitrile lab glove) with a white lab-coat sleeve, for showing apparatus being
- * picked up, carried and poured. Origin at the centre of the palm; the palm faces -z (into whatever
- * it holds, seen from the front), the fingers wrap round to the left and behind, the arm runs off to
- * the front right towards the person standing at the bench.
+ * A real-looking bare hand with a white lab-coat sleeve, for showing apparatus being picked up,
+ * carried and poured, and the burette tap being worked. Origin at the centre of the palm; the palm
+ * faces -z (into whatever it holds, seen from the front), the fingers run off to the left (-x) and
+ * curl round behind (-z), the thumb is on top (+y) and the arm runs off to the front right towards
+ * the person standing at the bench. Each finger has three tapered joints and a nail.
  */
 export function buildGlovedHand(): THREE.Group {
   const g = new THREE.Group()
-  const glove = new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.55 })
-  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 })
+  const skin = new THREE.MeshPhysicalMaterial({
+    color: HAND_SKIN, roughness: 0.58, metalness: 0,
+    sheen: 0.5, sheenColor: new THREE.Color(0xffc8a8), sheenRoughness: 0.55,
+    clearcoat: 0.12, clearcoatRoughness: 0.6,
+  })
+  const palmSkin = skin.clone()
+  palmSkin.color = new THREE.Color(HAND_SKIN).lerp(new THREE.Color(0xe7b49a), 0.35) // palms are lighter
+  const nailMat = new THREE.MeshPhysicalMaterial({ color: 0xe9c7b6, roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.15 })
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 })
+  const capsule = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, 6, 14)
 
-  const palm = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.034, 0.012, 3, 0.005), glove)
-  g.add(palm)
-  // Four fingers, each a knuckle segment along the front and a tip curling round behind
-  for (let i = 0; i < 4; i++) {
-    const y = 0.0125 - i * 0.0083
-    const len = i === 0 || i === 3 ? 0.013 : 0.016
-    const base = new THREE.Mesh(new THREE.CapsuleGeometry(0.0039, len, 4, 10), glove)
-    base.rotation.z = Math.PI / 2
-    base.position.set(-0.015 - len / 2, y, -0.002)
-    const tip = new THREE.Mesh(new THREE.CapsuleGeometry(0.0036, 0.012, 4, 10), glove)
-    tip.rotation.x = Math.PI / 2
-    tip.rotation.y = 0.5
-    tip.position.set(-0.018 - len, y, -0.011)
-    g.add(base, tip)
+  // Palm: a soft, slightly domed block with a lighter inner face and fleshy pads
+  const back = new THREE.Mesh(new RoundedBoxGeometry(0.031, 0.035, 0.0105, 5, 0.0048), skin)
+  back.position.z = 0.0004
+  const inner = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), palmSkin)
+  inner.scale.set(0.0152, 0.0172, 0.0046)
+  inner.position.z = -0.0035
+  // The ball of the thumb (thenar) and the heel of the hand
+  const thenar = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), palmSkin)
+  thenar.scale.set(0.0105, 0.0085, 0.0058)
+  thenar.position.set(0.006, 0.008, -0.0035)
+  const heel = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), palmSkin)
+  heel.scale.set(0.009, 0.013, 0.0055)
+  heel.position.set(0.009, -0.006, -0.003)
+  g.add(back, inner, thenar, heel)
+
+  /** A finger (or thumb) as a chain of joints; each segment runs along -x and bends towards -z. */
+  function finger(lens: number[], r: number, bends: number[], nailW: number): THREE.Group {
+    const root = new THREE.Group()
+    let parent: THREE.Object3D = root
+    lens.forEach((len, i) => {
+      const joint = new THREE.Group()
+      joint.rotation.y = -bends[i]
+      if (i > 0) joint.position.x = -lens[i - 1]
+      parent.add(joint)
+      const rr = r * (1 - i * 0.09)
+      const seg = new THREE.Mesh(capsule(rr, Math.max(0.0005, len - rr * 0.6)), skin)
+      seg.rotation.z = Math.PI / 2
+      seg.position.x = -len / 2
+      seg.scale.set(1, 1, 0.9) // a little flatter front to back, as fingers are
+      joint.add(seg)
+      if (i === lens.length - 1) {
+        // The nail on the back of the last joint, and the pad of the fingertip
+        const nail = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), nailMat)
+        nail.scale.set(len * 0.42, nailW, rr * 0.32)
+        nail.position.set(-len * 0.62, 0, rr * 0.72)
+        joint.add(nail)
+      } else {
+        // A knuckle on the back of each joint
+        const knuckle = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), skin)
+        knuckle.scale.set(rr * 0.85, rr * 0.95, rr * 0.6)
+        knuckle.position.set(-len, 0, rr * 0.45)
+        joint.add(knuckle)
+      }
+      parent = joint
+    })
+    return root
   }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0045, 0.018, 4, 10), glove)
-  thumb.rotation.z = -0.6
-  thumb.position.set(-0.004, 0.024, -0.006)
-  g.add(thumb)
 
-  // Wrist and sleeve, running off towards the front right
+  // Index to little finger, top (+y, by the thumb) to bottom: lengths of the three joints, girth, curl
+  const FINGERS = [
+    { y: 0.0122, x: -0.0152, lens: [0.0105, 0.0068, 0.0058], r: 0.0040 },
+    { y: 0.0041, x: -0.0158, lens: [0.0116, 0.0076, 0.0062], r: 0.0042 },
+    { y: -0.0041, x: -0.0154, lens: [0.0110, 0.0071, 0.0060], r: 0.0039 },
+    { y: -0.0118, x: -0.0138, lens: [0.0086, 0.0056, 0.0052], r: 0.0034 },
+  ]
+  FINGERS.forEach((f, i) => {
+    const fg = finger(f.lens, f.r, [0.45 + i * 0.05, 0.85, 0.55], f.r * 0.62)
+    fg.position.set(f.x, f.y, -0.0005)
+    fg.rotation.z = (i - 1.5) * -0.04 // fingers fan out very slightly
+    g.add(fg)
+  })
+  // Thumb: from the ball of the thumb, out over the top and bending in towards the fingers
+  const thumbBase = new THREE.Group()
+  thumbBase.position.set(0.004, 0.0135, -0.004)
+  thumbBase.rotation.z = -0.7
+  const thumb = finger([0.0125, 0.0092, 0.0075], 0.0052, [0.6, 0.5, 0.45], 0.0033)
+  thumbBase.add(thumb)
+  g.add(thumbBase)
+
+  // Wrist (skin) and lab-coat sleeve, running off towards the front right
   const dir = new THREE.Vector3(1, -0.5, 0.45).normalize()
   const up = new THREE.Vector3(0, 1, 0)
-  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.012, 0.035, 14), glove)
+  const base = new THREE.Vector3(0.012, -0.012, 0.004)
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.0108, 0.0124, 0.036, 20), skin)
   wrist.quaternion.setFromUnitVectors(up, dir)
-  wrist.position.copy(new THREE.Vector3(0.012, -0.012, 0.004).addScaledVector(dir, 0.017))
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.019, 0.075, 16), sleeveMat)
+  wrist.position.copy(base.clone().addScaledVector(dir, 0.016))
+  wrist.scale.set(1, 1, 0.8)
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.019, 0.075, 20), sleeveMat)
   sleeve.quaternion.setFromUnitVectors(up, dir)
-  sleeve.position.copy(new THREE.Vector3(0.012, -0.012, 0.004).addScaledVector(dir, 0.034 + 0.0375))
-  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.0165, 0.0025, 8, 20), sleeveMat)
+  sleeve.position.copy(base.clone().addScaledVector(dir, 0.034 + 0.0375))
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.0165, 0.0025, 10, 24), sleeveMat)
   cuff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir)
-  cuff.position.copy(new THREE.Vector3(0.012, -0.012, 0.004).addScaledVector(dir, 0.035))
+  cuff.position.copy(base.clone().addScaledVector(dir, 0.035))
   g.add(wrist, sleeve, cuff)
 
   g.traverse(o => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.raycast = () => {} } })

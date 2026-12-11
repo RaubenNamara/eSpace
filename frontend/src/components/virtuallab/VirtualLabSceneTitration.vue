@@ -320,8 +320,8 @@ function addDrop() {
   const drop = Math.min(DROP_ML, 100 - totalFlaskVolume.value, buretteCapacityMl.value - currentPhysicalReadingMl.value)
   if (drop <= 0) return
   dispensedMl.value = Math.round((dispensedMl.value + drop) * 100) / 100
-  if (isGuided.value) dropSound()
   singleDrop = 0
+  dropsWanted++
   recordPourIfChanged()
 }
 
@@ -853,8 +853,6 @@ function addToWaste(ml: number, color: THREE.Color) {
   else wasteLiquidMat.color.lerp(color, w)
 }
 const pourStreamMat = new THREE.MeshStandardMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.92, roughness: 0.05, depthWrite: false })
-let stream: THREE.Mesh
-const streamMat = new THREE.MeshStandardMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.9, roughness: 0.05, depthWrite: false })
 let guideFor: string | null = null
 let guideTopY = 0
 let guideT = 0
@@ -862,18 +860,53 @@ let tileGroup: THREE.Group | null = null
 let stand: THREE.Group
 let buretteLiquid: THREE.Mesh
 let tapHandle: THREE.Mesh
-let drop: THREE.Mesh
 let flaskBody: THREE.Group
 let flaskLiquid: THREE.Mesh
-const flaskLiquidMat = new THREE.MeshStandardMaterial({ color: ZONE_COLOR.colourless.color, transparent: true, opacity: ZONE_COLOR.colourless.opacity, roughness: 0.15, depthWrite: false, side: THREE.DoubleSide })
+// Liquid with a wet, glossy surface (clear coat) that catches the room's light like real solution
+const flaskLiquidMat = new THREE.MeshPhysicalMaterial({
+  color: ZONE_COLOR.colourless.color, transparent: true, opacity: ZONE_COLOR.colourless.opacity, roughness: 0.04,
+  clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.33, specularIntensity: 0.9, depthWrite: false, side: THREE.DoubleSide,
+})
+/** Inside the flask liquid: turns while the flask is swirled, carrying the ripples and colour plumes round. */
+let liquidSpin: THREE.Group
 /** The flask and its white tile stand on the retort stand's base plate, as in a real titration. */
 const STAND_BASE_TOP = 0.022
 let pipetteStemLiquid: THREE.Mesh
 let pipetteRack: THREE.Mesh
 let pipetteBulbLiquid: THREE.Mesh
 let builtLiquidH = -1
-let dropT = 0
+let builtVortex = 0
 let singleDrop = 1
+
+// --- Drops from the burette tip: each one swells on the tip, lets go, falls and lands with a ripple ---
+/** A real burette drop (about 0.05 ml) is roughly 4.6 mm across. */
+const DROP_R = 0.0023
+const dropMat = new THREE.MeshPhysicalMaterial({
+  color: 0xbfdbfe, transparent: true, opacity: 0.8, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.05,
+  ior: 1.33, specularIntensity: 1, depthWrite: false,
+})
+const rippleMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })
+let hangDrop: THREE.Mesh
+/** Size of the drop forming on the tip, 0..1 (it lets go at 1). */
+let hangGrow = 0
+/** Drops asked for with "Add Drop" that have not yet left the tip. */
+let dropsWanted = 0
+let dropClock = 0
+let lastDropSound = -1
+const falling: { m: THREE.Mesh; y: number; v: number }[] = []
+const fallPool: THREE.Mesh[] = []
+const ripples: { m: THREE.Mesh; t: number }[] = []
+const plumes: { m: THREE.Mesh; mat: THREE.MeshStandardMaterial; t: number; life: number; peak: number; x: number; z: number }[] = []
+
+/** A hanging drop: round at the bottom, drawn to a neck where it clings to the tip (top). */
+function teardropGeometry() {
+  const pts: THREE.Vector2[] = []
+  for (let i = 0; i <= 24; i++) {
+    const t = Math.PI * (1 - i / 24)
+    pts.push(new THREE.Vector2(Math.sin(t) * Math.pow(Math.sin(t / 2), 0.9), Math.cos(t)))
+  }
+  return new THREE.LatheGeometry(pts, 24)
+}
 
 const readingToY = (ml: number) => GRAD_TOP_Y - (ml / buretteCapacityMl.value) * GRAD_SPAN
 
@@ -944,9 +977,7 @@ function buildBurette(): THREE.Group {
   const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0012, TAP_Y - 0.016 - TIP_Y, 12, 1, true), glassMat(0.4))
   tip.position.set(BURETTE_X, (TAP_Y - 0.016 + TIP_Y) / 2, 0)
 
-  drop = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 10, 8), new THREE.MeshStandardMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.8, roughness: 0.05 }))
-  drop.visible = false
-  g.add(tube, buretteLiquid, scale, tapBody, tapHandle, tip, drop, grabZone(TIP_Y, GRAD_TOP_Y + 0.04, 0.02))
+  g.add(tube, buretteLiquid, scale, tapBody, tapHandle, tip, grabZone(TIP_Y, GRAD_TOP_Y + 0.04, 0.02))
   return g
 }
 
@@ -979,17 +1010,32 @@ function flaskLiquidHeight(ml: number): number {
   return lo
 }
 
-function rebuildFlaskLiquid(h: number) {
-  if (Math.abs(h - builtLiquidH) < 0.0004) return
+function liquidTopRadius(h: number) {
+  const { rb, rn, hc } = FLASK
+  return rb - (rb - rn) * (h / hc) - 0.0015
+}
+
+/** Liquid h deep: the surface creeps up the glass (meniscus) and dips in the middle by vortex while swirled. */
+function rebuildFlaskLiquid(h: number, vortex = 0) {
+  if (Math.abs(h - builtLiquidH) < 0.0004 && Math.abs(vortex - builtVortex) < 0.0002) return
   builtLiquidH = h
+  builtVortex = vortex
   flaskLiquid.visible = h > 0.0008
   if (!flaskLiquid.visible) return
-  const { rb, rn, hc } = FLASK
-  const rTop = rb - (rb - rn) * (h / hc) - 0.0015
+  const { rb } = FLASK
+  const rTop = liquidTopRadius(h)
+  const lip = Math.min(0.0011, h * 0.3)
+  const flat = Math.max(0, rTop - 0.003)
+  const pts = [new THREE.Vector2(0, 0.0015), new THREE.Vector2(rb - 0.0055, 0.0015), new THREE.Vector2(rTop, h + lip), new THREE.Vector2(rTop - 0.0009, h + lip * 0.35)]
+  // The open surface, from the meniscus in to the middle; a swirled flask's surface sinks towards the centre
+  const vx = Math.min(vortex, h * 0.45)
+  for (let k = 0; k <= 8; k++) {
+    const r = flat * (1 - k / 8)
+    const f = flat > 0 ? r / flat : 0
+    pts.push(new THREE.Vector2(r, h - vx * (1 - f * f) + vx * 0.25))
+  }
   flaskLiquid.geometry.dispose()
-  flaskLiquid.geometry = new THREE.LatheGeometry([
-    new THREE.Vector2(0, 0.0015), new THREE.Vector2(rb - 0.0055, 0.0015), new THREE.Vector2(rTop, h), new THREE.Vector2(0, h),
-  ], 40)
+  flaskLiquid.geometry = new THREE.LatheGeometry(pts, 48)
 }
 
 function buildFlask(): THREE.Group {
@@ -1013,7 +1059,8 @@ function buildFlask(): THREE.Group {
   baseRim.position.y = 0.004
   flaskLiquid = new THREE.Mesh(new THREE.BufferGeometry(), flaskLiquidMat)
   flaskLiquid.visible = false
-  flaskBody.add(glass, mouthRim, baseRim, flaskLiquid)
+  liquidSpin = new THREE.Group()
+  flaskBody.add(glass, mouthRim, baseRim, flaskLiquid, liquidSpin)
   if (hasObject('tile1')) {
     // The tile is its own piece of apparatus, placed before the flask
     tileGroup = new THREE.Group()
@@ -1219,9 +1266,134 @@ function buildScene(scene: THREE.Scene) {
   pourStream = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.0024, 1, 10), pourStreamMat)
   pourStream.visible = false
   scene.add(pourStream)
-  stream = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0015, 1, 8), streamMat)
-  stream.visible = false
-  scene.add(stream)
+  hangDrop = new THREE.Mesh(teardropGeometry(), dropMat)
+  hangDrop.visible = false
+  scene.add(hangDrop)
+}
+
+/** The colour a drop makes where it lands, and how long that patch lasts before it mixes in. */
+function plumeLook(): { color: THREE.Color; life: number; peak: number } | null {
+  if (flaskNaohMl.value <= 0) return null
+  if (isIndicator.value) {
+    if (!indicatorAdded.value || purpleLeft.value <= 0) return null
+    // Far from the end the patch goes at once; near it, it lingers and needs a swirl
+    return { color: new THREE.Color(IND.end_color), life: dropsOnly.value ? 3.2 : 0.45 + 1.6 * (1 - purpleLeft.value) ** 3, peak: 0.85 }
+  }
+  if (isGuided.value) {
+    if (purpleLeft.value <= 0) return null
+    return { color: new THREE.Color(0xfdf4ff), life: 0.45 + 2.4 * (1 - purpleLeft.value) ** 3, peak: 0.6 }
+  }
+  if (!indicatorAdded.value) return null
+  const p = deficitPct.value
+  if (p <= 0.01) return null
+  return { color: new THREE.Color(ZONE_COLOR.endpoint.color), life: p > 0.05 ? 0.6 : 2.2, peak: 0.7 }
+}
+
+function landDrop() {
+  const h = builtLiquidH
+  if (!flaskLiquid.visible || h <= 0.001) return
+  // Two rings spreading out over the surface
+  for (const delay of [0, 0.13]) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), rippleMat.clone())
+    m.rotation.x = -Math.PI / 2
+    m.renderOrder = 4
+    liquidSpin.add(m)
+    ripples.push({ m, t: -delay })
+  }
+  const look = plumeLook()
+  if (look && h > 0.003) {
+    const mat = new THREE.MeshStandardMaterial({ color: look.color, transparent: true, opacity: 0, roughness: 0.4, depthWrite: false })
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), mat)
+    m.renderOrder = 3
+    liquidSpin.add(m)
+    const a = Math.random() * Math.PI * 2, d = Math.random() * 0.002
+    plumes.push({ m, mat, t: 0, life: look.life, peak: look.peak, x: Math.cos(a) * d, z: Math.sin(a) * d })
+  }
+  if (isGuided.value && dropClock - lastDropSound > 0.12) { lastDropSound = dropClock; dropSound() }
+}
+
+function stepDrops(dt: number) {
+  dropClock += dt
+  const titrant = (buretteLiquid.material as THREE.MeshStandardMaterial).color
+  dropMat.color.copy(titrant).lerp(new THREE.Color(0xffffff), 0.15)
+  const canDrip = groups.burette1.visible && buretteLiquid.visible && !vis.tapOpen
+  // Drops a second: a slightly open tap drips slowly, a fully open one fast, but always as drops
+  const perSec = tapRate.value > 0 ? 2 + tapRate.value * 2.5 : dropsWanted > 0 ? 3 : hangGrow > 0 ? 3 : 0
+  if (!canDrip) { hangGrow = 0; dropsWanted = 0 }
+  else if (perSec > 0) {
+    hangGrow += dt * perSec
+    if (hangGrow >= 1) {
+      const s = DROP_R
+      const m = fallPool.pop() ?? new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), dropMat)
+      m.scale.set(s * 0.95, s * 1.15, s * 0.95)
+      m.visible = true
+      if (!m.parent) hangDrop.parent?.add(m)
+      falling.push({ m, y: TIP_Y - s * 1.6, v: 0.04 })
+      hangGrow = 0
+      if (dropsWanted > 0) dropsWanted--
+    }
+  }
+  hangDrop.visible = canDrip && hangGrow > 0.02
+  if (hangDrop.visible) {
+    // It swells and sags, drawn out longer just before it lets go
+    const s = DROP_R * (0.3 + 0.7 * Math.cbrt(hangGrow))
+    const sy = s * (1.05 + 0.45 * hangGrow * hangGrow)
+    hangDrop.scale.set(s, sy, s)
+    hangDrop.position.set(BURETTE_X, TIP_Y + 0.0005 - sy, 0)
+  }
+  const surface = STAND_BASE_TOP + 0.006 + (flaskLiquid.visible ? builtLiquidH : 0.0015)
+  for (let i = falling.length - 1; i >= 0; i--) {
+    const d = falling[i]
+    d.v += 6 * dt
+    d.y -= d.v * dt
+    // Round as it falls (it only looks like a teardrop while it hangs)
+    const k = Math.max(0, 1 - d.v / 0.4)
+    d.m.scale.set(DROP_R * 0.95, DROP_R * (1 + 0.15 * k), DROP_R * 0.95)
+    d.m.position.set(BURETTE_X, d.y, 0)
+    if (d.y - DROP_R <= surface) {
+      d.m.visible = false
+      fallPool.push(d.m)
+      falling.splice(i, 1)
+      if (isPlaced('flask1')) landDrop()
+    }
+  }
+}
+
+function stepRipplesAndPlumes(dt: number, swirlAmt: number) {
+  const h = builtLiquidH
+  const rMax = Math.max(0.003, liquidTopRadius(Math.max(0, h)) - 0.0012)
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const rp = ripples[i]
+    rp.t += dt
+    const life = 0.75
+    if (rp.t >= life || !flaskLiquid.visible) {
+      liquidSpin.remove(rp.m); rp.m.geometry.dispose(); (rp.m.material as THREE.Material).dispose()
+      ripples.splice(i, 1)
+      continue
+    }
+    rp.m.visible = rp.t > 0
+    const r = Math.min(rMax, 0.0018 + Math.max(0, rp.t) * 0.034)
+    rp.m.scale.set(r, r, 1)
+    rp.m.position.set(0, h + 0.0004, 0)
+    ;(rp.m.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - rp.t / life) ** 2 * (r < rMax ? 1 : 0.6)
+  }
+  for (let i = plumes.length - 1; i >= 0; i--) {
+    const pl = plumes[i]
+    // Swirling breaks the patch up and mixes it in quickly
+    pl.t += dt * (1 + swirlAmt * 4)
+    if (pl.t >= pl.life || !flaskLiquid.visible) {
+      liquidSpin.remove(pl.m); pl.m.geometry.dispose(); pl.mat.dispose()
+      plumes.splice(i, 1)
+      continue
+    }
+    const grow = 1 - Math.exp(-pl.t * 2.4)
+    const r = Math.min(rMax * 0.9, 0.0022 + grow * 0.013 * (1 + swirlAmt))
+    const depth = Math.min(h * 0.55, 0.0015 + grow * 0.006)
+    pl.m.scale.set(r * (1 + swirlAmt * 0.8), Math.min(r * 0.5, h * 0.4), r)
+    pl.m.position.set(pl.x * (1 + grow * 3), h - depth, pl.z * (1 + grow * 3))
+    const rise = Math.min(1, pl.t / 0.08)
+    pl.mat.opacity = pl.peak * rise * (1 - pl.t / pl.life) ** 1.4
+  }
 }
 
 function syncScene(dt: number) {
@@ -1237,13 +1409,13 @@ function syncScene(dt: number) {
     hand.visible = true
   } else if (!choreo.busy) {
     // A hand on the burette tap while it runs or a drop is being added
-    const onTap = isGuided.value && (tapRate.value > 0 || singleDrop < 1)
+    const onTap = isGuided.value && (tapRate.value > 0 || singleDrop < 1 || dropsWanted > 0)
     hand.visible = onTap
     if (onTap) { hand.position.copy(TAP_HAND_POS); hand.rotation.set(0, 0, 0) }
   }
   pourStream.visible = pourStreams.length > 0
   // Liquid running: a pour by the hand, the burette tap open, or rinsings running out
-  if (isGuided.value) pourSound(pourStreams.length > 0 || tapRate.value > 0 || !!vis.tapOpen)
+  if (isGuided.value) pourSound(pourStreams.length > 0 || !!vis.tapOpen)
   if (pourStreams[0]) {
     const ps = pourStreams[0]
     const len = Math.max(0.002, ps.top - ps.bottom)
@@ -1316,27 +1488,13 @@ function syncScene(dt: number) {
   buretteLiquid.visible = shownBuretteOn ?? (!isGuided.value || !!buretteSolutionKey.value)
   tapHandle.rotation.z = tapRate.value > 0 || rinseStream ? Math.PI / 2 : 0
 
-  // Falling drops while the tap is open (or one after "Add Drop")
-  const liquidTop = STAND_BASE_TOP + 0.006 + builtLiquidH
-  const streaming = isGuided.value && tapRate.value > 0
-  stream.visible = streaming
-  if (streaming) {
-    const bottom = Math.max(liquidTop, 0.02)
-    stream.scale.y = Math.max(0.001, TIP_Y - bottom)
-    stream.position.set(BURETTE_X, (TIP_Y + bottom) / 2, 0)
-    streamMat.color.copy((buretteLiquid.material as THREE.MeshStandardMaterial).color)
-  }
-  const flowing = tapRate.value > 0 && !streaming && !rinseStream
-  if (flowing || singleDrop < 1) {
-    if (flowing) dropT = (dropT + dt * (1.5 + tapRate.value)) % 1
-    else { singleDrop = Math.min(1, singleDrop + dt * 2.5); dropT = singleDrop }
-    drop.visible = singleDrop < 1 || flowing
-    drop.position.set(BURETTE_X, TIP_Y - dropT * dropT * (TIP_Y - Math.max(liquidTop, 0.02)), 0)
-  } else {
-    drop.visible = false
-  }
+  // Drops from the tip while the tap is open, or one after "Add Drop" (never a running stream)
+  singleDrop = Math.min(1, singleDrop + dt * 1.5)
+  stepDrops(dt)
 
-  rebuildFlaskLiquid(flaskLiquidHeight(shownFlaskMl ?? totalFlaskVolume.value))
+  const swirlAmt = Math.min(1, swirlT / 0.5)
+  const liquidH = flaskLiquidHeight(shownFlaskMl ?? totalFlaskVolume.value)
+  rebuildFlaskLiquid(liquidH, swirlAmt * 0.004)
   // A decolourising titration shows its colour as it changes; acid-base only once swirled
   // Any purple left still shows as a clear pale purple; it goes at once on the last drop (a sharp end point)
   const tint = isGuided.value ? Math.sqrt(purpleLeft.value) : 0
@@ -1351,14 +1509,18 @@ function syncScene(dt: number) {
     ? (purpleShowing ? { color: PALE_PURPLE.clone().lerp(PURPLE, tint), opacity: 0.62 + 0.28 * tint } : { color: CLEAR.clone(), opacity: 0.35 })
     : { color: new THREE.Color(ZONE_COLOR[displayedColorZone.value].color), opacity: ZONE_COLOR[displayedColorZone.value].opacity }
   if (shownFlaskColor) zc.color = shownFlaskColor.clone()
-  flaskLiquidMat.color.lerp(zc.color, 1 - Math.exp(-dt * 6))
-  flaskLiquidMat.opacity += (zc.opacity - flaskLiquidMat.opacity) * (1 - Math.exp(-dt * 6))
+  // The whole flask turns slowly as the drops mix in; swirling mixes it fast
+  const mix = shownFlaskColor ? 6 : swirlT > 0 ? 5 : 1.6
+  flaskLiquidMat.color.lerp(zc.color, 1 - Math.exp(-dt * mix))
+  flaskLiquidMat.opacity += (zc.opacity - flaskLiquidMat.opacity) * (1 - Math.exp(-dt * mix))
 
   if (swirlT > 0) {
     swirlT = Math.max(0, swirlT - dt)
     flaskBody.rotation.x = Math.sin(swirlT * 18) * 0.08 * swirlT
     flaskBody.rotation.z = Math.cos(swirlT * 18) * 0.08 * swirlT
   }
+  liquidSpin.rotation.y += dt * swirlAmt * 14
+  stepRipplesAndPlumes(dt, swirlAmt)
 
   // Pipette liquid up to the filled volume (the calibration mark = full capacity)
   const frac = (vis.pipetteMl ?? pipetteFilledMl.value) / PIPETTE_CAPACITY_ML
