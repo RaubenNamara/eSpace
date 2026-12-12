@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { collectClientInfo } from '@/utils/clientInfo'
 import { ref, computed } from 'vue'
 import type { User, LoginCredentials, RegisterData, AuthPayload, AuthApiResponse } from '../types'
-import { apiService } from '../services/api'
+import api, { apiService } from '../services/api'
 import { detachPush } from '@/utils/push'
 import axios from 'axios'
 
@@ -27,6 +27,39 @@ export const useAuthStore = defineStore('auth', () => {
   const activeRole = ref<string | null>(null) // For dual-role users (HOD + Teacher)
   const secondaryRole = ref<string | null>(null) // Secondary role if user has dual roles
   const teacherId = ref<number | null>(null) // For HODs who are also teachers
+  // Set while an admin is using "Log in as" another user (ImpersonationController): the admin
+  // really signed in. Kept in localStorage so a page refresh still shows the "Back to admin" bar.
+  const impersonator = ref<{ id: number; role: string; username: string; target_name?: string } | null>((() => {
+    try { return JSON.parse(localStorage.getItem('impersonator') || 'null') } catch { return null }
+  })())
+  const isImpersonating = computed(() => impersonator.value !== null)
+
+  function setImpersonator(v: { id: number; role: string; username: string; target_name?: string } | null | undefined) {
+    impersonator.value = v || null
+    try {
+      if (v) localStorage.setItem('impersonator', JSON.stringify(v))
+      else localStorage.removeItem('impersonator')
+    } catch { /* private window */ }
+  }
+
+  // The fields kept for the signed-in user (as login() stores them)
+  function toPlainUser(u: any): any {
+    const plain: any = {
+      id: u.id, username: u.username, email: u.email, role: u.role, profile_photo: u.profile_photo,
+      phone: u.phone, is_active: u.is_active, email_verified_at: u.email_verified_at,
+      teacher_id: u.teacher_id, must_change_password: u.must_change_password
+    }
+    for (const k of ['first_name', 'last_name', 'admission_number']) if (u[k]) plain[k] = u[k]
+    return plain
+  }
+
+  // Where each role lands after signing in
+  function homeFor(role: string): string {
+    if (role === 'student') return '/student/dashboard'
+    if (role === 'teacher') return '/teacher/dashboard'
+    if (role === 'hod') return '/hod/dashboard'
+    return '/admin/dashboard'
+  }
 
   // Computed
   const userRole = computed(() => activeRole.value || user.value?.role)
@@ -182,6 +215,53 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * "Log in as": an admin opens Tusome as a student, teacher or HOD. The page reloads into that
+   * person's dashboard so nothing of the admin's screens stays in memory.
+   */
+  async function impersonate(role: 'student' | 'teacher' | 'hod', id: number) {
+    try {
+      const res = await api.post('/admin/impersonate', { role, id })
+      const p = res.data.data
+      const plainUser = toPlainUser(p.user)
+      // remember the admin's own page to come back to
+      try { localStorage.setItem('impersonation_return', window.location.pathname + window.location.search) } catch { /* private window */ }
+      localStorage.removeItem('active_role')
+      if (p.csrf_token) localStorage.setItem('csrf_token', p.csrf_token)
+      localStorage.setItem('user', JSON.stringify(plainUser))
+      setImpersonator(p.impersonator)
+      window.location.href = homeFor(plainUser.role)
+      return { success: true }
+    } catch (err: any) {
+      return { success: false, message: err.response?.data?.message || 'Could not log in as that user.' }
+    }
+  }
+
+  /** Back from the person's account to the admin's own, on the page the admin left from. */
+  async function stopImpersonating() {
+    try {
+      const res = await api.post('/auth/stop-impersonating', {})
+      const p = res.data.data
+      const plainUser = toPlainUser(p.user)
+      localStorage.removeItem('active_role')
+      if (p.csrf_token) localStorage.setItem('csrf_token', p.csrf_token)
+      localStorage.setItem('user', JSON.stringify(plainUser))
+      setImpersonator(null)
+      let back = homeFor(plainUser.role)
+      try {
+        const r = localStorage.getItem('impersonation_return')
+        if (r && r.startsWith('/admin')) back = r
+        localStorage.removeItem('impersonation_return')
+      } catch { /* private window */ }
+      window.location.href = back
+    } catch (err: any) {
+      // the session is gone (expired, signed out elsewhere): start again from the login page
+      setImpersonator(null)
+      await logout()
+      window.location.href = '/login'
+    }
+  }
+
   async function register(data: RegisterData) {
     isLoading.value = true
     error.value = null
@@ -236,6 +316,8 @@ export const useAuthStore = defineStore('auth', () => {
       try {
         Object.keys(sessionStorage).filter(k => k.startsWith('tusome-assistant-chat')).forEach(k => sessionStorage.removeItem(k))
       } catch { /* storage blocked */ }
+      setImpersonator(null)
+      localStorage.removeItem('impersonation_return')
 
       isLoading.value = false
     }
@@ -257,6 +339,8 @@ export const useAuthStore = defineStore('auth', () => {
         
         // Update localStorage with fresh user data
         localStorage.setItem('user', JSON.stringify(payload.user))
+        // the server knows whether an admin is behind this session ("Log in as")
+        setImpersonator((responseData.data as any)?.impersonator ?? null)
       }
     } catch (err: any) {
       // Only a session the server rejected signs the user out - no network (reading downloaded
@@ -430,6 +514,8 @@ export const useAuthStore = defineStore('auth', () => {
     activeRole,
     secondaryRole,
     teacherId,
+    impersonator,
+    isImpersonating,
     
     // Computed
     userRole,
@@ -442,6 +528,8 @@ export const useAuthStore = defineStore('auth', () => {
     restoreFromStorage,
     login,
     enterDemo,
+    impersonate,
+    stopImpersonating,
     register,
     logout,
     refresh,

@@ -47,6 +47,7 @@
       <template #actions="{ row }">
         <ActionMenu :label="`Actions for ${row.name}`" :items="[
           { label: 'Edit', icon: 'pencil', run: () => editHOD(row) },
+          { label: 'Log in as', icon: 'login', run: () => logInAs('hod', row.id, `${row.first_name || ''} ${row.last_name || ''}`.trim() || row.username) },
           { label: 'Remove as HOD', icon: 'trash', danger: true, divider: true, run: () => deassignHOD(row.id) }
         ]" />
       </template>
@@ -485,6 +486,7 @@ import { ref, computed, onMounted } from 'vue'
 import apiService from '@/services/api'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
+import { useLogInAs } from '@/composables/useLogInAs'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatStrip, { type StatItem } from '@/components/ui/StatStrip.vue'
 import DataTable, { type Column } from '@/components/ui/DataTable.vue'
@@ -494,6 +496,7 @@ import ProfilePhotoRemover from '@/components/admin/ProfilePhotoRemover.vue'
 
 const toast = useToastStore()
 const confirmDialog = useConfirmStore()
+const logInAs = useLogInAs()
 
 interface HOD {
   id: number

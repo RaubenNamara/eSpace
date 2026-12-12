@@ -466,6 +466,7 @@ import ManageTeacherDepartmentsModal from '@/components/admin/ManageTeacherDepar
 import BulkActionBar from '@/components/common/BulkActionBar.vue'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
+import { useLogInAs } from '@/composables/useLogInAs'
 import { useBulkSelection } from '@/composables/useBulkSelection'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { downloadBlob } from '@/utils/downloadBlob'
@@ -478,6 +479,7 @@ import ProfilePhotoRemover from '@/components/admin/ProfilePhotoRemover.vue'
 
 const toast = useToastStore()
 const confirmDialog = useConfirmStore()
+const logInAs = useLogInAs()
 const bulk = useBulkSelection<number>()
 const bulkAssignDepartmentId = ref('')
 
@@ -632,6 +634,7 @@ const menuFor = (t: Teacher): ActionItem[] => [
   { label: 'Edit details', icon: 'pencil', run: () => editTeacher(t) },
   { label: 'Departments', icon: 'users', run: () => manageDepartments(t) },
   { label: 'Reset password', icon: 'key', run: () => resetPassword(t) },
+  { label: 'Log in as', icon: 'login', run: () => logInAs('teacher', t.id, `${t.first_name || ''} ${t.last_name || ''}`.trim() || t.username) },
   t.is_active
     ? { label: 'Suspend', icon: 'clock', divider: true, run: () => suspendTeacher(t) }
     : { label: 'Activate', icon: 'sparkles', divider: true, run: () => restoreTeacher(t) },

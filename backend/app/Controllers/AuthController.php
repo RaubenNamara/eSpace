@@ -192,6 +192,23 @@ class AuthController extends Controller
         $userId = $this->getCurrentUserId();
         $role = $this->getCurrentUserRole();
 
+        // An admin signing out while using "Log in as": the person they were looking at may be
+        // signed in elsewhere - leave their online status and live classes alone
+        $impersonating = $_SESSION['impersonator'] ?? null;
+        if (is_array($impersonating)) {
+            if (!empty($impersonating['log_id'])) {
+                try {
+                    \eSpace\Config\Database::getInstance()->prepare('UPDATE impersonation_logs SET ended_at = NOW() WHERE id = ?')
+                        ->execute([(int) $impersonating['log_id']]);
+                } catch (\Throwable $e) {
+                    error_log('Impersonation end log failed: ' . $e->getMessage());
+                }
+            }
+            $this->authService->logout();
+            $this->success([], 'Logged out successfully');
+            return;
+        }
+
         // offline straight away, not once their last activity ages out
         \eSpace\App\Support\SignOut::record($role, $userId);
 
@@ -255,7 +272,9 @@ class AuthController extends Controller
 
         $this->success([
             'user' => $userData,
-            'csrf_token' => $csrfToken
+            'csrf_token' => $csrfToken,
+            // set while an admin is using "Log in as" (ImpersonationController)
+            'impersonator' => ImpersonationController::impersonatorInfo(),
         ], 'Session refreshed');
     }
 
@@ -304,6 +323,7 @@ class AuthController extends Controller
         
         // Use AuthService to get formatted user data
         $userData = $this->authService->getUserData($user);
+        $userData['impersonator'] = ImpersonationController::impersonatorInfo();
 
         $this->success($userData);
     }

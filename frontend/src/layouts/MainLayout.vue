@@ -183,13 +183,34 @@
             </button>
           </div>
 
-          <!-- Global Search (student/teacher only) -->
-          <GlobalSearchBar v-if="userRole === 'student' || userRole === 'teacher' || userRole === 'hod' || userRole === 'admin'" class="hidden md:block flex-1 mx-4" />
+          <!-- Global Search: HODs and admins, and students on their dashboard only (not for teachers,
+               and not where the section tabs take the top bar) -->
+          <GlobalSearchBar v-if="(route.path === '/student/dashboard' || userRole === 'hod' || userRole === 'admin') && route.name !== 'ENoteBuilder' && !tabsInTopBar" class="hidden md:block flex-1 mx-4" />
+          <!-- Teachers and the eNote builder: the section tabs (and a page's own buttons,
+               #hub-tabs-end) sit up here, in the top bar, instead of in a row of their own -->
+          <div v-else-if="tabsInTopBar" class="hidden md:flex flex-1 min-w-0 items-center mx-4 gap-2">
+            <div class="hub-tabs-scroll flex-1 min-w-0 font-nav flex items-center gap-2 overflow-x-auto py-1">
+              <router-link
+                v-for="tab in hubTabs"
+                :key="tab.path"
+                :to="tab.path"
+                class="hub-tab"
+                :class="isActive(tab.path) ? 'hub-tab-on' : (hubTabs.some(t => isActive(t.path)) ? 'hub-tab-dim' : '')"
+                :aria-current="isActive(tab.path) ? 'page' : undefined"
+              >
+                <component :is="iconMap[tab.icon]" class="w-4 h-4 flex-shrink-0" />
+                <span>{{ tab.label }}</span>
+                <span v-if="badgeFor(tab.path)" class="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-semibold leading-[18px] text-center">{{ badgeFor(tab.path) > 9 ? '9+' : badgeFor(tab.path) }}</span>
+              </router-link>
+            </div>
+            <div id="hub-tabs-end" class="flex-shrink-0 flex items-center gap-2 empty:hidden"></div>
+          </div>
+          <div v-else class="flex-1"></div>
 
           <div class="flex items-center space-x-1 sm:space-x-4">
             <!-- Mobile search shortcut -->
             <router-link
-              v-if="userRole === 'student' || userRole === 'teacher'"
+              v-if="userRole === 'student'"
               :to="`/${userRole}/search`"
               class="md:hidden p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
             >
@@ -243,6 +264,20 @@
               </div>
             </div>
             
+            <!-- "Log in as": back to the admin's own account -->
+            <button
+              v-if="authStore.isImpersonating"
+              type="button"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-rose-700 text-white text-[11px] font-semibold hover:bg-rose-800 disabled:opacity-60 whitespace-nowrap"
+              :disabled="leavingImpersonation"
+              :title="`You are logged in as ${impersonatedName} (${impersonatedRole}). Back to admin`"
+              aria-label="Back to admin"
+              @click="backToAdmin"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" /></svg>
+              {{ leavingImpersonation ? '...' : 'Admin' }}
+            </button>
+
             <!-- Tusome Assistant: chat about using Tusome (answers from the knowledge base for this role) -->
             <button
               type="button"
@@ -488,7 +523,7 @@
       <!-- The pages of the hub you are in, as tabs (data/navHubs.ts). Stays under the top bar while
            scrolling; at the very top once the top bar has slid away. -->
       <nav
-        v-if="currentHub && hubTabs.length > 1 && !shouldHideAppChrome && !isFullScreenChat && !isImmersiveReader"
+        v-if="currentHub && hubTabs.length > 1 && !shouldHideAppChrome && !isFullScreenChat && !isImmersiveReader && !tabsInTopBar"
         class="hub-tabs print:hidden sticky z-30 border-b border-indigo-100 bg-white/95 backdrop-blur dark:bg-gray-900/95 dark:border-gray-800 transition-[top] duration-300"
         :style="{ top: headerHidden ? '0px' : `${headerHeight}px` }"
         :aria-label="`${currentHub.label} pages`"
@@ -514,7 +549,7 @@
         </div>
       </nav>
 
-      <main class="flex-1 print:!p-0" :class="[shouldHideAppChrome || isFullScreenChat ? 'p-0' : (isImmersiveReader ? 'p-0 lg:p-2' : 'p-4 sm:p-6'), showStudentTabs ? 'pb-24 lg:pb-6' : '']">
+      <main class="flex-1 print:!p-0" :class="[shouldHideAppChrome || isFullScreenChat ? 'p-0' : (isImmersiveReader ? 'p-0 lg:p-2' : 'p-4 sm:p-6'), showStudentTabs ? 'pb-24 lg:pb-6' : '', route.name === 'ENoteBuilder' && tabsInTopBar ? '!pt-0' : '']">
         <!-- A visitor in the demo school (the website's "Try Tusome") -->
         <div v-if="inDemo" class="print:hidden mb-4 rounded-2xl border border-gold-300 bg-gold-50 dark:bg-gold-400/10 dark:border-gold-400/30 px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-800 dark:text-gray-100">
           <span class="flex-1 min-w-[14rem]"><b>You're in the Tusome demo school.</b> The learners and teachers are made up, and anything you change is wiped at the end of the week.</span>
@@ -969,6 +1004,20 @@ const openProfileSection = (section: 'photo' | 'password') => {
   showProfileDropdown.value = false
 }
 
+// "Log in as" (an admin looking through a student's, teacher's or HOD's account)
+const impersonatedName = computed(() => {
+  if (authStore.impersonator?.target_name) return authStore.impersonator.target_name
+  const u: any = authStore.user
+  const name = [u?.first_name, u?.last_name].filter(Boolean).join(' ')
+  return name || u?.username || 'this user'
+})
+const impersonatedRole = computed(() => ({ student: 'student', teacher: 'teacher', hod: 'head of department' } as Record<string, string>)[String(authStore.user?.role)] || String(authStore.user?.role || ''))
+const leavingImpersonation = ref(false)
+const backToAdmin = async () => {
+  leavingImpersonation.value = true
+  await authStore.stopImpersonating()
+}
+
 // A demo visit (a school's private demo link, pages/DemoAccess.vue): the banner above every page, and the way back to the link
 const inDemo = computed(() => !!authStore.user && (() => { try { return localStorage.getItem('tusome_demo') === '1' } catch { return false } })())
 const leaveDemo = async () => {
@@ -994,6 +1043,13 @@ const hubs = computed<Hub[]>(() => (HUBS[menuRole.value] || []).map(h => ({ ...h
 const inHub = (hub: Hub) => [...hub.tabs.map(t => t.path), ...(hub.also || [])].some(p => isActive(p))
 const currentHub = computed(() => hubs.value.find(inHub) || null)
 const hubTabs = computed(() => currentHub.value?.tabs || [])
+// Teachers (who have no search box), students (away from their dashboard, which keeps the search
+// box) and the eNote builder show the section tabs in the top bar (wide screens), not in a row of their own
+const isWide = ref(typeof window === 'undefined' || window.innerWidth >= 768)
+const onWideResize = () => { isWide.value = window.innerWidth >= 768 }
+if (typeof window !== 'undefined') window.addEventListener('resize', onWideResize)
+onBeforeUnmount(() => window.removeEventListener('resize', onWideResize))
+const tabsInTopBar = computed(() => (route.name === 'ENoteBuilder' || authStore.userRole === 'teacher' || (authStore.userRole === 'student' && route.path !== '/student/dashboard')) && isWide.value && !!currentHub.value && hubTabs.value.length > 1)
 const hubActive = (hub: Hub) => currentHub.value?.key === hub.key
 const hubBadge = (hub: Hub) => hub.tabs.reduce((n, t) => n + badgeFor(t.path), 0)
 

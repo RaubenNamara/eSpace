@@ -106,6 +106,7 @@
         <ActionMenu :label="`Actions for ${row.name}`" :items="[
           { label: 'Edit details', icon: 'pencil', run: () => editStudent(row) },
           { label: 'New password', icon: 'key', run: () => regeneratePassword(row) },
+          { label: 'Log in as', icon: 'login', run: () => logInAs('student', row.id, row.name) },
           { label: 'Delete', icon: 'trash', danger: true, divider: true, run: () => deleteStudent(row) }
         ]" />
       </template>
@@ -356,6 +357,7 @@ import { ref, computed, onMounted } from 'vue'
 import { apiService } from '../../services/api'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
+import { useLogInAs } from '@/composables/useLogInAs'
 import { useBulkSelection } from '@/composables/useBulkSelection'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { downloadBlob } from '@/utils/downloadBlob'
@@ -378,6 +380,7 @@ const isSuperAdmin = computed(() => useAuthStore().userRole === 'super_admin')
 
 const toast = useToastStore()
 const confirmDialog = useConfirmStore()
+const logInAs = useLogInAs()
 const bulk = useBulkSelection<number>()
 const bulkAssignClassId = ref('')
 
