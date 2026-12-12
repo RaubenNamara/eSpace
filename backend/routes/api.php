@@ -84,6 +84,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
     Router::post('/auth/logout', 'eSpace\App\Controllers\AuthController@logout');
     Router::post('/auth/refresh', 'eSpace\App\Controllers\AuthController@refresh');
     Router::get('/auth/me', 'eSpace\App\Controllers\AuthController@me');
+    // "Log in as": back from the person's account to the admin's own (ImpersonationController)
+    Router::post('/auth/stop-impersonating', 'eSpace\App\Controllers\ImpersonationController@stop');
     Router::put('/auth/profile', 'eSpace\App\Controllers\AuthController@updateProfile');
     Router::put('/auth/password', 'eSpace\App\Controllers\AuthController@changePassword');
     Router::post('/auth/profile-photo', 'eSpace\App\Controllers\AuthController@uploadProfilePhoto');
@@ -897,6 +899,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
 
     // Admin routes
     Router::group(['prefix' => '/admin', 'middleware' => ['role:admin,super_admin']], function () {
+        // "Log in as" any student, teacher or HOD (ImpersonationController)
+        Router::post('/impersonate', 'eSpace\App\Controllers\ImpersonationController@start');
         // Cases recorded by the super admin (CaseController checks the role)
         Router::get('/cases/students', 'eSpace\App\Controllers\CaseController@students');
         Router::get('/cases', 'eSpace\App\Controllers\CaseController@mine');

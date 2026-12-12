@@ -32,7 +32,10 @@ class PresenceController extends Controller
             return;
         }
 
-        (new UserRepository())->updateLastActive((int) $userId, $_SESSION['role'] ?? null);
+        // An admin looking through someone's account ("Log in as") doesn't make that person online
+        if (empty($_SESSION['impersonator'])) {
+            (new UserRepository())->updateLastActive((int) $userId, $_SESSION['role'] ?? null);
+        }
 
         $this->success([], 'ok');
     }

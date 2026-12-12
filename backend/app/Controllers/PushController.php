@@ -34,6 +34,11 @@ class PushController extends Controller
             $this->unauthorized();
             return;
         }
+        // An admin using "Log in as" must not start getting that person's notifications
+        if (!empty($_SESSION['impersonator'])) {
+            $this->success([], 'Not while logged in as someone else');
+            return;
+        }
         $endpoint = (string) $this->input('endpoint');
         $keys = $this->input('keys');
         $p256dh = is_array($keys) ? (string) ($keys['p256dh'] ?? '') : '';

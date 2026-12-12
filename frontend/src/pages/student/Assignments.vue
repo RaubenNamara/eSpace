@@ -18,7 +18,7 @@
       </RouterLink>
     </div>
 
-    <PageHeader v-else title="Assessments" description="Work from your teachers - what's due first, what you've started, and your marks when they come back." icon="clipboard" accent="indigo" :active-filters="(subjectFilter ? 1 : 0) + (searchQuery.trim() ? 1 : 0)">
+    <PageHeader v-else title="Assessments" icon="clipboard" accent="indigo" :active-filters="(subjectFilter ? 1 : 0) + (searchQuery.trim() ? 1 : 0)">
       <template #filters>
         <div class="relative">
           <svg class="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"></path></svg>
@@ -93,7 +93,8 @@
                 </template>
                 <AppIcon v-else name="clock" class="w-5 h-5" />
               </span>
-              <div class="min-w-0 flex-1">
+              <div class="min-w-0 flex-1">
+
                 <p class="text-sm font-semibold text-gray-900 dark:text-white truncate group-hover:text-indigo-700 dark:group-hover:text-indigo-300 transition-colors">{{ a.title }}</p>
                 <p class="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] text-gray-500 dark:text-gray-400">
                   <span v-if="a.subject_name" class="flex-shrink-0 px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-700 font-semibold text-gray-600 dark:text-gray-300">{{ a.subject_name }}</span>
