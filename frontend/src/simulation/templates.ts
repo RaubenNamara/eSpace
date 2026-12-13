@@ -3,12 +3,15 @@
  * own (a copy): the template itself never changes. Each is built fresh, so every copy gets new ids.
  */
 import { MORE_TEMPLATES } from './templatesMore'
+import { TRADE_TEMPLATES } from './templatesTrade'
 import { emptyDoc, newId, type SimDoc, type SimObject, type SimVariable, type SimControl, type SimDerived, type SimRule, type PropValue } from './types'
 
 export interface SimTemplate {
   key: string
   title: string
   subject: string
+  /** a topic inside the subject (e.g. Geography: Trade); templates are grouped under it */
+  topic?: string
   description: string
   build: () => SimDoc
 }
@@ -481,6 +484,18 @@ const BASE_TEMPLATES: SimTemplate[] = [
   }
 ]
 
-export const TEMPLATES: SimTemplate[] = [...BASE_TEMPLATES, ...MORE_TEMPLATES]
+export const TEMPLATES: SimTemplate[] = [...BASE_TEMPLATES, ...MORE_TEMPLATES, ...TRADE_TEMPLATES]
+
+/** Templates in groups for showing: those with no topic first (no heading), then one group per subject topic */
+export function groupTemplates(list: SimTemplate[]): { key: string; subject: string; topic: string; items: SimTemplate[] }[] {
+  const groups: { key: string; subject: string; topic: string; items: SimTemplate[] }[] = []
+  for (const t of list) {
+    const key = t.topic ? `${t.subject}:${t.topic}` : ''
+    let g = groups.find(x => x.key === key)
+    if (!g) { g = { key, subject: t.subject, topic: t.topic || '', items: [] }; groups.push(g) }
+    g.items.push(t)
+  }
+  return groups.sort((a, b) => Number(!!a.key) - Number(!!b.key))
+}
 
 export const templateByKey = (key: string): SimTemplate | undefined => TEMPLATES.find(t => t.key === key)

@@ -16,10 +16,11 @@
           ref="searchEl"
           v-model="search"
           type="search"
-          placeholder="Search your simulations..."
+          placeholder="Search simulations..."
           class="flex-1 min-w-[180px] px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
         />
-        <select v-if="deptSubjects.length > 1" v-model.number="subject" class="px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white" aria-label="Subject">
+        <span v-if="locked" class="self-center text-sm font-semibold text-gray-700 dark:text-gray-300">{{ subjectName || subjectLabel(subjectHint || '') }} simulations only</span>
+        <select v-else-if="deptSubjects.length > 1" v-model.number="subject" class="px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white" aria-label="Subject">
           <option :value="0">All subjects</option>
           <option v-for="s in deptSubjects" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
@@ -28,19 +29,22 @@
       <div class="flex-1 overflow-y-auto px-5 py-3">
         <p v-if="loading" class="text-sm text-gray-500 dark:text-gray-400">Loading your simulations...</p>
         <p v-else-if="error" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
-        <div v-else-if="!list.length" class="text-sm text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-900/40 rounded-lg p-4">
+        <div v-else-if="!list.length && !templateGroups.length" class="text-sm text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-900/40 rounded-lg p-4">
           <template v-if="search || subject">No simulation matches.</template>
+          <template v-else-if="locked">There are no {{ subjectName || 'subject' }} simulations yet. Make one in the Simulation Studio, publish it, then insert it here.</template>
           <template v-else>You have no simulations yet. Make one in the Simulation Studio (from a ready-made template or from scratch), publish it, then insert it here.</template>
           <div class="mt-3"><a :href="studioHref" target="_blank" rel="noopener" class="text-blue-600 dark:text-blue-400 font-semibold hover:underline">Open the Simulation Studio</a></div>
         </div>
-        <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <template v-else>
+        <h3 v-if="locked && templateGroups.length && list.length" class="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">Made by you and your department</h3>
+        <div v-if="list.length" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             v-for="s in list"
             :key="s.id"
             type="button"
             class="text-left rounded-lg border p-2 flex gap-3 items-start transition"
             :class="chosen?.id === s.id ? 'border-blue-500 ring-2 ring-blue-200 dark:ring-blue-900 bg-blue-50/60 dark:bg-blue-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-blue-300'"
-            @click="chosen = s"
+            @click="chosen = s; chosenTpl = null"
           >
             <div class="w-24 h-14 flex-none rounded bg-gray-100 dark:bg-gray-900 overflow-hidden flex items-center justify-center">
               <img v-if="s.thumbnail" :src="s.thumbnail" alt="" class="w-full h-full object-cover" />
@@ -57,9 +61,32 @@
             </div>
           </button>
         </div>
+        <!-- the ready-made templates of this subject: inserting one makes the teacher's own published copy -->
+        <div v-for="grp in templateGroups" :key="grp.key" class="mt-4">
+          <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">{{ grp.key ? `${subjectLabel(grp.subject)}: ${grp.topic}` : `Ready-made ${subjectLabel(grp.subject)} simulations` }} <span class="font-medium">({{ grp.items.length }})</span></h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              v-for="t in grp.items"
+              :key="t.key"
+              type="button"
+              class="text-left rounded-lg border p-2 flex gap-3 items-start transition"
+              :class="chosenTpl?.key === t.key ? 'border-blue-500 ring-2 ring-blue-200 dark:ring-blue-900 bg-blue-50/60 dark:bg-blue-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-blue-300'"
+              :title="t.description"
+              @click="chosenTpl = t; chosen = null"
+            >
+              <div class="w-24 h-14 flex-none rounded bg-gray-100 dark:bg-gray-900 overflow-hidden"><img :src="templateThumb(t.key, t.build)" alt="" class="w-full h-full object-cover" loading="lazy" /></div>
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-semibold text-gray-900 dark:text-white">{{ t.title }}</div>
+                <div class="text-xs text-gray-500 dark:text-gray-400">{{ subjectLabel(t.subject) }}<template v-if="t.topic"> · {{ t.topic }}</template></div>
+                <span class="mt-1 inline-block text-[11px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">Ready-made</span>
+              </div>
+            </button>
+          </div>
+        </div>
+        </template>
       </div>
 
-      <div v-if="chosen" class="px-5 py-3 border-t border-gray-200 dark:border-gray-700 flex flex-wrap items-end gap-3">
+      <div v-if="chosen || chosenTpl" class="px-5 py-3 border-t border-gray-200 dark:border-gray-700 flex flex-wrap items-end gap-3">
         <label class="text-xs font-semibold text-gray-700 dark:text-gray-300">Height on the page
           <select v-model.number="height" class="block mt-1 px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
             <option v-for="h in HEIGHTS" :key="h.v" :value="h.v">{{ h.label }}</option>
@@ -74,11 +101,11 @@
         </label>
         <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 pb-2"><input v-model="showTitle" type="checkbox" class="rounded" /> Show its name</label>
         <span class="flex-1"></span>
-        <a v-if="chosen.status !== 'published' && chosen.is_mine" :href="`${studioHref}/${chosen.id}`" target="_blank" rel="noopener" class="px-3 py-2 text-sm font-semibold rounded-lg border border-amber-400 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/20">Open to publish</a>
+        <a v-if="chosen && chosen.status !== 'published' && chosen.is_mine" :href="`${studioHref}/${chosen.id}`" target="_blank" rel="noopener" class="px-3 py-2 text-sm font-semibold rounded-lg border border-amber-400 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/20">Open to publish</a>
         <button
           type="button"
           class="px-4 py-2 text-sm font-bold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
-          :disabled="saving || chosen.status !== 'published'"
+          :disabled="saving || (!!chosen && chosen.status !== 'published')"
           @click="insert"
         >{{ saving ? 'Inserting...' : 'Insert into This Page' }}</button>
       </div>
@@ -92,10 +119,13 @@ import { computed, onMounted, ref, watch } from 'vue'
 import axios from 'axios'
 import { useRouter } from 'vue-router'
 import { subjectLabel } from '@/simulation/types'
+import { TEMPLATES, groupTemplates, type SimTemplate } from '@/simulation/templates'
+import { templateThumb, renderThumb } from '@/simulation/thumb'
 
-interface PickerSim { id: number; title: string; subject: string; subject_id: number | null; subject_name: string | null; thumbnail: string | null; status: string; version_number: number | null; placements: number; owner_name: string | null; is_mine: boolean }
+interface PickerSim { template_key?: string | null; id: number; title: string; subject: string; subject_id: number | null; subject_name: string | null; thumbnail: string | null; status: string; version_number: number | null; placements: number; owner_name: string | null; is_mine: boolean }
 
-const props = defineProps<{ pageId: number; pageNumber: number; topicTitle?: string; subjectHint?: string }>()
+// subjectId: the eNote's subject. When given, only that subject's simulations (and its ready-made templates) are offered
+const props = defineProps<{ pageId: number; pageNumber: number; topicTitle?: string; subjectHint?: string; subjectId?: number | null; subjectName?: string }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'inserted', v: { url: string; placementId: number; title: string }): void }>()
 
 const API_BASE = '/api'
@@ -115,6 +145,8 @@ const search = ref('')
 const subject = ref(0)
 const deptSubjects = ref<{ id: number; name: string }[]>([])
 const chosen = ref<PickerSim | null>(null)
+const chosenTpl = ref<SimTemplate | null>(null)
+const locked = computed(() => !!props.subjectId)
 const height = ref(380)
 const width = ref(100)
 const showTitle = ref(true)
@@ -126,9 +158,14 @@ const searchEl = ref<HTMLInputElement | null>(null)
 const list = computed(() => {
   const q = search.value.trim().toLowerCase()
   return sims.value
-    .filter(s => (!subject.value || s.subject_id === subject.value) && (!q || s.title.toLowerCase().includes(q)))
+    .filter(s => (locked.value ? s.subject_id === props.subjectId : !subject.value || s.subject_id === subject.value) && (!q || s.title.toLowerCase().includes(q)))
     // published first (they can go in now), then this subject's
     .sort((a, b) => Number(b.status === 'published') - Number(a.status === 'published') || Number(b.subject === props.subjectHint) - Number(a.subject === props.subjectHint))
+})
+const templateGroups = computed(() => {
+  if (!locked.value || !props.subjectHint) return []
+  const q = search.value.trim().toLowerCase()
+  return groupTemplates(TEMPLATES.filter(t => t.subject === props.subjectHint && (!q || `${t.title} ${t.topic || ''}`.toLowerCase().includes(q))))
 })
 watch(subject, () => { if (chosen.value && subject.value && chosen.value.subject_id !== subject.value) chosen.value = null })
 
@@ -148,12 +185,25 @@ onMounted(async () => {
   }
 })
 
+/** a template: reuse the teacher's own published copy of it, else make one and publish it */
+async function simFromTemplate(t: SimTemplate): Promise<{ id: number; title: string }> {
+  const had = sims.value.find(s => s.is_mine && s.template_key === t.key && s.subject_id === props.subjectId && s.status === 'published')
+  if (had) return had
+  const doc = t.build()
+  const res = await axios.post(`${API_BASE}/teacher/simulations`, {
+    title: t.title, subject_id: props.subjectId, description: t.description, doc, template_key: t.key, thumbnail: renderThumb(doc, 320, 0.6)
+  })
+  const id = Number(res.data?.data?.id)
+  await axios.post(`${API_BASE}/teacher/simulations/${id}/publish`, { notes: 'From the ready-made template' })
+  return { id, title: t.title }
+}
+
 async function insert() {
-  const s = chosen.value
-  if (!s) return
   saving.value = true
   saveError.value = ''
   try {
+    const s = chosen.value || (chosenTpl.value ? await simFromTemplate(chosenTpl.value) : null)
+    if (!s) return
     const res = await axios.post(`${API_BASE}/teacher/simulations/${s.id}/placements`, {
       page_id: props.pageId,
       height: height.value,

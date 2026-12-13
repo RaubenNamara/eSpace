@@ -105,7 +105,7 @@
           <p class="sim-ed__lefttip">A finished simulation to change as you like. It replaces what is on the stage (Undo brings it back).</p>
           <button v-for="t in templateList" :key="t.key" type="button" class="sim-ed__tpl" :title="t.description" @click="applyTemplate(t)">
             <img :src="thumbOf(t)" alt="" loading="lazy" />
-            <span><b>{{ t.title }}</b><small>{{ subjectLabel(t.subject) }}</small></span>
+            <span><b>{{ t.title }}</b><small>{{ subjectLabel(t.subject) }}<template v-if="t.topic"> · {{ t.topic }}</template></small></span>
           </button>
         </div>
         <div v-else-if="leftTab === 'library'" class="sim-ed__scroll">
@@ -204,7 +204,7 @@
             <div class="sim-ed__startgrid">
               <button v-for="t in templateList.slice(0, 4)" :key="t.key" type="button" class="sim-ed__tpl sim-ed__tpl--big" @click="applyTemplate(t)">
                 <img :src="thumbOf(t)" alt="" />
-                <span><b>{{ t.title }}</b><small>{{ subjectLabel(t.subject) }}</small></span>
+                <span><b>{{ t.title }}</b><small>{{ subjectLabel(t.subject) }}<template v-if="t.topic"> · {{ t.topic }}</template></small></span>
               </button>
             </div>
             <div class="sim-ed__startbtns">

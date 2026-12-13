@@ -57,13 +57,15 @@
           <button type="button" class="px-4 py-2 text-sm font-semibold rounded-lg border border-gray-300 dark:border-gray-600" @click="showAllTemplates = true">See other subjects' templates</button>
         </div>
       </div>
+      <div v-for="grp in groupTemplates(templateList)" :key="grp.key" :class="grp.key ? 'mt-6' : ''">
+      <h3 v-if="grp.key" class="text-base font-bold text-gray-900 dark:text-white mb-3">{{ subjectLabel(grp.subject) }}: {{ grp.topic }} <span class="text-sm font-medium text-gray-400">{{ grp.items.length }}</span></h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        <div v-for="t in templateList" :key="t.key" class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden flex flex-col">
+        <div v-for="t in grp.items" :key="t.key" class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden flex flex-col">
           <button type="button" class="block aspect-[16/9] bg-gray-100 dark:bg-gray-900" :aria-label="`Try ${t.title}`" @click="previewTemplate = t">
             <img v-if="thumbOf(t)" :src="thumbOf(t)" alt="" class="w-full h-full object-cover" loading="lazy" />
           </button>
           <div class="p-3 flex-1 flex flex-col">
-            <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ subjectLabel(t.subject) }}</div>
+            <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ subjectLabel(t.subject) }}<template v-if="t.topic"> · {{ t.topic }}</template></div>
             <div class="font-bold text-gray-900 dark:text-white">{{ t.title }}</div>
             <p class="text-xs text-gray-600 dark:text-gray-400 mt-1 flex-1">{{ t.description }}</p>
             <div class="mt-3 flex gap-2">
@@ -72,6 +74,7 @@
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
 
@@ -149,7 +152,7 @@
       <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-5xl p-4 flex flex-col gap-3">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ subjectLabel(previewTemplate.subject) }} template</div>
+            <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ subjectLabel(previewTemplate.subject) }}<template v-if="previewTemplate.topic"> · {{ previewTemplate.topic }}</template> template</div>
             <h2 class="text-lg font-bold text-gray-900 dark:text-white">{{ previewTemplate.title }}</h2>
             <p class="text-sm text-gray-600 dark:text-gray-400">{{ previewTemplate.description }}</p>
           </div>
@@ -186,7 +189,7 @@ import { loadForStudentPlay } from '@/simulation/api'
 import { SUBJECTS, subjectLabel, emptyDoc, type SimDoc } from '@/simulation/types'
 
 interface DeptSubject { id: number; name: string; key: string }
-import { TEMPLATES, type SimTemplate } from '@/simulation/templates'
+import { TEMPLATES, groupTemplates, type SimTemplate } from '@/simulation/templates'
 import { templateThumb, renderThumb } from '@/simulation/thumb'
 import { timeAgo } from '@/components/dashboard/teacher/time'
 import { useToastStore } from '@/stores/toast'

@@ -1004,6 +1004,8 @@
       :page-number="simPicker.page.order_number"
       :topic-title="topic?.title"
       :subject-hint="simSubjectHint"
+      :subject-id="topic?.subject_id ?? null"
+      :subject-name="topic?.subject_name || ''"
       @close="simPicker = null"
       @inserted="onSimInserted"
     />

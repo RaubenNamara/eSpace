@@ -107,9 +107,11 @@
           @click="templateSubject = s.key"
         >{{ s.label }}</button>
       </div>
+      <div v-for="grp in groupTemplates(templateList)" :key="grp.key" :class="grp.key ? 'mt-6' : ''">
+      <h3 v-if="grp.key" class="text-base font-bold text-gray-900 dark:text-white mb-3">{{ subjectLabel(grp.subject) }}: {{ grp.topic }} <span class="text-sm font-medium text-gray-400">{{ grp.items.length }}</span></h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         <button
-          v-for="t in templateList"
+          v-for="t in grp.items"
           :key="t.key"
           type="button"
           class="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden flex flex-col hover:border-blue-400"
@@ -117,12 +119,13 @@
         >
           <div class="aspect-[16/9] bg-gray-100 dark:bg-gray-900 w-full"><img :src="templateThumb(t.key, t.build)" alt="" class="w-full h-full object-cover" loading="lazy" /></div>
           <div class="p-3">
-            <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ subjectLabel(t.subject) }} · template</div>
+            <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ subjectLabel(t.subject) }}<template v-if="t.topic"> · {{ t.topic }}</template> · template</div>
             <div class="font-bold text-gray-900 dark:text-white">{{ t.title }}</div>
             <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">{{ t.description }}</p>
             <span class="mt-2 inline-block px-3 py-1 text-xs font-bold rounded-lg bg-blue-600 text-white" @click.stop="useTemplate(t)">Use template</span>
           </div>
         </button>
+      </div>
       </div>
     </div>
 
@@ -132,7 +135,7 @@
       <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-5xl p-4 flex flex-col gap-3">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ subjectLabel(templateView.t.subject) }} template</div>
+            <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ subjectLabel(templateView.t.subject) }}<template v-if="templateView.t.topic"> · {{ templateView.t.topic }}</template> template</div>
             <h2 class="text-lg font-bold text-gray-900 dark:text-white">{{ templateView.t.title }}</h2>
             <p class="text-sm text-gray-600 dark:text-gray-400">{{ templateView.t.description }}</p>
           </div>
@@ -224,7 +227,7 @@ import SimPlayer from '@/components/simulation/SimPlayer.vue'
 import SimStudentView from '@/components/simulation/SimStudentView.vue'
 import { normalizeDoc } from '@/simulation/engine'
 import { SUBJECTS, subjectLabel, type SimDoc } from '@/simulation/types'
-import { TEMPLATES, type SimTemplate } from '@/simulation/templates'
+import { TEMPLATES, groupTemplates, type SimTemplate } from '@/simulation/templates'
 import { templateThumb } from '@/simulation/thumb'
 import { timeAgo } from '@/components/dashboard/teacher/time'
 import { useToastStore } from '@/stores/toast'
