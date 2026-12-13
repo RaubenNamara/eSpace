@@ -5,7 +5,7 @@
  * The starting figures are examples a teacher can change; every number shown is worked out from the
  * formulas here (no made-up data).
  */
-import { emptyDoc, newId, type SimDoc, type SimObject, type SimVariable, type SimControl, type SimDerived, type PropValue } from './types'
+import { emptyDoc, newId, type SimDoc, type SimObject, type SimVariable, type SimControl, type SimDerived, type SimRule, type PropValue } from './types'
 import type { SimTemplate } from './templates'
 
 const O = (type: string, name: string, x: number, y: number, w: number, h: number, props: Record<string, PropValue> = {}, bind: Record<string, string> = {}, extra: Partial<SimObject> = {}): SimObject => ({
@@ -16,6 +16,10 @@ const D = (name: string, label: string, expr: string, unit = '', decimals = 2): 
 const slider = (variable: string, label = ''): SimControl => ({ id: newId('c'), type: 'slider', label, variable, action: 'set', value: 0, options: [] })
 const toggle = (variable: string, label: string): SimControl => ({ id: newId('c'), type: 'toggle', label, variable, action: 'set', value: 0, options: [] })
 const select = (variable: string, label: string, options: [string, number][]): SimControl => ({ id: newId('c'), type: 'select', label, variable, action: 'set', value: 0, options: options.map(([l, v]) => ({ label: l, value: v })) })
+const button = (action: SimControl['action'], label: string): SimControl => ({ id: newId('c'), type: 'button', label, variable: '', action, value: 0, options: [] })
+const rule = (when: string, action: SimRule['action'], message = '', variable = '', expr = ''): SimRule => ({ id: newId('r'), when, action, variable, expr, message })
+const graph = (name: string, x: number, y: number, w: number, h: number, title: string, more: Record<string, PropValue>): SimObject =>
+  O('graph', name, x, y, w, h, { title, mode: 'time', x: 't', auto: true, maxPoints: 500, ...more })
 const readout = (name: string, x: number, y: number, title: string, formula: string, unit: string, decimals = 2, w = 170): SimObject =>
   O('readout', name, x, y, w, 52, { title, formula, unit, decimals, color: '#1e3a8a', background: '#eff6ff' })
 const text = (name: string, x: number, y: number, w: number, t: string, size = 14, extra: Record<string, PropValue> = {}): SimObject =>
@@ -345,6 +349,133 @@ export const TRADE_TEMPLATES: SimTemplate[] = [
       ],
       controls: [toggle('member', 'In the EAC customs union'), slider('pKe'), slider('pOut'), slider('cet')],
       settings: running
+    })
+  },
+  {
+    key: 'trade-exports-imports-goods', subject: 'geography', topic: 'Trade', title: 'Exports and imports: what goes out and what comes in',
+    description: 'Uganda sells coffee, gold, fish and tea abroad (exports) and buys petroleum, machinery, vehicles and medicines (imports). Change each and see the totals and the balance.',
+    build: () => doc({
+      stage: { width: 800, height: 450, background: '#f8fafc', grid: false, gridSize: 25 },
+      variables: [V('cof', 'Export: coffee', 1000, 0, 3000, 50, 'm US$'), V('gold', 'Export: gold', 1500, 0, 3000, 50, 'm US$'), V('fish', 'Export: fish', 200, 0, 3000, 50, 'm US$'), V('tea', 'Export: tea', 100, 0, 3000, 50, 'm US$'), V('fuel', 'Import: petroleum', 1500, 0, 3000, 50, 'm US$'), V('mach', 'Import: machinery', 1200, 0, 3000, 50, 'm US$'), V('veh', 'Import: vehicles', 600, 0, 3000, 50, 'm US$'), V('med', 'Import: medicines', 300, 0, 3000, 50, 'm US$')],
+      derived: [
+        D('totX', 'Total exports', 'cof + gold + fish + tea', 'm US$', 0), D('totM', 'Total imports', 'fuel + mach + veh + med', 'm US$', 0),
+        D('bal', 'Balance of trade', 'cof + gold + fish + tea - (fuel + mach + veh + med)', 'm US$', 0),
+        D('topShare', 'Share of the biggest export', 'totX > 0 ? max(cof, gold, fish, tea)/totX*100 : 0', '%', 0)
+      ],
+      objects: [
+        text('hX', 200, 22, 360, 'EXPORTS: goods sold abroad (money comes in)', 13, { bold: true, color: '#15803d' }),
+        text('hM', 600, 22, 360, 'IMPORTS: goods bought abroad (money goes out)', 13, { bold: true, color: '#b91c1c' }),
+        readout('xBox', 140, 75, 'Total exports', 'totX', 'm US$', 0, 190),
+        readout('balBox', 400, 75, 'Balance (exports - imports)', 'bal', 'm US$', 0, 220),
+        readout('mBox', 660, 75, 'Total imports', 'totM', 'm US$', 0, 190),
+        O('rect', 'divider', 400, 260, 2, 230, { fill: '#cbd5e1', strokeWidth: 0, radius: 0 }),
+        bar('b_cof', 80, 370, 60, 'min(250, cof*0.08)', '#78350f'),
+        text('l_cof', 80, 395, 78, 'Coffee\n{cof}', 11, { bold: true }),
+        bar('b_gold', 160, 370, 60, 'min(250, gold*0.08)', '#ca8a04'),
+        text('l_gold', 160, 395, 78, 'Gold\n{gold}', 11, { bold: true }),
+        bar('b_fish', 240, 370, 60, 'min(250, fish*0.08)', '#0369a1'),
+        text('l_fish', 240, 395, 78, 'Fish\n{fish}', 11, { bold: true }),
+        bar('b_tea', 320, 370, 60, 'min(250, tea*0.08)', '#15803d'),
+        text('l_tea', 320, 395, 78, 'Tea\n{tea}', 11, { bold: true }),
+        bar('b_fuel', 480, 370, 60, 'min(250, fuel*0.08)', '#b91c1c'),
+        text('l_fuel', 480, 395, 78, 'Petroleum\n{fuel}', 11, { bold: true }),
+        bar('b_mach', 560, 370, 60, 'min(250, mach*0.08)', '#7c3aed'),
+        text('l_mach', 560, 395, 78, 'Machinery\n{mach}', 11, { bold: true }),
+        bar('b_veh', 640, 370, 60, 'min(250, veh*0.08)', '#334155'),
+        text('l_veh', 640, 395, 78, 'Vehicles\n{veh}', 11, { bold: true }),
+        bar('b_med', 720, 370, 60, 'min(250, med*0.08)', '#db2777'),
+        text('l_med', 720, 395, 78, 'Medicines\n{med}', 11, { bold: true }),
+        when(text('surplus', 400, 438, 760, 'Surplus: exports earn more than imports cost. The biggest export is {round(topShare)}% of all exports', 12, { bold: true, color: '#15803d' }), 'bal >= 0'),
+        when(text('deficit', 400, 438, 760, 'Deficit: imports cost more than exports earn. The biggest export is {round(topShare)}% of all exports', 12, { bold: true, color: '#b91c1c' }), 'bal < 0')
+      ],
+      controls: [slider('cof'), slider('gold'), slider('fish'), slider('tea'), slider('fuel'), slider('mach'), slider('veh'), slider('med')],
+      settings: still
+    })
+  },
+  {
+    key: 'trade-exports-imports-years', subject: 'geography', topic: 'Trade', title: 'Exports and imports over the years',
+    description: 'Exports and imports each grow by a percentage every year. Watch the trade gap widen or close, and when exports catch up.',
+    build: () => doc({
+      variables: [
+        V('x0', 'Exports this year', 3000, 500, 8000, 100, 'm US$'), V('m0', 'Imports this year', 4500, 500, 8000, 100, 'm US$'),
+        V('gx', 'Exports grow each year', 8, -5, 20, 0.5, '%'), V('gm', 'Imports grow each year', 5, -5, 20, 0.5, '%')
+      ],
+      derived: [
+        D('xNow', 'Exports', 'x0*(1 + gx/100)^t', 'm US$', 0), D('mNow', 'Imports', 'm0*(1 + gm/100)^t', 'm US$', 0),
+        D('gap', 'Exports - imports', 'x0*(1 + gx/100)^t - m0*(1 + gm/100)^t', 'm US$', 0),
+        D('catchUp', 'Years until exports catch up', 'x0 >= m0 ? 0 : (gx > gm ? ln(m0/x0)/ln((1 + gx/100)/(1 + gm/100)) : -1)', 'years', 1)
+      ],
+      objects: [
+        graph('trend', 320, 230, 600, 400, 'Exports and imports (m US$)', { y1: 'xNow', n1: 'Exports', c1: '#15803d', y2: 'mNow', n2: 'Imports', c2: '#b91c1c', y3: 'gap', n3: 'Exports - imports', c3: '#2563eb', xLabel: 'Years', yLabel: 'm US$' }),
+        readout('xBox', 710, 50, 'Exports', 'xNow', 'm US$', 0, 170),
+        readout('mBox', 710, 115, 'Imports', 'mNow', 'm US$', 0, 170),
+        readout('gBox', 710, 180, 'Exports - imports', 'gap', 'm US$', 0, 170),
+        when(readout('cBox', 710, 245, 'Exports catch up after', 'catchUp', 'years', 1, 170), 'catchUp > 0'),
+        when(text('never', 710, 245, 170, 'Exports never catch up while imports grow as fast or faster', 11, { bold: true, color: '#b91c1c' }), 'catchUp < 0'),
+        text('n', 710, 340, 170, 'Press Play. Years run along the bottom (20 years)', 11, { color: '#475569' })
+      ],
+      controls: [slider('x0'), slider('m0'), slider('gx'), slider('gm'), button('reset', 'Start again')],
+      settings: { autoplay: false, speed: 2, showTime: true, showToolbar: true },
+      rules: [rule('t >= 20', 'pause')]
+    })
+  },
+  {
+    key: 'trade-primary-exports', subject: 'geography', topic: 'Trade', title: 'Depending on raw exports: coffee earnings',
+    description: 'World prices of raw coffee rise and fall, so export earnings rise and fall too. Processing coffee at home adds value and earns more.',
+    build: () => doc({
+      variables: [
+        V('vol', 'Bags exported a year', 6, 1, 12, 0.5, 'million'), V('wp', 'Average world price', 150, 50, 300, 5, 'US$ a bag'),
+        V('swing', 'How much the price goes up and down', 30, 0, 60, 1, '%'), V('proc', 'Share processed (roasted) at home', 20, 0, 100, 5, '%'),
+        V('uplift', 'Extra value when processed', 100, 0, 300, 10, '%')
+      ],
+      derived: [
+        D('price', 'World price now', 'wp*(1 + swing/100*sin(t*0.9))', 'US$ a bag', 0),
+        D('earn', 'Export earnings', 'vol*wp*(1 + swing/100*sin(t*0.9))*(1 + proc/100*uplift/100)', 'm US$', 0),
+        D('earnRaw', 'Earnings if all sold raw', 'vol*wp*(1 + swing/100*sin(t*0.9))', 'm US$', 0)
+      ],
+      objects: [
+        graph('earnG', 320, 230, 600, 400, 'Coffee export earnings (m US$)', { y1: 'earn', n1: 'Earnings', c1: '#78350f', y2: 'earnRaw', n2: 'If all sold raw', c2: '#d6a35c', xLabel: 'Time', yLabel: 'm US$' }),
+        readout('pBox', 710, 50, 'World price now', 'price', 'US$/bag', 0, 170),
+        readout('eBox', 710, 115, 'Earnings now', 'earn', 'm US$', 0, 170),
+        readout('aBox', 710, 180, 'Extra from processing', 'earn - earnRaw', 'm US$', 0, 170),
+        text('n', 710, 300, 180, 'Problems of raw (primary) exports: prices go up and down, low value, few jobs added. Processing, and selling many kinds of goods, help', 11)
+      ],
+      controls: [slider('vol'), slider('wp'), slider('swing'), slider('proc'), slider('uplift'), button('reset', 'Start again')],
+      settings: { autoplay: true, speed: 1, showTime: false, showToolbar: true },
+      rules: [rule('t >= 30', 'pause')]
+    })
+  },
+  {
+    key: 'trade-import-substitution', subject: 'geography', topic: 'Trade', title: 'Import substitution: making at home what we import',
+    description: 'Build local factories to make goods the country now imports (like sugar). Imports fall, foreign money is saved, and any extra can be exported.',
+    build: () => doc({
+      stage: { width: 800, height: 450, background: '#f0fdf4', grid: false, gridSize: 25 },
+      variables: [
+        V('need', 'Sugar the country uses a year', 400, 100, 600, 10, 'thousand t'), V('made', 'Made in local factories', 250, 0, 700, 10, 'thousand t'),
+        V('wPrice', 'World price of sugar', 600, 300, 1000, 10, 'US$ a tonne')
+      ],
+      derived: [
+        D('home', 'Home-made sugar used at home', 'min(made, need)', 'thousand t', 0), D('imp', 'Imported', 'max(0, need - made)', 'thousand t', 0),
+        D('extra', 'Extra to export', 'max(0, made - need)', 'thousand t', 0),
+        D('spent', 'Foreign money spent on imports', 'max(0, need - made)*wPrice/1000', 'm US$', 1),
+        D('saved', 'Foreign money saved', 'min(made, need)*wPrice/1000', 'm US$', 1),
+        D('earned', 'Earned from exporting the extra', 'max(0, made - need)*wPrice/1000', 'm US$', 1)
+      ],
+      objects: [
+        text('h', 220, 30, 400, 'Where the country gets its sugar', 14, { bold: true }),
+        bar('bHome', 160, 400, 120, 'home*0.45', '#16a34a', 'Made at home'),
+        O('rect', 'bImp', 160, 200, 120, 100, { fill: '#f87171', stroke: '#f87171', strokeWidth: 0, radius: 3, label: 'Imported' }, { h: 'max(1, imp*0.45)', y: '400 - home*0.45 - max(1, imp*0.45)/2', visible: 'imp > 0' }),
+        when(bar('bExtra', 330, 400, 100, 'extra*0.45', '#0ea5e9', 'Exported'), 'extra > 0'),
+        text('lNeed', 160, 422, 220, 'Uses {need} thousand t', 12, { bold: true }),
+        when(text('lExtra', 330, 422, 160, 'Extra {extra} thousand t', 12, { bold: true }), 'extra > 0'),
+        readout('impBox', 650, 50, 'Imports', 'imp', 'thousand t', 0, 220),
+        readout('spentBox', 650, 115, 'Foreign money spent', 'spent', 'm US$', 1, 220),
+        readout('savedBox', 650, 180, 'Foreign money saved', 'saved', 'm US$', 1, 220),
+        readout('earnBox', 650, 245, 'Earned from exports', 'earned', 'm US$', 1, 220),
+        text('n', 650, 350, 240, 'Gains: saves foreign exchange, jobs, uses local raw materials. Risks: home goods may cost more or be of lower quality at first', 11)
+      ],
+      controls: [slider('made'), slider('need'), slider('wPrice')],
+      settings: still
     })
   }
 ]
