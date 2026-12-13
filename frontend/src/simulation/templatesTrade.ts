@@ -1,7 +1,8 @@
 /**
  * Geography: Trade. Ready-made simulations on barter, visible and invisible trade, the balance and
  * terms of trade, home trade (the chain of distribution), import duty, comparative advantage,
- * exchange rates, the cost of moving goods and trade blocs (EAC).
+ * exchange rates, the cost of moving goods and trade blocs (EAC), exports and imports, and economic
+ * integration (its steps, trade deflection, a bigger market, unequal gains, one currency).
  * The starting figures are examples a teacher can change; every number shown is worked out from the
  * formulas here (no made-up data).
  */
@@ -41,6 +42,24 @@ function doc(parts: Partial<SimDoc>): SimDoc {
 
 const GOODS: [string, string][] = [['Goats', '#fde68a'], ['Bananas', '#fef08a'], ['Salt', '#e2e8f0'], ['Cloth', '#ddd6fe']]
 const goodsOptions = GOODS.map(([n], i) => [n, i + 1] as [string, number])
+
+const INTEGRATION_STEPS = ['Preferential trade area', 'Free trade area', 'Customs union', 'Common market', 'Economic and monetary union', 'Political federation']
+const INTEGRATION_FEATURES = [
+  'Lower duty on some goods traded between members',
+  'No duty at all on goods traded between members',
+  'One common external tariff on goods from outside',
+  'Workers, money (capital) and services move freely',
+  'One currency, one central bank, shared economic policy',
+  'One government for all the members'
+]
+const INTEGRATION_EXAMPLES = [
+  "Preferential trade area: members cut, but do not remove, duty on some of each other's goods. Example: the PTA for Eastern and Southern Africa (1981), which became COMESA",
+  'Free trade area: no duty between members, but each keeps its own duty on goods from outside. Examples: the COMESA Free Trade Area (2000), the African Continental Free Trade Area',
+  'Customs union: a free trade area plus one common external tariff on goods from outside. Example: the EAC Customs Union (since 2005)',
+  'Common market: a customs union where workers, money and services also move freely. Example: the EAC Common Market (since 2010)',
+  'Economic and monetary union: a common market with one currency and one central bank. Example: the euro area. The EAC signed a protocol in 2013 to work towards one currency',
+  'Political federation: the members join into one country with one government. This is the final aim of the EAC, not yet reached'
+]
 
 export const TRADE_TEMPLATES: SimTemplate[] = [
   {
@@ -476,6 +495,192 @@ export const TRADE_TEMPLATES: SimTemplate[] = [
       ],
       controls: [slider('made'), slider('need'), slider('wPrice')],
       settings: still
+    })
+  },
+
+  // ---------------------------------------------------------------- Economic integration
+  {
+    key: 'integration-stages', subject: 'geography', topic: 'Economic integration', title: 'Steps of economic integration',
+    description: 'From a preferential trade area to a political federation: pick a step and see what the members agree to do, with an African example of each.',
+    build: () => doc({
+      stage: { width: 800, height: 450, background: '#f8fafc', grid: false, gridSize: 25 },
+      variables: [V('stage', 'Step of integration', 1, 1, 6, 1)],
+      objects: [
+        text('title', 135, 38, 250, 'Steps of economic integration', 14, { bold: true }),
+        ...INTEGRATION_STEPS.flatMap((name, i) => {
+          const y = 405 - i * 62, n = i + 1, label = `${n}. ${name}`
+          return [
+            when(box(`sPlain${n}`, 135, y, 240, 48, '#ffffff', '#cbd5e1', label), `stage < ${n}`),
+            when(box(`sDone${n}`, 135, y, 240, 48, '#dcfce7', '#15803d', label), `stage > ${n}`),
+            when(box(`sNow${n}`, 135, y, 240, 48, '#dbeafe', '#1d4ed8', label), `stage == ${n}`)
+          ]
+        }),
+        text('head', 540, 40, 460, 'What the members agree to do', 14, { bold: true }),
+        ...INTEGRATION_FEATURES.flatMap((f, i) => {
+          const y = 85 + i * 38, n = i + 1
+          return [
+            text(`f${n}`, 525, y, 400, f, 12, { align: 'left' }),
+            when(text(`yes${n}`, 755, y, 40, '✔', 18, { bold: true, color: '#15803d' }), `stage >= ${n}`),
+            when(text(`no${n}`, 755, y, 40, '✘', 18, { bold: true, color: '#94a3b8' }), `stage < ${n}`)
+          ]
+        }),
+        ...INTEGRATION_EXAMPLES.map((ex, i) => when({ ...text(`ex${i + 1}`, 540, 360, 470, ex, 13, { background: '#ffffff' }), h: 78 }, `stage == ${i + 1}`)),
+        text('n', 540, 430, 470, 'Each step keeps everything from the steps below it and adds one more thing', 11, { color: '#475569' })
+      ],
+      controls: [select('stage', 'Step', INTEGRATION_STEPS.map((s, i) => [s, i + 1] as [string, number]))],
+      settings: running
+    })
+  },
+  {
+    key: 'integration-fta-customs-union', subject: 'geography', topic: 'Economic integration', title: 'Free trade area or customs union: trade deflection',
+    description: 'In a free trade area each member keeps its own duty on outside goods, so importers may go round through the member with the lowest duty. A customs union or rules of origin stop this.',
+    build: () => doc({
+      stage: { width: 800, height: 450, background: '#f0f9ff', grid: false, gridSize: 25 },
+      variables: [
+        V('price', 'Price of a TV from outside the bloc', 300, 100, 1000, 10, 'US$'),
+        V('tUg', "Uganda's duty on outside goods", 25, 0, 60, 1, '%'), V('tKe', "Kenya's duty on outside goods", 10, 0, 60, 1, '%'),
+        V('cu', 'Customs union (one common external tariff)', 0, 0, 1, 1), V('cet', 'Common external tariff', 25, 0, 60, 1, '%'),
+        V('roo', 'Rules of origin checked at the border', 0, 0, 1, 1), V('haul', 'Extra transport through Kenya, per TV', 15, 0, 100, 1, 'US$')
+      ],
+      derived: [
+        D('direct', 'Cost straight into Uganda', 'cu ? price*(1 + cet/100) : price*(1 + tUg/100)', 'US$', 0),
+        D('viaKe', 'Cost through Kenya', 'cu ? price*(1 + cet/100) + haul : price*(1 + tKe/100) + haul + (roo ? price*tUg/100 : 0)', 'US$', 0),
+        D('defl', 'Goods go round through Kenya', 'viaKe < direct ? 1 : 0', '', 0),
+        D('lost', 'Duty Uganda loses on each TV', 'viaKe < direct ? price*tUg/100 : 0', 'US$', 0)
+      ],
+      objects: [
+        box('outB', 130, 110, 190, 70, '#e2e8f0', '#475569', 'Outside the bloc'),
+        box('keB', 400, 330, 170, 70, '#dcfce7', '#15803d', 'Kenya'),
+        box('ugB', 670, 110, 170, 70, '#ccfbf1', '#0f766e', 'Uganda'),
+        when(O('arrow', 'straight', 400, 110, 330, 22, { color: '#475569', width: 4, flow: true }), 'not defl'),
+        when(O('arrow', 'toKe', 272, 245, 190, 22, { color: '#b45309', width: 4, flow: true }, {}, { rotation: 28 }), 'defl'),
+        when(O('arrow', 'keToUg', 528, 245, 190, 22, { color: '#b45309', width: 4, flow: true }, {}, { rotation: -28 }), 'defl'),
+        text('pOut', 130, 165, 200, 'TV costs {price} US$', 12, { bold: true }),
+        when(text('dUg', 670, 165, 200, 'Uganda duty {tUg}%', 12, { bold: true }), 'not cu'),
+        when(text('dKe', 400, 385, 200, 'Kenya duty {tKe}%', 12, { bold: true }), 'not cu'),
+        when(text('cUg', 670, 165, 200, 'Common tariff {cet}%', 12, { bold: true }), 'cu'),
+        when(text('cKe', 400, 385, 200, 'Common tariff {cet}%', 12, { bold: true }), 'cu'),
+        readout('dBox', 130, 290, 'One TV straight into Uganda', 'direct', 'US$', 0, 210),
+        readout('vBox', 130, 360, 'One TV brought round through Kenya', 'viaKe', 'US$', 0, 210),
+        readout('lBox', 670, 290, 'Duty Uganda loses on each TV', 'lost', 'US$', 0, 210),
+        when(text('mDefl', 400, 32, 760, "Trade deflection: importers bring outside goods in through Kenya, the member with the lower duty, and Uganda's government loses its duty", 13, { bold: true, color: '#b45309' }), 'defl'),
+        when(text('mCu', 400, 32, 760, 'Customs union: every member charges the same common external tariff, so going round does not pay', 13, { bold: true, color: '#15803d' }), 'not defl and cu'),
+        when(text('mRoo', 400, 32, 760, "Rules of origin: goods not made in Kenya pay Uganda's duty at the border, so going round does not pay", 13, { bold: true, color: '#15803d' }), 'not defl and not cu and roo'),
+        when(text('mNone', 400, 32, 760, "Goods come straight in: Kenya's lower duty does not cover the extra transport", 13, { bold: true }), 'not defl and not cu and not roo'),
+        text('n', 670, 390, 240, 'Free trade area: no duty between members, each keeps its own duty on outsiders. Customs union: one common external tariff', 10, { color: '#475569' })
+      ],
+      controls: [toggle('cu', 'Customs union'), toggle('roo', 'Rules of origin'), slider('price'), slider('tUg'), slider('tKe'), slider('cet'), slider('haul')],
+      settings: running
+    })
+  },
+  {
+    key: 'integration-market-size', subject: 'geography', topic: 'Economic integration', title: 'A bigger market: economies of scale',
+    description: 'When countries join one market a factory can sell to all of them. Making more spreads its fixed costs, so each item costs less to make.',
+    build: () => doc({
+      stage: { width: 800, height: 450, background: '#fefce8', grid: false, gridSize: 25 },
+      variables: [
+        V('members', 'Countries in the common market', 1, 1, 8, 1),
+        V('buyers', 'Solar lamps bought in each country a year', 20000, 5000, 100000, 5000, 'lamps'),
+        V('fixed', 'Fixed costs a year (machines, building, managers)', 400000, 50000, 1000000, 10000, 'US$'),
+        V('vc', 'Materials and labour for each lamp', 8, 1, 30, 0.5, 'US$')
+      ],
+      derived: [
+        D('out', 'Lamps made a year', 'members*buyers', 'lamps', 0),
+        D('unit', 'Cost of making one lamp', 'fixed/(members*buyers) + vc', 'US$', 2),
+        D('unit1', 'Cost when selling in one country only', 'fixed/buyers + vc', 'US$', 2),
+        D('save', 'Cheaper than one country by', '(1 - (fixed/(members*buyers) + vc)/(fixed/buyers + vc))*100', '%', 0)
+      ],
+      objects: [
+        text('title', 290, 32, 540, 'Cost of making one lamp as more countries join one market', 14, { bold: true }),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(i => {
+          const x = 70 + (i - 1) * 62, h = `260*(fixed/(${i}*buyers) + vc)/(fixed/buyers + vc)`
+          return [
+            bar(`b${i}`, x, 375, 44, h, '#cbd5e1'),
+            when(bar(`bNow${i}`, x, 375, 44, h, '#2563eb'), `members == ${i}`),
+            O('text', `v${i}`, x, 100, 60, 26, { text: `{roundto(fixed/(${i}*buyers) + vc, 1)}`, fontSize: 11, color: '#0f172a', bold: true, align: 'center', background: '', decimals: 1 }, { y: `375 - max(1, ${h}) - 12` }),
+            text(`l${i}`, x, 392, 40, `${i}`, 12, { bold: true })
+          ]
+        }),
+        text('axis', 287, 420, 500, 'Number of member countries (cost of one lamp in US$ above each bar)', 11, { color: '#475569' }),
+        readout('outBox', 690, 80, 'Lamps made a year', 'out', 'lamps', 0, 190),
+        readout('unitBox', 690, 145, 'Cost of one lamp now', 'unit', 'US$', 2, 190),
+        readout('oneBox', 690, 210, 'With one country only', 'unit1', 'US$', 2, 190),
+        readout('saveBox', 690, 275, 'Cheaper by', 'save', '%', 0, 190),
+        text('n', 690, 375, 200, 'Fixed costs are shared over more lamps: economies of scale. Cheaper goods sell better at home and can compete abroad', 11)
+      ],
+      controls: [slider('members'), slider('buyers'), slider('fixed'), slider('vc')],
+      settings: still
+    })
+  },
+  {
+    key: 'integration-unequal-gains', subject: 'geography', topic: 'Economic integration', title: 'Unequal gains: where new factories go',
+    description: 'New factories in a bloc go mostly to the member with the best roads, power and skilled workers. Watch the gap grow over 20 years, and what a transfer tax does.',
+    build: () => doc({
+      variables: [
+        V('sKe', 'Kenya: roads, power, skilled workers (score)', 80, 10, 100, 1), V('sUg', 'Uganda: roads, power, skilled workers (score)', 55, 10, 100, 1),
+        V('sTz', 'Tanzania: roads, power, skilled workers (score)', 50, 10, 100, 1), V('firms', 'New factories a year in the whole bloc', 30, 0, 100, 1),
+        V('tax', 'Transfer tax on Kenyan factory goods', 0, 0, 50, 1, '%')
+      ],
+      derived: [
+        D('aKe', 'Pull of Kenya', 'sKe^2', '', 0), D('aUg', 'Pull of Uganda', '(sUg*(1 + tax/100))^2', '', 0), D('aTz', 'Pull of Tanzania', '(sTz*(1 + tax/100))^2', '', 0),
+        D('fKe', 'New factories a year: Kenya', 'firms*aKe/(aKe + aUg + aTz)', '', 1),
+        D('fUg', 'New factories a year: Uganda', 'firms*aUg/(aKe + aUg + aTz)', '', 1),
+        D('fTz', 'New factories a year: Tanzania', 'firms*aTz/(aKe + aUg + aTz)', '', 1),
+        D('shareKe', "Kenya's share of new factories", '100*aKe/(aKe + aUg + aTz)', '%', 0)
+      ],
+      objects: [
+        graph('built', 320, 230, 600, 400, 'Factories built since the bloc began', { y1: 'fKe*t', n1: 'Kenya', c1: '#15803d', y2: 'fUg*t', n2: 'Uganda', c2: '#0f766e', y3: 'fTz*t', n3: 'Tanzania', c3: '#2563eb', xLabel: 'Years', yLabel: 'Factories' }),
+        readout('keBox', 710, 50, 'Kenya: new a year', 'fKe', '', 1, 170),
+        readout('ugBox', 710, 115, 'Uganda: new a year', 'fUg', '', 1, 170),
+        readout('tzBox', 710, 180, 'Tanzania: new a year', 'fTz', '', 1, 170),
+        readout('shBox', 710, 245, "Kenya's share", 'shareKe', '%', 0, 170),
+        when(text('pol', 710, 345, 170, 'Polarisation: most new factories go where services are best. Poorer members feel they lose (one cause of the first EAC breaking up in 1977)', 10, { bold: true, color: '#b91c1c' }), 'shareKe > 50'),
+        when(text('fair', 710, 345, 170, 'New factories are spread more evenly between the members', 10, { bold: true, color: '#15803d' }), 'shareKe <= 50'),
+        when(text('tt', 710, 420, 170, 'Transfer tax (1967 EAC Treaty): lets poorer members protect their own factories', 10, { color: '#475569' }), 'tax > 0')
+      ],
+      controls: [slider('sKe'), slider('sUg'), slider('sTz'), slider('firms'), slider('tax'), button('reset', 'Start again')],
+      settings: { autoplay: true, speed: 2, showTime: true, showToolbar: true },
+      rules: [rule('t >= 20', 'pause')]
+    })
+  },
+  {
+    key: 'integration-single-currency', subject: 'geography', topic: 'Economic integration', title: 'Monetary union: one currency',
+    description: 'With separate currencies traders lose money changing shillings and face exchange-rate swings. One currency removes both, but members give up their own money policy.',
+    build: () => doc({
+      stage: { width: 800, height: 450, background: '#f0fdf4', grid: false, gridSize: 25 },
+      variables: [
+        V('trade', 'Trade between the members a year', 3000, 500, 10000, 100, 'm US$'),
+        V('fee', 'Cost of changing money (bank fees, buy/sell rates)', 3, 0, 10, 0.5, '%'),
+        V('swing', 'How much the exchange rate moves in a year', 8, 0, 30, 1, '%'),
+        V('union', 'One currency for all members', 0, 0, 1, 1)
+      ],
+      derived: [
+        D('cost', 'Lost to changing money each year', 'union ? 0 : trade*fee/100', 'm US$', 0),
+        D('risk', 'Trade value a rate swing can change', 'union ? 0 : trade*swing/100', 'm US$', 0),
+        D('saved', 'Saved each year with one currency', 'trade*fee/100', 'm US$', 0)
+      ],
+      objects: [
+        box('ugB', 150, 150, 160, 80, '#ccfbf1', '#0f766e', 'Uganda'),
+        box('keB', 650, 150, 160, 80, '#dcfce7', '#15803d', 'Kenya'),
+        when(box('bank', 400, 150, 150, 80, '#fef3c7', '#b45309', 'Money changer'), 'not union'),
+        when(O('arrow', 'a1', 277, 150, 90, 22, { color: '#0f766e', width: 4, flow: true }), 'not union'),
+        when(O('arrow', 'a2', 522, 150, 90, 22, { color: '#15803d', width: 4, flow: true }), 'not union'),
+        when(O('arrow', 'a3', 400, 150, 330, 22, { color: '#2563eb', width: 4, flow: true }), 'union'),
+        when(text('feeT', 400, 210, 200, 'Takes {fee}% each time', 12, { bold: true, color: '#b45309' }), 'not union'),
+        when(text('uT', 400, 120, 300, 'One currency: pay straight across', 12, { bold: true, color: '#2563eb' }), 'union'),
+        when(text('cUg', 150, 210, 200, 'Uganda shillings', 12), 'not union'),
+        when(text('cKe', 650, 210, 200, 'Kenya shillings', 12), 'not union'),
+        when(text('cUg2', 150, 210, 200, 'Shared currency', 12, { color: '#2563eb' }), 'union'),
+        when(text('cKe2', 650, 210, 200, 'Shared currency', 12, { color: '#2563eb' }), 'union'),
+        readout('costBox', 150, 290, 'Lost to changing money a year', 'cost', 'm US$', 0, 210),
+        readout('riskBox', 400, 290, 'Trade value a rate swing can change', 'risk', 'm US$', 0, 220),
+        readout('saveBox', 650, 290, 'Saved with one currency', 'saved', 'm US$', 0, 210),
+        when(text('mNo', 400, 40, 760, 'Separate currencies: traders must change money, paying fees and facing exchange-rate changes', 14, { bold: true }), 'not union'),
+        when(text('mYes', 400, 40, 760, 'Monetary union: one currency and one central bank, so nothing is lost changing money', 14, { bold: true, color: '#15803d' }), 'union'),
+        ({ ...text('n', 400, 390, 740, 'Gains: no changing fees, no exchange-rate risk, prices easy to compare, more trade.\nLosses: a member cannot set its own interest rate or change its exchange rate to help its exports; all must keep to rules on debt and inflation.\nThe EAC signed a protocol in 2013 to work towards one currency.', 11, { background: '#ffffff' }), h: 62 })
+      ],
+      controls: [toggle('union', 'One currency'), slider('trade'), slider('fee'), slider('swing')],
+      settings: running
     })
   }
 ]
