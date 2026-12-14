@@ -68,7 +68,7 @@ const ORDER: number[] = (() => {
   return a
 })()
 
-export const MODERN_TEMPLATES: SimTemplate[] = [
+const MODERN_ADVANCED: SimTemplate[] = [
   {
     key: 'modern-photoelectric', ...P, title: 'The photoelectric effect',
     description: 'Shine light on a metal. Electrons come out only if one photon has more energy than the work function, however bright the light. KE max = hf - φ.',
@@ -498,3 +498,339 @@ export const MODERN_TEMPLATES: SimTemplate[] = [
     })
   }
 ]
+
+// ======================================================================= O level (simple)
+const PO = { subject: 'physics', topic: 'Modern physics (O level)' } as const
+
+const FIRST_20: [string, string][] = [
+  ['H', 'Hydrogen'], ['He', 'Helium'], ['Li', 'Lithium'], ['Be', 'Beryllium'], ['B', 'Boron'], ['C', 'Carbon'], ['N', 'Nitrogen'],
+  ['O', 'Oxygen'], ['F', 'Fluorine'], ['Ne', 'Neon'], ['Na', 'Sodium'], ['Mg', 'Magnesium'], ['Al', 'Aluminium'], ['Si', 'Silicon'],
+  ['P', 'Phosphorus'], ['S', 'Sulphur'], ['Cl', 'Chlorine'], ['Ar', 'Argon'], ['K', 'Potassium'], ['Ca', 'Calcium']
+]
+
+/** a nucleus drawn as protons (red) and neutrons (grey) packed in a spiral; counts are formulas */
+function nucleus(prefix: string, cx: number, cy: number, np: string, nn: string, maxK: number, show = '1'): SimObject[] {
+  const m = `min(${np}, ${nn})`
+  return Array.from({ length: maxK }, (_, k) => {
+    const r = 7.5 * Math.sqrt(k), a = k * 137.508 * Math.PI / 180
+    const x = Math.round((cx + r * Math.cos(a)) * 10) / 10, y = Math.round((cy + r * Math.sin(a)) * 10) / 10
+    const inside = `${show} and ${k} < ${np} + ${nn}`
+    return [
+      when(ball(`${prefix}p${k}`, x, y, 13, '#ef4444'), `${inside} and ((${k} < 2*${m} and ${k % 2 === 0 ? 1 : 0}) or (${k} >= 2*${m} and ${np} > ${nn}))`),
+      when(ball(`${prefix}n${k}`, x, y, 13, '#94a3b8'), `${inside} and ((${k} < 2*${m} and ${k % 2 === 1 ? 1 : 0}) or (${k} >= 2*${m} and ${nn} >= ${np}))`)
+    ]
+  }).flat().reverse()
+}
+
+const EM: [string, string, string, string, string][] = [
+  ['Radio waves', '#fecaca', 'Longest waves: from about 10 cm to many kilometres', 'Uses: radio and TV broadcasting, walkie-talkies, communication', 'Dangers: none known at everyday levels'],
+  ['Microwaves', '#fed7aa', 'About 1 mm to 30 cm long', 'Uses: microwave cooking, mobile phones, satellite TV, radar', 'Dangers: can heat (cook) body tissue'],
+  ['Infrared', '#fef08a', 'About 700 nm to 1 mm long', 'Uses: TV remote controls, heaters, cooking, night-vision cameras', 'Dangers: too much burns the skin'],
+  ['Visible light', '#bbf7d0', '400 nm (violet) to 700 nm (red)', 'Uses: seeing, photography, optical fibres', 'Dangers: very bright light (like the Sun) damages the eyes'],
+  ['Ultraviolet', '#bfdbfe', 'About 10 nm to 400 nm', 'Uses: checking real bank notes, killing germs in water, sun tanning', 'Dangers: sunburn, skin cancer, eye damage'],
+  ['X-rays', '#ddd6fe', 'About 0.01 nm to 10 nm', 'Uses: photographs of bones, checking bags at airports', 'Dangers: damage living cells and can cause cancer'],
+  ['Gamma rays', '#f5d0fe', 'Shortest waves: less than about 0.01 nm', 'Uses: killing cancer cells, sterilising medical tools', 'Dangers: damage living cells and can cause cancer']
+]
+
+const MODERN_O_LEVEL: SimTemplate[] = [
+  {
+    key: 'modern-o-atom-builder', ...PO, title: 'Build an atom: protons, neutrons and electrons',
+    description: 'Add protons, neutrons and electrons. The number of protons decides the element; protons + neutrons give the mass number; electrons fill shells 2, 8, 8.',
+    build: () => doc({
+      stage: stage('#f8fafc'),
+      variables: [V('np', 'Protons', 6, 1, 20, 1), V('nn', 'Neutrons', 6, 0, 22, 1), V('ne', 'Electrons', 6, 0, 20, 1)],
+      derived: [
+        D('mass', 'Mass number (protons + neutrons)', 'np + nn', '', 0),
+        D('charge', 'Charge', 'np - ne', '', 0),
+        D('s1', 'Electrons in shell 1', 'min(ne, 2)', '', 0), D('s2', 'Electrons in shell 2', 'clamp(ne - 2, 0, 8)', '', 0),
+        D('s3', 'Electrons in shell 3', 'clamp(ne - 10, 0, 8)', '', 0), D('s4', 'Electrons in shell 4', 'clamp(ne - 18, 0, 2)', '', 0)
+      ],
+      objects: [
+        ...([[75, 2, 40, 's1'], [110, 8, 28, 's2'], [145, 8, 20, 's3'], [180, 2, 14, 's4']] as [number, number, number, string][]).flatMap(([R, cap, sp, s], i) => [
+          when(O('ellipse', `shell${i}`, 230, 235, 2 * R, 2 * R, { fill: 'rgba(255,255,255,0)', stroke: '#cbd5e1', strokeWidth: 1.5, label: '' }), `${s} > 0`),
+          ...Array.from({ length: cap }, (_, j) => when(ball(`el${i}_${j}`, 230, 235, 11, '#2563eb', '', {
+            x: `230 + ${R}*cosd(${(j * 360) / cap} + t*${sp})`, y: `235 + ${R}*sind(${(j * 360) / cap} + t*${sp})`
+          }), `${j} < ${s}`))
+        ]),
+        ...nucleus('a', 230, 235, 'np', 'nn', 42),
+        ...FIRST_20.flatMap(([sym, name], i) => [
+          when(text(`sym${i}`, 610, 60, 260, `${sym}`, 44, { bold: true, color: '#1e3a8a' }), `np == ${i + 1}`),
+          when(text(`nm${i}`, 610, 112, 260, `${name}-{mass}`, 16, { bold: true }), `np == ${i + 1}`)
+        ]),
+        readout('pBox', 535, 175, 'Protons (+)', 'np', '', 0, 145),
+        readout('nBox', 690, 175, 'Neutrons (no charge)', 'nn', '', 0, 145),
+        readout('eBox', 535, 240, 'Electrons (-)', 'ne', '', 0, 145),
+        readout('mBox', 690, 240, 'Mass number', 'mass', '', 0, 145),
+        when(text('a1', 610, 300, 300, 'Electrons: {s1}', 14, { bold: true }), 's2 == 0'),
+        when(text('a2', 610, 300, 300, 'Electrons: {s1}, {s2}', 14, { bold: true }), 's2 > 0 and s3 == 0'),
+        when(text('a3', 610, 300, 300, 'Electrons: {s1}, {s2}, {s3}', 14, { bold: true }), 's3 > 0 and s4 == 0'),
+        when(text('a4', 610, 300, 300, 'Electrons: {s1}, {s2}, {s3}, {s4}', 14, { bold: true }), 's4 > 0'),
+        when(text('neu', 610, 340, 300, 'Neutral atom: protons = electrons', 13, { color: '#15803d', bold: true }), 'charge == 0'),
+        when(text('pos', 610, 340, 300, 'Positive ion: it has lost {charge} electron(s)', 13, { color: '#b91c1c', bold: true }), 'charge > 0'),
+        when(text('neg', 610, 340, 300, 'Negative ion: it has gained {-charge} electron(s)', 13, { color: '#1d4ed8', bold: true }), 'charge < 0'),
+        text('key', 610, 400, 330, 'Red = proton, grey = neutron (both in the nucleus). Blue = electron, moving round in shells', 11, { color: '#475569' })
+      ],
+      controls: [slider('np'), slider('nn'), slider('ne')],
+      settings: running
+    })
+  },
+  {
+    key: 'modern-o-isotopes', ...PO, title: 'Isotopes: same element, different neutrons',
+    description: 'Isotopes of an element have the same number of protons but different numbers of neutrons. Compare hydrogen-1, 2, 3 and carbon-12, 13, 14.',
+    build: () => doc({
+      stage: stage('#f0fdf4'),
+      variables: [V('el', 'Element', 1, 1, 2, 1)],
+      derived: [
+        D('zz', 'Protons', 'el == 1 ? 1 : 6', '', 0),
+        D('n0', 'Neutrons in the first isotope', 'el == 1 ? 0 : 6', '', 0),
+        D('n1', 'Neutrons in the second isotope', 'el == 1 ? 1 : 7', '', 0),
+        D('n2', 'Neutrons in the third isotope', 'el == 1 ? 2 : 8', '', 0)
+      ],
+      objects: [
+        text('top', 400, 30, 760, 'Isotopes: same number of protons (so the same element), different numbers of neutrons', 14, { bold: true }),
+        ...[0, 1, 2].flatMap(k => {
+          const cx = 150 + k * 250, nn = `n${k}`
+          const namesH = ['Hydrogen-1 (ordinary hydrogen)', 'Hydrogen-2 (deuterium)', 'Hydrogen-3 (tritium)']
+          const namesC = ['Carbon-12', 'Carbon-13', 'Carbon-14']
+          return [
+            rect(`card${k}`, cx, 225, 220, 300, '#ffffff', '#86efac'),
+            ...nucleus(`i${k}`, cx, 160, 'zz', nn, 14),
+            when(text(`hN${k}`, cx, 245, 210, namesH[k], 13, { bold: true }), 'el == 1'),
+            when(text(`cN${k}`, cx, 245, 210, namesC[k], 13, { bold: true }), 'el == 2'),
+            text(`cnt${k}`, cx, 285, 210, `{zz} proton(s) · {${nn}} neutron(s)`, 12),
+            text(`ms${k}`, cx, 315, 210, `Mass number {zz + ${nn}} · {zz} electron(s)`, 12),
+            k === 2
+              ? rect(`badge${k}`, cx, 352, 150, 30, '#fee2e2', '#dc2626', 'Radioactive')
+              : rect(`badge${k}`, cx, 352, 150, 30, '#dcfce7', '#15803d', 'Stable')
+          ]
+        }),
+        when(text('useH', 400, 405, 760, 'Tritium is radioactive: it is used in glowing signs and watch dials', 12), 'el == 1'),
+        when(text('useC', 400, 405, 760, 'Carbon-14 is radioactive: it is used to find the age of old wood and bones (carbon dating)', 12), 'el == 2'),
+        text('same', 400, 432, 760, 'Isotopes of one element react in the same way in chemistry, because they have the same electrons', 11, { color: '#475569' })
+      ],
+      controls: [select('el', 'Element', [['Hydrogen', 1], ['Carbon', 2]])],
+      settings: still
+    })
+  },
+  {
+    key: 'modern-o-halving', ...PO, title: 'Half-life step by step',
+    description: 'Every half-life the count rate falls to half: 800, 400, 200, 100 ... Move the days slider and see how many half-lives have passed.',
+    build: () => doc({
+      stage: stage('#fffbeb'),
+      variables: [
+        V('days', 'Days gone by', 0, 0, 20, 1, 'days'), V('start', 'Count rate at the start', 800, 100, 1600, 100, 'counts/min'),
+        V('hl', 'Half-life', 2, 1, 10, 1, 'days')
+      ],
+      derived: [
+        D('halves', 'Half-lives gone by', 'days/hl', '', 2),
+        D('now', 'Count rate now', 'start*0.5^(days/hl)', 'counts/min', 1)
+      ],
+      objects: [
+        text('top', 300, 30, 560, 'Every {hl} days the count rate halves', 16, { bold: true }),
+        ...[0, 1, 2, 3, 4, 5, 6].flatMap(k => {
+          const x = 75 + k * 80, h = 260 * Math.pow(0.5, k)
+          return [
+            O('rect', `g${k}`, x, 360 - h / 2, 56, h, { fill: '#e5e7eb', stroke: '#9ca3af', strokeWidth: 1, radius: 3, label: '' }),
+            when(O('rect', `o${k}`, x, 360 - h / 2, 56, h, { fill: '#f59e0b', stroke: '#b45309', strokeWidth: 1, radius: 3, label: '' }), `${k}*hl <= days`),
+            text(`v${k}`, x, 360 - h - 14, 80, `{start/${Math.pow(2, k)}}`, 12, { bold: true }),
+            text(`d${k}`, x, 380, 80, `{${k}*hl} days`, 11),
+            text(`h${k}`, x, 400, 80, k === 0 ? 'start' : `${k} half-li${k === 1 ? 'fe' : 'ves'}`, 10, { color: '#475569' })
+          ]
+        }),
+        readout('hBox', 690, 120, 'Half-lives gone by', 'halves', '', 2, 190),
+        readout('nBox', 690, 190, 'Count rate now', 'now', 'counts/min', 2, 190),
+        text('ex', 690, 280, 190, 'Worked out: {start} × ½ × ½ ... ({halves} times) = {roundto(now, 1)}', 12),
+        text('n', 690, 380, 190, 'After 1 half-life ½ is left, after 2: ¼, after 3: ⅛', 12, { bold: true, color: '#b45309' })
+      ],
+      controls: [slider('days'), slider('start'), slider('hl')],
+      settings: still
+    })
+  },
+  {
+    key: 'modern-o-carbon-dating', ...PO, title: 'Carbon dating: how old is it?',
+    description: 'Living things take in carbon-14. After death it is not replaced and decays with a half-life of 5730 years. Measure how much is left to find the age.',
+    build: () => doc({
+      stage: stage('#fdf8f3'),
+      variables: [V('left', 'Carbon-14 left (compared with a living thing)', 25, 1, 100, 1, '%')],
+      derived: [
+        D('age', 'Age', '5730*log(100/left)/log(2)', 'years', 0),
+        D('halves', 'Half-lives gone by', 'log(100/left)/log(2)', '', 2)
+      ],
+      objects: [
+        plane('cd', 300, 235, 520, 330, { xMin: 0, xMax: 40, yMin: 0, yMax: 100, f1: '100*0.5^(x/5.73)', fc1: '#b45309', fl1: '', xLabel: 'Age (thousand years)', yLabel: 'C-14 left (%)', numbers: true, grid: true }),
+        pt('now', 'cd', 'age/1000', 'left', { guides: true }),
+        text('top', 300, 30, 560, 'Carbon-14 left in old wood, bone or cloth', 15, { bold: true }),
+        readout('aBox', 680, 80, 'Age', 'age', 'years', 0, 200),
+        readout('hBox', 680, 150, 'Half-lives gone by', 'halves', '', 2, 200),
+        text('ex', 680, 250, 210, 'Half left: 5730 years old\nA quarter left: 11 460 years\nAn eighth left: 17 190 years', 12, { bold: true, color: '#b45309' }),
+        text('n', 680, 360, 210, 'A living plant or animal keeps taking in carbon-14. After it dies the carbon-14 is not replaced and slowly decays. Works up to about 50 000 years', 10, { color: '#475569' })
+      ],
+      controls: [slider('left')],
+      settings: still
+    })
+  },
+  {
+    key: 'modern-o-thickness-gauge', ...PO, title: 'Using radiation: controlling paper thickness',
+    description: 'A factory checks paper thickness with a beta source and a counter. Thicker paper lets less radiation through. See why alpha and gamma will not work.',
+    build: () => doc({
+      stage: stage('#f8fafc'),
+      variables: [V('src', 'Source', 2, 1, 3, 1), V('thick', 'Thickness of the paper', 0.1, 0.04, 0.2, 0.005, 'mm')],
+      derived: [
+        D('cnt', 'Count rate (example)', '30 + (src == 1 ? 0 : (src == 2 ? 900*exp(-8*thick) : 900*exp(-0.05*thick)))', 'counts/min', 0)
+      ],
+      objects: [
+        text('top', 400, 28, 760, 'Paper making: a counter measures the radiation that gets through the paper', 14, { bold: true }),
+        O('rect', 'paper', 400, 230, 720, 8, { fill: '#fef3c7', stroke: '#a16207', strokeWidth: 1, radius: 0, label: '' }, { h: 'thick*80' }),
+        arrow('move', 640, 262, 120, '#a16207', { flow: true, dashed: true }),
+        text('moveT', 640, 282, 160, 'paper moving', 10, { color: '#a16207' }),
+        ball('r1', 110, 205, 34, '#cbd5e1', '', { y: '230 - thick*40 - 17' }),
+        ball('r2', 110, 255, 34, '#cbd5e1', '', { y: '230 + thick*40 + 17' }),
+        text('rT', 110, 300, 100, 'Rollers', 11, { bold: true }),
+        rect('det', 400, 120, 110, 44, '#e0e7ff', '#4338ca', 'Counter'),
+        when(rect('srcA', 400, 345, 130, 44, '#fecaca', '#dc2626', 'Alpha source'), 'src == 1'),
+        when(rect('srcB', 400, 345, 130, 44, '#bfdbfe', '#2563eb', 'Beta source'), 'src == 2'),
+        when(rect('srcG', 400, 345, 130, 44, '#bbf7d0', '#16a34a', 'Gamma source'), 'src == 3'),
+        arrow('up1', 400, 285, 90, '#7c3aed', { flow: true, dashed: true }, {}, { rotation: -90 }),
+        when(arrow('up2', 400, 180, 70, '#7c3aed', { flow: true, dashed: true }, {}, { rotation: -90 }), 'src != 1'),
+        readout('cBox', 650, 120, 'Count rate', 'cnt', 'counts/min', 0, 190),
+        readout('tBox', 650, 360, 'Paper thickness', 'thick', 'mm', 3, 190),
+        when(text('mA', 400, 410, 760, 'Alpha is stopped by paper: the counter reads only background, whatever the thickness. Useless here', 13, { bold: true, color: '#b91c1c' }), 'src == 1'),
+        when(text('mG', 400, 410, 760, 'Gamma goes through almost unchanged: the count hardly changes with thickness. Useless here', 13, { bold: true, color: '#b91c1c' }), 'src == 3'),
+        when(text('mOk', 400, 410, 760, 'Right thickness: the count rate is steady, the rollers stay where they are', 13, { bold: true, color: '#15803d' }), 'src == 2 and thick >= 0.09 and thick <= 0.11'),
+        when(text('mThick', 400, 410, 760, 'Paper too thick: less beta gets through, the count falls, so the rollers press closer', 13, { bold: true, color: '#b45309' }), 'src == 2 and thick > 0.11'),
+        when(text('mThin', 400, 410, 760, 'Paper too thin: more beta gets through, the count rises, so the rollers open up', 13, { bold: true, color: '#1d4ed8' }), 'src == 2 and thick < 0.09'),
+        text('n', 400, 438, 760, 'Beta is used because paper absorbs only part of it. Count rates are example numbers', 10, { color: '#475569' })
+      ],
+      controls: [select('src', 'Source', [['Alpha', 1], ['Beta', 2], ['Gamma', 3]]), slider('thick')],
+      settings: running
+    })
+  },
+  {
+    key: 'modern-o-radiation-safety', ...PO, title: 'Staying safe from radiation: distance, time and shielding',
+    description: 'The radiation a person gets falls quickly with distance, grows with time spent near the source, and is cut by a lead screen.',
+    build: () => doc({
+      stage: stage('#fff7ed'),
+      variables: [
+        V('dist', 'Distance from the source', 1, 0.5, 5, 0.5, 'm'), V('mins', 'Time spent near it', 60, 1, 120, 1, 'min'),
+        V('shield', 'Lead screen (3 cm)', 0, 0, 1, 1)
+      ],
+      derived: [
+        D('dose', 'Radiation received', '100*(1/dist^2)*(mins/60)*(shield ? 0.125 : 1)', '%', 1),
+        D('px', 'Where the person stands', '90 + dist*115', '', 0),
+        D('sx', 'Where the screen stands', '90 + dist*57', '', 0)
+      ],
+      objects: [
+        text('top', 400, 26, 760, 'Radiation received, compared with standing 1 m away for 1 hour with no screen (= 100%)', 13, { bold: true }),
+        rect('src', 70, 210, 50, 50, '#fde68a', '#b45309', '☢'),
+        text('srcT', 70, 250, 120, 'Gamma source', 11, { bold: true }),
+        arrow('ray', 200, 210, 100, '#dc2626', { flow: true, dashed: true }, { x: '(100 + (shield ? sx - 12 : px - 20))/2', w: 'max(10, (shield ? sx - 12 : px - 20) - 100)' }),
+        when(rect('lead', 200, 210, 18, 120, '#334155', '#0f172a', '', { x: 'sx' }), 'shield'),
+        when(arrow('ray2', 200, 210, 100, '#fca5a5', { flow: true, dashed: true, width: 2 }, { x: '(sx + 12 + px - 20)/2', w: 'max(10, px - 20 - sx - 12)' }), 'shield'),
+        ball('head', 600, 165, 28, '#fcd9b6', '', { x: 'px' }),
+        rect('body', 600, 220, 34, 70, '#60a5fa', '#1d4ed8', '', { x: 'px' }),
+        text('dT', 330, 285, 300, '{dist} m away for {mins} minutes', 12, { color: '#475569' }),
+        readout('dBox', 120, 365, 'Radiation received', 'dose', '%', 1, 200),
+        when(text('low', 320, 365, 180, 'Low', 18, { bold: true, color: '#15803d' }), 'dose < 10'),
+        when(text('mid', 320, 365, 180, 'Take care', 18, { bold: true, color: '#b45309' }), 'dose >= 10 and dose < 60'),
+        when(text('high', 320, 365, 180, 'Too much!', 18, { bold: true, color: '#b91c1c' }), 'dose >= 60'),
+        { ...text('rules', 610, 360, 340, 'Safety rules: handle sources with long tongs · keep far away · spend little time near them · use lead screens · store them in lead boxes · never eat or drink in the lab · wear a badge that records radiation', 11, { background: '#ffffff' }), h: 80 },
+        text('n', 400, 432, 760, 'Twice as far gets you a quarter of the radiation (inverse square). Twice as long gets you twice as much', 11, { color: '#475569' })
+      ],
+      controls: [slider('dist'), slider('mins'), toggle('shield', 'Lead screen')],
+      settings: running
+    })
+  },
+  {
+    key: 'modern-o-xray-photo', ...PO, title: 'X-ray photographs: why bones show',
+    description: 'X-rays pass easily through flesh but are absorbed by bone. The film goes dark where X-rays reach it, so bones show as white shadows; a break shows as a dark line.',
+    build: () => doc({
+      stage: stage('#f8fafc'),
+      variables: [V('broken', 'The bone is broken', 0, 0, 1, 1)],
+      objects: [
+        rect('tube', 400, 45, 200, 44, '#ddd6fe', '#7c3aed', 'X-ray tube'),
+        ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap(i => {
+          const x = 220 + i * 40, hitsBone = x >= 340 && x <= 460
+          if (!hitsBone) return [arrow(`r${i}`, x, 200, 250, '#7c3aed', { flow: true, dashed: true, width: 2 }, {}, { rotation: 90 })]
+          return [
+            when(arrow(`r${i}`, x, 125, 100, '#7c3aed', { flow: true, dashed: true, width: 2 }, {}, { rotation: 90 }), x === 380 ? 'not broken' : '1'),
+            ...(x === 380 ? [when(arrow(`rb${i}`, x, 200, 250, '#7c3aed', { flow: true, dashed: true, width: 2 }, {}, { rotation: 90 }), 'broken')] : [])
+          ]
+        }),
+        rect('flesh', 400, 210, 380, 90, '#fecaca', '#f87171', ''),
+        text('fleshT', 260, 240, 120, 'Flesh', 12, { bold: true, color: '#9f1239' }),
+        rect('bone', 400, 210, 130, 46, '#f5f5f4', '#78716c', ''),
+        text('boneT', 425, 210, 60, 'Bone', 12, { bold: true }),
+        when(rect('crack', 380, 210, 8, 48, '#fecaca', '#fecaca'), 'broken'),
+        rect('film', 400, 345, 420, 34, '#111827', '#111827'),
+        rect('shadow', 400, 345, 130, 34, '#f8fafc', '#e5e7eb'),
+        when(rect('line', 380, 345, 8, 34, '#111827', '#111827'), 'broken'),
+        text('filmT', 400, 385, 520, 'Photographic film: goes dark where X-rays reach it', 12, { bold: true }),
+        text('why', 690, 200, 190, 'Bone absorbs X-rays (it contains calcium). Flesh lets them pass', 12),
+        when(text('ok', 400, 425, 760, 'The bone stops the X-rays, so its shadow on the film is white', 13, { bold: true, color: '#15803d' }), 'not broken'),
+        when(text('bad', 400, 425, 760, 'X-rays pass through the crack: a dark line across the white bone shows the break', 13, { bold: true, color: '#b91c1c' }), 'broken'),
+        text('safe', 105, 200, 180, 'X-rays damage cells: patients get only short exposures and workers stand behind lead screens', 10, { color: '#475569' })
+      ],
+      controls: [toggle('broken', 'Broken bone')],
+      settings: running
+    })
+  },
+  {
+    key: 'modern-o-em-spectrum', ...PO, title: 'The electromagnetic spectrum: uses and dangers',
+    description: 'Radio waves to gamma rays: the same kind of wave with different wavelengths. Pick a part to see its size, uses and dangers.',
+    build: () => doc({
+      stage: stage('#ffffff'),
+      variables: [V('band', 'Part of the spectrum', 4, 1, 7, 1)],
+      derived: [D('wv', 'Wavelength on the picture', 'band == 1 ? 8 : (band == 2 ? 5 : (band == 3 ? 3 : (band == 4 ? 2 : (band == 5 ? 1.2 : (band == 6 ? 0.7 : 0.4)))))', '', 1)],
+      objects: [
+        ...EM.flatMap(([name, fill], i) => [
+          rect(`b${i}`, 62 + i * 113, 60, 106, 46, fill, '#cbd5e1', name),
+          when(O('rect', `on${i}`, 62 + i * 113, 60, 110, 50, { fill, stroke: '#0f172a', strokeWidth: 4, radius: 6, label: name }), `band == ${i + 1}`)
+        ]),
+        arrow('dir', 400, 102, 700, '#475569', { width: 2 }),
+        text('dirT', 400, 120, 760, 'Wavelength gets shorter → frequency and energy get higher →', 11, { color: '#475569' }),
+        plane('wave', 400, 200, 740, 100, { xMin: 0, xMax: 16, yMin: -1.5, yMax: 1.5, f1: 'sin(2*pi*x/wv)', fc1: '#7c3aed', fl1: '', grid: false, numbers: false, xLabel: '', yLabel: '', background: '#faf5ff' }),
+        ...EM.flatMap(([name, , size, uses, danger], i) => [
+          when(text(`nm${i}`, 400, 280, 760, `${name}: ${size}`, 15, { bold: true }), `band == ${i + 1}`),
+          when(text(`us${i}`, 400, 325, 760, uses, 13, { color: '#15803d', bold: true }), `band == ${i + 1}`),
+          when(text(`dg${i}`, 400, 365, 760, danger, 13, { color: '#b91c1c', bold: true }), `band == ${i + 1}`)
+        ]),
+        text('n', 400, 425, 760, 'All of them travel at 3 × 10⁸ m/s in a vacuum and can pass through empty space', 12, { color: '#475569' })
+      ],
+      controls: [select('band', 'Part', EM.map(([n], i) => [n, i + 1] as [string, number])), slider('band')],
+      settings: still
+    })
+  },
+  {
+    key: 'modern-o-control-rods', ...PO, title: 'Nuclear power: chain reaction and control rods',
+    description: 'Each uranium fission gives out neutrons that split more uranium. Control rods soak up neutrons: push them in to slow the reaction, pull them out to speed it up.',
+    build: () => doc({
+      stage: stage('#f8fafc'),
+      variables: [V('rods', 'Control rods pushed in', 50, 0, 100, 1, '%')],
+      derived: [
+        D('kk', 'Neutrons from each fission that split another nucleus', '1 + (50 - rods)/250', '', 2),
+        D('pw', 'Power', 'clamp(100*(1 + (50 - rods)/250)^(t*2), 0, 1000)', '%', 0)
+      ],
+      objects: [
+        rect('core', 150, 250, 230, 250, '#dbeafe', '#1d4ed8', ''),
+        text('coreT', 150, 395, 220, 'Reactor core (in water)', 11, { bold: true }),
+        ...[0, 1, 2, 3].map(i => rect(`fuel${i}`, 70 + i * 54, 260, 16, 200, '#facc15', '#a16207')),
+        ...[0, 1, 2].map(i => rect(`rod${i}`, 97 + i * 54, 150, 12, 200, '#475569', '#0f172a', '', { y: '35 + rods*2.15' })),
+        text('fk', 360, 100, 150, 'Yellow: uranium fuel', 11, { color: '#a16207', bold: true }),
+        text('rk', 360, 125, 150, 'Grey: control rods', 11, { color: '#334155', bold: true }),
+        graph('pg', 630, 200, 310, 260, 'Power of the reactor', { y1: 'pw', n1: 'Power (%)', c1: '#dc2626', xLabel: 'Time', yLabel: '%' }),
+        readout('kBox', 360, 200, 'Neutrons that split another', 'kk', '', 2, 180),
+        readout('pBox', 360, 270, 'Power', 'pw', '%', 0, 180),
+        when(text('up', 400, 28, 760, 'Rods pulled out: each fission causes more than one new fission, so the power keeps rising', 13, { bold: true, color: '#b91c1c' }), 'kk > 1.005'),
+        when(text('steady', 400, 28, 760, 'Steady: each fission causes exactly one new fission, so the power stays the same', 13, { bold: true, color: '#15803d' }), 'kk >= 0.995 and kk <= 1.005'),
+        when(text('down', 400, 28, 760, 'Rods pushed in: they soak up neutrons, so the reaction slows and dies away', 13, { bold: true, color: '#1d4ed8' }), 'kk < 0.995'),
+        { ...text('chain', 630, 375, 310, 'Heat from fission → boils water to steam → steam turns a turbine → turbine turns a generator → electricity', 11, { background: '#ffffff' }), h: 50 },
+        text('n', 400, 432, 760, 'Simplified picture: real reactors are kept steady by moving the rods a little at a time. Press Start again after moving the rods', 10, { color: '#475569' })
+      ],
+      controls: [slider('rods'), button('reset', 'Start again')],
+      settings: running,
+      rules: [rule('t >= 12', 'pause')]
+    })
+  }
+]
+
+export const MODERN_TEMPLATES: SimTemplate[] = [...MODERN_O_LEVEL, ...MODERN_ADVANCED]
