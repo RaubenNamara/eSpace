@@ -4,6 +4,7 @@
  */
 import { MORE_TEMPLATES } from './templatesMore'
 import { TRADE_TEMPLATES } from './templatesTrade'
+import { MODERN_TEMPLATES } from './templatesModern'
 import { emptyDoc, newId, type SimDoc, type SimObject, type SimVariable, type SimControl, type SimDerived, type SimRule, type PropValue } from './types'
 
 export interface SimTemplate {
@@ -484,7 +485,7 @@ const BASE_TEMPLATES: SimTemplate[] = [
   }
 ]
 
-export const TEMPLATES: SimTemplate[] = [...BASE_TEMPLATES, ...MORE_TEMPLATES, ...TRADE_TEMPLATES]
+export const TEMPLATES: SimTemplate[] = [...BASE_TEMPLATES, ...MORE_TEMPLATES, ...TRADE_TEMPLATES, ...MODERN_TEMPLATES]
 
 /** Templates in groups for showing: those with no topic first (no heading), then one group per subject topic */
 export function groupTemplates(list: SimTemplate[]): { key: string; subject: string; topic: string; items: SimTemplate[] }[] {
