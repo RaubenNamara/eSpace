@@ -52,7 +52,7 @@
         <nav class="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2 text-sm" aria-label="Guide contents">
           <div v-for="p in GUIDE" :key="p.key" class="mb-5">
             <a :href="`#${p.key}`" class="block font-bold text-slate-900 dark:text-white mb-1.5" @click="search = ''">{{ p.label }}</a>
-            <a v-for="t in p.topics" :key="t.id" :href="`#${t.id}`" class="block py-1 pl-3 border-l-2 transition" :class="activeId === t.id ? 'border-indigo-500 text-indigo-700 dark:text-indigo-300 font-semibold' : 'border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'" @click="search = ''">{{ t.title }}</a>
+            <a v-for="t in p.topics" :key="t.id" :href="`#${t.id}`" class="block py-1 pl-3 border-l-2 transition" :class="activeId === t.id ? 'border- indigo-500 text-indigo-700 dark:text-indigo-300 font-semibold' : 'border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'" @click="search = ''">{{ t.title }}</a>
           </div>
         </nav>
       </aside>

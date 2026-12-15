@@ -121,9 +121,26 @@
 
         <!-- Independent learners -->
         <template v-if="tab === 'learners'">
-          <h2 class="text-lg font-bold">Independent learners <span class="text-gray-400 font-normal">requests from tusome.ug/join</span></h2>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-lg font-bold">Independent learners <span class="text-gray-400 font-normal">requests from tusome.ug/join</span></h2>
+            <button type="button" :disabled="!spaces.length" class="px-3 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" @click="directOpen = !directOpen">{{ directOpen ? 'Cancel' : 'Add learner directly' }}</button>
+          </div>
           <p v-if="!spaces.length" class="rounded-xl bg-amber-50 dark:bg-amber-900/20 p-3 text-sm text-amber-900 dark:text-amber-100">Enrol an "Independent learners" space first (Schools → Enrol a school → Kind: Independent learners) - activated learners get their logins there.</p>
-          <p v-if="!requests.length" class="text-sm text-gray-500">No requests yet.</p>
+          <form v-if="directOpen" class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 grid sm:grid-cols-2 gap-4" @submit.prevent="createDirectLearner">
+            <label class="block"><span :class="LABEL">First name *</span><input v-model.trim="directStudentForm.first_name" required maxlength="50" autocomplete="given-name" :class="INPUT"></label>
+            <label class="block"><span :class="LABEL">Last name *</span><input v-model.trim="directStudentForm.last_name" required maxlength="50" autocomplete="family-name" :class="INPUT"></label>
+            <label class="block"><span :class="LABEL">Email <span class="font-normal text-gray-400">optional</span></span><input v-model.trim="directStudentForm.email" type="email" maxlength="100" autocomplete="email" :class="INPUT"></label>
+            <label class="block"><span :class="LABEL">Phone <span class="font-normal text-gray-400">optional</span></span><input v-model.trim="directStudentForm.phone" type="tel" maxlength="20" autocomplete="tel" :class="INPUT"></label>
+            <label class="block sm:col-span-2"><span :class="LABEL">Independent learners space *</span>
+              <select v-model="directStudentForm.school_code" required :class="INPUT">
+                <option v-for="sp in spaces" :key="sp.code" :value="sp.code">{{ sp.name }} (@{{ sp.code }})</option>
+              </select>
+            </label>
+            <p class="sm:col-span-2 text-xs text-gray-500 dark:text-gray-400">A username and password will be generated. This learner will have access to shared materials and notes across all classes.</p>
+            <p v-if="directError" class="sm:col-span-2 text-sm text-rose-600 whitespace-pre-line">{{ directError }}</p>
+            <div class="sm:col-span-2"><button type="submit" :disabled="busy || !spaces.length" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold disabled:opacity-50">{{ busy ? 'Creating learner...' : 'Create learner' }}</button></div>
+          </form>
+          <p v-if="!requests.length" class="text-sm text-gray-500">No join requests yet.</p>
           <!-- by class: all of them (grouped under each class), or one class -->
           <nav v-if="requests.length" class="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" aria-label="Class">
             <button
@@ -298,6 +315,9 @@ const spaces = ref<{ code: string; name: string }[]>([])
 const audit = ref<any[]>([])
 const notes = ref<Record<number, string>>({})
 const spaceFor = ref<Record<number, string>>({})
+const directOpen = ref(false)
+const directError = ref('')
+const directStudentForm = ref({ school_code: '', first_name: '', last_name: '', email: '', phone: '' })
 const shown = ref<{ title: string; login: string; password: string; note: string; howTo?: string; request?: LearnerRequest } | null>(null)
 const copied = ref(false)
 const enrolOpen = ref(false)
@@ -405,6 +425,9 @@ const loadRequests = async () => {
   for (const r of requests.value) {
     notes.value[r.id] ??= r.note ?? ''
     spaceFor.value[r.id] ??= spaces.value[0]?.code ?? ''
+  }
+  if (!spaces.value.some(space => space.code === directStudentForm.value.school_code)) {
+    directStudentForm.value.school_code = spaces.value[0]?.code ?? ''
   }
 }
 const loadAudit = async () => {
@@ -564,6 +587,32 @@ const activate = async (r: LearnerRequest) => {
     await loadRequests()
   } catch (err: any) {
     window.alert(message(err, 'Activating failed'))
+  } finally {
+    busy.value = false
+  }
+}
+
+const createDirectLearner = async () => {
+  busy.value = true
+  directError.value = ''
+  try {
+    const form = { ...directStudentForm.value }
+    const d = (await axios.post(`${API}/independent-students`, form)).data.data
+    shown.value = {
+      title: `${form.first_name} ${form.last_name} can now log in`,
+      login: d.is_default_space ? d.username : d.login,
+      password: d.password,
+      howTo: d.is_default_space
+        ? 'At tusome.ug/login, choose “Learning on my own” and enter this username.'
+        : 'Enter this complete login at tusome.ug/login.',
+      note: 'Share these credentials with the learner. They have access to shared materials and notes across all classes.'
+    }
+    copied.value = false
+    directStudentForm.value = { school_code: form.school_code, first_name: '', last_name: '', email: '', phone: '' }
+    directOpen.value = false
+    await loadAll()
+  } catch (err: any) {
+    directError.value = message(err, 'Creating the learner failed')
   } finally {
     busy.value = false
   }

@@ -47,6 +47,7 @@ Router::post('/api/devportal/schools/{id}/content', 'eSpace\App\Controllers\DevP
 Router::get('/api/devportal/learner-requests', 'eSpace\App\Controllers\DevPortalController@learnerRequests');
 Router::put('/api/devportal/learner-requests/{id}', 'eSpace\App\Controllers\DevPortalController@updateLearnerRequest');
 Router::post('/api/devportal/learner-requests/{id}/activate', 'eSpace\App\Controllers\DevPortalController@activateLearner');
+Router::post('/api/devportal/independent-students', 'eSpace\App\Controllers\DevPortalController@createIndependentStudent');
 Router::post('/api/devportal/learner-requests/{id}/reply', 'eSpace\App\Controllers\DevPortalController@replyToLearner');
 Router::get('/api/devportal/audit', 'eSpace\App\Controllers\DevPortalController@audit_log');
 Router::get('/api/devportal/updates', 'eSpace\App\Controllers\DevPortalController@updates');

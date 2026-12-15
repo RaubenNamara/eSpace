@@ -6,6 +6,7 @@ namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Utils\LibraryAudience;
 use eSpace\App\Controllers\Controller;
+use eSpace\App\Support\IndependentStudentAccess;
 
 /**
  * Student's own private per-page summary/notes - a small "what I understood from this page" box,
@@ -40,6 +41,7 @@ class PageNoteController extends Controller
     // page they're actually allowed to read.
     private function enoteVisibilityClause(): string
     {
+        $classAccessOverride = IndependentStudentAccess::classAccessOverrideSql($this->getDb());
         return "et.status = 'published' AND et.deleted_at IS NULL AND EXISTS (
             SELECT 1 FROM student_department_enrollments sde
             LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
@@ -51,6 +53,7 @@ class PageNoteController extends Controller
                 (et.class_id IS NULL AND et.class_group_name IS NULL)
                 OR sde.class_id = et.class_id
                 OR (et.class_group_name IS NOT NULL AND sde_c.name = et.class_group_name)
+                {$classAccessOverride}
               )
               AND et.published_at <= COALESCE(sde.end_date, NOW())
         ) AND NOT EXISTS (

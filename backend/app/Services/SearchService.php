@@ -246,6 +246,7 @@ class SearchService
     {
         $branches = [];
         $want = fn(string $t) => $type === 'all' || $type === $t;
+        $classAccessOverride = \eSpace\App\Support\IndependentStudentAccess::classAccessOverrideSql($this->getDb());
 
         if ($want('enote')) {
             $p = $this->bind((string) $studentId);
@@ -257,7 +258,7 @@ class SearchService
                 WHERE et.status = 'published' AND et.deleted_at IS NULL
                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde
                               WHERE sde.student_id = {$p} AND sde.department_id = et.department_id
-                                AND sde.deleted_at IS NULL AND (et.class_id IS NULL OR sde.class_id = et.class_id))";
+                                AND sde.deleted_at IS NULL AND (et.class_id IS NULL OR sde.class_id = et.class_id{$classAccessOverride}))";
         }
 
         if ($want('library')) {
@@ -296,7 +297,7 @@ class SearchService
                 WHERE ibq.status = 'published' AND ibq.deleted_at IS NULL
                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde
                               WHERE sde.student_id = {$p} AND sde.department_id = ibq.department_id
-                                AND sde.deleted_at IS NULL AND (ibq.class_id IS NULL OR sde.class_id = ibq.class_id))";
+                                AND sde.deleted_at IS NULL AND (ibq.class_id IS NULL OR sde.class_id = ibq.class_id{$classAccessOverride}))";
         }
 
         if ($want('video')) {
@@ -309,7 +310,7 @@ class SearchService
                 WHERE v.status = 'published' AND v.deleted_at IS NULL
                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde
                               WHERE sde.student_id = {$p} AND sde.department_id = v.department_id
-                                AND sde.deleted_at IS NULL AND (v.class_id IS NULL OR sde.class_id = v.class_id))";
+                                AND sde.deleted_at IS NULL AND (v.class_id IS NULL OR sde.class_id = v.class_id{$classAccessOverride}))";
         }
 
         if ($want('lesson')) {

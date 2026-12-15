@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Controllers\Controller;
+use eSpace\App\Support\IndependentStudentAccess;
 
 /**
  * Student Video Controller
@@ -42,6 +43,7 @@ class VideoController extends Controller
      */
     private function visibilityClause(): string
     {
+        $classAccessOverride = IndependentStudentAccess::classAccessOverrideSql($this->getDb());
         return "v.status = 'published' AND v.deleted_at IS NULL AND EXISTS (
             SELECT 1 FROM student_department_enrollments sde
             LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
@@ -53,6 +55,7 @@ class VideoController extends Controller
                 (v.class_id IS NULL AND v.class_group_name IS NULL)
                 OR sde.class_id = v.class_id
                 OR (v.class_group_name IS NOT NULL AND sde_c.name = v.class_group_name)
+                {$classAccessOverride}
               )
               AND v.published_at <= COALESCE(sde.end_date, NOW())
         ) AND NOT EXISTS (
