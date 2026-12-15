@@ -1,10 +1,8 @@
 <template>
   <div class="app-look min-h-screen bg-cream-100 dark:bg-gray-950">
     <!-- Sidebar -->
-    <!-- Floats as a card off the page edges on desktop (flush on mobile, where an inset drawer
-         just wastes thumb-reach): white, with a dark-green brand bar on top like the dashboard
-         cards' title bars, and the page you are on in solid gold (.app-frame-sidebar in
-         assets/style.css). -->
+    <!-- A blue glass drawer with a liquid hover and gold active marker; it stays flush to the
+         edge on mobile for easy reach. -->
     <aside
       v-if="!shouldHideAppChrome"
       class="print:hidden overflow-hidden fixed left-0 top-3 bottom-3 lg:left-3 lg:top-3 lg:bottom-3 dark rounded-r-2xl lg:rounded-2xl app-frame-sidebar backdrop-blur-xl transform transition-all duration-300 z-50 flex flex-col"

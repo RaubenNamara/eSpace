@@ -52,7 +52,7 @@ class StudentModulePreviewService
              WHERE lb.status = 'published' AND lb.deleted_at IS NULL
                AND lb.department_id = :department_id
                AND (" . $this->classTargetMatchClause('lb') . ($ticked ? " OR EXISTS (SELECT 1 FROM library_book_classes lbc_p WHERE lbc_p.book_id = lb.id AND lbc_p.class_id = :class_id_ticked)" : '') . ")
-               AND " . LibraryAudience::clause($this->getDb(), 'lb', ':class_id_ticked2') . "
+               AND " . LibraryAudience::clause($this->getDb(), 'lb', ':class_id_ticked2', null) . "
              ORDER BY lb.published_at DESC"
         );
         $params = ['department_id' => $departmentId, 'class_id' => $classId, 'class_id_for_name' => $classId];

@@ -13,8 +13,7 @@
              a deep green wash: darkest behind the words, lightest where the pictures of Tusome float -->
         <div class="absolute inset-0" aria-hidden="true">
           <picture class="absolute inset-0">
-            <source srcset="/images/login-students.webp" type="image/webp">
-            <img src="/images/login-students.jpg" alt="" width="1536" height="1024" fetchpriority="high" class="h-full w-full object-cover object-[60%_center] lg:object-[70%_center]">
+            <img src="/images/login-school.jpg" alt="" width="976" height="768" fetchpriority="high" class="h-full w-full object-cover object-[60%_center] lg:object-[70%_center]">
           </picture>
           <div class="absolute inset-0 bg-gradient-to-b from-indigo-950/95 via-indigo-950/70 to-indigo-950/95 lg:bg-gradient-to-r lg:from-indigo-950/95 lg:via-indigo-950/70 lg:to-indigo-950/20"></div>
           <div class="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-indigo-950/90 to-transparent"></div>

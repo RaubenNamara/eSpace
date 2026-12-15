@@ -191,8 +191,8 @@ html.dark .card:not([class*="ring-"]) {
   --tw-ring-color: rgba(255, 255, 255, 0.08);
 }
 
-/* The sidebar: solid deep blue, in both themes. MainLayout gives it the `dark` class, so every
-   dark: style inside it applies and its words are white. */
+/* Brand-colour fallback for the sidebar; .app-look gives it the frosted-glass surface used in
+   the signed-in app. */
 .app-frame-sidebar {
   /* deep blue, a touch lighter at the top, with a faint gold glow behind the logo */
   background:
@@ -610,8 +610,7 @@ html.dark .stat-card-on .stat-num { color: #edc95a; }
 }
 
 /* ---------------------------------------------------------------------------------------------
-   Tusome's look, the same for every role (student, teacher, HOD, admin): deep navy sidebar, bright
-   blue actions, soft sky-blue page, cream card headings. MainLayout puts .app-look on every page.
+   Tusome's shared app look. MainLayout puts .app-look on every page.
    --------------------------------------------------------------------------------------------- */
 html:not(.dark) .app-look {
   background: linear-gradient(160deg, #e6edff 0%, #dbe5fd 55%, #e4ecff 100%);
@@ -630,34 +629,182 @@ html:not(.dark) .app-look .hub-tabs { background: rgba(230, 237, 255, 0.86); bac
 .app-look > div > header input { border-radius: 9999px; }
 html:not(.dark) .app-look > div > header input { background: #fff; border-color: #d3dff8; }
 
-/* the sidebar: same menu, navy, reaching the page edge; the open page is a bright blue pill */
-.app-look aside.app-frame-sidebar {
-  background: linear-gradient(180deg, #021e67 0%, #012072 55%, #011a5e 100%);
-  border: 0;
-  box-shadow: 6px 0 24px -14px rgba(1, 26, 94, 0.7);
+/* Blue frosted glass keeps the original sidebar colour while carrying through the login's finish. */
+html:not(.dark) .app-look aside.app-frame-sidebar {
+  background:
+    radial-gradient(120% 70% at 0% 0%, rgba(42, 139, 245, 0.2), transparent 58%),
+    linear-gradient(180deg, #082775 0%, #06216d 55%, #041a58 100%);
+  border: 1px solid rgba(143, 180, 255, 0.22);
+  box-shadow: 12px 16px 42px -20px rgba(3, 15, 53, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(140%);
+}
+html.dark .app-look aside.app-frame-sidebar {
+  background:
+    radial-gradient(120% 70% at 0% 0%, rgba(42, 105, 220, 0.2), transparent 58%),
+    linear-gradient(180deg, #061f60 0%, #04194f 55%, #03133f 100%);
+  border: 1px solid rgba(143, 168, 230, 0.2);
+  box-shadow: 12px 16px 42px -20px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(24px) saturate(125%);
+  backdrop-filter: blur(24px) saturate(125%);
 }
 @media (min-width: 1024px) {
-  .app-look aside.app-frame-sidebar { left: 0; top: 0; bottom: 0; width: 236px; border-radius: 0 1.75rem 1.75rem 0; }
+  .app-look aside.app-frame-sidebar { left: 0.75rem; top: 0.75rem; bottom: 0.75rem; width: 236px; border-radius: 1.75rem; }
   .app-look aside.app-frame-sidebar.w-16 { width: 76px; }
 }
 .app-look aside.app-frame-sidebar > div:first-of-type { text-align: center; }
 .app-look aside.app-frame-sidebar > div:first-of-type > .sidebar-brand { justify-content: center; text-align: center; }
-.app-look aside.app-frame-sidebar .app-frame-divider { border-color: transparent; }
+.app-look aside.app-frame-sidebar .app-frame-divider { border-color: rgba(255, 255, 255, 0.14); }
 .app-look aside.app-frame-sidebar .sidebar-nav .h-px { display: none; }
-.app-look aside.app-frame-sidebar .hub-link { color: #fff; min-height: 44px; }
-.app-look aside.app-frame-sidebar .hub-link > span:first-child { background: transparent; box-shadow: none; --tw-ring-shadow: 0 0 #0000; color: #fff; }
-.app-look aside.app-frame-sidebar .hub-link-on {
-  background: linear-gradient(135deg, #2a8bf5, #0f62e0); color: #fff; font-weight: 700;
-  box-shadow: 0 8px 18px -8px rgba(26, 123, 240, 0.9);
+.app-look aside.app-frame-sidebar .hub-link {
+  position: relative;
+  isolation: isolate;
+  min-height: 44px;
 }
-.app-look aside.app-frame-sidebar .sidebar-logout {
-  position: relative; z-index: 1; justify-content: center; color: #fff; background: #1464e6; padding-top: 0.6rem; padding-bottom: 0.6rem; margin-top: 0.35rem;
+.app-look aside.app-frame-sidebar .hub-link > span:first-child {
+  transition: transform 260ms ease, background-color 150ms ease, color 150ms ease;
 }
-.app-look aside.app-frame-sidebar .sidebar-logout:hover { background: #2a8bf5; color: #fff; }
-/* The mascot fills whatever room is left under the menu (the menu never shrinks for it): the robot and the
-   blue band behind it step down in size as the sidebar gets shorter, and hide when there is no room. */
+.app-look aside.app-frame-sidebar .hub-link::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 2px;
+  border-radius: 13px 14px 12px 15px / 12px 13px 15px 14px;
+  opacity: 0;
+  transform: scale(0.96);
+  background-size: 190% 180%, 190% 180%, 220% 100%, 100% 100%;
+  background-position: 0% 50%, 100% 50%, 0% 50%, center;
+  pointer-events: none;
+  transition: opacity 220ms ease, transform 320ms ease;
+}
+.app-look aside.app-frame-sidebar .hub-link::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px;
+  border-radius: 12px 16px 13px 14px / 12px 14px 16px 13px;
+  opacity: 0;
+  background: linear-gradient(108deg, transparent 20%, rgba(255, 255, 255, 0.06) 34%, rgba(255, 255, 255, 0.54) 46%, rgba(202, 228, 255, 0.2) 53%, transparent 68%);
+  background-size: 240% 100%;
+  background-position: -140% 50%;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link::before {
+  background:
+    radial-gradient(70% 170% at 12% 50%, rgba(87, 167, 255, 0.78), transparent 100%),
+    radial-gradient(60% 170% at 88% 40%, rgba(15, 98, 224, 0.72), transparent 100%),
+    linear-gradient(110deg, transparent 18%, rgba(255, 255, 255, 0.18) 48%, transparent 76%),
+    linear-gradient(110deg, rgba(13, 75, 186, 0.74), rgba(30, 125, 239, 0.84) 58%, rgba(8, 67, 168, 0.78));
+  border: 1px solid rgba(201, 228, 255, 0.56);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.46), inset 0 -1px 0 rgba(8, 44, 131, 0.35), 0 9px 24px -11px rgba(0, 64, 190, 0.92);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+}
+html.dark .app-look aside.app-frame-sidebar .hub-link::before {
+  background:
+    radial-gradient(70% 170% at 12% 50%, rgba(67, 139, 255, 0.68), transparent 100%),
+    radial-gradient(60% 170% at 88% 40%, rgba(15, 98, 224, 0.66), transparent 100%),
+    linear-gradient(110deg, transparent 18%, rgba(190, 210, 255, 0.16) 48%, transparent 76%),
+    linear-gradient(110deg, rgba(13, 75, 186, 0.72), rgba(30, 105, 212, 0.82) 58%, rgba(8, 48, 132, 0.82));
+  border: 1px solid rgba(165, 198, 255, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(3, 14, 43, 0.45), 0 9px 24px -11px rgba(0, 0, 0, 0.8);
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  backdrop-filter: blur(16px) saturate(175%);
+}
+.app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover::before,
+.app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible::before {
+  opacity: 1;
+  animation: sidebar-liquid-morph 2.2s ease-in-out infinite alternate;
+}
+.app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover::after,
+.app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible::after {
+  opacity: 1;
+  animation: sidebar-liquid-sheen 2.4s ease-in-out infinite;
+}
+.app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover > span:first-child,
+.app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible > span:first-child {
+  transform: translateX(1px) scale(1.04);
+}
+.app-look aside.app-frame-sidebar .hub-link:focus-visible {
+  outline: 2px solid rgba(191, 212, 255, 0.85);
+  outline-offset: 2px;
+}
+html.dark .app-look aside.app-frame-sidebar .hub-link:focus-visible { outline-color: rgba(143, 168, 230, 0.72); }
+@keyframes sidebar-liquid-morph {
+  from {
+    border-radius: 10px 18px 13px 17px / 11px 15px 18px 12px;
+    transform: scale(0.98, 0.94) translateX(-1px);
+    background-position: 0% 50%, 100% 50%, 0% 50%, center;
+  }
+  to {
+    border-radius: 18px 10px 17px 12px / 17px 11px 13px 18px;
+    transform: scale(1.005, 1.04) translateX(1px);
+    background-position: 100% 50%, 0% 50%, 100% 50%, center;
+  }
+}
+@keyframes sidebar-liquid-sheen {
+  from {
+    border-radius: 10px 18px 13px 17px / 11px 15px 18px 12px;
+    background-position: -140% 50%;
+  }
+  to {
+    border-radius: 18px 10px 17px 12px / 17px 11px 13px 18px;
+    background-position: 140% 50%;
+  }
+}
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link { color: #eef3ff; }
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:hover,
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:focus-visible { background: transparent; color: #fff; }
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link > span:first-child {
+  background: rgba(255, 255, 255, 0.08); color: #eef3ff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 8px rgba(3, 14, 43, 0.16);
+  --tw-ring-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link-on {
+  background: linear-gradient(135deg, #2a8bf5, #0f62e0);
+  color: #fff; font-weight: 700;
+  box-shadow: inset 3px 0 0 #d9a520, 0 8px 18px -8px rgba(26, 123, 240, 0.72);
+}
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link-on > span:first-child {
+  background: #d9a520; color: #14307d; box-shadow: 0 2px 6px -1px rgba(138, 98, 0, 0.35);
+}
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover,
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible { color: #fff; }
+html.dark .app-look aside.app-frame-sidebar .app-frame-divider { border-color: rgba(255, 255, 255, 0.14); }
+html.dark .app-look aside.app-frame-sidebar .hub-link { color: rgba(255, 255, 255, 0.82); }
+html.dark .app-look aside.app-frame-sidebar .hub-link:hover,
+html.dark .app-look aside.app-frame-sidebar .hub-link:focus-visible { background: transparent; color: #fff; }
+html.dark .app-look aside.app-frame-sidebar .hub-link > span:first-child { background: rgba(255, 255, 255, 0.08); color: #dce4f8; }
+html.dark .app-look aside.app-frame-sidebar .hub-link-on {
+  background: linear-gradient(145deg, #3a5fc4, #1b3fa0); color: #fff; font-weight: 700;
+  box-shadow: inset 3px 0 0 #d9a520, 0 8px 18px -8px rgba(26, 63, 160, 0.7);
+}
+html.dark .app-look aside.app-frame-sidebar .hub-link-on > span:first-child { background: #d9a520; color: #14307d; }
+html:not(.dark) .app-look aside.app-frame-sidebar .sidebar-brand [aria-label="Tusome"] > span:first-child,
+html:not(.dark) .app-look aside.app-frame-sidebar .sidebar-brand [aria-label="Tusome"] > span:nth-child(2) { color: #fff; }
+html:not(.dark) .app-look aside.app-frame-sidebar .sidebar-brand > span:last-child { color: #f5c84b; }
+html:not(.dark) .app-look aside.app-frame-sidebar > div:last-child a:not(.sidebar-logout) { color: rgba(255, 255, 255, 0.84); }
+html:not(.dark) .app-look aside.app-frame-sidebar > div:last-child a:not(.sidebar-logout):hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+html:not(.dark) .app-look aside.app-frame-sidebar .sidebar-nav { scrollbar-color: rgba(255, 255, 255, 0.24) transparent; }
+html:not(.dark) .app-look aside.app-frame-sidebar .sidebar-nav::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.22); }
+html:not(.dark) .app-look aside.app-frame-sidebar .sidebar-nav::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.36); }
+html:not(.dark) .app-look aside.app-frame-sidebar .sidebar-logout {
+  position: relative; z-index: 1; justify-content: center; color: #fff;
+  background: #1464e6; border: 1px solid rgba(255, 255, 255, 0.14);
+  padding-top: 0.6rem; padding-bottom: 0.6rem; margin-top: 0.35rem;
+}
+html:not(.dark) .app-look aside.app-frame-sidebar .sidebar-logout:hover { background: #2a8bf5; color: #fff; }
+html.dark .app-look aside.app-frame-sidebar .sidebar-logout {
+  position: relative; z-index: 1; justify-content: center; color: #fff; background: #1b3fa0; padding-top: 0.6rem; padding-bottom: 0.6rem; margin-top: 0.35rem;
+}
+html.dark .app-look aside.app-frame-sidebar .sidebar-logout:hover { background: #3a5fc4; color: #fff; }
+html.dark .app-look aside.app-frame-sidebar .student-mascot .mascot-quote { color: #fff; }
+html.dark .app-look aside.app-frame-sidebar .student-mascot p { color: #f5b301; }
+/* The mascot fills whatever room is left under the menu (the menu never shrinks for it): the robot and
+   its decorative backdrop step down in size as the sidebar gets shorter, and hide when there is no room. */
 .student-mascot { display: none; position: relative; z-index: 0; text-align: center; padding: 0 0.75rem 0.5rem; overflow: hidden; }
-/* the blue band that flows across the sidebar, its lower edge a navy dome over the mascot */
+/* The dark-theme wave behind the mascot; light mode replaces it with a soft glass-like glow. */
 .student-mascot::before {
   content: ''; position: absolute; left: 0; right: 0; bottom: 91px; height: 186px; pointer-events: none; z-index: -1;
   background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 570 450' preserveAspectRatio='none'><defs><linearGradient id='b' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='%23022f94'/><stop offset='.55' stop-color='%230440c4'/><stop offset='1' stop-color='%230a50da'/></linearGradient></defs><path fill='url(%23b)' d='M0 255C120 205 230 165 340 155C430 147 500 125 570 88V372C500 300 400 240 270 240C140 240 40 320 0 430Z'/><path fill='%231a66e6' opacity='.28' d='M0 255C120 205 230 165 340 155C430 147 500 125 570 88V170C470 205 400 196 300 200C190 206 90 240 0 318Z'/></svg>") center / 100% 100% no-repeat;
@@ -1156,7 +1303,11 @@ html.dark {
 
 @media (prefers-reduced-motion: reduce) {
   .card, .dash-box, .sd-card, .stat-card, .stat-card-action, .sd-tile, .sd-jump, .dash-chip, .usage-card,
-  .stat-card::before, .stat-card .stat-crest { transition: none !important; }
+  .stat-card::before, .stat-card .stat-crest,
+  .app-look aside.app-frame-sidebar .hub-link::before,
+  .app-look aside.app-frame-sidebar .hub-link::after { transition: none !important; animation: none !important; }
+  .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover > span:first-child,
+  .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible > span:first-child { transform: none !important; }
   .card:hover, .stat-card-action:hover, .sd-tile:hover, .sd-jump:hover, .dash-chip:hover, .usage-card:hover,
   .dash-box [class~="group"]:hover > [class~="rounded-2xl"]:first-child,
   [class*="hover:border"]:hover, [class*="hover:shadow"]:hover { transform: none !important; }

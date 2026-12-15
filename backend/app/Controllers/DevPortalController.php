@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace eSpace\App\Controllers;
 
 use eSpace\App\Services\SchoolProvisioner;
+use eSpace\App\Support\IndependentStudentAccess;
 use eSpace\App\Support\Tenant;
 
 /**
@@ -547,6 +548,140 @@ class DevPortalController extends Controller
             'class_found' => $classId !== null,
             'departments' => $enrolled,
         ], 'Login created');
+    }
+
+    /**
+     * Create an independent learner directly from the portal, with access to shared content across
+     * classes. Credentials are returned once for the operator to share with the learner.
+     * POST /api/devportal/independent-students
+     */
+    public function createIndependentStudent(): void
+    {
+        if (!$this->guard()) {
+            return;
+        }
+
+        $schoolCode = trim((string) $this->input('school_code', ''));
+        $firstName = trim((string) $this->input('first_name', ''));
+        $lastName = trim((string) $this->input('last_name', ''));
+        $email = trim((string) $this->input('email', ''));
+        $phone = trim((string) $this->input('phone', ''));
+        $gender = strtolower(trim((string) $this->input('gender', 'other')));
+
+        $errors = [];
+        if ($firstName === '' || mb_strlen($firstName) > 50) {
+            $errors['first_name'] = 'Enter a first name up to 50 characters';
+        }
+        if ($lastName === '' || mb_strlen($lastName) > 50) {
+            $errors['last_name'] = 'Enter a last name up to 50 characters';
+        }
+        if ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100)) {
+            $errors['email'] = 'Enter a valid email address up to 100 characters';
+        }
+        if (strlen($phone) > 20) {
+            $errors['phone'] = 'Phone number must be 20 characters or fewer';
+        }
+        if (!in_array($gender, ['male', 'female', 'other'], true)) {
+            $errors['gender'] = 'Choose male, female, or other';
+        }
+        if ($errors) {
+            $this->validationError($errors);
+            return;
+        }
+
+        $space = Tenant::find($schoolCode);
+        if (!$space || $space['kind'] !== 'independent' || $space['status'] !== 'active') {
+            $this->validationError(['school_code' => 'Choose an active independent learners space']);
+            return;
+        }
+
+        try {
+            $db = Tenant::connect($space['db_name']);
+            if (!IndependentStudentAccess::supportsAllClassesAccess($db)) {
+                $this->error('Run database updates for this independent space before adding learners.', 409);
+                return;
+            }
+
+            $this->copyContentInto($db, 'A');
+
+            $db->beginTransaction();
+            if ($email !== '') {
+                $emailCheck = $db->prepare('SELECT 1 FROM students WHERE email = ? LIMIT 1');
+                $emailCheck->execute([$email]);
+                if ($emailCheck->fetchColumn()) {
+                    $db->rollBack();
+                    $this->validationError(['email' => 'This email is already in use in the selected space']);
+                    return;
+                }
+            }
+
+            $slug = static function (string $value): string {
+                return preg_replace('/[^a-z0-9]+/', '', strtolower($value)) ?: '';
+            };
+            $base = trim($slug($firstName) . '.' . $slug($lastName), '.') ?: 'learner';
+            $base = substr($base, 0, 50);
+            $usernameCheck = $db->prepare('SELECT 1 FROM students WHERE username = ? LIMIT 1');
+            for ($n = 1; ; $n++) {
+                $suffix = $n === 1 ? '' : (string) $n;
+                $username = substr($base, 0, 50 - strlen($suffix)) . $suffix;
+                $usernameCheck->execute([$username]);
+                if (!$usernameCheck->fetchColumn()) {
+                    break;
+                }
+            }
+
+            do {
+                $admissionNumber = 'IND-' . strtoupper(bin2hex(random_bytes(5)));
+                $admissionCheck = $db->prepare('SELECT 1 FROM students WHERE admission_number = ? LIMIT 1');
+                $admissionCheck->execute([$admissionNumber]);
+            } while ($admissionCheck->fetchColumn());
+
+            $password = SchoolProvisioner::password(8);
+            $db->prepare(
+                "INSERT INTO students (username, email, password, role, phone, is_active, admission_number, first_name, last_name, gender, class_id, all_classes_access, created_at, updated_at)
+                 VALUES (?, ?, ?, 'student', ?, 1, ?, ?, ?, ?, NULL, 1, NOW(), NOW())"
+            )->execute([
+                $username,
+                $email !== '' ? $email : null,
+                password_hash($password, PASSWORD_BCRYPT),
+                $phone !== '' ? $phone : null,
+                $admissionNumber,
+                $firstName,
+                $lastName,
+                $gender,
+            ]);
+            $studentId = (int) $db->lastInsertId();
+
+            $year = $db->query('SELECT name FROM academic_years WHERE is_current = 1 ORDER BY id DESC LIMIT 1')->fetchColumn() ?: date('Y');
+            $departments = $db->query('SELECT id FROM departments WHERE deleted_at IS NULL')->fetchAll(\PDO::FETCH_COLUMN);
+            $enrollment = $db->prepare(
+                "INSERT INTO student_department_enrollments (student_id, department_id, academic_year, class_id, start_date, status, enrolled_at, created_at, updated_at)
+                 VALUES (?, ?, ?, NULL, CURDATE(), 'active', NOW(), NOW(), NOW())"
+            );
+            foreach ($departments as $departmentId) {
+                $enrollment->execute([$studentId, (int) $departmentId, $year]);
+            }
+            $db->commit();
+        } catch (\Throwable $e) {
+            if (isset($db) && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            error_log('Create independent student failed: ' . $e->getMessage());
+            $this->error('Creating the learner failed: ' . $e->getMessage(), 500);
+            return;
+        }
+
+        $login = Tenant::loginFor($username, $space['code']);
+        $this->audit('create_independent_student', $space['code'], "{$firstName} {$lastName} · {$login}");
+        $this->success([
+            'student_id' => $studentId,
+            'school_code' => $space['code'],
+            'login' => $login,
+            'username' => $username,
+            'is_default_space' => Tenant::independentCode() === $space['code'],
+            'password' => $password,
+            'all_classes_access' => true,
+        ], 'Independent learner created');
     }
 
     // ------------------------------------------------------------------ database updates

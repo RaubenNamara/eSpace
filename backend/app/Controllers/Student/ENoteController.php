@@ -8,6 +8,7 @@ use eSpace\App\Controllers\Controller;
 use eSpace\App\Support\AssignmentRemoval;
 use eSpace\App\Services\ENoteDuplicateGuard;
 use eSpace\App\Services\ENoteAssessmentReach;
+use eSpace\App\Support\IndependentStudentAccess;
 
 /**
  * Student eNotes Controller
@@ -91,6 +92,7 @@ class ENoteController extends Controller
      */
     public static function visibilityClause(): string
     {
+        $classAccessOverride = IndependentStudentAccess::classAccessOverrideSql(\eSpace\Config\Database::getInstance());
         return "et.status = 'published' AND et.deleted_at IS NULL AND EXISTS (
             SELECT 1 FROM student_department_enrollments sde
             LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
@@ -102,6 +104,7 @@ class ENoteController extends Controller
                 (et.class_id IS NULL AND et.class_group_name IS NULL)
                 OR sde.class_id = et.class_id
                 OR (et.class_group_name IS NOT NULL AND sde_c.name = et.class_group_name)
+                {$classAccessOverride}
               )
               AND et.published_at <= COALESCE(sde.end_date, NOW())
         ) AND NOT EXISTS (

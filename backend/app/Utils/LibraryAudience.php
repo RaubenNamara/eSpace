@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace eSpace\App\Utils;
 
+use eSpace\App\Support\IndependentStudentAccess;
+
 /**
  * Which classes (streams) can see an eLibrary book. A teacher ticks the streams when uploading or
  * editing a book; each ticked stream is a row in library_book_classes. A book with rows is seen
@@ -48,13 +50,20 @@ final class LibraryAudience
      * SQL (to AND onto a student-enrollment check): the book has no class list, or the enrollment's
      * stream is on it. $book is the books alias, $classIdSql the stream's column or placeholder.
      */
-    public static function clause(\PDO $db, string $book = 'lb', string $classIdSql = 'sde.class_id'): string
+    public static function clause(
+        \PDO $db,
+        string $book = 'lb',
+        string $classIdSql = 'sde.class_id',
+        ?string $studentIdSql = 'sde.student_id'
+    ): string
     {
         if (!self::exists($db)) {
             return '1=1';
         }
+        $allClassesOverride = $studentIdSql === null ? '' : IndependentStudentAccess::classAccessOverrideSql($db, $studentIdSql);
         return "(NOT EXISTS (SELECT 1 FROM library_book_classes lbc_any WHERE lbc_any.book_id = {$book}.id)
-                 OR EXISTS (SELECT 1 FROM library_book_classes lbc_me WHERE lbc_me.book_id = {$book}.id AND lbc_me.class_id = {$classIdSql}))";
+                 OR EXISTS (SELECT 1 FROM library_book_classes lbc_me WHERE lbc_me.book_id = {$book}.id AND lbc_me.class_id = {$classIdSql})
+                 {$allClassesOverride})";
     }
 
     /** The class ids sent by the form: an array, a JSON array or "1,2,3"; null when not sent */
