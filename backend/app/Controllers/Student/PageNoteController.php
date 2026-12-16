@@ -7,6 +7,7 @@ namespace eSpace\App\Controllers\Student;
 use eSpace\App\Utils\LibraryAudience;
 use eSpace\App\Controllers\Controller;
 use eSpace\App\Support\IndependentStudentAccess;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Student's own private per-page summary/notes - a small "what I understood from this page" box,
@@ -41,7 +42,8 @@ class PageNoteController extends Controller
     // page they're actually allowed to read.
     private function enoteVisibilityClause(): string
     {
-        $classAccessOverride = IndependentStudentAccess::classAccessOverrideSql($this->getDb());
+        $db = $this->getDb();
+        $classAccessOverride = IndependentStudentAccess::classAccessOverrideSql($db);
         return "et.status = 'published' AND et.deleted_at IS NULL AND EXISTS (
             SELECT 1 FROM student_department_enrollments sde
             LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
@@ -62,12 +64,13 @@ class PageNoteController extends Controller
               AND ste.teacher_id = et.teacher_id
               AND ste.department_id = et.department_id
               AND ste.status = 'withdrawn'
-        )";
+        ) AND " . StudentAccess::contentClassScopeSql($db, 'et');
     }
 
     // Mirrors Student\LibraryController::visibilityClause().
     private function libraryVisibilityClause(): string
     {
+        $db = $this->getDb();
         return "lb.status = 'published' AND lb.deleted_at IS NULL AND EXISTS (
             SELECT 1 FROM student_department_enrollments sde
             WHERE sde.student_id = :student_id
@@ -75,7 +78,8 @@ class PageNoteController extends Controller
               AND sde.deleted_at IS NULL
               AND sde.status = 'active'
               AND lb.published_at <= COALESCE(sde.end_date, NOW())
-              AND " . LibraryAudience::clause($this->getDb()) . "
+              AND " . LibraryAudience::clause($db) . "
+              AND " . StudentAccess::contentClassScopeSql($db, 'lb') . "
         ) AND NOT EXISTS (
             SELECT 1 FROM student_teacher_enrollments ste
             WHERE ste.student_id = :student_id_te

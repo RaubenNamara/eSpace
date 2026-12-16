@@ -6,6 +6,7 @@ namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Controllers\Controller;
 use eSpace\App\Support\IndependentStudentAccess;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Student's own private text highlights on an eNote page - each row is one highlighted span,
@@ -41,7 +42,8 @@ class PageHighlightController extends Controller
     // Mirrors Student\ENoteController::visibilityClause().
     private function visibilityClause(): string
     {
-        $classAccessOverride = IndependentStudentAccess::classAccessOverrideSql($this->getDb());
+        $db = $this->getDb();
+        $classAccessOverride = IndependentStudentAccess::classAccessOverrideSql($db);
         return "et.status = 'published' AND et.deleted_at IS NULL AND EXISTS (
             SELECT 1 FROM student_department_enrollments sde
             LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
@@ -62,7 +64,7 @@ class PageHighlightController extends Controller
               AND ste.teacher_id = et.teacher_id
               AND ste.department_id = et.department_id
               AND ste.status = 'withdrawn'
-        )";
+        ) AND " . StudentAccess::contentClassScopeSql($db, 'et');
     }
 
     private function assertPageAccessible(int $pageId, int $studentId): bool

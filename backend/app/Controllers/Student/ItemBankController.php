@@ -7,6 +7,7 @@ namespace eSpace\App\Controllers\Student;
 use eSpace\App\Controllers\Controller;
 use eSpace\App\Utils\ItemBankCover;
 use eSpace\App\Utils\ItemBankDownload;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Student Item Bank Controller
@@ -48,6 +49,7 @@ class ItemBankController extends Controller
      */
     public static function visibilityClause(): string
     {
+        $db = \eSpace\Config\Database::getInstance();
         // Item bank papers are for the whole department, like eLibrary books: every learner taking
         // the subject's department sees them, whatever class or stream the teacher picked
         return "q.status = 'published' AND q.deleted_at IS NULL AND EXISTS (
@@ -57,6 +59,7 @@ class ItemBankController extends Controller
               AND sde.deleted_at IS NULL
               AND sde.status = 'active'
               AND q.published_at <= COALESCE(sde.end_date, NOW())
+              AND " . StudentAccess::contentClassScopeSql($db, 'q') . "
         ) AND NOT EXISTS (
             SELECT 1 FROM student_teacher_enrollments ste
             WHERE ste.student_id = :student_id_te

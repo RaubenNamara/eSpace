@@ -96,6 +96,10 @@
         <span v-if="row.class" class="text-gray-700 dark:text-gray-200">{{ row.class }}</span>
         <span v-else class="text-amber-600 dark:text-amber-400 text-xs font-semibold">No class</span>
       </template>
+      <template #cell-admission_number="{ row }">
+        <span v-if="row.is_content_only" class="inline-flex px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 text-[11px] font-semibold">Content only</span>
+        <span v-else class="text-gray-600 dark:text-gray-300">{{ row.admission_number || '-' }}</span>
+      </template>
       <template #cell-gender="{ row }">
         <span class="capitalize text-gray-600 dark:text-gray-300">{{ row.gender || '-' }}</span>
       </template>
@@ -137,7 +141,7 @@
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                 >
               </div>
-              <div>
+              <div v-if="!formData.is_content_only">
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Reg No *</label>
                 <input
                   v-model="formData.admission_number"
@@ -145,6 +149,29 @@
                   required
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                 >
+              </div>
+              <label v-if="isSuperAdmin" class="sm:col-span-2 flex items-start gap-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/30 p-3 cursor-pointer">
+                <input v-model="formData.is_content_only" type="checkbox" class="mt-1 h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                <span>
+                  <span class="block text-sm font-semibold text-gray-900 dark:text-white">Content-only account</span>
+                  <span class="block text-xs text-gray-600 dark:text-gray-300">For a learner who is not in the SMIS school register. No admission number; this account is excluded from SMIS sync.</span>
+                </span>
+              </label>
+              <div v-if="formData.is_content_only" class="sm:col-span-2 rounded-xl bg-gray-50 dark:bg-gray-900 p-4 space-y-3">
+                <p class="text-sm font-semibold text-gray-900 dark:text-white">Content access</p>
+                <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200">
+                  <input v-model="formData.all_classes_access" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                  <span>Allow content from all classes</span>
+                </label>
+                <p class="text-xs text-gray-500 dark:text-gray-400">If unchecked, assign the learner to one class below. Shared materials and eNotes remain read-only.</p>
+                <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                  <input v-model="formData.can_use_chat" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                  <span>Allow Chats</span>
+                </label>
+                <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                  <input v-model="formData.can_view_classmates" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                  <span>Allow viewing classmates</span>
+                </label>
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Gender</label>
@@ -155,6 +182,7 @@
                   <option value="">Select Gender</option>
                   <option value="male">Male</option>
                   <option value="female">Female</option>
+                  <option value="other">Other</option>
                 </select>
               </div>
               <div>
@@ -162,6 +190,7 @@
                 <select
                   v-model="formData.class_id"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
+                  :required="formData.is_content_only && !formData.all_classes_access"
                 >
                   <option value="">No Class</option>
                   <option v-for="cls in classes" :key="cls.id" :value="cls.id">
@@ -228,7 +257,7 @@
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                 >
               </div>
-              <div>
+              <div v-if="!editFormData.is_content_only">
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Reg No *</label>
                 <input
                   v-model="editFormData.admission_number"
@@ -237,6 +266,7 @@
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                 >
               </div>
+              <p v-else class="text-sm text-gray-500 dark:text-gray-400">Content-only accounts do not have an admission number.</p>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Gender</label>
                 <select
@@ -313,8 +343,8 @@
               </svg>
             </div>
           </div>
-          <h2 class="text-xl font-bold text-gray-900 dark:text-white text-center mb-2">Password Regenerated</h2>
-          <p class="text-gray-600 dark:text-gray-400 text-center mb-6">The student's password has been reset to their admission number.</p>
+          <h2 class="text-xl font-bold text-gray-900 dark:text-white text-center mb-2">{{ credentialMode === 'created' ? 'Student Created' : 'Password Regenerated' }}</h2>
+          <p class="text-gray-600 dark:text-gray-400 text-center mb-6">{{ credentialMode === 'created' ? 'Copy these generated credentials and share them with the learner. The password will not be shown again.' : 'The student can sign in with this new password.' }}</p>
 
           <div class="bg-gray-50 dark:bg-gray-950 rounded-lg p-4 mb-6">
             <div class="mb-3">
@@ -332,7 +362,7 @@
           </div>
 
           <a
-            v-if="regeneratedPassword.studentId"
+            v-if="regeneratedPassword.studentId && regeneratedPassword.canPrintSlip"
             :href="`/slips?student_id=${regeneratedPassword.studentId}&print=1`"
             target="_blank"
             rel="noopener"
@@ -386,7 +416,7 @@ const bulkAssignClassId = ref('')
 
 interface Student {
   id: number
-  admission_number: string
+  admission_number: string | null
   first_name: string
   last_name: string
   is_active: number
@@ -400,6 +430,10 @@ interface Student {
   profile_photo?: string | null
   username?: string
   email?: string
+  is_content_only?: number | boolean
+  all_classes_access?: number | boolean
+  can_use_chat?: number | boolean
+  can_view_classmates?: number | boolean
 }
 
 interface Class {
@@ -421,8 +455,9 @@ const showImport = ref(false)
 const showEditModal = ref(false)
 const showPhotoModal = ref(false)
 const showPasswordModal = ref(false)
+const credentialMode = ref<'created' | 'reset'>('reset')
 const classFilter = usePersistedRef('admin-students-class-filter', '')
-const regeneratedPassword = ref<{ username: string; password: string; studentId?: number }>({
+const regeneratedPassword = ref<{ username: string; password: string; studentId?: number; canPrintSlip?: boolean }>({
   username: '',
   password: ''
 })
@@ -432,7 +467,11 @@ const formData = ref({
   last_name: '',
   admission_number: '',
   gender: '',
-  class_id: ''
+  class_id: '',
+  is_content_only: false,
+  all_classes_access: false,
+  can_use_chat: false,
+  can_view_classmates: false
 })
 
 const editFormData = ref({
@@ -443,7 +482,8 @@ const editFormData = ref({
   gender: '',
   class_id: '',
   is_active: 1,
-  profile_photo: null as string | null
+  profile_photo: null as string | null,
+  is_content_only: false
 })
 
 const fetchClasses = async () => {
@@ -568,6 +608,13 @@ const createStudent = async () => {
       last_name: formData.value.last_name,
       admission_number: formData.value.admission_number
     }
+
+    if (formData.value.is_content_only) {
+      payload.is_content_only = true
+      payload.all_classes_access = formData.value.all_classes_access
+      payload.can_use_chat = formData.value.can_use_chat
+      payload.can_view_classmates = formData.value.can_view_classmates
+    }
     
     if (formData.value.gender) payload.gender = formData.value.gender
     if (formData.value.class_id) payload.class_id = parseInt(formData.value.class_id)
@@ -576,6 +623,14 @@ const createStudent = async () => {
     
     if (response.data.success) {
       const createdName = formData.value.first_name + ' ' + formData.value.last_name
+      if (response.data.data?.is_content_only) {
+        credentialMode.value = 'created'
+        regeneratedPassword.value = {
+          username: response.data.data.username,
+          password: response.data.data.password
+        }
+        showPasswordModal.value = true
+      }
       showCreateModal.value = false
       resetFormData()
       successMessage.value = `Student "${createdName}" created successfully!`
@@ -600,11 +655,12 @@ const editStudent = (student: Student) => {
     id: student.id,
     first_name: student.first_name,
     last_name: student.last_name,
-    admission_number: student.admission_number,
+    admission_number: student.admission_number || '',
     gender: student.gender || '',
     class_id: student.class_id?.toString() || '',
     is_active: student.is_active,
-    profile_photo: student.profile_photo || null
+    profile_photo: student.profile_photo || null,
+    is_content_only: !!student.is_content_only
   }
   showEditModal.value = true
 }
@@ -681,7 +737,11 @@ const resetFormData = () => {
     last_name: '',
     admission_number: '',
     gender: '',
-    class_id: ''
+    class_id: '',
+    is_content_only: false,
+    all_classes_access: false,
+    can_use_chat: false,
+    can_view_classmates: false
   }
 }
 
@@ -696,8 +756,10 @@ const regeneratePassword = async (student: Student) => {
       regeneratedPassword.value = {
         username: response.data.data.username,
         password: response.data.data.new_password,
-        studentId: student.id
+        studentId: student.id,
+        canPrintSlip: !!student.admission_number
       }
+      credentialMode.value = 'reset'
       showPasswordModal.value = true
     } else {
       toast.error(response.data.message || 'Failed to regenerate password')

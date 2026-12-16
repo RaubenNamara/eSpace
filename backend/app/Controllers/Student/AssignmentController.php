@@ -19,6 +19,11 @@ class AssignmentController extends Controller
         $this->pdo = Database::getInstance();
     }
 
+    private function assignmentClassScopeSql(): string
+    {
+        return \eSpace\App\Support\StudentAccess::assignmentClassScopeSql($this->pdo);
+    }
+
     /**
      * Get student's assignments
      */
@@ -76,11 +81,7 @@ class AssignmentController extends Controller
                     SELECT 1 FROM student_department_enrollments sde
                     LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
                     WHERE sde.student_id = :student_id_enroll
-                      AND (
-                        sde.class_id = a.class_id
-                        OR (a.class_group_name IS NOT NULL AND sde_c.name = a.class_group_name)
-                        OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = sde.class_id)
-                      )
+                      AND " . $this->assignmentClassScopeSql() . "
                       AND sde.department_id = s.department_id
                       AND sde.deleted_at IS NULL
                       AND sde.status = 'active'
@@ -229,11 +230,7 @@ class AssignmentController extends Controller
                     SELECT 1 FROM student_department_enrollments sde
                     LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
                     WHERE sde.student_id = :student_id
-                      AND (
-                        sde.class_id = a.class_id
-                        OR (a.class_group_name IS NOT NULL AND sde_c.name = a.class_group_name)
-                        OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = sde.class_id)
-                      )
+                      AND " . $this->assignmentClassScopeSql() . "
                       AND sde.department_id = s.department_id
                       AND sde.deleted_at IS NULL
                       AND sde.status = 'active'
@@ -1139,11 +1136,7 @@ class AssignmentController extends Controller
                      SELECT 1 FROM student_department_enrollments sde
                      LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
                      WHERE sde.student_id = :student_id
-                       AND (
-                         sde.class_id = a.class_id
-                         OR (a.class_group_name IS NOT NULL AND sde_c.name = a.class_group_name)
-                         OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = sde.class_id)
-                       )
+                       AND " . $this->assignmentClassScopeSql() . "
                        AND sde.department_id = (SELECT department_id FROM subjects WHERE id = a.subject_id)
                        AND sde.deleted_at IS NULL
                        AND sde.status = 'active'
@@ -1349,11 +1342,7 @@ class AssignmentController extends Controller
                  SELECT 1 FROM student_department_enrollments sde
                  LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
                  WHERE sde.student_id = :student_id
-                   AND (
-                     sde.class_id = a.class_id
-                     OR (a.class_group_name IS NOT NULL AND sde_c.name = a.class_group_name)
-                     OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = sde.class_id)
-                   )
+                   AND " . $this->assignmentClassScopeSql() . "
                    AND sde.department_id = (SELECT department_id FROM subjects WHERE id = a.subject_id)
                    AND sde.deleted_at IS NULL
                    AND sde.status = 'active'

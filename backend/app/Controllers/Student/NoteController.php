@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Controllers\Controller;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Student Note Controller
@@ -51,11 +52,11 @@ class NoteController extends Controller
     /**
      * Get student's department ID
      */
-    private function getStudentDepartmentId(): ?int
+    private function getStudentDepartmentIds(): array
     {
         $studentId = $this->getStudentId();
         if (!$studentId) {
-            return null;
+            return [];
         }
 
         $db = $this->getDb();
@@ -63,12 +64,29 @@ class NoteController extends Controller
             SELECT department_id
             FROM student_department_enrollments
             WHERE student_id = :student_id AND deleted_at IS NULL AND status = 'active'
-            LIMIT 1
+            ORDER BY id
         ");
         $stmt->execute(['student_id' => $studentId]);
-        $enrollment = $stmt->fetch();
+        $departmentIds = array_values(array_unique(array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN))));
 
-        return $enrollment ? (int) $enrollment['department_id'] : null;
+        if (!StudentAccess::allows($db, $studentId, 'is_content_only', false)) {
+            return array_slice($departmentIds, 0, 1);
+        }
+
+        return $departmentIds;
+    }
+
+    private function departmentScope(array $departmentIds, string $prefix): array
+    {
+        $placeholders = [];
+        $params = [];
+        foreach ($departmentIds as $index => $departmentId) {
+            $key = $prefix . $index;
+            $placeholders[] = ':' . $key;
+            $params[$key] = $departmentId;
+        }
+
+        return ['(' . implode(', ', $placeholders) . ')', $params];
     }
 
     /**
@@ -88,8 +106,8 @@ class NoteController extends Controller
             return;
         }
 
-        $departmentId = $this->getStudentDepartmentId();
-        if (!$departmentId) {
+        $departmentIds = $this->getStudentDepartmentIds();
+        if (!$departmentIds) {
             $this->success(['notes' => [], 'message' => 'No department enrollment found']);
             return;
         }
@@ -102,23 +120,22 @@ class NoteController extends Controller
         $db = $this->getDb();
         
         // Build query - only show published notes assigned to student's department
+        [$departmentPlaceholders, $departmentParams] = $this->departmentScope($departmentIds, 'department_id_');
         $where = [
             'n.deleted_at IS NULL',
             'n.is_published = 1',
             'n.assigned_to = :assigned_to',
-            'n.assigned_id = :department_id',
+            "n.assigned_id IN {$departmentPlaceholders}",
             'NOT EXISTS (
                 SELECT 1 FROM student_teacher_enrollments ste
                 WHERE ste.student_id = :student_id_te AND ste.teacher_id = n.created_by
-                  AND ste.department_id = :department_id_te AND ste.status = \'withdrawn\'
+                  AND ste.department_id = n.assigned_id AND ste.status = \'withdrawn\'
             )'
         ];
         $params = [
             'assigned_to' => 'department',
-            'department_id' => $departmentId,
             'student_id_te' => $studentId,
-            'department_id_te' => $departmentId,
-        ];
+        ] + $departmentParams;
 
         if (!empty($search)) {
             $where[] = '(title LIKE :search OR content LIKE :search)';
@@ -192,14 +209,15 @@ class NoteController extends Controller
             return;
         }
 
-        $departmentId = $this->getStudentDepartmentId();
-        if (!$departmentId) {
+        $departmentIds = $this->getStudentDepartmentIds();
+        if (!$departmentIds) {
             $this->error('No department enrollment found', 403);
             return;
         }
 
         $id = (int) $id;
         $db = $this->getDb();
+        [$departmentPlaceholders, $departmentParams] = $this->departmentScope($departmentIds, 'department_id_');
 
         $sql = "SELECT n.*,
                        s.name as subject_name,
@@ -217,12 +235,12 @@ class NoteController extends Controller
                 WHERE n.id = :id
                   AND n.is_published = 1
                   AND n.assigned_to = :assigned_to
-                  AND n.assigned_id = :department_id
+                  AND n.assigned_id IN {$departmentPlaceholders}
                   AND n.deleted_at IS NULL
                   AND NOT EXISTS (
                       SELECT 1 FROM student_teacher_enrollments ste
                       WHERE ste.student_id = :student_id_te AND ste.teacher_id = n.created_by
-                        AND ste.department_id = :department_id_te AND ste.status = 'withdrawn'
+                        AND ste.department_id = n.assigned_id AND ste.status = 'withdrawn'
                   )";
 
         $stmt = $db->prepare($sql);
@@ -231,10 +249,8 @@ class NoteController extends Controller
             'student_id' => $studentId,
             'student_id_bookmark' => $studentId,
             'assigned_to' => 'department',
-            'department_id' => $departmentId,
             'student_id_te' => $studentId,
-            'department_id_te' => $departmentId,
-        ]);
+        ] + $departmentParams);
         $note = $stmt->fetch();
 
         if (!$note) {
@@ -280,9 +296,14 @@ class NoteController extends Controller
         $db = $this->getDb();
 
         // Check if note exists and is accessible
-        $departmentId = $this->getStudentDepartmentId();
-        $stmt = $db->prepare("SELECT id FROM notes WHERE id = :id AND is_published = 1 AND assigned_to = :assigned_to AND assigned_id = :department_id AND deleted_at IS NULL");
-        $stmt->execute(['id' => $id, 'assigned_to' => 'department', 'department_id' => $departmentId]);
+        $departmentIds = $this->getStudentDepartmentIds();
+        if (!$departmentIds) {
+            $this->error('No department enrollment found', 403);
+            return;
+        }
+        [$departmentPlaceholders, $departmentParams] = $this->departmentScope($departmentIds, 'department_id_');
+        $stmt = $db->prepare("SELECT id FROM notes WHERE id = :id AND is_published = 1 AND assigned_to = :assigned_to AND assigned_id IN {$departmentPlaceholders} AND deleted_at IS NULL");
+        $stmt->execute(['id' => $id, 'assigned_to' => 'department'] + $departmentParams);
         if (!$stmt->fetch()) {
             $this->notFound('Note not found or not accessible');
             return;
@@ -340,9 +361,14 @@ class NoteController extends Controller
         $db = $this->getDb();
 
         // Check if note exists and is accessible
-        $departmentId = $this->getStudentDepartmentId();
-        $stmt = $db->prepare("SELECT id FROM notes WHERE id = :id AND is_published = 1 AND assigned_to = :assigned_to AND assigned_id = :department_id AND deleted_at IS NULL");
-        $stmt->execute(['id' => $id, 'assigned_to' => 'department', 'department_id' => $departmentId]);
+        $departmentIds = $this->getStudentDepartmentIds();
+        if (!$departmentIds) {
+            $this->error('No department enrollment found', 403);
+            return;
+        }
+        [$departmentPlaceholders, $departmentParams] = $this->departmentScope($departmentIds, 'department_id_');
+        $stmt = $db->prepare("SELECT id FROM notes WHERE id = :id AND is_published = 1 AND assigned_to = :assigned_to AND assigned_id IN {$departmentPlaceholders} AND deleted_at IS NULL");
+        $stmt->execute(['id' => $id, 'assigned_to' => 'department'] + $departmentParams);
         if (!$stmt->fetch()) {
             $this->notFound('Note not found or not accessible');
             return;

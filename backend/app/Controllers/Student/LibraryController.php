@@ -6,6 +6,7 @@ namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Utils\LibraryAudience;
 use eSpace\App\Controllers\Controller;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Student Library Controller
@@ -49,6 +50,7 @@ class LibraryController extends Controller
      */
     private function visibilityClause(): string
     {
+        $db = $this->getDb();
         return "lb.status = 'published' AND lb.deleted_at IS NULL AND EXISTS (
             SELECT 1 FROM student_department_enrollments sde
             WHERE sde.student_id = :student_id
@@ -56,7 +58,8 @@ class LibraryController extends Controller
               AND sde.deleted_at IS NULL
               AND sde.status = 'active'
               AND lb.published_at <= COALESCE(sde.end_date, NOW())
-              AND " . LibraryAudience::clause($this->getDb()) . "
+              AND " . LibraryAudience::clause($db) . "
+              AND " . StudentAccess::contentClassScopeSql($db, 'lb') . "
         ) AND NOT EXISTS (
             SELECT 1 FROM student_teacher_enrollments ste
             WHERE ste.student_id = :student_id_te

@@ -445,6 +445,10 @@ class AuthService extends Service
             $userData['first_name'] = $user['first_name'] ?? null;
             $userData['last_name'] = $user['last_name'] ?? null;
             $userData['admission_number'] = $user['admission_number'] ?? null;
+            $userData['is_content_only'] = !empty($user['is_content_only']);
+            $userData['all_classes_access'] = !empty($user['all_classes_access']);
+            $userData['can_use_chat'] = array_key_exists('can_use_chat', $user) ? (bool) $user['can_use_chat'] : true;
+            $userData['can_view_classmates'] = array_key_exists('can_view_classmates', $user) ? (bool) $user['can_view_classmates'] : true;
         }
         
         // Add teacher_id for HODs who are also teachers

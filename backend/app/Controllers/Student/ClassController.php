@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Controllers\Controller;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Student Class Controller
@@ -53,14 +54,18 @@ class ClassController extends Controller
         }
 
         $db = $this->getDb();
+        $nonContentOnlyFilter = StudentAccess::nonContentOnlyFilterSql($db, 'se2');
+        $studentCount = StudentAccess::allows($db, $studentId, 'can_view_classmates', true)
+            ? '(SELECT COUNT(*) FROM student_department_enrollments se2
+                WHERE se2.class_id = c.id AND se2.department_id = sde.department_id
+                  AND se2.deleted_at IS NULL AND se2.status = \'active\'' . $nonContentOnlyFilter . ')'
+            : '0';
 
         try {
             $sql = "SELECT c.id, c.name, c.level, c.stream_name,
                            sde.department_id, sde.academic_year,
                            d.name as department_name,
-                           (SELECT COUNT(*) FROM student_department_enrollments se2
-                            WHERE se2.class_id = c.id AND se2.department_id = sde.department_id
-                              AND se2.deleted_at IS NULL AND se2.status = 'active') as student_count
+                           {$studentCount} as student_count
                     FROM student_department_enrollments sde
                     INNER JOIN classes c ON sde.class_id = c.id
                     LEFT JOIN departments d ON sde.department_id = d.id
@@ -97,6 +102,10 @@ class ClassController extends Controller
             $this->error('Student not found', 403);
             return;
         }
+        if (!StudentAccess::allows($this->getDb(), $studentId, 'can_view_classmates', true)) {
+            $this->error('Classmate access is disabled for this account', 403);
+            return;
+        }
 
         $classId = (int) $id;
         $departmentId = (int) $this->query('department_id', 0);
@@ -124,6 +133,7 @@ class ClassController extends Controller
         try {
             // admission_number is deliberately left out - it's also a student's login username,
             // so classmates shouldn't be able to see each other's.
+            $nonContentOnlyFilter = StudentAccess::nonContentOnlyFilterSql($db, 's');
             $sql = "SELECT se.id as enrollment_id, s.id as student_id, s.first_name, s.last_name, s.gender,
                            se.department_id, se.academic_year, se.class_id,
                            d.name as department_name, c.name as class_name, c.level, c.stream_name
@@ -136,6 +146,7 @@ class ClassController extends Controller
                       AND se.deleted_at IS NULL
                       AND se.status = 'active'
                       AND s.deleted_at IS NULL
+                      {$nonContentOnlyFilter}
                     ORDER BY s.last_name, s.first_name";
 
             $stmt = $db->prepare($sql);

@@ -49,7 +49,9 @@ export const useAuthStore = defineStore('auth', () => {
       phone: u.phone, is_active: u.is_active, email_verified_at: u.email_verified_at,
       teacher_id: u.teacher_id, must_change_password: u.must_change_password
     }
-    for (const k of ['first_name', 'last_name', 'admission_number']) if (u[k]) plain[k] = u[k]
+    for (const k of ['first_name', 'last_name', 'admission_number', 'is_content_only', 'all_classes_access', 'can_use_chat', 'can_view_classmates']) {
+      if (u[k] !== undefined && u[k] !== null) plain[k] = u[k]
+    }
     return plain
   }
 

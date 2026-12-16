@@ -6,6 +6,7 @@ namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Controllers\Controller;
 use eSpace\App\Services\ChatService;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Study groups: two to five classmates revising together towards a goal ("Photosynthesis before
@@ -32,15 +33,38 @@ class StudyGroupController extends Controller
         return \eSpace\Config\Database::getInstance();
     }
 
+    private function requireChatAccess(): bool
+    {
+        if (StudentAccess::allows($this->db(), $this->studentId(), 'can_use_chat', true)) {
+            return true;
+        }
+
+        $this->error('Chat access is disabled for this account', 403);
+        return false;
+    }
+
+    private function requireClassmateAccess(): bool
+    {
+        if (StudentAccess::allows($this->db(), $this->studentId(), 'can_view_classmates', true)) {
+            return true;
+        }
+
+        $this->error('Classmate access is disabled for this account', 403);
+        return false;
+    }
+
     /** Classmates: anyone sharing a class with this student in any of their departments */
     private function classmates(): array
     {
-        $stmt = $this->db()->prepare(
+        $db = $this->db();
+        $filters = StudentAccess::nonContentOnlyFilterSql($db, 's')
+            . StudentAccess::chatEnabledFilterSql($db, 's');
+        $stmt = $db->prepare(
             "SELECT DISTINCT s.id, s.first_name, s.last_name
                FROM student_department_enrollments a
                JOIN student_department_enrollments b ON b.class_id = a.class_id AND b.department_id = a.department_id AND b.deleted_at IS NULL
                JOIN students s ON s.id = b.student_id AND s.deleted_at IS NULL AND s.is_active = 1
-              WHERE a.student_id = ? AND a.deleted_at IS NULL AND b.student_id <> ?
+              WHERE a.student_id = ? AND a.deleted_at IS NULL AND b.student_id <> ?{$filters}
               ORDER BY s.first_name, s.last_name"
         );
         $stmt->execute([$this->studentId(), $this->studentId()]);
@@ -72,6 +96,12 @@ class StudyGroupController extends Controller
     {
         if (!$this->isAuthenticated()) {
             $this->unauthorized();
+            return;
+        }
+        if (!$this->requireChatAccess()) {
+            return;
+        }
+        if (!$this->requireClassmateAccess()) {
             return;
         }
         $db = $this->db();
@@ -107,7 +137,9 @@ class StudyGroupController extends Controller
 
         $this->success([
             'groups' => $groups,
-            'classmates' => array_map(static fn ($r) => ['id' => (int) $r['id'], 'name' => trim($r['first_name'] . ' ' . $r['last_name'])], $this->classmates()),
+            'classmates' => StudentAccess::allows($db, $this->studentId(), 'can_view_classmates', true)
+                ? array_map(static fn ($r) => ['id' => (int) $r['id'], 'name' => trim($r['first_name'] . ' ' . $r['last_name'])], $this->classmates())
+                : [],
             'subjects' => array_map(static fn ($r) => ['id' => (int) $r['id'], 'name' => $r['name']], $this->subjects()),
             'max_members' => self::MAX_MEMBERS,
         ]);
@@ -117,6 +149,12 @@ class StudyGroupController extends Controller
     {
         if (!$this->isAuthenticated()) {
             $this->unauthorized();
+            return;
+        }
+        if (!$this->requireChatAccess()) {
+            return;
+        }
+        if (!$this->requireClassmateAccess()) {
             return;
         }
         $me = $this->studentId();
@@ -186,6 +224,12 @@ class StudyGroupController extends Controller
             $this->unauthorized();
             return;
         }
+        if (!$this->requireChatAccess()) {
+            return;
+        }
+        if (!$this->requireClassmateAccess()) {
+            return;
+        }
         $id = (int) $this->routeParam('id');
         if (!$this->isMember($id)) {
             $this->notFound('Group not found');
@@ -210,6 +254,12 @@ class StudyGroupController extends Controller
     {
         if (!$this->isAuthenticated()) {
             $this->unauthorized();
+            return;
+        }
+        if (!$this->requireChatAccess()) {
+            return;
+        }
+        if (!$this->requireClassmateAccess()) {
             return;
         }
         $id = (int) $this->routeParam('id');
