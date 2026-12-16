@@ -273,6 +273,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'itembank', name: 'StudentItemBank', component: StudentItemBank },
       { path: 'itembank/:id/paper', name: 'StudentPaperReader', component: () => import('../pages/student/PaperReader.vue') },
       { path: 'chat', name: 'StudentChat', component: StudentChat, meta: { fullScreenChat: true } },
+      // Tusome AI (separate service) inside Tusome: pages/TusomeAi.vue
+      { path: 'ai', name: 'StudentTusomeAi', component: () => import('../pages/TusomeAi.vue') },
       { path: 'reports', redirect: '/student/dashboard' },
       { path: 'learning-map', name: 'StudentLearningMap', component: StudentLearningMap },
       { path: 'ask', name: 'StudentAskNotes', component: () => import('../pages/student/AskNotes.vue') },
@@ -364,6 +366,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'notes', name: 'TeacherNotes', component: TeacherNotes },
       { path: 'itembank', name: 'TeacherItemBank', component: TeacherItemBank },
       { path: 'chat', name: 'TeacherChat', component: TeacherChat, meta: { fullScreenChat: true } },
+      // Tusome AI (separate service) inside Tusome: pages/TusomeAi.vue
+      { path: 'ai', name: 'TeacherTusomeAi', component: () => import('../pages/TusomeAi.vue') },
       { path: 'reports', redirect: '/teacher/dashboard' },
       { path: 'engagement', name: 'TeacherEngagement', component: TeacherEngagement },
       { path: 'constructs', name: 'TeacherConstructs', component: TeacherConstructs },
@@ -456,6 +460,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'charts', name: 'HODCharts', component: HODCharts },
       { path: 'live-classes', name: 'HODLiveClasses', component: HODLiveClasses },
       { path: 'chat', name: 'HODChat', component: TeacherChat, meta: { fullScreenChat: true } },
+      // Tusome AI (separate service) inside Tusome: pages/TusomeAi.vue
+      { path: 'ai', name: 'HODTusomeAi', component: () => import('../pages/TusomeAi.vue') },
       { path: 'early-warning', name: 'HODEarlyWarning', component: () => import('../pages/teacher/EarlyWarning.vue') },
       { path: 'cases', name: 'HODCases', component: () => import('../pages/teacher/Cases.vue') },
       { path: 'case-records', name: 'HODCaseRecords', component: () => import('../pages/common/CaseRecords.vue') },
@@ -521,6 +527,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'charts', name: 'AdminCharts', component: AdminCharts },
       { path: 'live-classes', name: 'AdminLiveClasses', component: AdminLiveClasses },
       { path: 'chat', name: 'AdminChat', component: AdminChat, meta: { fullScreenChat: true } },
+      // Tusome AI (separate service) inside Tusome: pages/TusomeAi.vue
+      { path: 'ai', name: 'AdminTusomeAi', component: () => import('../pages/TusomeAi.vue') },
       // the super admin's own messages (students and teachers write to them) - the chat page teachers use
       { path: 'messages', name: 'AdminMessages', component: TeacherChat, meta: { fullScreenChat: true } },
       { path: 'marksheet', name: 'AdminMarksheet', component: AdminMarksheet },

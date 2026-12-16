@@ -41,6 +41,8 @@ Router::post('/api/learner-requests', 'eSpace\App\Controllers\LearnerRequestCont
 Router::post('/api/devportal/login', 'eSpace\App\Controllers\DevPortalController@login');
 Router::post('/api/devportal/logout', 'eSpace\App\Controllers\DevPortalController@logout');
 Router::get('/api/devportal/me', 'eSpace\App\Controllers\DevPortalController@me');
+// Tusome AI's AI Dashboard (library, training, models), for the team only
+Router::get('/api/devportal/tusome-ai', 'eSpace\App\Controllers\DevPortalController@tusomeAi');
 Router::get('/api/devportal/schools', 'eSpace\App\Controllers\DevPortalController@schools');
 Router::post('/api/devportal/schools', 'eSpace\App\Controllers\DevPortalController@createSchool');
 Router::put('/api/devportal/schools/{id}', 'eSpace\App\Controllers\DevPortalController@updateSchool');
@@ -63,6 +65,8 @@ Router::get('/api/public/stats', 'eSpace\App\Controllers\PublicStatsController@i
 // Student Voice (the school's anonymous feedback system) reads who teaches whom - with its own
 // secret key (STUDENT_VOICE_API_KEY), never a sign-in. Off when the key isn't set.
 Router::get('/api/integrations/student-voice/teaching', 'eSpace\App\Controllers\Integrations\StudentVoiceController@teaching');
+// Sign-in hand-off to Tusome AI: a signed, 2-minute, one-use pass (off unless TUSOME_AI_SSO_SECRET is set)
+Router::get('/api/integrations/tusome-ai/sso', 'eSpace\App\Controllers\Integrations\TusomeAiController@sso');
 // A parent's private weekly view of their child (the token is the key - see ParentLinkController)
 Router::get('/api/parent/{token}', 'eSpace\App\Controllers\ParentViewController@show');
 Router::get('/api/parent/{token}/report-card/{termId}', 'eSpace\App\Controllers\ParentViewController@reportCard');
