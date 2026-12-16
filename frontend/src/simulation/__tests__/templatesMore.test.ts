@@ -3,6 +3,7 @@ import { TEMPLATES } from '../templates'
 import { MORE_TEMPLATES } from '../templatesMore'
 import { TRADE_TEMPLATES } from '../templatesTrade'
 import { MODERN_TEMPLATES } from '../templatesModern'
+import { DIGITAL_TEMPLATES } from '../templatesDigital'
 import { SimEngine, normalizeDoc } from '../engine'
 import { getComponent } from '../registry'
 import { checkFormula } from '../expr'
@@ -20,7 +21,7 @@ describe('more templates', () => {
     for (const t of TEMPLATES) expect(SUBJECTS.some(s => s.key === t.subject), t.key).toBe(true)
   })
 
-  for (const t of [...MORE_TEMPLATES, ...TRADE_TEMPLATES, ...MODERN_TEMPLATES]) {
+  for (const t of [...MORE_TEMPLATES, ...TRADE_TEMPLATES, ...MODERN_TEMPLATES, ...DIGITAL_TEMPLATES]) {
     it(`${t.key}: parts, settings and formulas are all valid, and it runs`, () => {
       const d = t.build()
       const names = ['t', 'playing', ...d.variables.map(v => v.name), ...d.derived.map(x => x.name)]
