@@ -14,7 +14,8 @@ import { sendTusomeAiTheme, tusomeAiName, tusomeAiOrigin, tusomeAiSide } from '@
 import { useThemeStore } from '@/stores/theme'
 
 export interface TutorRequest {
-  mode?: 'explain' | 'simpler' | 'example' | 'quiz' | 'teach' | 'wholepage'
+  // listen: read the page aloud as written, without explaining it
+  mode?: 'explain' | 'simpler' | 'example' | 'quiz' | 'teach' | 'wholepage' | 'listen'
   selection: string
   context?: string
   // page_id: the eNote page's id, so Tusome AI can give everyone the same saved explanation

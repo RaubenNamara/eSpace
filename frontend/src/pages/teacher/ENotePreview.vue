@@ -782,7 +782,22 @@
                 class="absolute z-30 pointer-events-none"
                 :style="slot.side === 'left' ? { top: explainTop, left: `calc(${NOTE_GAP} + 12px)` } : { top: explainTop, right: `calc(${NOTE_GAP} + 12px)` }"
               >
-                <PageExplainButton size="xs" :page="slot.number" :assistant="tusomeAiAssistant" @explain="explainPage(slot.page, slot.number)" />
+                <span class="inline-flex items-center gap-1">
+                  <PageExplainButton size="xs" :page="slot.number" :assistant="tusomeAiAssistant" @explain="explainPage(slot.page, slot.number)" />
+                  <!-- Listen: Tusome AI reads this page aloud, as written -->
+                  <button
+                    type="button"
+                    class="pointer-events-auto inline-flex items-center gap-1 rounded-full pl-1.5 pr-2 py-0 text-[10px] leading-4 font-semibold text-primary-700 bg-white/90 ring-1 ring-primary-600/40 hover:bg-primary-600 hover:text-white shadow-sm transition-colors dark:bg-slate-800/90 dark:text-primary-200"
+                    :title="`Listen: ${tusomeAiAssistant} reads this page aloud`"
+                    :aria-label="`Listen to page ${slot.number}`"
+                    @mousedown.stop
+                    @touchstart.stop
+                    @click.stop="explainPage(slot.page, slot.number, 'listen')"
+                  >
+                    <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M15.5 8.5a5 5 0 010 7" /></svg>
+                    Listen
+                  </button>
+                </span>
               </div>
             </template>
             </div>
@@ -1509,7 +1524,7 @@ const explainSelection = () => {
 }
 
 // The Explain button at the foot of each page: the whole page's text.
-const explainPage = (page: { id: number; content?: string | null }, number: number) => {
+const explainPage = (page: { id: number; content?: string | null }, number: number, mode: 'wholepage' | 'listen' = 'wholepage') => {
   const el = pageContentRefs[page.id]
   let text = el?.innerText ?? ''
   if (!text.trim() && page.content) {
@@ -1519,7 +1534,7 @@ const explainPage = (page: { id: number; content?: string | null }, number: numb
   }
   text = text.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim()
   tusomeTutor.value?.explain({
-    mode: 'wholepage',
+    mode,
     selection: text.slice(0, 3000),
     context: text.slice(0, 6000),
     meta: {
