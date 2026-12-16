@@ -266,8 +266,46 @@ $templates = [
     ],
     [
         'template_key' => 'physics_s2_balancing_metre_rule',
-        // Was "Balancing a Metre Rule (See-saw)" with a 50g hanger and a bottle; now the rule alone
-        // (the scene's centre-of-gravity mode: no loads in the scene). Same key, refreshed in place.
+        'title' => 'S.2 Balancing a Metre Rule (See-saw)',
+        'topic' => 'Moments: Balancing',
+        'render_component' => 'moments_balance',
+        'engine_version' => null,
+        'minutes' => 20,
+        'marks' => 10,
+        'skills' => ['measuring_length', 'recording_observations'],
+        'objective' => 'To balance a metre rule with a load on each side, like a see-saw, and measure where each load is.',
+        'introduction' => 'A see-saw balances when the turning effect on one side equals the turning effect on the other. A heavy load close to the middle can balance a lighter load far from the middle. The middle, where the rule hangs, is the pivot G at the 50 cm mark.',
+        'apparatus' => 'Retort stand, metre rule, 50g hanger, small bottle, thread.',
+        'safety' => 'None.',
+        'scene' => [
+            ['key' => 'stand1', 'object_type' => 'retort_stand', 'position' => ['x' => -1.3, 'y' => 0, 'z' => 0], 'in_tray' => true],
+            ['key' => 'rule1', 'object_type' => 'metre_rule', 'position' => ['x' => -1.3, 'y' => 0, 'z' => 1], 'in_tray' => true],
+            ['key' => 'hanger1', 'object_type' => 'mass_piece', 'position' => ['x' => 0.3, 'y' => 0, 'z' => 1.2], 'props' => ['mass_g' => 50, 'length_cm' => 18], 'in_tray' => true],
+            ['key' => 'bottle1', 'object_type' => 'soda_bottle', 'position' => ['x' => 1, 'y' => 0, 'z' => 1.2], 'props' => ['length_cm' => 25, 'mass_g' => 36], 'in_tray' => true],
+        ],
+        'steps' => [
+            ['Pick up the retort stand and set it up on the bench.', 'stand1', 'move', 'stand1', null, null],
+            ['Pick up the metre rule.', 'rule1', 'move', 'rule1', null, null],
+            ['Hang the metre rule from the clamp at its middle (the 50 cm mark). This is the pivot G.', 'rule1', 'move', 'stand1', null, null],
+            ['Pick up the 50g hanger or the bottle, either one first.', null, 'move', null, null, null],
+            ['Tie it to the rule on one side of G.', null, 'move', 'rule1', null, null],
+            ['Pick up the other one.', null, 'move', null, null, null],
+            ['Tie it on the other side of G, then slide them along the rule until the rule hangs level.', null, 'move', 'rule1', null, 'The rule is balanced when it hangs level.'],
+            ['Select the rule, choose Measure, then click the 50g hanger to read its distance from G.', 'rule1', 'measure', null, null, null],
+            ['Now measure the distance of the bottle from G the same way.', 'rule1', 'measure', null, null, null],
+        ],
+        'questions' => [
+            ['How far from G was the 50g hanger, and how far was the bottle?', 'observation', null, 2],
+            ['Which was closer to G when the rule balanced? What does that tell you about which is heavier?', 'short_answer', 'The heavier load sits closer to the pivot.', 3],
+            ['Work out mass x distance for the 50g hanger.', 'calculation', '50 x distance of the hanger from G (g cm).', 3],
+            ['Give one example of balancing like this in daily life.', 'short_answer', 'A see-saw, a beam balance, carrying loads on a stick.', 2],
+        ],
+        'conclusion' => 'How can a light load balance a heavy load on a see-saw?',
+    ],
+    [
+        'template_key' => 'physics_s2_centre_of_gravity_metre_rule',
+        // The rule alone, no loads: the moments_balance scene's centre-of-gravity mode. Its own
+        // template - the see-saw above is in use by classes on live, so it is kept as it is.
         'title' => 'S.2 Determining the Centre of Gravity of a Uniform Body (Metre Rule)',
         'topic' => 'Centre of Gravity',
         'render_component' => 'moments_balance',
