@@ -8,7 +8,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount } from 'vue'
+import { onMounted, onBeforeUnmount, watch } from 'vue'
 import { useThemeStore } from './stores/theme'
 import { useAuthStore } from './stores/auth'
 import ToastContainer from './components/common/ToastContainer.vue'
@@ -17,6 +17,38 @@ import UpdateBanner from './components/common/UpdateBanner.vue'
 
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
+
+const preventContextMenu = (event: MouseEvent) => {
+  event.preventDefault()
+}
+
+const preventInspectionShortcuts = (event: KeyboardEvent) => {
+  const key = event.key.toLowerCase()
+  const modifier = event.ctrlKey || event.metaKey
+  const blocked =
+    event.key === 'F12' ||
+    (modifier && event.shiftKey && ['c', 'i', 'j', 'k'].includes(key)) ||
+    (modifier && key === 'u')
+
+  if (blocked) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}
+
+watch(
+  () => authStore.isAuthenticated,
+  (authenticated) => {
+    if (authenticated) {
+      document.addEventListener('contextmenu', preventContextMenu, true)
+      document.addEventListener('keydown', preventInspectionShortcuts, true)
+    } else {
+      document.removeEventListener('contextmenu', preventContextMenu, true)
+      document.removeEventListener('keydown', preventInspectionShortcuts, true)
+    }
+  },
+  { immediate: true }
+)
 
 // Every tab shares one sign-in (the same browser cookie). When another tab signs out, or signs in
 // as someone else, this tab would otherwise go on looking like the old account while the server
@@ -39,7 +71,11 @@ const onStorage = (e: StorageEvent) => {
   else window.location.reload()
 }
 onMounted(() => window.addEventListener('storage', onStorage))
-onBeforeUnmount(() => window.removeEventListener('storage', onStorage))
+onBeforeUnmount(() => {
+  window.removeEventListener('storage', onStorage)
+  document.removeEventListener('contextmenu', preventContextMenu, true)
+  document.removeEventListener('keydown', preventInspectionShortcuts, true)
+})
 
 onMounted(() => {
   // Reads the saved/system preference and applies it - themeStore.isDarkMode is a reactive
