@@ -39,7 +39,7 @@
               :title="isIconOnly ? hub.label : undefined"
               :aria-current="hubActive(hub) ? 'page' : undefined"
               :style="{ '--i': i }"
-              class="hub-link nav-item flex items-center gap-3 py-2 rounded-xl transition-all duration-150 text-[0.95rem] group"
+              class="hub-link nav-item flex items-center gap-3 py-2 rounded-xl transition-colors duration-150 text-[0.95rem] group"
               :class="[hubActive(hub) ? 'hub-link-on' : 'text-white/80 hover:bg-white/[0.09] hover:text-white', isIconOnly ? 'justify-center px-0' : 'pl-2.5 pr-2.5']"
             >
               <span
@@ -67,7 +67,7 @@
               :to="`/${menuRole}/ai`"
               :title="isIconOnly ? tusomeAiName : undefined"
               :aria-current="tusomeAiActive ? 'page' : undefined"
-              class="hub-link nav-item flex items-center gap-3 py-2 rounded-xl transition-all duration-150 text-[0.95rem] group"
+              class="hub-link nav-item flex items-center gap-3 py-2 rounded-xl transition-colors duration-150 text-[0.95rem] group"
               :class="[tusomeAiActive ? 'hub-link-on' : 'text-white/80 hover:bg-white/[0.09] hover:text-white', isIconOnly ? 'justify-center px-0' : 'pl-2.5 pr-2.5']"
             >
               <span
@@ -570,7 +570,7 @@
         </div>
       </nav>
 
-      <main class="flex-1 print:!p-0" :class="[shouldHideAppChrome || isFullScreenChat ? 'p-0' : (isImmersiveReader ? 'p-0 lg:p-2' : 'p-4 sm:p-6'), showStudentTabs ? 'pb-24 lg:pb-6' : '', route.name === 'ENoteBuilder' && tabsInTopBar ? '!pt-0' : '']">
+      <main class="flex-1 print:!p-0" :class="[shouldHideAppChrome || isFullScreenChat ? 'p-0' : (isImmersiveReader ? 'p-0 lg:p-2' : 'p-4 sm:p-6'), showStudentTabs ? 'pb-24 lg:pb-6' : '', route.name === 'ENoteBuilder' && tabsInTopBar ? '!pt-0' : '', route.path.includes('/ict-lab') ? 'ict-lab-page' : '']">
         <!-- A visitor in the demo school (the website's "Try Tusome") -->
         <div v-if="inDemo" class="print:hidden mb-4 rounded-2xl border border-gold-300 bg-gold-50 dark:bg-gold-400/10 dark:border-gold-400/30 px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-800 dark:text-gray-100">
           <span class="flex-1 min-w-[14rem]"><b>You're in the Tusome demo school.</b> The learners and teachers are made up, and anything you change is wiped at the end of the week.</span>

@@ -691,9 +691,11 @@ html.dark .app-look aside.app-frame-sidebar {
   position: relative;
   isolation: isolate;
   min-height: 44px;
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 .app-look aside.app-frame-sidebar .hub-link > span:first-child {
-  transition: transform 260ms ease, background-color 150ms ease, color 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 .app-look aside.app-frame-sidebar .hub-link::before {
   content: '';
@@ -755,7 +757,7 @@ html.dark .app-look aside.app-frame-sidebar .hub-link::before {
 }
 .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover > span:first-child,
 .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible > span:first-child {
-  transform: translateX(1px) scale(1.04);
+  transform: none;
 }
 .app-look aside.app-frame-sidebar .hub-link:focus-visible {
   outline: 2px solid rgba(191, 212, 255, 0.85);
@@ -1486,7 +1488,6 @@ html.dark .site-plain :is(.bg-white, .card) {
 
 html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover,
 html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible {
-  transform: translateY(-1px);
   border: 1px solid rgba(255, 255, 255, 0.3);
   background: linear-gradient(145deg, #2b56b7, #1b3d94);
   color: #fff;
@@ -1496,7 +1497,6 @@ html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):fo
 
 html.dark .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover,
 html.dark .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible {
-  transform: translateY(-1px);
   border: 1px solid rgba(255, 255, 255, 0.26);
   background: linear-gradient(145deg, #2b56b7, #1b3d94);
   color: #fff;
@@ -1523,4 +1523,66 @@ html.dark .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover::a
 html.dark .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible::after {
   animation: none;
   opacity: 0;
+}
+
+/* The learner overview tiles keep their subject colours over the shared raised-card surface. */
+.app-look .sd-tiles .sd-tile.sd-t-blue { --student-tile-surface: #dceaff; --student-tile-accent: #1a6fe0; }
+.app-look .sd-tiles .sd-tile.sd-t-rose { --student-tile-surface: #ffe0e5; --student-tile-accent: #e5343f; }
+.app-look .sd-tiles .sd-tile.sd-t-mint { --student-tile-surface: #daf2e4; --student-tile-accent: #0e9f5c; }
+.app-look .sd-tiles .sd-tile.sd-t-violet { --student-tile-surface: #e8deff; --student-tile-accent: #6d3fe0; }
+.app-look .sd-tiles .sd-tile.sd-t-peach { --student-tile-surface: #ffe6c2; --student-tile-accent: #e0760b; }
+
+html.dark .app-look .sd-tiles .sd-tile.sd-t-blue { --student-tile-surface: #1b2c47; --student-tile-accent: #7db4fb; }
+html.dark .app-look .sd-tiles .sd-tile.sd-t-rose { --student-tile-surface: #39232c; --student-tile-accent: #fb8f96; }
+html.dark .app-look .sd-tiles .sd-tile.sd-t-mint { --student-tile-surface: #1b342c; --student-tile-accent: #5fd8a0; }
+html.dark .app-look .sd-tiles .sd-tile.sd-t-violet { --student-tile-surface: #29233d; --student-tile-accent: #b49bfa; }
+html.dark .app-look .sd-tiles .sd-tile.sd-t-peach { --student-tile-surface: #392d22; --student-tile-accent: #f7b267; }
+
+html:not(.dark) .app-look .sd-tiles .sd-tile[class*="sd-t-"],
+html.dark .app-look .sd-tiles .sd-tile[class*="sd-t-"] {
+  background-color: var(--student-tile-surface);
+  background-image: none;
+  border: 1px solid color-mix(in srgb, var(--student-tile-accent) 24%, transparent);
+  border-radius: 1rem;
+  box-shadow: 6px 6px 14px color-mix(in srgb, var(--student-tile-accent) 18%, transparent), -5px -5px 13px rgba(255, 255, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+html:not(.dark) .app-look .sd-tiles .sd-tile[class*="sd-t-"]:hover,
+html.dark .app-look .sd-tiles .sd-tile[class*="sd-t-"]:hover {
+  box-shadow: 9px 9px 18px color-mix(in srgb, var(--student-tile-accent) 25%, transparent), -5px -5px 13px rgba(255, 255, 255, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+html.dark .app-look .sd-tiles .sd-tile[class*="sd-t-"] {
+  box-shadow: 7px 7px 15px rgba(4, 9, 19, 0.58), -5px -5px 13px color-mix(in srgb, var(--student-tile-accent) 16%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html.dark .app-look .sd-tiles .sd-tile[class*="sd-t-"]:hover {
+  box-shadow: 9px 9px 18px rgba(4, 9, 19, 0.68), -5px -5px 13px color-mix(in srgb, var(--student-tile-accent) 23%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Keep sidebar hover feedback on the item itself; it must not shift the drawer or its contents. */
+.app-look aside.app-frame-sidebar .hub-link,
+.app-look aside.app-frame-sidebar .hub-link > span:first-child {
+  transform: none;
+}
+
+.app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover,
+.app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible,
+.app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover > span:first-child,
+.app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible > span:first-child {
+  transform: none;
+}
+
+/* Lab panels use the same raised Tusome surfaces without recolouring status feedback. */
+.app-look .ict-lab-page :is(a, article, section, aside, div)[class~="bg-white"][class~="rounded-2xl"][class~="border"] {
+  background-color: var(--neo-surface);
+  background-image: none;
+  border-color: var(--neo-border);
+  box-shadow: var(--neo-raised);
+}
+
+.app-look .ict-lab-page :is(a, article, section, aside, div)[class~="bg-white"][class~="rounded-2xl"][class~="border"]:hover {
+  border-color: rgba(27, 63, 160, 0.28);
+  box-shadow: var(--neo-raised-hover);
 }
