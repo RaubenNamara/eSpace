@@ -7,6 +7,7 @@ namespace eSpace\App\Controllers;
 use eSpace\App\Services\SchoolProvisioner;
 use eSpace\App\Support\IndependentStudentAccess;
 use eSpace\App\Support\Tenant;
+use eSpace\App\Utils\MimeType;
 
 /**
  * The developer portal (tusome.ug/devportal) - for the Tusome team only, never a school.
@@ -19,6 +20,19 @@ use eSpace\App\Support\Tenant;
  */
 class DevPortalController extends Controller
 {
+    private const DEFAULT_LOGIN_SLIDES = [
+        '/images/login-school.jpg',
+        '/images/login-students.webp',
+        '/images/stmark-campus.webp',
+    ];
+    private const LOGIN_SLIDE_MIMES = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+    ];
+    private const MAX_LOGIN_SLIDE_SIZE = 8 * 1024 * 1024;
+    private const MAX_LOGIN_SLIDES = 10;
+
     private ?\PDO $platform;
 
     public function __construct()
@@ -777,6 +791,225 @@ class DevPortalController extends Controller
         $n = (new \eSpace\App\Services\SchemaUpdater($this->platform))->baseline($schoolId, $files);
         $this->audit('mark_updates_run', $code, "{$n} marked as already run");
         $this->success(['marked' => $n], 'Marked');
+    }
+
+    /** GET /api/login-slides - the images shown on the public sign-in page */
+    public function publicLoginSlides(): void
+    {
+        if (!$this->platform) {
+            $this->success(['slides' => array_map(
+                static fn(string $path, int $index): array => ['id' => $index + 1, 'image_path' => $path, 'position' => $index + 1],
+                self::DEFAULT_LOGIN_SLIDES,
+                array_keys(self::DEFAULT_LOGIN_SLIDES)
+            )]);
+            return;
+        }
+
+        $this->ensureLoginSlidesTable();
+        $this->success(['slides' => $this->loginSlideRows()]);
+    }
+
+    /** GET /api/devportal/login-slides - list the global sign-in slideshow */
+    public function loginSlides(): void
+    {
+        if (!$this->guard()) {
+            return;
+        }
+        $this->ensureLoginSlidesTable();
+        $this->success(['slides' => $this->loginSlideRows()]);
+    }
+
+    /** POST /api/devportal/login-slides - upload a new image */
+    public function uploadLoginSlide(): void
+    {
+        if (!$this->guard()) {
+            return;
+        }
+        $this->ensureLoginSlidesTable();
+
+        if (!isset($_FILES['image']) || !is_array($_FILES['image'])) {
+            $this->error('Choose an image to upload', 400);
+            return;
+        }
+        $file = $_FILES['image'];
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
+            $this->error('The image could not be uploaded. Please try again.', 400);
+            return;
+        }
+        if ((int) $file['size'] > self::MAX_LOGIN_SLIDE_SIZE) {
+            $this->error('Each image must be 8MB or smaller', 400);
+            return;
+        }
+
+        $mime = MimeType::detect((string) $file['tmp_name'], (string) ($file['name'] ?? ''));
+        $dimensions = @getimagesize((string) $file['tmp_name']);
+        if (!isset(self::LOGIN_SLIDE_MIMES[$mime]) || $dimensions === false) {
+            $this->error('Use a valid JPEG, PNG, or WebP image', 400);
+            return;
+        }
+        if ($dimensions[0] > 8000 || $dimensions[1] > 8000 || $dimensions[0] * $dimensions[1] > 30000000) {
+            $this->error('The image dimensions are too large. Use an image under 30 megapixels.', 400);
+            return;
+        }
+
+        $count = (int) $this->platform->query('SELECT COUNT(*) FROM login_slides')->fetchColumn();
+        if ($count >= self::MAX_LOGIN_SLIDES) {
+            $this->error('The slideshow can contain up to 10 images. Remove one before adding another.', 422);
+            return;
+        }
+
+        $uploadDir = __DIR__ . '/../../public/uploads/login-slides/';
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+            $this->serverError('Could not create the login image folder');
+            return;
+        }
+
+        $extension = self::LOGIN_SLIDE_MIMES[$mime];
+        $filename = 'slide_' . bin2hex(random_bytes(16)) . '.' . $extension;
+        $filepath = $uploadDir . $filename;
+        if (!move_uploaded_file((string) $file['tmp_name'], $filepath)) {
+            $this->serverError('Failed to save the login image');
+            return;
+        }
+
+        $position = $count + 1;
+        $imagePath = '/uploads/login-slides/' . $filename;
+        $stmt = $this->platform->prepare('INSERT INTO login_slides (image_path, position, created_by) VALUES (?, ?, ?)');
+        $stmt->execute([$imagePath, $position, $this->adminId()]);
+        $id = (int) $this->platform->lastInsertId();
+        $this->audit('upload_login_slide', (string) $id, $filename);
+        $this->success(['slides' => $this->loginSlideRows()], 'Login image added');
+    }
+
+    /** POST /api/devportal/login-slides/reorder - save the displayed order */
+    public function reorderLoginSlides(): void
+    {
+        if (!$this->guard()) {
+            return;
+        }
+        $this->ensureLoginSlidesTable();
+
+        $ids = $this->input('ids', []);
+        if (!is_array($ids) || count($ids) > self::MAX_LOGIN_SLIDES) {
+            $this->validationError(['ids' => 'Provide the ordered list of slideshow images']);
+            return;
+        }
+        $ids = array_map(
+            static fn($id): int => is_int($id) ? $id : (is_string($id) && ctype_digit($id) ? (int) $id : 0),
+            $ids
+        );
+        if (in_array(0, $ids, true) || count(array_unique($ids)) !== count($ids)) {
+            $this->validationError(['ids' => 'The slideshow order contains an invalid or repeated image']);
+            return;
+        }
+
+        $existing = array_map('intval', $this->platform->query('SELECT id FROM login_slides')->fetchAll(\PDO::FETCH_COLUMN));
+        $orderedExisting = $existing;
+        $orderedIds = $ids;
+        sort($orderedExisting);
+        sort($orderedIds);
+        if ($orderedIds !== $orderedExisting) {
+            $this->validationError(['ids' => 'Refresh the slideshow and try again']);
+            return;
+        }
+
+        $this->platform->beginTransaction();
+        try {
+            $stmt = $this->platform->prepare('UPDATE login_slides SET position = ? WHERE id = ?');
+            foreach ($ids as $index => $id) {
+                $stmt->execute([$index + 1, $id]);
+            }
+            $this->platform->commit();
+        } catch (\Throwable $e) {
+            if ($this->platform->inTransaction()) {
+                $this->platform->rollBack();
+            }
+            throw $e;
+        }
+
+        $this->audit('reorder_login_slides', null, count($ids) . ' images');
+        $this->success(['slides' => $this->loginSlideRows()], 'Login slideshow order saved');
+    }
+
+    /** DELETE /api/devportal/login-slides/{id} - remove an image */
+    public function deleteLoginSlide($id): void
+    {
+        if (!$this->guard()) {
+            return;
+        }
+        $this->ensureLoginSlidesTable();
+
+        $stmt = $this->platform->prepare('SELECT id, image_path FROM login_slides WHERE id = ?');
+        $stmt->execute([(int) $id]);
+        $slide = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$slide) {
+            $this->error('That login image no longer exists', 404);
+            return;
+        }
+
+        if ((int) $this->platform->query('SELECT COUNT(*) FROM login_slides')->fetchColumn() <= 1) {
+            $this->error('Keep at least one image in the login slideshow', 422);
+            return;
+        }
+
+        $imagePath = (string) $slide['image_path'];
+        if (preg_match('#^/uploads/login-slides/(slide_[a-f0-9]{32}\.(?:jpg|png|webp))$#', $imagePath, $matches)) {
+            $filepath = __DIR__ . '/../../public/uploads/login-slides/' . $matches[1];
+            if (is_file($filepath) && !unlink($filepath)) {
+                $this->serverError('The image could not be removed from storage');
+                return;
+            }
+        }
+
+        $this->platform->prepare('DELETE FROM login_slides WHERE id = ?')->execute([(int) $id]);
+        $this->audit('delete_login_slide', (string) $id, basename($imagePath));
+        $this->success(['slides' => $this->loginSlideRows()], 'Login image removed');
+    }
+
+    /** Creates platform login slideshow storage on first use, including the original site photos. */
+    private function ensureLoginSlidesTable(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+
+        $exists = $this->platform->prepare(
+            'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?'
+        );
+        $exists->execute(['login_slides']);
+        $wasCreated = (int) $exists->fetchColumn() === 0;
+
+        $this->platform->exec(
+            "CREATE TABLE IF NOT EXISTS login_slides (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                image_path VARCHAR(255) NOT NULL,
+                position SMALLINT UNSIGNED NOT NULL,
+                created_by INT UNSIGNED NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_login_slides_path (image_path),
+                KEY idx_login_slides_order (position, id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        if ($wasCreated) {
+            $stmt = $this->platform->prepare('INSERT IGNORE INTO login_slides (image_path, position) VALUES (?, ?)');
+            foreach (self::DEFAULT_LOGIN_SLIDES as $index => $path) {
+                $stmt->execute([$path, $index + 1]);
+            }
+        }
+        $done = true;
+    }
+
+    /** @return array<int, array{id:int, image_path:string, position:int}> */
+    private function loginSlideRows(): array
+    {
+        $rows = $this->platform->query('SELECT id, image_path, position FROM login_slides ORDER BY position, id')->fetchAll(\PDO::FETCH_ASSOC);
+        return array_map(static fn(array $row): array => [
+            'id' => (int) $row['id'],
+            'image_path' => (string) $row['image_path'],
+            'position' => (int) $row['position'],
+        ], $rows);
     }
 
     /** GET /api/devportal/audit - the latest 200 actions */

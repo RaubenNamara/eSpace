@@ -6,13 +6,20 @@
       <section
         class="relative isolate flex h-56 w-full shrink-0 flex-col justify-between overflow-hidden px-6 py-5 text-white sm:h-72 sm:px-8 sm:py-7 lg:h-auto lg:min-h-screen lg:w-[54%] lg:px-12 lg:py-10 xl:px-16"
         aria-labelledby="login-hero-title"
+        aria-roledescription="carousel"
       >
-        <img
-          src="/images/login-school.jpg"
-          alt="Students learning together in their school computer lab"
-          class="absolute inset-0 h-full w-full object-cover object-center"
-          fetchpriority="high"
-        />
+        <div class="absolute inset-0" aria-hidden="true">
+          <img
+            v-for="(slide, index) in loginSlides"
+            :key="slide"
+            :src="slide"
+            alt=""
+            :fetchpriority="index === 0 ? 'high' : 'auto'"
+            :loading="index === 0 ? 'eager' : 'lazy'"
+            class="login-hero-image absolute inset-0 h-full w-full object-cover object-center"
+            :class="{ 'is-active': activeLoginSlide === index }"
+          />
+        </div>
         <div class="absolute inset-0 bg-gradient-to-r from-indigo-950/85 via-indigo-950/45 to-indigo-950/15 lg:from-indigo-950/80 lg:via-indigo-950/40 lg:to-indigo-950/5"></div>
         <div class="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-indigo-950/65 to-transparent"></div>
 
@@ -30,6 +37,42 @@
           <p class="mt-3 hidden max-w-lg text-sm leading-6 text-white/85 sm:block lg:text-base">
             Lessons, live classes and learning resources—all connected in one place.
           </p>
+          <div class="mt-3 flex items-center gap-2" role="group" aria-label="Login background slideshow controls">
+            <button
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-full border border-white/35 bg-white/10 text-sm text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              aria-label="Previous background picture"
+              @click="showPreviousLoginSlide"
+            >
+              <span aria-hidden="true">&lsaquo;</span>
+            </button>
+            <button
+              v-for="(slide, index) in loginSlides"
+              :key="slide"
+              type="button"
+              class="h-2.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-950"
+              :class="activeLoginSlide === index ? 'w-6 bg-white' : 'w-2.5 bg-white/55 hover:bg-white/80'"
+              :aria-label="`Show background picture ${index + 1}`"
+              :aria-pressed="activeLoginSlide === index"
+              @click="activeLoginSlide = index"
+            ></button>
+            <button
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-full border border-white/35 bg-white/10 text-sm text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              aria-label="Next background picture"
+              @click="showNextLoginSlide"
+            >
+              <span aria-hidden="true">&rsaquo;</span>
+            </button>
+            <button
+              type="button"
+              class="ml-1 rounded-full border border-white/35 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              :aria-label="isLoginSlideRotationRunning ? 'Pause background slideshow' : 'Play background slideshow'"
+              @click="toggleLoginSlideRotation"
+            >
+              {{ isLoginSlideRotationRunning ? 'Pause' : 'Play' }}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -351,7 +394,8 @@
 import Wordmark from '@/components/brand/Wordmark.vue'
 import LoginHelpDialog from '@/components/auth/LoginHelpDialog.vue'
 import { SUPPORT_EMAIL } from '@/data/site'
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import axios from 'axios'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
 
@@ -367,6 +411,15 @@ const identifierInput = ref<HTMLInputElement | null>(null)
 const isLoading = ref(false)
 const error = ref<string | null>(null)
 const showPassword = ref(false)
+const loginSlides = ref([
+  '/images/login-school.jpg',
+  '/images/login-students.webp',
+  '/images/stmark-campus.webp'
+])
+const activeLoginSlide = ref(0)
+const isLoginSlideRotationRunning = ref(false)
+const prefersReducedMotion = ref(false)
+let loginSlideTimer: number | undefined
 
 // "Message the super admin" (LoginHelpDialog)
 const showLoginHelp = ref(false)
@@ -414,10 +467,63 @@ function onIdentifierInput(e: Event) {
 
 const currentYear = computed(() => new Date().getFullYear())
 
+function stopLoginSlideRotation(): void {
+  if (loginSlideTimer !== undefined) {
+    window.clearInterval(loginSlideTimer)
+    loginSlideTimer = undefined
+  }
+  isLoginSlideRotationRunning.value = false
+}
+
+function startLoginSlideRotation(userInitiated = false): void {
+  stopLoginSlideRotation()
+  if ((prefersReducedMotion.value && !userInitiated) || loginSlides.value.length < 2) return
+
+  loginSlideTimer = window.setInterval(() => {
+    activeLoginSlide.value = (activeLoginSlide.value + 1) % loginSlides.value.length
+  }, 6000)
+  isLoginSlideRotationRunning.value = true
+}
+
+function showPreviousLoginSlide(): void {
+  activeLoginSlide.value = (activeLoginSlide.value - 1 + loginSlides.value.length) % loginSlides.value.length
+}
+
+function showNextLoginSlide(): void {
+  activeLoginSlide.value = (activeLoginSlide.value + 1) % loginSlides.value.length
+}
+
+function toggleLoginSlideRotation(): void {
+  if (isLoginSlideRotationRunning.value) {
+    stopLoginSlideRotation()
+    return
+  }
+  startLoginSlideRotation(true)
+}
+
 onMounted(async () => {
+  prefersReducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  startLoginSlideRotation()
+  void axios.get('/api/login-slides').then((response) => {
+    const slides = response.data?.data?.slides
+    if (Array.isArray(slides)) {
+      const paths = slides
+        .map((slide: { image_path?: unknown }) => slide.image_path)
+        .filter((path: unknown): path is string => typeof path === 'string' && path.startsWith('/'))
+      if (paths.length) {
+        loginSlides.value = paths
+        activeLoginSlide.value = 0
+        if (paths.length < 2) stopLoginSlideRotation()
+      }
+    }
+  }).catch((loadError: unknown) => {
+    console.error('Unable to load the login slideshow:', loadError)
+  })
   await nextTick()
   identifierInput.value?.focus()
 })
+
+onBeforeUnmount(stopLoginSlideRotation)
 
 async function handleLogin(): Promise<void> {
   
@@ -495,6 +601,15 @@ function redirectUserByRole(userData: any): void {
 </script>
 
 <style scoped>
+.login-hero-image {
+  opacity: 0;
+  transition: opacity 900ms ease-in-out;
+}
+
+.login-hero-image.is-active {
+  opacity: 1;
+}
+
 .login-orb {
   position: absolute;
   z-index: 0;
@@ -638,8 +753,10 @@ function redirectUserByRole(userData: any): void {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-card-in,
-  .login-orb {
+  .login-orb,
+  .login-hero-image {
     animation: none;
+    transition: none;
   }
 
   *,

@@ -18,6 +18,7 @@ require_once __DIR__ . '/Router.php';
 
 // Public routes (no authentication required)
 Router::post('/api/auth/login', 'eSpace\App\Controllers\AuthController@login');
+Router::get('/api/login-slides', 'eSpace\App\Controllers\DevPortalController@publicLoginSlides');
 // No public /auth/register (it took the role from the request) and no emailed password reset (it
 // handed the token back to whoever asked): admins create accounts and reset passwords.
 
@@ -53,6 +54,10 @@ Router::get('/api/devportal/audit', 'eSpace\App\Controllers\DevPortalController@
 Router::get('/api/devportal/updates', 'eSpace\App\Controllers\DevPortalController@updates');
 Router::post('/api/devportal/updates/run', 'eSpace\App\Controllers\DevPortalController@runUpdates');
 Router::post('/api/devportal/updates/baseline', 'eSpace\App\Controllers\DevPortalController@baselineUpdates');
+Router::get('/api/devportal/login-slides', 'eSpace\App\Controllers\DevPortalController@loginSlides');
+Router::post('/api/devportal/login-slides', 'eSpace\App\Controllers\DevPortalController@uploadLoginSlide');
+Router::post('/api/devportal/login-slides/reorder', 'eSpace\App\Controllers\DevPortalController@reorderLoginSlides');
+Router::delete('/api/devportal/login-slides/{id}', 'eSpace\App\Controllers\DevPortalController@deleteLoginSlide');
 // Headline totals for the public website (no personal data)
 Router::get('/api/public/stats', 'eSpace\App\Controllers\PublicStatsController@index');
 // Student Voice (the school's anonymous feedback system) reads who teaches whom - with its own

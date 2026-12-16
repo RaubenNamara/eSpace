@@ -23,7 +23,7 @@
       <header class="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
         <div class="mx-auto max-w-6xl px-4 py-3 flex flex-wrap items-center gap-3">
           <p class="font-bold"><span class="text-indigo-600 dark:text-indigo-400">Tusome</span> developer portal</p>
-          <nav class="flex gap-1 ml-2">
+          <nav class="flex flex-wrap gap-1 ml-2">
             <button v-for="t in TABS" :key="t.key" type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold"
               :class="tab === t.key ? 'bg-indigo-600 text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'" @click="tab = t.key">
               {{ t.label }}<span v-if="t.key === 'learners' && newRequests" class="ml-1.5 px-1.5 rounded-full bg-rose-500 text-white text-[11px]">{{ newRequests }}</span>
@@ -279,6 +279,36 @@
           <p class="text-xs text-gray-500 dark:text-gray-400">Updates run school by school, in order. A school stops at its first error, which is shown here and tried again next time - fix the file, then run again. A newly enrolled school starts with the same updates as St Mark's.</p>
         </template>
 
+        <!-- The public login page's global slideshow -->
+        <template v-if="tab === 'login-photos'">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 class="text-lg font-bold">Login page photos</h2>
+              <p class="mt-1 max-w-2xl text-sm text-gray-500 dark:text-gray-400">These photos rotate on the login page for everyone. Upload JPEG, PNG, or WebP images up to 8MB each, then arrange them in the order you want.</p>
+            </div>
+            <label class="inline-flex cursor-pointer items-center rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700" :class="busy || loginSlides.length >= 10 ? 'pointer-events-none opacity-50' : ''">
+              {{ busy ? 'Uploading...' : 'Upload photos' }}
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only" :disabled="busy || loginSlides.length >= 10" @change="uploadLoginSlides">
+            </label>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400">{{ loginSlides.length }} of 10 photos. Keep at least one photo in the slideshow.</p>
+          <p v-if="loginSlideError" role="alert" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">{{ loginSlideError }}</p>
+          <ol v-if="loginSlides.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <li v-for="(slide, index) in loginSlides" :key="slide.id" class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+              <img :src="slide.image_path" alt="Login slideshow photo preview" class="aspect-[4/3] w-full bg-gray-100 object-cover dark:bg-gray-800">
+              <div class="flex flex-wrap items-center justify-between gap-2 p-3">
+                <span class="text-sm font-semibold">Photo {{ index + 1 }}</span>
+                <div class="flex gap-2">
+                  <button type="button" :disabled="busy || index === 0" class="rounded-lg border border-gray-300 px-2.5 py-1 text-xs font-semibold disabled:opacity-40 dark:border-gray-700" @click="moveLoginSlide(index, -1)">Move up</button>
+                  <button type="button" :disabled="busy || index === loginSlides.length - 1" class="rounded-lg border border-gray-300 px-2.5 py-1 text-xs font-semibold disabled:opacity-40 dark:border-gray-700" @click="moveLoginSlide(index, 1)">Move down</button>
+                  <button type="button" :disabled="busy || loginSlides.length <= 1" class="rounded-lg px-2.5 py-1 text-xs font-semibold text-rose-700 disabled:opacity-40 dark:text-rose-300" @click="removeLoginSlide(slide)">Remove</button>
+                </div>
+              </div>
+            </li>
+          </ol>
+          <p v-else class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">There are no photos in the slideshow. Upload at least one to show pictures on the login page.</p>
+        </template>
+
         <!-- Activity -->
         <template v-if="tab === 'activity'">
           <h2 class="text-lg font-bold">Activity</h2>
@@ -303,11 +333,12 @@ interface School { id: number; code: string; name: string; kind: string; status:
 type ReqStatus = 'new' | 'contacted' | 'activated' | 'declined'
 interface LearnerRequest { id: number; first_name: string; last_name: string; email: string | null; phone: string | null; level: string; gender: string | null; message: string | null; status: ReqStatus; note: string | null; username: string | null; activated_at: string | null; created_at: string; replies?: LearnerReply[] }
 interface LearnerReply { id: number; subject: string; message: string; created_at: string; admin_name: string | null }
+interface LoginSlide { id: number; image_path: string; position: number }
 
 const API = '/api/devportal'
 const LABEL = 'block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1'
 const INPUT = 'w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-indigo-500'
-const TABS = [{ key: 'schools', label: 'Schools' }, { key: 'learners', label: 'Independent learners' }, { key: 'updates', label: 'Updates' }, { key: 'activity', label: 'Activity' }] as const
+const TABS = [{ key: 'schools', label: 'Schools' }, { key: 'learners', label: 'Independent learners' }, { key: 'updates', label: 'Updates' }, { key: 'login-photos', label: 'Login photos' }, { key: 'activity', label: 'Activity' }] as const
 const KINDS = [{ value: 'school', label: 'A school' }, { value: 'independent', label: 'Independent learners' }]
 const REQ_STATUS: Record<ReqStatus, { label: string; chip: string }> = {
   new: { label: 'New', chip: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200' },
@@ -320,7 +351,7 @@ const admin = ref<{ id: number; name: string; email: string } | null>(null)
 const creds = ref({ email: '', password: '' })
 const loginError = ref('')
 const busy = ref(false)
-const tab = ref<'schools' | 'learners' | 'updates' | 'activity'>('schools')
+const tab = ref<'schools' | 'learners' | 'updates' | 'login-photos' | 'activity'>('schools')
 const schools = ref<School[]>([])
 const homeCode = ref('stmark')
 const requests = ref<LearnerRequest[]>([])
@@ -343,6 +374,8 @@ const CONTENT_LABELS: Record<string, [string, string]> = { enote_curriculum_topi
 const contentSummary = (c: Record<string, number>) => Object.entries(CONTENT_LABELS).filter(([k]) => c[k]).map(([k, [one, many]]) => `${c[k]} ${c[k] === 1 ? one : many}`).join(' · ')
 const copyingId = ref<number | null>(null)
 const plain = (added: Record<string, number>) => Object.keys(added).length ? Object.entries(added).map(([k, n]) => `${n} ${k}`).join(', ') : 'nothing new - it already has everything'
+const loginSlides = ref<LoginSlide[]>([])
+const loginSlideError = ref('')
 
 const newRequests = computed(() => requests.value.filter(r => r.status === 'new').length)
 
@@ -446,11 +479,76 @@ const loadRequests = async () => {
 const loadAudit = async () => {
   audit.value = (await axios.get(`${API}/audit`)).data.data.entries
 }
+const loadLoginSlides = async (clearError = false) => {
+  if (clearError) loginSlideError.value = ''
+  try {
+    loginSlides.value = (await axios.get(`${API}/login-slides`)).data.data.slides
+  } catch (err: any) {
+    loginSlideError.value = message(err, 'Could not load the login slideshow')
+  }
+}
 const loadAll = () => Promise.all([loadSchools(), loadRequests()]).catch(() => {})
 watch(tab, t => {
   if (t === 'activity') loadAudit().catch(() => {})
   if (t === 'updates') loadUpdates().catch(() => {})
+  if (t === 'login-photos') loadLoginSlides(true)
 })
+
+const uploadLoginSlides = async (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  if (!files.length) return
+
+  busy.value = true
+  loginSlideError.value = ''
+  try {
+    for (const file of files) {
+      const body = new FormData()
+      body.append('image', file)
+      await axios.post(`${API}/login-slides`, body)
+    }
+  } catch (err: any) {
+    loginSlideError.value = message(err, 'One or more photos could not be uploaded')
+  } finally {
+    input.value = ''
+    await loadLoginSlides()
+    busy.value = false
+  }
+}
+
+const moveLoginSlide = async (index: number, direction: -1 | 1) => {
+  const slides = [...loginSlides.value]
+  const target = index + direction
+  if (target < 0 || target >= slides.length) return
+  const current = slides[index]
+  slides[index] = slides[target]
+  slides[target] = current
+
+  busy.value = true
+  loginSlideError.value = ''
+  try {
+    loginSlides.value = (await axios.post(`${API}/login-slides/reorder`, { ids: slides.map(slide => slide.id) })).data.data.slides
+  } catch (err: any) {
+    loginSlideError.value = message(err, 'Could not save the photo order')
+    await loadLoginSlides()
+  } finally {
+    busy.value = false
+  }
+}
+
+const removeLoginSlide = async (slide: LoginSlide) => {
+  if (loginSlides.value.length <= 1 || !window.confirm('Remove this photo from the login slideshow?')) return
+
+  busy.value = true
+  loginSlideError.value = ''
+  try {
+    loginSlides.value = (await axios.delete(`${API}/login-slides/${slide.id}`)).data.data.slides
+  } catch (err: any) {
+    loginSlideError.value = message(err, 'Could not remove the photo')
+  } finally {
+    busy.value = false
+  }
+}
 
 // ---- Database updates ----
 interface SchoolUpdates { id: number; code: string; name: string; status: string; is_home: boolean; unrecorded: boolean; pending: string[]; failed: Record<string, string> }
