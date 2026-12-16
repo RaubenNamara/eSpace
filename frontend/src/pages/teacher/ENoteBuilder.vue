@@ -662,14 +662,14 @@
           <input
             v-model="labPicker.search"
             type="search"
-            placeholder="Search your experiments"
+            placeholder="Search experiments"
             class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
           >
-          <p v-if="labPicker.loading" class="text-sm text-gray-500 dark:text-gray-400">Loading your experiments...</p>
+          <p v-if="labPicker.loading" class="text-sm text-gray-500 dark:text-gray-400">Loading experiments...</p>
           <p v-else-if="labPicker.error" class="text-sm text-red-600 dark:text-red-400">{{ labPicker.error }}</p>
           <div v-else-if="!labPickerList.length" class="text-sm text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-900/40 rounded-lg p-3">
             <template v-if="labPicker.search">No experiment matches "{{ labPicker.search }}".</template>
-            <template v-else>You have no Virtual Lab experiments yet. Make one (or take one from the library) in the Virtual Lab, then link it here.</template>
+            <template v-else>No Virtual Lab experiment is available to your department yet. Make one in the Virtual Lab, or ask the admin to share library experiments with your department.</template>
             <button type="button" class="mt-2 block text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline" @click="router.push('/teacher/virtual-lab')">Open the Virtual Lab</button>
           </div>
           <div v-else class="space-y-1.5">
@@ -686,7 +686,7 @@
             >
               <span class="block text-sm font-medium text-gray-900 dark:text-white truncate">{{ exp.title }}</span>
               <span class="block text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                {{ [exp.subject_name, exp.category, exp.status === 'published' ? 'set for a class' : 'not set for a class yet'].filter(Boolean).join(' · ') }}
+                {{ [exp.subject_name, exp.category, Number(exp.is_template) ? 'Department library' : 'Your experiment'].filter(Boolean).join(' · ') }}
               </span>
             </button>
           </div>
@@ -2871,7 +2871,7 @@ const onSimRemove = (id: number) => {
 }
 
 // ---- A page's Virtual Lab experiment ----
-interface LabExperiment { id: number; title: string; category?: string | null; status?: string | null; subject_id?: number | null; subject_name?: string | null }
+interface LabExperiment { id: number; title: string; category?: string | null; status?: string | null; subject_id?: number | null; subject_name?: string | null; is_template?: boolean | number }
 const labPicker = ref<{ page: BuilderPage; search: string; loading: boolean; saving: boolean; error: string } | null>(null)
 const labExperiments = ref<LabExperiment[]>([])
 const labPickerList = computed(() => {
@@ -2887,8 +2887,17 @@ const openLabPicker = async (page: BuilderPage) => {
   if (page.id < 0 && (!await flushAutosave() || page.id < 0)) return
   labPicker.value = { page, search: '', loading: true, saving: false, error: '' }
   try {
-    const res = await axios.get(`${API_BASE}/teacher/virtual-lab/experiments`)
-    labExperiments.value = (res.data?.data?.experiments || []).filter((e: any) => !Number(e.is_template))
+    // the teacher's own experiments and the department library, whatever term they were set in:
+    // a page can carry any of them, and students open it from the page in any term
+    const [mine, library] = await Promise.all([
+      axios.get(`${API_BASE}/teacher/virtual-lab/experiments`),
+      axios.get(`${API_BASE}/teacher/virtual-lab/experiments`, { params: { templates: '1' } }),
+    ])
+    const seen = new Set<number>()
+    labExperiments.value = [
+      ...(mine.data?.data?.experiments || []).filter((e: any) => !Number(e.is_template)),
+      ...(library.data?.data?.experiments || []),
+    ].filter((e: any) => e.status !== 'disabled' && !seen.has(e.id) && seen.add(e.id))
   } catch (err: any) {
     if (labPicker.value) labPicker.value.error = err?.response?.data?.message || 'Could not load your experiments'
   } finally {

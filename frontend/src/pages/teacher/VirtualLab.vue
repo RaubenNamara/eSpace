@@ -638,9 +638,6 @@
         <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Class</label>
           <TeacherClassSelector v-model="publishForm.classTarget" class="mt-1" />
         </div>
-        <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Term</label>
-          <select v-model="publishForm.term_id" class="input-field w-full mt-1"><option v-for="t in terms" :key="t.id" :value="t.id">{{ t.name }}</option></select>
-        </div>
         <div class="grid grid-cols-2 gap-3">
           <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Due Date</label><input v-model="publishForm.due_date" type="date" class="input-field w-full mt-1"></div>
           <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Marks</label><input v-model.number="publishForm.marks" type="number" class="input-field w-full mt-1"></div>
@@ -1019,7 +1016,6 @@ const openPreview = async (id: number) => {
 const objectCatalog = ref<LabObjectDef[]>([])
 const subjects = ref<{ id: number; name: string }[]>([])
 const classes = ref<{ id: number; name: string; stream_name?: string | null }[]>([])
-const terms = ref<{ id: number; name: string }[]>([])
 
 const assignments = ref<TeacherAssignment[]>([])
 const loadingAssignments = ref(true)
@@ -1056,7 +1052,7 @@ const onRenderModeChange = () => { if (form.value.render_mode !== '2d') form.val
 const form = ref<any>(emptyForm())
 
 const publishTarget = ref<ExperimentSummary | null>(null)
-const publishForm = ref({ classTarget: { scope: 'stream', class_id: null, class_group_name: null } as ClassTarget, term_id: null as number | null, due_date: '', marks: 20 })
+const publishForm = ref({ classTarget: { scope: 'stream', class_id: null, class_group_name: null } as ClassTarget, due_date: '', marks: 20 })
 
 const gradingAttempt = ref<AttemptDetail | null>(null)
 const gradeScore = ref(0)
@@ -1224,7 +1220,6 @@ const openPublish = (e: ExperimentSummary) => {
   publishTarget.value = e
   publishForm.value = {
     classTarget: { scope: 'stream', class_id: classes.value[0]?.id ?? null, class_group_name: null },
-    term_id: terms.value[0]?.id ?? null,
     due_date: '',
     marks: e.marks
   }
@@ -1234,8 +1229,8 @@ const publishing = ref(false)
 const confirmPublish = async () => {
   if (!publishTarget.value) return
   const target = publishForm.value.classTarget
-  if ((!target.class_id && !target.class_group_name) || !publishForm.value.term_id) {
-    error.value = 'Select a class and term before publishing.'
+  if (!target.class_id && !target.class_group_name) {
+    error.value = 'Select a class before publishing.'
     return
   }
   error.value = null
@@ -1245,7 +1240,6 @@ const confirmPublish = async () => {
       scope: target.scope,
       class_id: target.class_id,
       class_group_name: target.class_group_name,
-      term_id: publishForm.value.term_id,
       due_date: publishForm.value.due_date,
       marks: publishForm.value.marks
     })
@@ -1293,16 +1287,14 @@ const submitGrade = async () => {
 
 onMounted(async () => {
   try {
-    const [objRes, subRes, clsRes, termRes] = await Promise.all([
+    const [objRes, subRes, clsRes] = await Promise.all([
       axios.get(`${API_BASE}/virtual-lab/objects`),
       axios.get(`${API_BASE}/virtual-lab/subjects`),
       axios.get(`${API_BASE}/classes`),
-      axios.get(`${API_BASE}/report-cards/terms`),
     ])
     objectCatalog.value = objRes.data.data.objects
     subjects.value = subRes.data.data
     classes.value = clsRes.data.data
-    terms.value = termRes.data.data.terms
     await Promise.all([loadExperiments(), loadAssignments()])
   } catch (err: any) {
     error.value = errorMessage(err, 'Failed to load Virtual Lab data')

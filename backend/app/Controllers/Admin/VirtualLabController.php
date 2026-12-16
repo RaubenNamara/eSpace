@@ -87,7 +87,7 @@ class VirtualLabController extends Controller
 
     /**
      * POST /admin/virtual-lab/experiments/{id}/publish
-     * body: { department_id, class_id | (scope: 'all_streams', class_group_name), term_id, due_date?, marks? }
+     * body: { department_id, class_id | (scope: 'all_streams', class_group_name), due_date?, marks? }
      * Publishes a library experiment straight to a class of the chosen department. The experiment
      * is shared with that department too, so its teachers have it in their library and can follow
      * and mark the class's work.
@@ -98,7 +98,7 @@ class VirtualLabController extends Controller
             $this->unauthorized();
             return;
         }
-        $errors = $this->validateRequired(['department_id', 'term_id']);
+        $errors = $this->validateRequired(['department_id']);
         if (!empty($errors)) {
             $this->validationError($errors);
             return;
@@ -130,7 +130,6 @@ class VirtualLabController extends Controller
                 $classTarget['class_id'],
                 $classTarget['class_group_name'],
                 null,
-                (int) $this->input('term_id'),
                 $this->input('due_date') ?: null,
                 $this->input('marks') !== null && $this->input('marks') !== '' ? (float) $this->input('marks') : null,
                 $departmentId,

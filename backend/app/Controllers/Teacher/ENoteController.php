@@ -2022,13 +2022,22 @@ class ENoteController extends Controller
         $experimentId = (int) ($this->input()['experiment_id'] ?? 0);
         $experiment = null;
         if ($experimentId > 0) {
-            // one of the teacher's own experiments (a library experiment reaches students once the
-            // teacher has made it their own and set it for a class)
+            // one of the teacher's own experiments, or a library experiment shared with one of their
+            // departments. Not tied to a term: students open it from the page in any term (as their
+            // class's work when it was set for them, otherwise in practice)
             $stmt = $db->prepare(
-                "SELECT id, title, category FROM virtual_lab_experiments
-                 WHERE id = ? AND created_by = ? AND is_template = 0 AND deleted_at IS NULL"
+                "SELECT e.id, e.title, e.category FROM virtual_lab_experiments e
+                 WHERE e.id = ? AND e.deleted_at IS NULL AND e.status <> 'disabled'
+                   AND ((e.is_template = 0 AND e.created_by = ?)
+                        OR (e.is_template = 1 AND EXISTS (
+                              SELECT 1 FROM virtual_lab_experiment_departments ved
+                              INNER JOIN teachers t ON t.id = ?
+                              WHERE ved.experiment_id = e.id
+                                AND (ved.department_id = t.department_id
+                                     OR EXISTS (SELECT 1 FROM teacher_department_assignments tda
+                                                WHERE tda.teacher_id = t.id AND tda.department_id = ved.department_id AND tda.deleted_at IS NULL)))))"
             );
-            $stmt->execute([$experimentId, $teacherId]);
+            $stmt->execute([$experimentId, $teacherId, $teacherId]);
             $experiment = $stmt->fetch();
             if (!$experiment) {
                 $this->notFound('Experiment not found');

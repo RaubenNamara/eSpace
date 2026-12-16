@@ -199,7 +199,7 @@
                         :key="p.assignment_id"
                         class="inline-flex items-center gap-1 pl-2 py-0.5 rounded-full text-[11px] font-medium"
                         :class="[p.by_admin || p.by_hod ? 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300', canWithdraw(p) ? 'pr-0.5' : 'pr-2']"
-                        :title="`${p.class_label} - published by ${p.published_by}${p.term_name ? ', ' + p.term_name : ''}${p.due_date ? ', due ' + formatDate(p.due_date) : ''} - ${p.submitted_count} submitted`"
+                        :title="`${p.class_label} - published by ${p.published_by}${p.due_date ? ', due ' + formatDate(p.due_date) : ''} - ${p.submitted_count} submitted`"
                       >
                         {{ p.class_label }}
                         <span class="opacity-70">&middot; {{ p.published_by }}</span>
@@ -277,10 +277,6 @@
           <option :value="0">All departments</option>
           <option v-for="d in pubDeptOptions" :key="d.id" :value="d.id">{{ d.name }}</option>
         </select>
-        <select v-model.number="pubTerm" class="input-field text-sm w-auto">
-          <option :value="0">All terms</option>
-          <option v-for="t in pubTermOptions" :key="t.id" :value="t.id">{{ t.name }}</option>
-        </select>
       </div>
 
       <div v-if="loadingAll && !allLoaded" class="space-y-3">
@@ -330,7 +326,7 @@
                       <div class="min-w-0 flex-1">
                         <button type="button" class="text-sm font-medium text-gray-800 dark:text-gray-100 hover:text-indigo-600 dark:hover:text-indigo-300 text-left leading-snug" @click="openExperiment(it.e)">{{ it.e.title }}</button>
                         <p class="text-[11px] text-gray-500 dark:text-gray-400">
-                          {{ it.p.published_by }}<template v-if="it.p.term_name"> &middot; {{ it.p.term_name }}</template><template v-if="it.p.due_date"> &middot; due {{ formatDate(it.p.due_date) }}</template> &middot; {{ it.p.submitted_count }} submitted
+                          {{ it.p.published_by }}<template v-if="it.p.due_date"> &middot; due {{ formatDate(it.p.due_date) }}</template> &middot; {{ it.p.submitted_count }} submitted
                         </p>
                       </div>
                       <button
@@ -547,7 +543,7 @@
                   <span v-else-if="levelHave(d.id, g.level)" class="ml-auto text-[11px] text-gray-500 dark:text-gray-400">{{ levelHave(d.id, g.level) }} of {{ publishTargets.length }} already have it</span>
                 </label>
                 <div class="flex flex-wrap gap-x-4 gap-y-1.5 mt-2 pl-6">
-                  <label v-for="c in g.classes" :key="c.id" :title="classHave(d.id, c) === publishTargets.length ? 'Already published here this term' : classHave(d.id, c) ? `${classHave(d.id, c)} of ${publishTargets.length} already have it` : undefined" class="flex items-center gap-1.5 text-sm" :class="selectedLevels.has(lk(d.id, g.level)) || classHave(d.id, c) === publishTargets.length ? 'text-gray-400 cursor-not-allowed' : 'text-gray-700 dark:text-gray-200 cursor-pointer'">
+                  <label v-for="c in g.classes" :key="c.id" :title="classHave(d.id, c) === publishTargets.length ? 'Already published here' : classHave(d.id, c) ? `${classHave(d.id, c)} of ${publishTargets.length} already have it` : undefined" class="flex items-center gap-1.5 text-sm" :class="selectedLevels.has(lk(d.id, g.level)) || classHave(d.id, c) === publishTargets.length ? 'text-gray-400 cursor-not-allowed' : 'text-gray-700 dark:text-gray-200 cursor-pointer'">
                     <input type="checkbox" :checked="selectedLevels.has(lk(d.id, g.level)) || selectedClassIds.has(lk(d.id, c.id)) || classHave(d.id, c) === publishTargets.length" :disabled="selectedLevels.has(lk(d.id, g.level)) || classHave(d.id, c) === publishTargets.length" @change="toggleClass(d.id, c.id)" class="w-4 h-4 rounded border-gray-300 text-violet-600 focus:ring-violet-500 disabled:opacity-60">
                     {{ c.label }}
                   </label>
@@ -555,14 +551,7 @@
               </div>
             </div>
           </div>
-          <p v-if="chosenDepts.length" class="text-[11px] text-gray-400">"All streams" publishes to the whole class level as one assignment, including any stream added to it later. A class that already has an experiment this term is not given it again.</p>
-          <label class="block">
-            <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">Term</span>
-            <select v-model.number="publishForm.term_id" class="input-field w-full text-sm mt-1">
-              <option :value="0" disabled>Choose a term</option>
-              <option v-for="t in terms" :key="t.id" :value="t.id">{{ t.label }}</option>
-            </select>
-          </label>
+          <p v-if="chosenDepts.length" class="text-[11px] text-gray-400">"All streams" publishes to the whole class level as one assignment, including any stream added to it later. It stays with the class across every term, and a class that already has an experiment is not given it again.</p>
           <div class="grid grid-cols-2 gap-3">
             <label class="block">
               <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">Due date <span class="font-normal text-gray-400">(optional)</span></span>
@@ -792,16 +781,14 @@ const saveShareMany = async () => {
 
 // --- Publishing straight to classes, in one or more departments ---
 interface DeptClass { id: number; name: string; label: string }
-interface TermOption { id: number; label: string; is_current: boolean }
 const publishTarget = ref<ExperimentSummary | null>(null)
 // the experiments being published: the one opened, or every ticked library experiment
 const publishTargets = ref<ExperimentSummary[]>([])
-const publishForm = reactive({ term_id: 0, due_date: '', marks: '' as string | number })
+const publishForm = reactive({ due_date: '', marks: '' as string | number })
 // the departments ticked (a HOD: just theirs), and each one's classes once loaded
 const publishDepts = reactive(new Set<number>())
 const deptClassesBy = reactive<Record<number, DeptClass[]>>({})
 const loadingClassesFor = reactive(new Set<number>())
-const terms = ref<TermOption[]>([])
 const publishing = ref(false)
 
 const chosenDepts = computed<Department[]>(() => {
@@ -842,7 +829,7 @@ const deptSelectedCount = (deptId: number) =>
   [...selectedLevels, ...selectedClassIds].filter(k => k.startsWith(`${deptId}|`)).length
 const selectedTargetCount = computed(() => selectedLevels.size + selectedClassIds.size)
 
-const canPublish = computed(() => publishDepts.size > 0 && !!publishForm.term_id && selectedTargetCount.value > 0)
+const canPublish = computed(() => publishDepts.size > 0 && selectedTargetCount.value > 0)
 
 const loadDeptClasses = async (deptId: number) => {
   if (deptClassesBy[deptId] || loadingClassesFor.has(deptId)) return
@@ -866,28 +853,14 @@ const toggleDept = (deptId: number) => {
   void loadDeptClasses(deptId)
 }
 
-// Already there this term: a class level published "all streams", or a stream (itself, or its whole
-// level). How many of the experiments being published already have it - those are not sent again.
-const pubsThisTerm = (e: ExperimentSummary, deptId: number) => (e.publications || []).filter(p => p.term_id === publishForm.term_id && p.department_id === deptId)
-const hasLevel = (e: ExperimentSummary, deptId: number, level: string) => pubsThisTerm(e, deptId).some(p => p.class_group_name === level)
-const hasClass = (e: ExperimentSummary, deptId: number, c: DeptClass) => pubsThisTerm(e, deptId).some(p => p.class_id === c.id || p.class_group_name === c.name)
+// Already there (in any term - experiments are not tied to one): a class level published "all streams",
+// or a stream (itself, or its whole level). How many of the experiments being published already have
+// it - those are not sent again.
+const pubsHere = (e: ExperimentSummary, deptId: number) => (e.publications || []).filter(p => p.department_id === deptId)
+const hasLevel = (e: ExperimentSummary, deptId: number, level: string) => pubsHere(e, deptId).some(p => p.class_group_name === level)
+const hasClass = (e: ExperimentSummary, deptId: number, c: DeptClass) => pubsHere(e, deptId).some(p => p.class_id === c.id || p.class_group_name === c.name)
 const levelHave = (deptId: number, level: string) => publishTargets.value.filter(e => hasLevel(e, deptId, level)).length
 const classHave = (deptId: number, c: DeptClass) => publishTargets.value.filter(e => hasClass(e, deptId, c)).length
-
-const loadTerms = async () => {
-  if (terms.value.length) return
-  try {
-    const res = await axios.get(isHod ? `${API_BASE}/terms` : '/api/admin/terms')
-    const list = Array.isArray(res.data.data) ? res.data.data : res.data.data?.terms || []
-    terms.value = list.map((t: any) => ({
-      id: Number(t.id),
-      label: [t.name, t.academic_year?.name].filter(Boolean).join(' - ') + (Number(t.is_current) ? ' (current)' : ''),
-      is_current: !!Number(t.is_current),
-    }))
-  } catch {
-    toast.error('Could not load terms')
-  }
-}
 
 const openPublishMany = () => {
   const list = selectedLibrary.value
@@ -898,12 +871,11 @@ const openPublishMany = () => {
 const openPublish = async (e: ExperimentSummary, many?: ExperimentSummary[], where?: { department_id: number; level?: string | null; class_id?: number | null }) => {
   publishTarget.value = e
   publishTargets.value = many && many.length ? many : [e]
-  Object.assign(publishForm, { term_id: 0, due_date: '', marks: '' })
+  Object.assign(publishForm, { due_date: '', marks: '' })
   publishDepts.clear()
   selectedLevels.clear()
   selectedClassIds.clear()
-  await Promise.all([isHod ? Promise.resolve() : loadDepartments(), loadTerms()])
-  publishForm.term_id = terms.value.find(t => t.is_current)?.id ?? 0
+  if (!isHod) await loadDepartments()
   let start: number[] = []
   if (isHod) start = hodDepartment.value ? [hodDepartment.value.id] : []
   else if (where) start = [where.department_id]
@@ -925,7 +897,7 @@ const savePublish = async () => {
   if (!publishTargets.value.length || !canPublish.value) return
   publishing.value = true
   // One assignment per ticked level (all streams) and per ticked single stream, in each department,
-  // for each experiment that does not have it there this term yet
+  // for each experiment that does not have it there yet
   const targets = [
     ...[...selectedLevels].map(key => {
       const d = Number(key.split('|')[0])
@@ -952,7 +924,6 @@ const savePublish = async () => {
         await axios.post(`${API_BASE}/experiments/${e.id}/publish`, {
           department_id: t.deptId,
           ...t.body,
-          term_id: publishForm.term_id,
           due_date: publishForm.due_date || null,
           marks: publishForm.marks === '' ? null : Number(publishForm.marks),
         })
@@ -1107,14 +1078,8 @@ interface PlacementRow { key: string; label: string; level: string; allStreams: 
 interface PlacementLevel { level: string; rows: PlacementRow[] }
 interface PlacementDept { key: string; id: number | null; name: string; levels: PlacementLevel[]; classCount: number; experimentCount: number }
 const pubDept = ref(0)
-const pubTerm = ref(0)
 const pubSearch = ref('')
 const placementCount = computed(() => allExperiments.value.reduce((n, e) => n + (e.publications || []).length, 0))
-const pubTermOptions = computed(() => {
-  const seen = new Map<number, string>()
-  for (const e of allExperiments.value) for (const p of e.publications || []) if (p.term_id && p.term_name) seen.set(p.term_id, p.term_name)
-  return [...seen.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => b.id - a.id)
-})
 const pubDeptOptions = computed(() => {
   const seen = new Map<number, string>()
   for (const e of allExperiments.value) for (const p of e.publications || []) if (p.department_id) seen.set(p.department_id, p.department_name || 'Department')
@@ -1127,7 +1092,6 @@ const placementGroups = computed<PlacementDept[]>(() => {
   for (const e of allExperiments.value) {
     for (const p of e.publications || []) {
       if (pubDept.value && p.department_id !== pubDept.value) continue
-      if (pubTerm.value && p.term_id !== pubTerm.value) continue
       if (q && !e.title.toLowerCase().includes(q) && !p.class_label.toLowerCase().includes(q) && !(e.topic || '').toLowerCase().includes(q)) continue
       const dKey = String(p.department_id ?? 'none')
       if (!depts.has(dKey)) depts.set(dKey, { id: p.department_id, name: p.department_name || 'No department', rows: new Map() })
@@ -1177,7 +1141,7 @@ const pickable = computed(() => {
     .filter(e => !q || e.title.toLowerCase().includes(q) || (e.topic || '').toLowerCase().includes(q) || (e.subject_name || '').toLowerCase().includes(q))
     .sort((a, b) => (a.subject_name || '').localeCompare(b.subject_name || '') || a.title.localeCompare(b.title))
 })
-/** already published to this class (or level) - in any term; the publish step skips this term's */
+/** already published to this class (or level); the publish step skips it */
 const pickHas = (e: ExperimentSummary) => {
   const w = pickFor.value
   if (!w || (!w.level && !w.class_id)) return false

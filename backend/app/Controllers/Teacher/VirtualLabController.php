@@ -282,7 +282,7 @@ class VirtualLabController extends Controller
 
     /**
      * POST /teacher/virtual-lab/experiments/{id}/publish
-     * body: { class_id, term_id, due_date, marks }
+     * body: { class_id, due_date, marks }
      */
     public function publish($id): void
     {
@@ -296,11 +296,6 @@ class VirtualLabController extends Controller
             return;
         }
 
-        $errors = $this->validateRequired(['term_id']);
-        if (!empty($errors)) {
-            $this->validationError($errors);
-            return;
-        }
 
         $ownership = $this->service()->getExperimentOwnership((int) $id);
         if (!$ownership || !$this->canUseExperiment((int) $id, $ownership, $teacherId)) {
@@ -331,7 +326,6 @@ class VirtualLabController extends Controller
                 $classTarget['class_id'],
                 $classTarget['class_group_name'],
                 $teacherId,
-                (int) $this->input('term_id'),
                 $this->input('due_date'),
                 $this->input('marks') !== null ? (float) $this->input('marks') : null
             );

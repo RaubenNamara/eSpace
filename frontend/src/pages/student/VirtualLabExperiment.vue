@@ -32,9 +32,9 @@
           <!-- Progress bar -->
           <!-- A teacher doing the experiment like a student: same lab, nothing saved, no submit -->
           <div v-if="isPractice" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-3 py-2 text-xs sm:text-sm text-amber-800 dark:text-amber-200">
-            <span class="font-semibold inline-flex items-center gap-1"><AppIcon name="teacher" class="w-4 h-4" /> {{ practiceRole === 'admin' ? 'Admin review' : practiceRole === 'hod' ? 'HOD review' : 'Teacher practice' }}</span>
-            <span class="flex-1 min-w-[12rem]">You are viewing this experiment's diagram and procedure the way a student does it. Nothing is saved and it can't be submitted.</span>
-            <RouterLink v-if="practiceRole !== 'teacher'" :to="`/${practiceRole}/virtual-lab/experiments/${route.params.experimentId}/student-work`" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Student work</RouterLink>
+            <span class="font-semibold inline-flex items-center gap-1"><AppIcon :name="practiceRole === 'student' ? 'beaker' : 'teacher'" class="w-4 h-4" /> {{ practiceRole === 'admin' ? 'Admin review' : practiceRole === 'hod' ? 'HOD review' : practiceRole === 'student' ? 'Practice' : 'Teacher practice' }}</span>
+            <span class="flex-1 min-w-[12rem]">{{ practiceRole === 'student' ? 'Try this experiment as often as you like. Your work here is not saved or marked.' : "You are viewing this experiment's diagram and procedure the way a student does it. Nothing is saved and it can't be submitted." }}</span>
+            <RouterLink v-if="practiceRole !== 'teacher' && practiceRole !== 'student'" :to="`/${practiceRole}/virtual-lab/experiments/${route.params.experimentId}/student-work`" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Student work</RouterLink>
             <button type="button" @click="restartPractice" class="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-amber-300 dark:border-amber-700 font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40">↺ Start again</button>
           </div>
           <div v-if="attempt.status === 'in_progress'" class="mt-3 flex items-center gap-3">
@@ -767,9 +767,9 @@ const router = useRouter()
 // and can't be submitted. meta.practiceRole picks which role's API/back-link to use (default
 // 'teacher' - the original practice route predates the admin one).
 const isPractice = computed(() => route.meta.practice === true)
-const practiceRole = computed<'teacher' | 'admin' | 'hod'>(() => {
+const practiceRole = computed<'teacher' | 'admin' | 'hod' | 'student'>(() => {
   const r = route.meta.practiceRole
-  return r === 'admin' || r === 'hod' ? r : 'teacher'
+  return r === 'admin' || r === 'hod' || r === 'student' ? r : 'teacher'
 })
 const practiceApiBase = computed(() => `/api/${practiceRole.value}/virtual-lab`)
 const backLink = computed(() => (isPractice.value ? `/${practiceRole.value}/virtual-lab` : '/student/virtual-lab'))
@@ -1269,7 +1269,10 @@ const plotEntries = computed(() => attempt.value?.notebook.filter(n => n.entry_t
 const submitBlocker = computed(() => graphBlocker.value || (isBulbExperiment.value ? bulbBlocker.value : null) || (isMirrorExperiment.value || isPendulum.value ? studentGraphBlocker.value : null) || (isGravityExperiment.value ? gravityBlocker.value : null) || (isEmfExperiment.value ? emfBlocker.value : null) || (isRuleMassExperiment.value ? ruleMassBlocker.value : null) || (isPlaneMirrorExperiment.value ? planeMirrorBlocker.value : null) || (isProjectileRangeExperiment.value ? projectileBlocker.value : null) || (isFrogDissectionExperiment.value ? frogBlocker.value : null))
 
 // --- Internal resistance and emf of a battery (battery_internal_resistance) ------------------------------
-const isBottleMassExperiment = computed(() => attempt.value?.experiment.render_component === 'moments_balance')
+// the bottle-mass task (moments, with a sample bottle) - not the same bench used without loads, for
+// the centre of gravity of a metre rule, which has the general brief
+const isBottleMassExperiment = computed(() => attempt.value?.experiment.render_component === 'moments_balance'
+  && (attempt.value?.experiment.scene_objects || []).some((o: any) => o.object_type === 'soda_bottle'))
 const isEmfExperiment = computed(() => attempt.value?.experiment.render_component === 'battery_internal_resistance')
 const emfAnalysisEntry = computed(() => calcEntries.value.find(n => n.label === 'Emf analysis') ?? null)
 const emfBlocker = ref<string | null>(null)

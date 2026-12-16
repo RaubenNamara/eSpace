@@ -261,7 +261,7 @@ export interface TeacherAssignment {
   /** Published by the admin to a class of the teacher's department (any of its teachers may mark it) */
   published_by_admin?: boolean
   published_by_hod?: boolean
-  term_id: number
+  term_id: number | null
   due_date: string | null
   marks: number
   status: 'active' | 'closed'

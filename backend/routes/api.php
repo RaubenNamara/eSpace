@@ -267,6 +267,9 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::delete('/virtual-lab/playground/notebook/{entryId}', 'eSpace\App\Controllers\VirtualLab\PlaygroundNotebookController@destroy');
         Router::get('/virtual-lab/objects', 'eSpace\App\Controllers\Student\VirtualLabController@objects');
         Router::get('/virtual-lab/assignments', 'eSpace\App\Controllers\Student\VirtualLabController@assignments');
+        // an experiment linked on an eNote page, in practice (any term, given to the class or not)
+        Router::get('/virtual-lab/experiments/{id}', 'eSpace\App\Controllers\Student\VirtualLabController@practiceExperiment');
+        Router::post('/virtual-lab/experiments/{id}/practice/action', 'eSpace\App\Controllers\Student\VirtualLabController@practiceAction');
         Router::post('/virtual-lab/assignments/{assignmentId}/start', 'eSpace\App\Controllers\Student\VirtualLabController@start');
         Router::get('/virtual-lab/attempts/{attemptId}', 'eSpace\App\Controllers\Student\VirtualLabController@show');
         Router::post('/virtual-lab/attempts/{attemptId}/action', 'eSpace\App\Controllers\Student\VirtualLabController@logAction');

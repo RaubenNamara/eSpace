@@ -303,6 +303,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'ict-lab/:activity', name: 'StudentIctLabActivity', component: IctLabActivity },
       { path: 'virtual-lab/playground', name: 'StudentVirtualLabPlayground', component: StudentVirtualLabPlayground },
       { path: 'constructs', name: 'StudentConstructs', component: StudentConstructs },
+      // an experiment linked on an eNote page that was not set for the class: practice, nothing saved
+      { path: 'virtual-lab/practice/:experimentId', name: 'StudentVirtualLabPractice', component: StudentVirtualLabExperiment, meta: { practice: true, practiceRole: 'student' } },
       { path: 'virtual-lab/:assignmentId', name: 'StudentVirtualLabExperiment', component: StudentVirtualLabExperiment }
     ]
   },
