@@ -1,6 +1,6 @@
 <template>
   <main
-    class="relative min-h-screen overflow-hidden bg-[#f2ebe2] font-sans text-slate-900 dark:bg-slate-950 dark:text-white"
+    class="relative min-h-screen overflow-hidden bg-[#f2ebe2] font-sans text-slate-900 dark:bg-[#151e2f] dark:text-white"
   >
     <div class="relative z-10 flex min-h-screen w-full flex-col lg:flex-row">
       <section
@@ -77,17 +77,13 @@
       </section>
 
       <section
-        class="relative isolate flex min-h-screen w-full flex-1 items-center justify-center overflow-hidden bg-[#f2ebe2] px-4 py-8 dark:bg-slate-950 sm:px-8 lg:w-[46%] lg:px-8"
+        class="relative isolate flex min-h-screen w-full flex-1 items-center justify-center overflow-hidden bg-[#f2ebe2] px-4 py-8 dark:bg-[#151e2f] sm:px-8 lg:w-[46%] lg:px-8"
       >
-        <div class="login-orb login-orb-one" aria-hidden="true"></div>
-        <div class="login-orb login-orb-two" aria-hidden="true"></div>
-        <div class="login-orb login-orb-three" aria-hidden="true"></div>
-
         <div class="relative z-10 w-full max-w-[480px] animate-card-in">
 
           <!-- Login card -->
           <div
-            class="login-glass-card rounded-[32px] border border-white/65 bg-[#f7f1e9]/75 p-6 shadow-[16px_20px_52px_-22px_rgba(83,62,40,0.38)] ring-1 ring-white/55 backdrop-blur-2xl dark:border-white/10 dark:bg-slate-900/65 dark:ring-white/5 sm:p-9"
+            class="login-neumorphic-card rounded-[32px] p-6 sm:p-9"
           >
             <!-- Back to home -->
             <router-link
@@ -194,7 +190,7 @@
 
                   <button
                     type="button"
-                    class="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-xl border border-white/80 bg-white/55 px-3 py-1.5 text-xs font-semibold text-[#5b4c42] shadow-[3px_3px_8px_rgba(114,89,67,0.12),-3px_-3px_8px_rgba(255,255,255,0.8)] outline-none transition-colors hover:bg-white/80 focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-white/10 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700"
+                    class="login-toggle absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-xl px-3 py-1.5 text-xs font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-indigo-500"
                     :aria-label="showPassword ? 'Hide password' : 'Show password'"
                     :title="showPassword ? 'Hide password' : 'Show password'"
                     @click="showPassword = !showPassword"
@@ -610,107 +606,37 @@ function redirectUserByRole(userData: any): void {
   opacity: 1;
 }
 
-.login-orb {
-  position: absolute;
-  z-index: 0;
-  pointer-events: none;
-  border-radius: 42% 58% 64% 36% / 43% 38% 62% 57%;
-  filter: blur(2px);
-  opacity: 0.78;
-  will-change: transform, border-radius;
-  animation: liquid-drift 16s ease-in-out infinite alternate;
-}
-
-.login-orb-one {
-  top: 3%;
-  right: -11rem;
-  width: min(35rem, 82vw);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: linear-gradient(145deg, #f8f2e9, #e8ddce);
-  box-shadow: 22px 24px 54px rgba(111, 85, 59, 0.14), -18px -18px 48px rgba(255, 255, 255, 0.8);
-  filter: none;
-  opacity: 0.95;
-  animation: orb-float 18s ease-in-out infinite alternate;
-}
-
-.login-orb-two {
-  bottom: -7rem;
-  left: -9rem;
-  width: min(30rem, 78vw);
-  aspect-ratio: 1;
-  background: radial-gradient(circle at 55% 43%, rgba(95, 128, 216, 0.35), rgba(95, 128, 216, 0.07) 67%, transparent 72%);
-  animation-delay: -6s;
-}
-
-.login-orb-three {
-  top: 42%;
-  left: 36%;
-  width: min(19rem, 54vw);
-  aspect-ratio: 1;
-  background: radial-gradient(circle at 48% 48%, rgba(251, 191, 36, 0.28), rgba(251, 191, 36, 0.06) 66%, transparent 72%);
-  animation-delay: -11s;
-}
-
-.login-glass-card {
-  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.74), rgba(250, 245, 237, 0.66) 52%, rgba(255, 255, 255, 0.58));
-  -webkit-backdrop-filter: blur(24px) saturate(135%);
-  backdrop-filter: blur(24px) saturate(135%);
-}
-
-:global(html.dark) .login-glass-card {
-  background-image: linear-gradient(140deg, rgba(30, 41, 59, 0.76), rgba(15, 23, 42, 0.58) 52%, rgba(30, 41, 59, 0.68));
-}
-
-:global(html.dark) .login-orb-one {
-  background: linear-gradient(145deg, #253148, #111827);
-  box-shadow: 22px 24px 54px rgba(0, 0, 0, 0.32), -18px -18px 48px rgba(255, 255, 255, 0.035);
+.login-neumorphic-card {
+  background-color: var(--neo-surface, #f2ebe2);
+  background-image: none;
+  border: 1px solid var(--neo-border, rgba(255, 255, 255, 0.72));
+  box-shadow: var(--neo-raised, 10px 10px 24px rgba(132, 112, 88, 0.17), -10px -10px 24px rgba(255, 255, 255, 0.86));
 }
 
 .login-field {
-  background: rgba(239, 231, 220, 0.82);
-  box-shadow: inset 5px 5px 12px rgba(119, 91, 65, 0.16), inset -5px -5px 12px rgba(255, 255, 255, 0.9);
+  background: var(--neo-surface, #f2ebe2);
+  border-color: var(--neo-border, rgba(255, 255, 255, 0.72));
+  box-shadow: var(--neo-inset, inset 5px 5px 10px rgba(132, 112, 88, 0.16), inset -5px -5px 10px rgba(255, 255, 255, 0.78));
 }
 
 .login-field:focus-within {
-  box-shadow: inset 3px 3px 8px rgba(119, 91, 65, 0.12), inset -3px -3px 8px rgba(255, 255, 255, 0.8);
+  border-color: rgba(27, 63, 160, 0.38);
+  box-shadow: var(--neo-inset-focus, var(--neo-inset));
 }
 
-:global(html.dark) .login-field {
-  background: rgba(15, 23, 42, 0.72);
-  box-shadow: inset 4px 4px 10px rgba(0, 0, 0, 0.32), inset -3px -3px 9px rgba(255, 255, 255, 0.045);
+.login-toggle {
+  border: 1px solid var(--neo-border, rgba(119, 91, 65, 0.1));
+  background-color: var(--neo-surface, #f2ebe2);
+  color: var(--neo-text, #5b4c42);
+  box-shadow: var(--neo-raised, 4px 4px 9px rgba(119, 91, 65, 0.16), -4px -4px 9px rgba(255, 255, 255, 0.88));
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .login-glass-card {
-    background-color: rgba(255, 255, 255, 0.96);
-  }
-
-  :global(html.dark) .login-glass-card {
-    background-color: rgba(15, 23, 42, 0.96);
-  }
+.login-toggle:hover {
+  box-shadow: var(--neo-raised-hover, 5px 5px 11px rgba(119, 91, 65, 0.2), -4px -4px 9px rgba(255, 255, 255, 0.92));
 }
 
-@keyframes orb-float {
-  from {
-    transform: translate3d(0, -1%, 0);
-  }
-
-  to {
-    transform: translate3d(-2%, 3%, 0);
-  }
-}
-
-@keyframes liquid-drift {
-  0% {
-    transform: translate3d(-1.5%, -2%, 0) rotate(-8deg) scale(0.96);
-    border-radius: 42% 58% 64% 36% / 43% 38% 62% 57%;
-  }
-
-  100% {
-    transform: translate3d(2%, 2.5%, 0) rotate(9deg) scale(1.05);
-    border-radius: 58% 42% 38% 62% / 55% 63% 37% 45%;
-  }
+.login-toggle:active {
+  box-shadow: var(--neo-inset, inset 3px 3px 6px rgba(119, 91, 65, 0.14), inset -3px -3px 6px rgba(255, 255, 255, 0.86));
 }
 
 @keyframes card-in {
@@ -753,7 +679,6 @@ function redirectUserByRole(userData: any): void {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-card-in,
-  .login-orb,
   .login-hero-image {
     animation: none;
     transition: none;
