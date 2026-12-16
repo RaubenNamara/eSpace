@@ -116,6 +116,36 @@ class DevPortalController extends Controller
         return ['id' => (int) $admin['id'], 'name' => $admin['name'], 'email' => $admin['email']];
     }
 
+    /**
+     * GET /api/devportal/tusome-ai[?theme=dark|light] - opens Tusome AI's AI Dashboard (library,
+     * training, models) for the signed-in team member, in the portal's frame. The pass says school
+     * "devportal" and role "dev_admin", which no school sign-in can give, so only the team gets the
+     * dashboard. Off (404) unless TUSOME_AI_SSO_SECRET and TUSOME_AI_URL are set, as for schools.
+     */
+    public function tusomeAi(): void
+    {
+        $secret = (string) \eSpace\Config\Config::get('TUSOME_AI_SSO_SECRET', '');
+        $target = rtrim((string) \eSpace\Config\Config::get('TUSOME_AI_URL', ''), '/');
+        if (strlen($secret) < 32 || $target === '') {
+            $this->notFound('Not found');
+            return;
+        }
+        header('Cache-Control: no-store');
+        $params = ['embed' => '1', 'to' => 'dashboard'];
+        if (in_array($this->query('theme', ''), ['dark', 'light'], true)) {
+            $params['theme'] = $this->query('theme', '');
+        }
+        $landing = $target . '/sso?' . http_build_query($params);
+        $admin = $this->platform ? $this->signedInAdmin() : null;
+        if (!$admin) {
+            header('Location: ' . $landing . '#error=signin', true, 302);
+            exit;
+        }
+        \eSpace\App\Controllers\Integrations\TusomeAiController::sendWithPass(
+            $landing, $secret, 'devportal', 'dev_admin', (int) $admin['id'], (string) ($admin['name'] ?: $admin['email'])
+        );
+    }
+
     /** GET /api/devportal/me */
     public function me(): void
     {

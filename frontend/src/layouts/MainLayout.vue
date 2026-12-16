@@ -59,6 +59,30 @@
               >{{ hubBadge(hub) > 9 ? '9+' : hubBadge(hub) }}</span>
             </router-link>
           </li>
+          <!-- Tusome AI, the school's AI assistant (a separate service), shown inside Tusome on
+               /<role>/ai (pages/TusomeAi.vue). Named after the person's assistant
+               (Akili AI, Hekima AI, Kiongozi AI, Busara AI). -->
+          <li v-if="tusomeAiEnabled && menuRole">
+            <div class="mx-3 my-3 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" aria-hidden="true"></div>
+            <router-link
+              :to="`/${menuRole}/ai`"
+              :title="isIconOnly ? tusomeAiName : undefined"
+              :aria-current="tusomeAiActive ? 'page' : undefined"
+              class="hub-link nav-item flex items-center gap-3 py-2 rounded-xl transition-all duration-150 text-[0.95rem] group"
+              :class="[tusomeAiActive ? 'hub-link-on' : 'text-white/80 hover:bg-white/[0.09] hover:text-white', isIconOnly ? 'justify-center px-0' : 'pl-2.5 pr-2.5']"
+            >
+              <span
+                class="relative w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors duration-150"
+                :class="tusomeAiActive ? 'bg-gold-500 text-indigo-950 shadow-[0_2px_6px_-1px_rgba(138,98,0,0.5)]' : 'bg-white/[0.08] ring-1 ring-inset ring-white/10 text-indigo-100 group-hover:bg-white/15 group-hover:text-white'"
+              >
+                <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />
+                  <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
+                </svg>
+              </span>
+              <span v-if="!isIconOnly" class="truncate flex-1">{{ tusomeAiName }}</span>
+            </router-link>
+          </li>
         </ul>
       </nav>
 
@@ -720,6 +744,8 @@ const shouldHideAppChrome = computed(() => readModeStore.isActive)
 const showSuperAdminButton = computed(() =>
   ['student', 'teacher'].includes(String(authStore.userRole)) &&
   !isFullScreenChat.value && !isImmersiveReader.value && !shouldHideAppChrome.value &&
+  // not over Tusome AI's own page (pages/TusomeAi.vue), whose controls sit in that corner
+  !/\/ai$/.test(route.path) &&
   !(() => { try { return localStorage.getItem('tusome_demo') === '1' } catch { return false } })())
 
 // Chat runs full screen like WhatsApp Web (route meta fullScreenChat): no top bar or tabs, and the
@@ -746,6 +772,18 @@ const applyResponsiveSidebar = () => {
 
 // Entering chat hides the menu; leaving it restores the usual open-on-desktop menu
 watch(isFullScreenChat, () => applyResponsiveSidebar(), { immediate: true })
+// Tusome AI's page (pages/TusomeAi.vue) folds the menu to its icon rail, giving the assistant the
+// room; leaving it puts the menu back as it was. The collapse arrow still works while there.
+let collapsedBeforeAi: boolean | null = null
+watch(() => /\/ai$/.test(route.path), (onAi) => {
+  if (onAi && collapsedBeforeAi === null) {
+    collapsedBeforeAi = sidebarCollapsed.value
+    if (window.innerWidth >= DESKTOP_BREAKPOINT) sidebarCollapsed.value = true
+  } else if (!onAi && collapsedBeforeAi !== null) {
+    sidebarCollapsed.value = collapsedBeforeAi
+    collapsedBeforeAi = null
+  }
+}, { immediate: true })
 // The chat's menu button
 watch(appSidebarRequests, () => { sidebarOpen.value = true })
 // Picking something from the menu over a chat closes it again
@@ -1027,6 +1065,12 @@ const leaveDemo = async () => {
 
 // The sidebar and the tabs at the top of each page come from data/navHubs.ts
 const menuRole = computed(() => (authStore.userRole === 'super_admin' ? 'admin' : authStore.userRole || ''))
+// Tusome AI link in the sidebar (all roles), named after the person's own assistant there.
+// On in development; in a build only where VITE_TUSOME_AI_ENABLED=true is set.
+const tusomeAiEnabled = import.meta.env.DEV || import.meta.env.VITE_TUSOME_AI_ENABLED === 'true'
+const TUSOME_AI_ASSISTANTS: Record<string, string> = { student: 'Akili AI', teacher: 'Hekima AI', hod: 'Kiongozi AI', admin: 'Busara AI' }
+const tusomeAiName = computed(() => TUSOME_AI_ASSISTANTS[menuRole.value] ?? 'Tusome AI')
+const tusomeAiActive = computed(() => route.path === `/${menuRole.value}/ai`)
 // Publications: A level students and GP teachers only
 const publications = usePublicationsAccess()
 watch(menuRole, r => publications.check(r), { immediate: true })

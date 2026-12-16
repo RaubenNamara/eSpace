@@ -2,7 +2,8 @@
   <!-- The developer portal (tusome.ug/devportal) - the Tusome team only. Its own login, apart from
        every school's accounts (DevPortalController). Schools: enrol (each gets its own database),
        pause and resume. Learners: independent learners' requests - contact, then activate to
-       create a login. Activity: everything the team did. -->
+       create a login. Activity: everything the team did. AI Dashboard: Tusome AI's library,
+       training and models (a frame; DevPortalController::tusomeAi signs the team member in). -->
   <div class="min-h-screen bg-cream-100 dark:bg-gray-950 text-gray-900 dark:text-white font-sans">
     <!-- Sign in -->
     <div v-if="!admin" class="min-h-screen flex items-center justify-center px-4">
@@ -34,7 +35,7 @@
         </div>
       </header>
 
-      <main class="mx-auto max-w-6xl px-4 py-6 space-y-5">
+      <main v-show="tab !== 'ai'" class="mx-auto max-w-6xl px-4 py-6 space-y-5">
         <!-- Once-only credentials, after enrolling or activating -->
         <div v-if="shown" class="rounded-2xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/20 p-4">
           <p class="font-semibold text-emerald-900 dark:text-emerald-100">{{ shown.title }}</p>
@@ -321,6 +322,23 @@
           </ul>
         </template>
       </main>
+
+      <!-- AI Dashboard: kept open once loaded, so going to another tab and back keeps its place -->
+      <div v-if="aiOpened" v-show="tab === 'ai'" class="relative bg-white dark:bg-gray-900" style="height: calc(100dvh - 57px)">
+        <div v-if="!aiLoaded" class="absolute inset-0 flex items-center justify-center gap-3 text-sm text-gray-500 dark:text-gray-400">
+          <span class="w-4 h-4 rounded-full border-2 border-indigo-200 border-t-indigo-600 animate-spin" aria-hidden="true"></span>
+          Opening the AI Dashboard...
+        </div>
+        <iframe
+          ref="aiFrame"
+          :src="aiSrc"
+          title="AI Dashboard"
+          class="block w-full h-full border-0 transition-opacity duration-300"
+          :class="aiLoaded ? 'opacity-100' : 'opacity-0'"
+          allow="clipboard-read; clipboard-write; fullscreen"
+          @load="aiFrameLoaded"
+        ></iframe>
+      </div>
     </template>
   </div>
 </template>
@@ -328,6 +346,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import axios from 'axios'
+import { useThemeStore } from '../../stores/theme'
+import { sendTusomeAiTheme, tusomeAiEnabled, tusomeAiOrigin } from '../../utils/tusomeAi'
 
 interface School { id: number; code: string; name: string; kind: string; status: string; is_master: number | string; database: string; students: number | null; teachers: number | null; last_login: string | null; reachable: boolean; content: Record<string, number> | null }
 type ReqStatus = 'new' | 'contacted' | 'activated' | 'declined'
@@ -338,7 +358,10 @@ interface LoginSlide { id: number; image_path: string; position: number }
 const API = '/api/devportal'
 const LABEL = 'block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1'
 const INPUT = 'w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-indigo-500'
-const TABS = [{ key: 'schools', label: 'Schools' }, { key: 'learners', label: 'Independent learners' }, { key: 'updates', label: 'Updates' }, { key: 'login-photos', label: 'Login photos' }, { key: 'activity', label: 'Activity' }] as const
+const TABS = [
+  { key: 'schools', label: 'Schools' }, { key: 'learners', label: 'Independent learners' }, { key: 'updates', label: 'Updates' }, { key: 'login-photos', label: 'Login photos' }, { key: 'activity', label: 'Activity' },
+  ...(tusomeAiEnabled ? [{ key: 'ai', label: 'AI Dashboard' }] as const : []),
+] as const
 const KINDS = [{ value: 'school', label: 'A school' }, { value: 'independent', label: 'Independent learners' }]
 const REQ_STATUS: Record<ReqStatus, { label: string; chip: string }> = {
   new: { label: 'New', chip: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200' },
@@ -351,7 +374,40 @@ const admin = ref<{ id: number; name: string; email: string } | null>(null)
 const creds = ref({ email: '', password: '' })
 const loginError = ref('')
 const busy = ref(false)
-const tab = ref<'schools' | 'learners' | 'updates' | 'login-photos' | 'activity'>('schools')
+const tab = ref<'schools' | 'learners' | 'updates' | 'login-photos' | 'activity' | 'ai'>('schools')
+
+// ---- AI Dashboard (Tusome AI) ----
+const themeStore = useThemeStore()
+const aiOpened = ref(false)
+const aiLoaded = ref(false)
+const aiFrame = ref<HTMLIFrameElement | null>(null)
+let aiSrc = ''
+watch(tab, (t) => {
+  if (t !== 'ai' || aiOpened.value) return
+  aiSrc = `${API}/tusome-ai?theme=${themeStore.isDarkMode ? 'dark' : 'light'}`
+  aiOpened.value = true
+})
+// The frame stays hidden behind "Opening..." until Tusome AI says the dashboard is on screen, so
+// its sign-in steps are never seen; shown anyway after a while if that message never comes.
+let aiFallback = 0
+function onAiMessage(e: MessageEvent) {
+  const d = e.data as { source?: string; type?: string } | null
+  if (e.origin !== tusomeAiOrigin || !d || d.source !== 'tusome-ai' || d.type !== 'ready') return
+  aiLoaded.value = true
+  sendTusomeAiTheme(aiFrame.value, themeStore.isDarkMode)
+}
+function aiFrameLoaded() {
+  sendTusomeAiTheme(aiFrame.value, themeStore.isDarkMode)
+  clearTimeout(aiFallback)
+  aiFallback = window.setTimeout(() => (aiLoaded.value = true), 8000)
+}
+onMounted(() => window.addEventListener('message', onAiMessage))
+onBeforeUnmount(() => {
+  window.removeEventListener('message', onAiMessage)
+  clearTimeout(aiFallback)
+})
+// the portal's theme switches reach the frame without reloading it
+watch(() => themeStore.isDarkMode, (dark) => sendTusomeAiTheme(aiFrame.value, dark))
 const schools = ref<School[]>([])
 const homeCode = ref('stmark')
 const requests = ref<LearnerRequest[]>([])
@@ -637,6 +693,8 @@ const login = async () => {
 const logout = async () => {
   await axios.post(`${API}/logout`).catch(() => {})
   admin.value = null
+  aiOpened.value = false
+  aiLoaded.value = false
 }
 
 const enrol = async () => {

@@ -719,14 +719,31 @@
                 class="fixed z-50 flex items-center gap-1 bg-white dark:bg-gray-800 rounded-full shadow-xl border border-gray-200 dark:border-gray-700 px-2 py-1.5 -translate-x-1/2 -translate-y-[calc(100%+8px)]"
                 :style="{ left: `${highlightPopup.x}px`, top: `${highlightPopup.y}px` }"
               >
-                <button
-                  v-for="color in HIGHLIGHT_COLORS"
-                  :key="color"
-                  @click="pickHighlightColor(color)"
-                  class="w-6 h-6 rounded-full border-2 border-white dark:border-gray-800 shadow ring-1 ring-black/10 hover:scale-110 transition-transform"
-                  :class="HIGHLIGHT_SWATCH_CLASS[color]"
-                  :title="`Highlight ${color}`"
-                ></button>
+                <template v-if="isStudentMode">
+                  <button
+                    v-for="color in HIGHLIGHT_COLORS"
+                    :key="color"
+                    @click="pickHighlightColor(color)"
+                    class="w-6 h-6 rounded-full border-2 border-white dark:border-gray-800 shadow ring-1 ring-black/10 hover:scale-110 transition-transform"
+                    :class="HIGHLIGHT_SWATCH_CLASS[color]"
+                    :title="`Highlight ${color}`"
+                  ></button>
+                </template>
+                <!-- Ask Tusome AI's tutor about the selected text (components/tusomeAi/AiTutorDrawer) -->
+                <template v-if="tusomeAiEnabled">
+                  <span v-if="isStudentMode" class="w-px h-5 bg-gray-200 dark:bg-gray-600 mx-1" aria-hidden="true"></span>
+                  <button
+                    type="button"
+                    @click="explainSelection"
+                    class="flex items-center gap-1.5 h-7 pl-2 pr-3 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap"
+                    :title="`Explain the selected text with ${tusomeAiAssistant}`"
+                  >
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />
+                    </svg>
+                    Explain with {{ tusomeAiAssistant }}
+                  </button>
+                </template>
               </div>
               </div>
             </div>
@@ -755,6 +772,18 @@
                 add-label="Summarise"
                 @input="onPageNoteInput(slot.page.id)"
               />
+            </template>
+            <!-- A small AI Explainer (Tusome AI's tutor) in the top margin of each page on show:
+                 the left page's at the far left, the right page's (and a single page's) at the far right -->
+            <template v-if="tusomeAiEnabled">
+              <div
+                v-for="slot in summarySlots"
+                :key="`explain-${slot.page.id}`"
+                class="absolute z-30 pointer-events-none"
+                :style="slot.side === 'left' ? { top: explainTop, left: `calc(${NOTE_GAP} + 12px)` } : { top: explainTop, right: `calc(${NOTE_GAP} + 12px)` }"
+              >
+                <PageExplainButton size="xs" :page="slot.number" :assistant="tusomeAiAssistant" @explain="explainPage(slot.page, slot.number)" />
+              </div>
             </template>
             </div>
           </template>
@@ -1054,6 +1083,8 @@
     @close="qaOpen = false"
     @count="n => (qaCount = n)"
   />
+  <!-- Tusome AI's tutor, opened by "Explain with ..." in the selection pop-up -->
+  <AiTutorDrawer v-if="tusomeAiEnabled" ref="tusomeTutor" />
 </template>
 
 <script setup lang="ts">
@@ -1077,6 +1108,10 @@ import { usePersistedRef } from '@/composables/usePersistedRef'
 import { useReadModeStore } from '@/stores/readMode'
 import { applyHighlights, rangeToOffsets, removeHighlightMark, type StoredHighlight } from '@/utils/textHighlight'
 import AITutorPlayer from '@/components/enotes/AITutorPlayer.vue'
+import AiTutorDrawer from '@/components/tusomeAi/AiTutorDrawer.vue'
+import PageExplainButton from '@/components/tusomeAi/PageExplainButton.vue'
+import { tusomeAiEnabled, tusomeAiName } from '@/utils/tusomeAi'
+import { useAuthStore } from '@/stores/auth'
 import BookFlipbook from '@/components/common/BookFlipbook.vue'
 import { ENOTE_PAGE_W, ENOTE_PAGE_H, ENOTE_MAX_READER_ZOOM, hasMeaningfulPageTitle, cleanOutcomes } from '@/utils/enotePage'
 import { parseCoverDesign } from '@/utils/enoteCover'
@@ -1431,7 +1466,7 @@ const setPageContentRef = (el: Element | { $el?: Element } | null, pageId: numbe
 }
 
 const onContentMouseUp = (pageId: number) => {
-  if (!isStudentMode.value) return
+  if (!isStudentMode.value && !tusomeAiEnabled) return
   const selection = window.getSelection()
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
     highlightPopup.value = null
@@ -1443,6 +1478,59 @@ const onContentMouseUp = (pageId: number) => {
   const rect = range.getBoundingClientRect()
   if (rect.width === 0 && rect.height === 0) return
   highlightPopup.value = { pageId, x: rect.left + rect.width / 2, y: rect.top, range: range.cloneRange() }
+}
+
+// Tusome AI's tutor beside the reader: the selected text, the text around it on its page, and
+// which eNote and page it is from. Nothing else is sent.
+const tusomeTutor = ref<InstanceType<typeof AiTutorDrawer> | null>(null)
+const tusomeAiAssistant = computed(() => tusomeAiName(useAuthStore().userRole))
+const explainSelection = () => {
+  if (!highlightPopup.value) return
+  const { pageId, range } = highlightPopup.value
+  const selection = range.toString().replace(/\s+/g, ' ').trim()
+  highlightPopup.value = null
+  window.getSelection()?.removeAllRanges()
+  if (!selection) return
+  const full = (pageContentRefs[pageId]?.innerText ?? selection).replace(/\s+/g, ' ')
+  const at = Math.max(0, full.indexOf(selection.slice(0, 60)))
+  const context = full.slice(Math.max(0, at - 1500), at + selection.length + 1500)
+  tusomeTutor.value?.explain({
+    mode: 'explain',
+    selection: selection.slice(0, 3000),
+    context,
+    meta: {
+      kind: 'enote',
+      title: topic.value?.title ?? '',
+      subject: topic.value?.subject_name ?? null,
+      class_level: topic.value?.class_group_name ?? null,
+      page: pages.value.find(p => p.id === pageId)?.order_number ?? null,
+    },
+  })
+}
+
+// The Explain button at the foot of each page: the whole page's text.
+const explainPage = (page: { id: number; content?: string | null }, number: number) => {
+  const el = pageContentRefs[page.id]
+  let text = el?.innerText ?? ''
+  if (!text.trim() && page.content) {
+    const div = document.createElement('div')
+    div.innerHTML = page.content
+    text = div.textContent ?? ''
+  }
+  text = text.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim()
+  tusomeTutor.value?.explain({
+    mode: 'wholepage',
+    selection: text.slice(0, 3000),
+    context: text.slice(0, 6000),
+    meta: {
+      kind: 'enote',
+      title: topic.value?.title ?? '',
+      subject: topic.value?.subject_name ?? null,
+      class_level: topic.value?.class_group_name ?? null,
+      page: number,
+      page_id: page.id,
+    },
+  })
 }
 
 const pickHighlightColor = async (color: string) => {
@@ -1733,19 +1821,21 @@ const NOTE_GAP = '0.75rem'
 // the summary tabs sit just above the page's footer line (its Explain it back and Lab buttons),
 // now that the paper runs down to the foot of the frame: the frame's padding + the footer's 30px
 const noteBottom = computed(() => `${Math.round(10 + 30 * sheetZoom.value + 6)}px`)
+// the Explain buttons sit in the top margin of the page
+const explainTop = '7px'
 const summarySlots = computed(() => {
   const index = currentPage.value ? pages.value.findIndex(p => p.id === currentPage.value!.id) : -1
   if (index < 0) return []
   const right = pages.value[index + 1]
   if (bookOrientation.value !== 'landscape' || !right) {
-    return [{ page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: NOTE_GAP, bottom: noteBottom.value } }]
+    return [{ page: pages.value[index], number: index + 1, side: 'single', style: { left: NOTE_GAP, right: NOTE_GAP, bottom: noteBottom.value } }]
   }
   // the left page's small tab at the far left of its foot, the right page's at the far right
   // (its note opening from there too)
   const alignRight = { display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }
   return [
-    { page: pages.value[index], number: index + 1, style: { left: NOTE_GAP, right: `calc(50% + ${NOTE_GAP})`, bottom: noteBottom.value } },
-    { page: right, number: index + 2, style: { left: `calc(50% + ${NOTE_GAP})`, right: NOTE_GAP, bottom: noteBottom.value, ...alignRight } },
+    { page: pages.value[index], number: index + 1, side: 'left', style: { left: NOTE_GAP, right: `calc(50% + ${NOTE_GAP})`, bottom: noteBottom.value } },
+    { page: right, number: index + 2, side: 'right', style: { left: `calc(50% + ${NOTE_GAP})`, right: NOTE_GAP, bottom: noteBottom.value, ...alignRight } },
   ]
 })
 
