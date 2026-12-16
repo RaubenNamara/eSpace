@@ -1,10 +1,14 @@
 /**
  * Tusome AI (the school's AI assistant, a separate service on its own server).
- * On in development; in a build only where VITE_TUSOME_AI_ENABLED=true is set.
- * VITE_TUSOME_AI_ORIGIN is its web address (the frames' messages are checked against it).
+ * On in every build unless VITE_TUSOME_AI_ENABLED=false is set, so a build made without the AI
+ * settings keeps it (it vanished from live once that way). The server still turns the hand-off away
+ * where TUSOME_AI_URL and TUSOME_AI_SSO_SECRET are not set.
+ * VITE_TUSOME_AI_ORIGIN is its web address (the frames' messages are checked against it): the live
+ * one in a build, this laptop's in development.
  */
-export const tusomeAiEnabled = import.meta.env.DEV || import.meta.env.VITE_TUSOME_AI_ENABLED === 'true'
-export const tusomeAiOrigin = String(import.meta.env.VITE_TUSOME_AI_ORIGIN || 'http://localhost:5190').replace(/\/$/, '')
+export const tusomeAiEnabled = import.meta.env.VITE_TUSOME_AI_ENABLED !== 'false'
+export const tusomeAiOrigin = String(import.meta.env.VITE_TUSOME_AI_ORIGIN
+  || (import.meta.env.DEV ? 'http://localhost:5190' : 'https://ai.tusome.ug')).replace(/\/$/, '')
 
 const NAMES: Record<string, string> = {
   student: 'Akili AI', teacher: 'Hekima AI', hod: 'Kiongozi AI', admin: 'Busara AI', super_admin: 'Busara AI',
