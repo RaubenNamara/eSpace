@@ -1,7 +1,7 @@
 // A whole eNote topic (chapter) as a PDF: a cover (title, teacher, learning outcomes), then every
 // page drawn as the reader draws it (assets/enote-sheet.css), one page per A4 sheet - the page is A4's
-// shape, so it fills the sheet. Videos and embedded players cannot be printed: each becomes a box
-// saying it is watched in Tusome. A page longer than a page (written before pages flowed on)
+// shape, so it fills the sheet. Videos and embedded players become clickable links. A page longer
+// than a page (written before pages flowed on)
 // carries on onto further sheets. Teachers (the builder) and admins download it.
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
@@ -22,14 +22,61 @@ export interface BookPdfOptions {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
 
-/** what cannot be printed (videos, players) becomes a box saying so */
+export function videoLinkUrl(value: string): string | null {
+  try {
+    const url = new URL(value, document.baseURI)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+
+    const host = url.hostname.toLowerCase()
+    let videoId: string | null = null
+    if (host === 'youtu.be') {
+      videoId = url.pathname.split('/').filter(Boolean)[0] || null
+    } else if (host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com')) {
+      videoId = url.searchParams.get('v')
+        || url.pathname.match(/^\/(?:embed|shorts|live)\/([^/?#]+)/)?.[1]
+        || null
+    }
+
+    if (videoId && /^[a-zA-Z0-9_-]{6,}$/.test(videoId)) {
+      const watch = new URL('https://www.youtube.com/watch')
+      watch.searchParams.set('v', videoId)
+      const start = url.searchParams.get('t') || url.searchParams.get('start')
+      if (start) watch.searchParams.set('t', start)
+      return watch.toString()
+    }
+
+    return url.href
+  } catch {
+    return null
+  }
+}
+
+function mediaVideoUrl(el: Element): string | null {
+  const source = el.matches('oembed')
+    ? el
+    : el.querySelector('iframe, video, source, oembed, a[href]') || el
+  const raw = source.getAttribute('url') || source.getAttribute('src') || source.getAttribute('href')
+  return raw ? videoLinkUrl(raw) : null
+}
+
+/** Replace embedded players with visible links that can also receive PDF link annotations. */
 function printable(html: string): string {
   const tpl = document.createElement('template')
   tpl.innerHTML = html
-  tpl.content.querySelectorAll('video, iframe, .yt-embed, figure.media, oembed').forEach(el => {
-    const box = document.createElement('div')
+  const media = Array.from(tpl.content.querySelectorAll('video, iframe, .yt-embed, figure.media, oembed'))
+    .filter(el => !el.parentElement?.closest('.yt-embed, figure.media'))
+  media.forEach(el => {
+    const url = mediaVideoUrl(el)
+    const box = document.createElement(url ? 'a' : 'div')
     box.className = 'enote-pdf-video'
-    box.textContent = '▶  Video: watch it on this page in Tusome'
+    if (url) {
+      box.setAttribute('href', url)
+      box.setAttribute('target', '_blank')
+      box.setAttribute('rel', 'noopener noreferrer')
+      box.textContent = new URL(url).hostname.endsWith('youtube.com') ? '▶  Watch on YouTube' : '▶  Watch video'
+    } else {
+      box.textContent = '▶  Video: open it from the original eNote'
+    }
     el.replaceWith(box)
   })
   tpl.content.querySelectorAll('img').forEach(img => {
@@ -39,6 +86,35 @@ function printable(html: string): string {
   const div = document.createElement('div')
   div.appendChild(tpl.content)
   return div.innerHTML
+}
+
+function addPdfLinks(pdf: jsPDF, sheet: HTMLElement, sliceStart: number, sliceHeight: number): void {
+  const sheetRect = sheet.getBoundingClientRect()
+  const pageW = pdf.internal.pageSize.getWidth()
+  const pageH = pdf.internal.pageSize.getHeight()
+  const pdfPerCssPixel = pageW / ENOTE_PAGE_W
+  const sliceEnd = sliceStart + sliceHeight
+
+  sheet.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(anchor => {
+    const url = videoLinkUrl(anchor.href)
+    if (!url) return
+
+    Array.from(anchor.getClientRects()).forEach(rect => {
+      const left = Math.max(0, rect.left - sheetRect.left)
+      const right = Math.min(ENOTE_PAGE_W, rect.right - sheetRect.left)
+      const top = Math.max(sliceStart, rect.top - sheetRect.top)
+      const bottom = Math.min(sliceEnd, rect.bottom - sheetRect.top)
+      if (right <= left || bottom <= top) return
+
+      pdf.link(
+        left * pdfPerCssPixel,
+        (top - sliceStart) * (pageH / sliceHeight),
+        (right - left) * pdfPerCssPixel,
+        (bottom - top) * (pageH / sliceHeight),
+        { url }
+      )
+    })
+  })
 }
 
 async function imagesLoaded(el: HTMLElement, timeout = 8000): Promise<void> {
@@ -97,6 +173,8 @@ export async function downloadENoteBookPdf(opts: BookPdfOptions): Promise<void> 
         const canvas = await html2canvas(sheet, { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false, scrollX: 0, scrollY: 0 })
         // one A4 sheet per page's height; a longer (old) page carries on onto further sheets
         const sliceH = Math.round(canvas.width * (ENOTE_PAGE_H / ENOTE_PAGE_W))
+        const canvasScale = canvas.width / ENOTE_PAGE_W
+        const sliceCssH = sliceH / canvasScale
         for (let y = 0; y < canvas.height - 2; y += sliceH) {
           const h = Math.min(sliceH, canvas.height - y)
           const part = document.createElement('canvas')
@@ -109,6 +187,7 @@ export async function downloadENoteBookPdf(opts: BookPdfOptions): Promise<void> 
           if (!first) pdf.addPage()
           first = false
           pdf.addImage(part.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, pageW, pageH)
+          addPdfLinks(pdf, sheet, y / canvasScale, sliceCssH)
         }
       }
       const safe = opts.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'eNote'

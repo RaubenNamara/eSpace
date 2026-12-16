@@ -862,12 +862,15 @@ html .enote-doc pre {
   background: #fff;
 }
 .enote-pdf-video {
+  display: block;
   margin: 1em 0;
   padding: 18px 14px;
   border: 1px dashed #9ca3af;
   border-radius: 8px;
   text-align: center;
   font-size: 13px;
-  color: #4b5563;
+  color: #1d4ed8;
   background: #f9fafb;
+  text-decoration: underline;
+  cursor: pointer;
 }

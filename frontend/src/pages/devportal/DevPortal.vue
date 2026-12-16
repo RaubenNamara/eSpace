@@ -247,7 +247,7 @@
               <div class="flex flex-wrap items-start gap-3">
                 <div class="min-w-0 flex-1">
                   <p class="font-semibold">{{ s.name }} <span class="text-xs font-normal text-gray-500">{{ s.is_home ? '(home database)' : '@' + s.code }}</span></p>
-                  <p v-if="s.unrecorded" class="mt-1 text-sm text-amber-800 dark:text-amber-200">The portal doesn't know yet which updates this database already has. If it is up to date (you have been running updates by hand), mark them as already run - nothing is changed in the database.</p>
+                  <p v-if="s.unrecorded" class="mt-1 text-sm text-amber-800 dark:text-amber-200">The portal doesn't know which updates this database already has. If you applied updates by hand, choose the last one already in this database below. Only those earlier updates will be recorded; newer updates remain runnable.</p>
                   <p v-else-if="!s.pending.length" class="mt-1 text-sm text-emerald-700 dark:text-emerald-300">Up to date</p>
                   <template v-else>
                     <p class="mt-1 text-sm">{{ s.pending.length }} to run:</p>
@@ -255,10 +255,23 @@
                       <li v-for="f in s.pending" :key="f">{{ f }}<span v-if="s.failed[f]" class="font-sans text-rose-600"> - failed: {{ s.failed[f] }}</span></li>
                     </ul>
                   </template>
+                  <div v-if="s.unrecorded" class="mt-3 flex flex-wrap items-end gap-2">
+                    <label class="min-w-[220px] flex-1 text-xs font-medium text-gray-600 dark:text-gray-300">
+                      Latest update already applied to this database
+                      <select v-model="baselineThrough[s.id]" class="mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2.5 py-2 text-xs">
+                        <option value="">Choose the last applied update…</option>
+                        <option v-for="f in s.pending" :key="f" :value="f">{{ f }}</option>
+                      </select>
+                    </label>
+                    <button type="button" :disabled="busy || !baselineThrough[s.id]" class="px-3 py-2 rounded-lg text-xs font-semibold border border-gray-300 dark:border-gray-700 disabled:opacity-50" @click="recordBaselineThrough(s)">
+                      Record earlier updates
+                    </button>
+                    <p class="w-full text-xs text-gray-500 dark:text-gray-400">For an existing database already updated through 185, choose 185_simulation_studio.sql. This only records portal history; newer updates stay pending to run.</p>
+                  </div>
                 </div>
                 <div class="flex flex-col gap-1.5 flex-shrink-0">
                   <button v-if="!s.unrecorded && s.pending.length" type="button" :disabled="busy" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white disabled:opacity-50" @click="runUpdates(s)">{{ running === s.id ? 'Updating...' : 'Run on this school' }}</button>
-                  <button v-if="s.pending.length" type="button" :disabled="busy" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 dark:border-gray-700" @click="markRun(s)">Mark all as already run</button>
+                  <button v-if="!s.unrecorded && s.pending.length" type="button" :disabled="busy" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 dark:border-gray-700" @click="markRun(s)">Mark all as already run</button>
                 </div>
               </div>
             </li>
@@ -445,6 +458,7 @@ interface UpdateResult { code: string; name: string; applied: string[]; failed: 
 const updates = ref<{ files: number; latest: string | null; schools: SchoolUpdates[] } | null>(null)
 const updateResults = ref<UpdateResult[] | null>(null)
 const running = ref<number | 'all' | null>(null)
+const baselineThrough = ref<Record<number, string>>({})
 const pendingTotal = computed(() => (updates.value?.schools ?? []).filter(s => !s.unrecorded).reduce((n, s) => n + s.pending.length, 0))
 const loadUpdates = async () => {
   updates.value = (await axios.get(`${API}/updates`)).data.data
@@ -469,6 +483,22 @@ const markRun = async (s: SchoolUpdates) => {
   busy.value = true
   try {
     await axios.post(`${API}/updates/baseline`, { school_id: s.id, files: s.pending })
+    await loadUpdates()
+  } finally {
+    busy.value = false
+  }
+}
+const recordBaselineThrough = async (s: SchoolUpdates) => {
+  const index = s.pending.indexOf(baselineThrough.value[s.id] || '')
+  if (!s.unrecorded || index < 0) return
+
+  const files = s.pending.slice(0, index + 1)
+  const through = files[files.length - 1]
+  if (!window.confirm(`Record ${files.length} update(s) through ${through} as already applied to ${s.name}? This changes portal history only - use it only if those updates are already in the database.`)) return
+
+  busy.value = true
+  try {
+    await axios.post(`${API}/updates/baseline`, { school_id: s.id, files })
     await loadUpdates()
   } finally {
     busy.value = false
