@@ -93,12 +93,12 @@ onMounted(() => {
 }
 
 #app.dark {
-  background-color: #0f172a;
+  background-color: var(--neo-canvas, #151e2f);
   color: #f1f5f9;
 }
 
 #app:not(.dark) {
-  background-color: #ffffff;
+  background-color: var(--neo-canvas, #f2ebe2);
   color: #1e293b;
 }
 </style>

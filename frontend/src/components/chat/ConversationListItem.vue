@@ -2,8 +2,8 @@
   <!-- One row of the chat list, WhatsApp Web style (assets/whatsapp.css) -->
   <button
     @click="$emit('click')"
-    class="w-full flex items-center gap-3 pl-3 pr-0 text-left transition-colors rounded-xl"
-    :class="active ? 'bg-[var(--wa-active)]' : 'hover:bg-[var(--wa-hover)]'"
+    class="wa-conversation-row w-full flex items-center gap-3 pl-3 pr-0 text-left transition-colors rounded-xl"
+    :class="active ? 'bg-[var(--wa-active)] wa-conversation-row-active' : 'hover:bg-[var(--wa-hover)]'"
   >
     <div class="relative flex-shrink-0 py-2.5">
       <div class="w-[49px] h-[49px] rounded-full flex items-center justify-center text-white font-semibold" :style="{ background: avatarColor }">

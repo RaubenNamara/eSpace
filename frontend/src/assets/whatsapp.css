@@ -5,34 +5,38 @@
  * Used by pages/{student,teacher}/Chat.vue and components/chat/*.
  */
 .wa {
-  /* WhatsApp's 2025 neutrals (warm greys, flat panels), with Tusome blue as the accent */
-  --wa-panel: #ffffff;
-  --wa-panel-header: #ffffff;
-  --wa-rail: #f7f5f3;
-  --wa-border: #ebe9e6;
-  --wa-text: #0b0d0d;
-  --wa-muted: #636766;
-  --wa-icon: #4a4e4d;
-  --wa-hover: #f5f3f1;
-  --wa-active: #efedeb;
-  --wa-search: #f4f2f0;
-  --wa-input: #ffffff;
-  --wa-menu: #ffffff;
-  --wa-welcome: #f7f5f3;
-  --wa-unread-band: rgba(255, 255, 255, 0.45);
+  --wa-canvas: #f2ebe2;
+  --wa-panel: #f2ebe2;
+  --wa-panel-header: #f5eee5;
+  --wa-rail: #e9dfd2;
+  --wa-border: rgba(119, 91, 65, 0.15);
+  --wa-text: #3e3028;
+  --wa-muted: #89776a;
+  --wa-icon: #766355;
+  --wa-hover: #f5eee5;
+  --wa-active: #eadfce;
+  --wa-search: #e8ddcf;
+  --wa-input: #f2ebe2;
+  --wa-menu: #f2ebe2;
+  --wa-welcome: #f2ebe2;
+  --wa-unread-band: rgba(217, 165, 32, 0.08);
   --wa-green: #1b3fa0;
   --wa-green-dark: #14307d;
   --wa-chip-on: #dce4f8;
   --wa-chip-on-text: #14307d;
   --wa-bubble-out: #dce4f8;
-  --wa-bubble-in: #ffffff;
-  --wa-quote: rgba(11, 20, 26, 0.05);
+  --wa-bubble-in: #f7f1e9;
+  --wa-quote: rgba(119, 91, 65, 0.08);
   --wa-tick: #667781;
   --wa-tick-read: #53bdeb;
-  --wa-date: #ffffff;
-  --wa-wallpaper: #f5f1eb;
-  --wa-doodle: rgba(17, 27, 33, 0.1);
-  --wa-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  --wa-date: #efe5d8;
+  --wa-wallpaper: #f2ebe2;
+  --wa-doodle: rgba(119, 91, 65, 0.055);
+  --wa-raised: 8px 8px 18px rgba(103, 78, 51, 0.2), -7px -7px 16px rgba(255, 255, 255, 0.88);
+  --wa-raised-hover: 10px 10px 21px rgba(103, 78, 51, 0.26), -7px -7px 16px rgba(255, 255, 255, 0.94);
+  --wa-inset: inset 4px 4px 9px rgba(103, 78, 51, 0.18), inset -4px -4px 9px rgba(255, 255, 255, 0.82);
+  --wa-shadow: var(--wa-raised);
+  --wa-bubble-shadow: 3px 4px 9px rgba(103, 78, 51, 0.14), -2px -2px 8px rgba(255, 255, 255, 0.75);
   --wa-played: #1b3fa0;
   --wa-unplayed: rgba(84, 101, 111, 0.35);
   /* text on accent-coloured buttons and badges */
@@ -51,34 +55,119 @@
 }
 
 .dark .wa {
-  --wa-panel: #161717;
-  --wa-panel-header: #161717;
-  --wa-rail: #1d1f1f;
-  --wa-border: #272929;
-  --wa-text: #fafafa;
-  --wa-muted: #a5a7a7;
-  --wa-icon: #d0d2d2;
-  --wa-hover: #232525;
-  --wa-active: #2e2f2f;
-  --wa-search: #2e2f2f;
-  --wa-input: #2e2f2f;
-  --wa-menu: #232525;
-  --wa-welcome: #1d1f1f;
+  --wa-canvas: #151e2f;
+  --wa-panel: #1a263a;
+  --wa-panel-header: #1a263a;
+  --wa-rail: #151e2f;
+  --wa-border: rgba(255, 255, 255, 0.1);
+  --wa-text: #f1f5f9;
+  --wa-muted: #aab4c7;
+  --wa-icon: #c0cadb;
+  --wa-hover: #202d42;
+  --wa-active: #24344e;
+  --wa-search: #151e2f;
+  --wa-input: #1a263a;
+  --wa-menu: #1a263a;
+  --wa-welcome: #151e2f;
   --wa-unread-band: rgba(255, 255, 255, 0.04);
   --wa-green: #6f8fe8;
   --wa-chip-on: #1b2c58;
   --wa-chip-on-text: #d4defb;
   --wa-bubble-out: #1d3a8a;
-  --wa-bubble-in: #242626;
+  --wa-bubble-in: #1f2c42;
   --wa-quote: rgba(255, 255, 255, 0.07);
   --wa-tick: #a5a7a7;
-  --wa-date: #1d1f1f;
-  --wa-wallpaper: #121313;
-  --wa-doodle: rgba(250, 250, 250, 0.06);
-  --wa-on-accent: #0b1430;
+  --wa-date: #243249;
+  --wa-wallpaper: #151e2f;
+  --wa-doodle: rgba(185, 202, 233, 0.055);
+  --wa-raised: 8px 8px 18px rgba(4, 9, 19, 0.62), -6px -6px 15px rgba(75, 96, 130, 0.22);
+  --wa-raised-hover: 10px 10px 21px rgba(4, 9, 19, 0.72), -6px -6px 15px rgba(75, 96, 130, 0.28);
+  --wa-inset: inset 4px 4px 9px rgba(4, 9, 19, 0.56), inset -4px -4px 9px rgba(75, 96, 130, 0.18);
+  --wa-shadow: var(--wa-raised);
+  --wa-bubble-shadow: 3px 4px 9px rgba(4, 9, 19, 0.42), -2px -2px 8px rgba(75, 96, 130, 0.13);
+  --wa-on-accent: #ffffff;
   --wa-unplayed: rgba(233, 237, 239, 0.3);
-  --wa-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
   --wa-out-accent: var(--wa-green);
+}
+
+.wa {
+  background-color: var(--wa-canvas);
+}
+
+@media (min-width: 768px) {
+  .wa > nav {
+    margin: 12px 0 12px 12px;
+    border: 1px solid var(--wa-border);
+    border-radius: 20px;
+    box-shadow: var(--wa-raised);
+  }
+
+  .wa > nav + section {
+    margin: 12px 0 12px 12px;
+    border: 1px solid var(--wa-border);
+    border-radius: 22px;
+    box-shadow: var(--wa-raised);
+    overflow: hidden;
+  }
+
+  .wa > nav + section + section {
+    margin: 12px;
+    border: 1px solid var(--wa-border);
+    border-radius: 22px;
+    box-shadow: var(--wa-raised);
+    overflow: hidden;
+  }
+}
+
+.wa > nav + section > header {
+  background-color: var(--wa-panel-header);
+  box-shadow: 0 6px 12px -12px rgba(103, 78, 51, 0.6);
+}
+
+.dark .wa > nav + section > header {
+  box-shadow: 0 6px 12px -12px rgba(0, 0, 0, 0.9);
+}
+
+.wa > nav + section > div > label {
+  background-color: var(--wa-search);
+  border-color: var(--wa-border);
+  box-shadow: var(--wa-inset);
+}
+
+.wa > nav + section > div > label:focus-within {
+  background-color: var(--wa-input);
+  border-color: var(--wa-green);
+}
+
+.wa .wa-conversation-row {
+  width: calc(100% - 4px);
+  margin: 3px 2px;
+  padding-right: 12px;
+  border: 1px solid transparent;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.wa-conversation-row:hover:not(.wa-conversation-row-active) {
+  transform: translateY(-1px);
+  background-color: var(--wa-panel);
+  border-color: var(--wa-border);
+  box-shadow: var(--wa-raised-hover);
+}
+
+.wa .wa-conversation-row-active {
+  background-color: var(--wa-active);
+  border-color: var(--wa-border);
+  box-shadow: var(--wa-inset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-conversation-row {
+    transition: none;
+  }
+
+  .wa-conversation-row:hover:not(.wa-conversation-row-active) {
+    transform: none;
+  }
 }
 
 /* the conversation background: doodles over the wallpaper colour. Put it on a frame that does
@@ -100,7 +189,7 @@
 }
 
 /* bubbles: the first of a run gets WhatsApp's little tail */
-.wa-bubble { position: relative; border-radius: 7.5px; box-shadow: var(--wa-shadow); font-size: var(--wa-msg-size, 14.2px); line-height: 1.36; }
+.wa-bubble { position: relative; border-radius: 11px; box-shadow: var(--wa-bubble-shadow); font-size: var(--wa-msg-size, 14.2px); line-height: 1.36; }
 .wa-bubble-in { background: var(--wa-bubble-in); color: var(--wa-text); }
 /* my bubble: its own colours, handed down to everything inside (quote, time, ticks, voice note) */
 .wa-bubble-out {

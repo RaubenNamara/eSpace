@@ -2,11 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --neo-canvas: #f2ebe2;
+  --neo-surface: #f2ebe2;
+  --neo-border: rgba(119, 91, 65, 0.16);
+  --neo-raised: 10px 10px 24px rgba(103, 78, 51, 0.24), -9px -9px 22px rgba(255, 255, 255, 0.94);
+  --neo-raised-hover: 12px 12px 26px rgba(103, 78, 51, 0.3), -9px -9px 22px rgba(255, 255, 255, 0.97);
+  --neo-inset: inset 5px 5px 10px rgba(103, 78, 51, 0.2), inset -5px -5px 10px rgba(255, 255, 255, 0.9);
+  --neo-inset-focus: inset 3px 3px 7px rgba(103, 78, 51, 0.16), inset -3px -3px 7px rgba(255, 255, 255, 0.78);
+  --neo-text: #5b4c42;
+  --neo-primary: 5px 5px 12px rgba(20, 48, 125, 0.24), -4px -4px 10px rgba(255, 255, 255, 0.82);
+}
+
+html.dark {
+  --neo-canvas: #151e2f;
+  --neo-surface: #1a263a;
+  --neo-border: rgba(255, 255, 255, 0.1);
+  --neo-raised: 10px 10px 24px rgba(4, 9, 19, 0.62), -7px -7px 18px rgba(75, 96, 130, 0.24);
+  --neo-raised-hover: 12px 12px 26px rgba(4, 9, 19, 0.72), -7px -7px 18px rgba(75, 96, 130, 0.3);
+  --neo-inset: inset 5px 5px 10px rgba(4, 9, 19, 0.58), inset -5px -5px 10px rgba(75, 96, 130, 0.2);
+  --neo-inset-focus: inset 3px 3px 7px rgba(4, 9, 19, 0.52), inset -3px -3px 7px rgba(75, 96, 130, 0.18);
+  --neo-text: #e2e8f0;
+  --neo-primary: 5px 5px 12px rgba(2, 6, 18, 0.48), -4px -4px 10px rgba(55, 74, 109, 0.16);
+}
+
 @layer base {
-  /* Page canvas sits a shade darker than card surfaces (dark:bg-gray-950 vs the .card's
-     dark:bg-gray-800 below) so panels visibly float above the page instead of blending into
-     one flat gray - the same light-mode gray-50-page / white-card split just made two steps
-     deep instead of one. */
   /* Small, plain, easy-to-read text: everything is sized in rem, so a 15px base makes the whole
      app a touch smaller and calmer (the public site still grows on very large screens). */
   html {
@@ -14,6 +34,7 @@
   }
   body {
     @apply bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-white antialiased;
+    background-color: var(--neo-canvas);
   }
 }
 
@@ -22,29 +43,43 @@
      instead of a fade that fights with dark mode and washes out on smaller screens. */
   .btn-primary {
     @apply px-4 py-2.5 bg-indigo-600 text-white font-semibold rounded-lg shadow-sm hover:bg-indigo-700 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none;
+    box-shadow: var(--neo-primary);
+    transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
   }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--neo-raised-hover); }
+  .btn-primary:active:not(:disabled) { transform: translateY(0); box-shadow: var(--neo-inset); }
 
   .btn-secondary {
     @apply px-4 py-2.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-semibold border-2 border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+    background-color: var(--neo-surface);
+    border-color: var(--neo-border);
+    box-shadow: var(--neo-raised);
   }
+  .btn-secondary:hover:not(:disabled) { box-shadow: var(--neo-raised-hover); }
+  .btn-secondary:active:not(:disabled) { box-shadow: var(--neo-inset); }
 
   .btn-danger {
     @apply px-4 py-2.5 bg-red-600 text-white font-semibold rounded-lg shadow-sm hover:bg-red-700 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none;
+    box-shadow: 4px 4px 10px rgba(127, 29, 29, 0.22), -3px -3px 8px rgba(255, 255, 255, 0.72);
   }
 
   .btn-success {
     @apply px-4 py-2.5 bg-green-600 text-white font-semibold rounded-lg shadow-sm hover:bg-green-700 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none;
+    box-shadow: 4px 4px 10px rgba(6, 95, 70, 0.22), -3px -3px 8px rgba(255, 255, 255, 0.72);
   }
 
-  /* A soft ring does the definition work shadows can't in dark mode (a black shadow barely
-     shows against a near-black page) - it reads as a light catching the card's top edge,
-     giving it a "raised panel" feel instead of a flat same-tone rectangle. */
   .card {
-    @apply bg-white dark:bg-gray-800 rounded-lg shadow-md dark:shadow-xl dark:shadow-black/30 ring-1 ring-black/5 dark:ring-white/10 p-6;
+    @apply rounded-lg p-6;
+    background-color: var(--neo-surface);
+    border: 1px solid var(--neo-border);
+    box-shadow: var(--neo-raised);
   }
   
   .input-field {
     @apply w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent dark:bg-gray-700 dark:text-white;
+    background-color: var(--neo-surface);
+    border-color: transparent;
+    box-shadow: var(--neo-inset);
   }
 }
 
@@ -130,16 +165,17 @@
    page picks it up.
    --------------------------------------------------------------------------------------------- */
 :root {
-  --frame-border: rgba(20, 48, 125, 0.12);
-  --frame-paper-top: #ffffff;
-  --frame-paper-bottom: #ffffff;
-  --frame-shadow: 0 1px 2px rgba(12, 24, 66, 0.05), 0 6px 16px -8px rgba(12, 24, 66, 0.12);
-  --frame-shadow-hover: 0 2px 4px rgba(12, 24, 66, 0.07), 0 12px 26px -10px rgba(12, 24, 66, 0.2);
+  --frame-border: var(--neo-border);
+  --frame-paper-top: var(--neo-surface);
+  --frame-paper-bottom: var(--neo-surface);
+  --frame-shadow: var(--neo-raised);
+  --frame-shadow-hover: var(--neo-raised-hover);
 }
 
 html:not(.dark) :is(div, section, article, li, form, details, a, label).bg-white.border:is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]),
 html:not(.dark) button.bg-white.border:is(.rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]) {
-  background-image: linear-gradient(180deg, var(--frame-paper-top), var(--frame-paper-bottom));
+  background-color: var(--neo-surface);
+  background-image: none;
   border-color: var(--frame-border);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--frame-shadow);
 }
@@ -151,9 +187,10 @@ html:not(.dark) button.bg-white.border:is(.rounded-xl, .rounded-2xl):is([class*=
 
 html.dark :is(div, section, article, li, form, details, a, label).bg-white.border:is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]),
 html.dark button.bg-white.border:is(.rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]) {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(0, 0, 0, 0.05));
+  background-color: var(--neo-surface);
+  background-image: none;
   border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 18px -10px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--neo-raised);
 }
 
 /* The shared .card (class and stream cards, dashboard cards, panels) and the white cards drawn
@@ -162,7 +199,16 @@ html.dark button.bg-white.border:is(.rounded-xl, .rounded-2xl):is([class*="borde
    untouched either way. */
 html:not(.dark) .card:not([class^="bg-"], [class*=" bg-"]),
 html:not(.dark) :is(div, section, article, li).bg-white:is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.shadow, .shadow-sm, .shadow-md):not(.border, [class*="border-"]) {
-  background-image: linear-gradient(180deg, var(--frame-paper-top), var(--frame-paper-bottom));
+  background-color: var(--neo-surface);
+  background-image: none;
+}
+
+html:not(.dark) .card,
+html.dark .card {
+  background-color: var(--neo-surface);
+  background-image: none;
+  border: 1px solid var(--neo-border);
+  box-shadow: var(--neo-raised);
 }
 
 html:not(.dark) .card:not([class*="ring-"]) {
@@ -171,7 +217,7 @@ html:not(.dark) .card:not([class*="ring-"]) {
 
 html:not(.dark) .card,
 html:not(.dark) :is(div, section, article, li).bg-white:is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.shadow, .shadow-sm, .shadow-md):not(.border, [class*="border-"]) {
-  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--frame-shadow);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--neo-raised);
 }
 
 html:not(.dark) :is(div, section, article, li).bg-white:is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.shadow, .shadow-sm, .shadow-md):not(.border, [class*="border-"]) {
@@ -184,15 +230,15 @@ html:not(.dark) .card:is([class*="hover:shadow"], [class*="hover:-translate"]):h
 }
 
 html.dark .card:not([class^="bg-"], [class*=" bg-"]) {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(0, 0, 0, 0.05));
+  background-color: var(--neo-surface);
+  background-image: none;
 }
 
 html.dark .card:not([class*="ring-"]) {
-  --tw-ring-color: rgba(255, 255, 255, 0.08);
+  --tw-ring-color: var(--neo-border);
 }
 
-/* Brand-colour fallback for the sidebar; .app-look gives it the frosted-glass surface used in
-   the signed-in app. */
+/* Brand-colour fallback for the signed-in navigation rail. */
 .app-frame-sidebar {
   /* deep blue, a touch lighter at the top, with a faint gold glow behind the logo */
   background:
@@ -243,21 +289,6 @@ html.dark .dark\:text-gray-500 {
 
 :is(div, section, article, li, form, details, a, label, button).bg-white.border:is(.rounded-lg, .rounded-xl, .rounded-2xl) .font-medium {
   font-weight: 600;
-}
-
-/* The public site (landing page, user guide) keeps plain white cards: none of the app's warm
-   paper frame. Tailwind's own border and shadow utilities apply as written. */
-.site-plain :is(.bg-white, .card) {
-  background-image: none !important;
-  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000) !important;
-}
-
-html:not(.dark) .site-plain .bg-white.border {
-  border-color: rgb(226 232 240) !important;
-}
-
-html.dark .site-plain .bg-white.border {
-  border-color: rgb(255 255 255 / 0.1) !important;
 }
 
 /* Public site: sections fade up as they scroll into view (components/site/useReveal.ts) */
@@ -610,7 +641,7 @@ html.dark .stat-card-on .stat-num { color: #edc95a; }
 }
 
 /* ---------------------------------------------------------------------------------------------
-   Tusome's shared app look. MainLayout puts .app-look on every page.
+   Tusome's shared app look. MainLayout puts .app-look on every signed-in page.
    --------------------------------------------------------------------------------------------- */
 html:not(.dark) .app-look {
   background: linear-gradient(160deg, #e6edff 0%, #dbe5fd 55%, #e4ecff 100%);
@@ -618,7 +649,7 @@ html:not(.dark) .app-look {
 .app-look h1, .app-look h2, .app-look h3, .app-look .font-heading {
   font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
 }
-/* Bright blue for actions and links (the brand classes are fixed colours, so they are re-pointed here) */
+/* Keep action and link colors aligned with Tusome's indigo palette. */
 .app-look .bg-indigo-600, .app-look .btn-primary { background-color: #0b5fe0; }
 .app-look .hover\:bg-indigo-700:hover, .app-look .btn-primary:hover { background-color: #094fbd; }
 html:not(.dark) .app-look .text-indigo-600, html:not(.dark) .app-look .text-indigo-700 { color: #0b5fe0; }
@@ -629,7 +660,7 @@ html:not(.dark) .app-look .hub-tabs { background: rgba(230, 237, 255, 0.86); bac
 .app-look > div > header input { border-radius: 9999px; }
 html:not(.dark) .app-look > div > header input { background: #fff; border-color: #d3dff8; }
 
-/* Blue frosted glass keeps the original sidebar colour while carrying through the login's finish. */
+/* The navigation rail carries Tusome's indigo and gold colors. */
 html:not(.dark) .app-look aside.app-frame-sidebar {
   background:
     radial-gradient(120% 70% at 0% 0%, rgba(42, 139, 245, 0.2), transparent 58%),
@@ -1312,4 +1343,184 @@ html.dark {
   .dash-box [class~="group"]:hover > [class~="rounded-2xl"]:first-child,
   [class*="hover:border"]:hover, [class*="hover:shadow"]:hover { transform: none !important; }
   .stat-card-action:hover .stat-crest { transform: none !important; }
+}
+
+/* Keep the Tusome canvas, controls, navigation, and data cards on one soft-neumorphic system. */
+#app {
+  background-color: var(--neo-canvas);
+}
+
+.app-look,
+.site-plain {
+  background-color: var(--neo-canvas);
+  background-image: none;
+}
+
+html:not(.dark) .app-look,
+html.dark .app-look {
+  background-color: var(--neo-canvas);
+  background-image: none;
+}
+
+html:not(.dark) .app-look > div > header,
+html:not(.dark) .app-look .hub-tabs,
+html.dark .app-look > div > header,
+html.dark .app-look .hub-tabs {
+  background-color: var(--neo-surface);
+  background-image: none;
+  border-color: var(--neo-border);
+  box-shadow: var(--neo-raised);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.app-look > div > header input {
+  border-radius: 0.75rem;
+}
+
+.app-look .hub-tab {
+  border-color: var(--neo-border);
+  box-shadow: var(--neo-raised);
+}
+
+.app-look .hub-tab:hover:not(.hub-tab-on) {
+  box-shadow: var(--neo-raised-hover);
+}
+
+.app-look .hub-tab-on,
+.app-look .hub-tab-on:hover {
+  box-shadow: var(--neo-inset);
+}
+
+.app-look .bg-indigo-600,
+.app-look .btn-primary {
+  background-color: #1b3fa0;
+}
+
+.app-look .hover\:bg-indigo-700:hover,
+.app-look .btn-primary:hover {
+  background-color: #14307d;
+}
+
+html:not(.dark) .app-look .text-indigo-600,
+html:not(.dark) .app-look .text-indigo-700 {
+  color: #1b3fa0;
+}
+
+html:not(.dark) .app-look :is(.card, .dash-box, .sd-card, .usage-card, .stat-card:not(.stat-card-on), .sd-tile, .sd-jump, .dash-chip:not(.dash-chip-alert)),
+html.dark .app-look :is(.card, .dash-box, .sd-card, .usage-card, .stat-card:not(.stat-card-on), .sd-tile, .sd-jump, .dash-chip:not(.dash-chip-alert)) {
+  background-color: var(--neo-surface);
+  background-image: none;
+  border-color: var(--neo-border);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--neo-raised);
+}
+
+html:not(.dark) .app-look :is(.card, .dash-box, .sd-card, .usage-card, .stat-card:not(.stat-card-on), .sd-tile, .sd-jump, .dash-chip:not(.dash-chip-alert)):hover,
+html.dark .app-look :is(.card, .dash-box, .sd-card, .usage-card, .stat-card:not(.stat-card-on), .sd-tile, .sd-jump, .dash-chip:not(.dash-chip-alert)):hover {
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--neo-raised-hover);
+}
+
+.app-look .dash-bar {
+  background-color: #14307d;
+  border-color: var(--neo-border);
+  color: #fff;
+}
+
+.app-look .sd-card-head {
+  background-color: rgba(217, 165, 32, 0.12);
+  border-color: var(--neo-border);
+}
+
+.app-look .usage-card-icon {
+  border: 1px solid var(--neo-border);
+  box-shadow: var(--neo-raised);
+}
+
+.app-look :is(.sd-card-icon, .sd-stat-icon) {
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 4px 4px 9px rgba(20, 48, 125, 0.22), -3px -3px 8px rgba(255, 255, 255, 0.78);
+}
+
+html.dark .app-look :is(.sd-card-icon, .sd-stat-icon) {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: var(--neo-raised);
+}
+
+html:not(.dark) .app-look aside.app-frame-sidebar,
+html.dark .app-look aside.app-frame-sidebar {
+  background: #14307d;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 8px 8px 20px rgba(9, 22, 63, 0.42), inset 1px 1px 0 rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+#app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([class*="bg-transparent"]):not([class*="ck-"]),
+#app select:not([class*="ck-"]),
+#app textarea:not(.nb-textarea):not([class*="ck-"]) {
+  background-color: var(--neo-surface);
+  border-color: var(--neo-border);
+  box-shadow: var(--neo-inset);
+}
+
+#app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([class*="bg-transparent"]):not([class*="ck-"]):focus,
+#app select:not([class*="ck-"]):focus,
+#app textarea:not(.nb-textarea):not([class*="ck-"]):focus {
+  border-color: rgba(27, 63, 160, 0.55);
+  outline-color: rgba(27, 63, 160, 0.35);
+}
+
+html.dark #app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([class*="bg-transparent"]):not([class*="ck-"]),
+html.dark #app select:not([class*="ck-"]),
+html.dark #app textarea:not(.nb-textarea):not([class*="ck-"]) {
+  color: #f1f5f9;
+}
+
+html:not(.dark) .site-plain :is(.bg-white, .card) {
+  --frame-border: var(--neo-border);
+}
+
+html.dark .site-plain :is(.bg-white, .card) {
+  --frame-border: var(--neo-border);
+}
+
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover,
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible {
+  transform: translateY(-1px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: linear-gradient(145deg, #2b56b7, #1b3d94);
+  color: #fff;
+  font-weight: 600 !important;
+  box-shadow: inset 5px 5px 10px rgba(4, 16, 50, 0.5), inset -5px -5px 10px rgba(118, 152, 220, 0.34), 0 8px 16px -8px rgba(0, 0, 0, 0.82);
+}
+
+html.dark .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover,
+html.dark .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible {
+  transform: translateY(-1px);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: linear-gradient(145deg, #2b56b7, #1b3d94);
+  color: #fff;
+  font-weight: 600 !important;
+  box-shadow: inset 5px 5px 10px rgba(4, 16, 50, 0.6), inset -5px -5px 10px rgba(118, 152, 220, 0.3), 0 8px 16px -8px rgba(0, 0, 0, 0.9);
+}
+
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover::before,
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible::before,
+html.dark .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover::before,
+html.dark .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible::before {
+  animation: none;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  opacity: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover::after,
+html:not(.dark) .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible::after,
+html.dark .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):hover::after,
+html.dark .app-look aside.app-frame-sidebar .hub-link:not(.hub-link-on):focus-visible::after {
+  animation: none;
+  opacity: 0;
 }
