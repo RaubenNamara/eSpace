@@ -910,7 +910,7 @@ class VirtualLabService
      * users.id in $adminUserId and the chosen $departmentId: students of that department in the
      * class see it, and every teacher of the department can follow and mark it.
      */
-    public function publishExperiment(int $experimentId, ?int $classId, ?string $classGroupName, ?int $teacherId, int $termId, ?string $dueDate, ?float $marksOverride, ?int $departmentId = null, ?int $adminUserId = null, ?int $hodId = null): int
+    public function publishExperiment(int $experimentId, ?int $classId, ?string $classGroupName, ?int $teacherId, ?string $dueDate, ?float $marksOverride, ?int $departmentId = null, ?int $adminUserId = null, ?int $hodId = null): int
     {
         $experiment = $this->getExperimentDetail($experimentId);
         if (!$experiment) {
@@ -922,9 +922,9 @@ class VirtualLabService
             throw new \RuntimeException('Choose a subject for this experiment (edit it and pick one) before publishing, so your students can see it.');
         }
 
-        $term = $this->getDb()->prepare('SELECT ay.name AS academic_year FROM terms t LEFT JOIN academic_years ay ON t.academic_year_id = ay.id WHERE t.id = :id');
-        $term->execute(['id' => $termId]);
-        $academicYear = $term->fetch()['academic_year'] ?? null;
+        // Experiments are not tied to a term: one publication runs across the whole year (and on),
+        // and each student's mark goes to the term they hand the work in (see gradeAttempt()).
+        self::ensureTermOptional($this->getDb());
 
         $params = [
             'experiment_id' => $experimentId,
@@ -935,14 +935,15 @@ class VirtualLabService
             'published_by_admin' => $adminUserId,
             'published_by_hod' => $hodId,
             'department_id' => $departmentId,
-            'term_id' => $termId,
-            'academic_year' => $academicYear,
+            'term_id' => null,
+            'academic_year' => null,
             'due_date' => $dueDate,
             'marks' => $marksOverride ?? $experiment['marks'],
             'status' => 'active',
         ];
 
-        // One assignment per experiment, class (or class level, "All Streams"), term and department:
+        // One assignment per experiment, class (or class level, "All Streams") and department, whatever
+        // term an older one was published in:
         // publishing again updates it (and brings back one withdrawn earlier); another department
         // publishing to the same class gets its own, since students only see their department's.
         // A teacher's row has no department_id - it counts as its subject's department, the same
@@ -955,13 +956,13 @@ class VirtualLabService
         $find = $this->getDb()->prepare(
             "SELECT a.id, a.deleted_at FROM virtual_lab_assignments a
              LEFT JOIN subjects s ON s.id = a.subject_id
-             WHERE a.experiment_id = :e AND a.term_id = :t AND {$where}
+             WHERE a.experiment_id = :e AND {$where}
                AND COALESCE(a.department_id, s.department_id) <=> :d
              ORDER BY a.deleted_at IS NULL DESC, a.id DESC
              LIMIT 1"
         );
         $find->execute(array_merge(
-            ['e' => $experimentId, 't' => $termId, 'd' => $effectiveDept],
+            ['e' => $experimentId, 'd' => $effectiveDept],
             $classId !== null ? ['c' => $classId] : ['g' => $classGroupName]
         ));
         $existing = $find->fetch();
@@ -981,6 +982,45 @@ class VirtualLabService
         );
         $stmt->execute($params);
         return (int) \eSpace\Config\Database::lastInsertId();
+    }
+
+    /**
+     * virtual_lab_assignments.term_id became optional in migration 188; made so here on first use
+     * too, so a deploy works before the migration is run.
+     */
+    private static bool $termOptional = false;
+    public static function ensureTermOptional(\PDO $db): void
+    {
+        if (self::$termOptional) {
+            return;
+        }
+        $col = $db->query("SELECT IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'virtual_lab_assignments' AND COLUMN_NAME = 'term_id'")->fetchColumn();
+        if ($col === 'NO') {
+            $db->exec('ALTER TABLE virtual_lab_assignments MODIFY term_id INT UNSIGNED NULL');
+        }
+        self::$termOptional = true;
+    }
+
+    /**
+     * The term a piece of lab work counts in: the term whose dates hold $when (when it was handed
+     * in), else the current term, else $fallback (the term an older publication carried).
+     * Returns [term_id, academic year name].
+     */
+    public function termForDate(?string $when, ?int $fallback = null): array
+    {
+        $db = $this->getDb();
+        $pick = function (string $where, array $params) use ($db) {
+            $stmt = $db->prepare(
+                "SELECT t.id, ay.name AS academic_year FROM terms t LEFT JOIN academic_years ay ON ay.id = t.academic_year_id
+                 WHERE t.deleted_at IS NULL AND {$where} ORDER BY t.start_date DESC LIMIT 1"
+            );
+            $stmt->execute($params);
+            return $stmt->fetch() ?: null;
+        };
+        $row = $pick(':d BETWEEN t.start_date AND t.end_date', ['d' => date('Y-m-d', $when ? strtotime($when) : time())])
+            ?? $pick('t.is_current = 1', [])
+            ?? ($fallback ? $pick('t.id = :id', ['id' => $fallback]) : null);
+        return $row ? [(int) $row['id'], $row['academic_year']] : [$fallback, null];
     }
 
     public function lastPublishWasNew(): bool
@@ -1044,10 +1084,6 @@ class VirtualLabService
         } else {
             $where[] = 'a.teacher_id = :teacher_id';
         }
-        if (!empty($filters['term_id'])) {
-            $where[] = 'a.term_id = :term_id';
-            $params['term_id'] = (int) $filters['term_id'];
-        }
         if (!empty($filters['class_id'])) {
             $where[] = 'a.class_id = :class_id';
             $params['class_id'] = (int) $filters['class_id'];
@@ -1077,7 +1113,7 @@ class VirtualLabService
                     : $row['class_name'] . ($row['stream_name'] ? ' - ' . $row['stream_name'] : ''),
                 'published_by_admin' => $row['teacher_id'] === null && $row['published_by_hod'] === null,
                 'published_by_hod' => $row['teacher_id'] === null && $row['published_by_hod'] !== null,
-                'term_id' => (int) $row['term_id'],
+                'term_id' => $row['term_id'] !== null ? (int) $row['term_id'] : null,
                 'due_date' => $row['due_date'],
                 'marks' => (float) $row['marks'],
                 'status' => $row['status'],
@@ -1121,14 +1157,54 @@ class VirtualLabService
     // Student attempt lifecycle
     // ---------------------------------------------------------------------
 
+    /**
+     * Whether a student may open an experiment in practice: it is live (not hidden or deleted) and
+     * either a teacher linked it on an eNote page of a department the student is enrolled in, or it
+     * was set for one of the student's classes. Not bound to a term.
+     */
+    public function studentCanPractise(int $studentId, int $experimentId): bool
+    {
+        $stmt = $this->getDb()->prepare("SELECT 1 FROM virtual_lab_experiments WHERE id = ? AND deleted_at IS NULL AND status <> 'disabled'");
+        $stmt->execute([$experimentId]);
+        if (!$stmt->fetch()) {
+            return false;
+        }
+        return $this->linkedOnStudentPage($studentId, $experimentId) || $this->studentHasAssignmentFor($studentId, $experimentId);
+    }
+
+    private function linkedOnStudentPage(int $studentId, int $experimentId): bool
+    {
+        $stmt = $this->getDb()->prepare(
+            "SELECT 1 FROM enote_page_lab_links l
+             INNER JOIN enote_pages ep ON ep.id = l.page_id AND ep.deleted_at IS NULL
+             INNER JOIN enote_topics et ON et.id = ep.topic_id AND et.deleted_at IS NULL
+             INNER JOIN teachers t ON t.id = et.teacher_id
+             INNER JOIN student_department_enrollments sde ON sde.student_id = :s AND sde.deleted_at IS NULL AND sde.status = 'active'
+             WHERE l.experiment_id = :e
+               AND (sde.department_id = t.department_id
+                    OR EXISTS (SELECT 1 FROM teacher_department_assignments tda
+                               WHERE tda.teacher_id = t.id AND tda.department_id = sde.department_id AND tda.deleted_at IS NULL))
+             LIMIT 1"
+        );
+        $stmt->execute(['s' => $studentId, 'e' => $experimentId]);
+        return (bool) $stmt->fetch();
+    }
+
+    private function studentHasAssignmentFor(int $studentId, int $experimentId): bool
+    {
+        foreach ($this->listAssignmentsForStudent($studentId) as $a) {
+            if ((int) ($a['experiment_id'] ?? 0) === $experimentId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public function listAssignmentsForStudent(int $studentId, ?int $termId = null): array
     {
         $where = ['a.deleted_at IS NULL', "a.status = 'active'", 'e.deleted_at IS NULL', "e.status <> 'disabled'"];
         $params = ['student_id' => $studentId, 'student_id2' => $studentId];
-        if ($termId) {
-            $where[] = 'a.term_id = :term_id';
-            $params['term_id'] = $termId;
-        }
+        // $termId is no longer used to narrow the list: experiments run across terms
 
         // A student can carry several enrollment rows in the same class (re-enrollment history) -
         // EXISTS just checks membership rather than joining, so it can never multiply a row per
@@ -2048,7 +2124,7 @@ class VirtualLabService
     {
         $db = $this->getDb();
         $stmt = $db->prepare(
-            "SELECT att.student_id, a.term_id, a.subject_id, a.class_id, a.academic_year, a.marks, e.title AS experiment_title, e.category
+            "SELECT att.student_id, att.submitted_at, a.term_id, a.subject_id, a.class_id, a.academic_year, a.marks, e.title AS experiment_title, e.category
              FROM virtual_lab_attempts att
              INNER JOIN virtual_lab_assignments a ON att.assignment_id = a.id
              INNER JOIN virtual_lab_experiments e ON a.experiment_id = e.id
@@ -2063,6 +2139,14 @@ class VirtualLabService
         $db->prepare(
             "UPDATE virtual_lab_attempts SET status = 'graded', score = :score, teacher_feedback = :feedback, graded_by = :teacher_id, graded_at = NOW(), updated_at = NOW() WHERE id = :id"
         )->execute(['score' => $score, 'feedback' => $feedback, 'teacher_id' => $teacherId, 'id' => $attemptId]);
+
+        // The mark counts in the term the work was handed in, not one fixed when it was published
+        [$termId, $academicYear] = $this->termForDate($row['submitted_at'] ?: null, $row['term_id'] !== null ? (int) $row['term_id'] : null);
+        if (!$termId) {
+            return true; // no school term set up at all: the attempt is marked, there is no report to put it on
+        }
+        $row['term_id'] = $termId;
+        $row['academic_year'] = $academicYear ?? $row['academic_year'];
 
         $maxMarks = (float) $row['marks'];
         $percentage = $maxMarks > 0 ? round(($score / $maxMarks) * 100, 2) : 0;

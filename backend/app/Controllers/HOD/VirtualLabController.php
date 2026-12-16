@@ -139,17 +139,12 @@ class VirtualLabController extends Controller
 
     /**
      * POST /hod/virtual-lab/experiments/{id}/publish
-     * body: { class_id | (scope: 'all_streams', class_group_name), term_id, due_date?, marks? }
+     * body: { class_id | (scope: 'all_streams', class_group_name), due_date?, marks? }
      */
     public function publish($id): void
     {
         $departmentId = $this->requireDepartment();
         if (!$departmentId) {
-            return;
-        }
-        $errors = $this->validateRequired(['term_id']);
-        if (!empty($errors)) {
-            $this->validationError($errors);
             return;
         }
         $ownership = $this->service()->getExperimentOwnership((int) $id);
@@ -171,7 +166,6 @@ class VirtualLabController extends Controller
                 $classTarget['class_id'],
                 $classTarget['class_group_name'],
                 null,
-                (int) $this->input('term_id'),
                 $this->input('due_date') ?: null,
                 $this->input('marks') !== null && $this->input('marks') !== '' ? (float) $this->input('marks') : null,
                 $departmentId,

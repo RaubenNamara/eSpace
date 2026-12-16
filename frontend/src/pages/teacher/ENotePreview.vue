@@ -1145,8 +1145,9 @@ const openPageLab = async (page: ENotePage) => {
       }
     }
     const assignmentId = labAssignmentsByExperiment.get(exp.id)
+    // set for the class: their marked work; otherwise it is still open, in practice (any term)
     if (assignmentId) router.push(`/student/virtual-lab/${assignmentId}`)
-    else toast.info(`"${exp.title}" has not been set for your class yet. Your teacher will open it in the Virtual Lab.`)
+    else router.push(`/student/virtual-lab/practice/${exp.id}`)
   } catch {
     toast.error('Could not open the Virtual Lab. Check your connection and try again.')
   }

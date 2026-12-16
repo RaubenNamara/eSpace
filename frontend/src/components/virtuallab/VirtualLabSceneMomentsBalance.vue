@@ -20,8 +20,17 @@
         <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Metre Rule</p>
         <button @click="deselect" class="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 text-xs leading-none">&times;</button>
       </div>
-      <LabButton v-if="!measureArmed && !pendingReading" size="sm" :disabled="readOnly || !ruleMounted" @click="armMeasure">Measure</LabButton>
+      <LabButton v-if="!measureArmed && !pendingReading" size="sm" :disabled="readOnly || !ruleMounted" @click="armMeasure">{{ cogMode ? 'Read the mark' : 'Measure' }}</LabButton>
       <p v-if="!ruleMounted" class="text-[11px] text-amber-600 dark:text-amber-400 mt-1">Hang the rule on the stand first.</p>
+      <div v-if="cogMode && ruleMounted && !readOnly" class="mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+        <p class="text-[11px] text-gray-500 dark:text-gray-400 mb-1.5">Drag the rule left or right through the thread loop, or move it a little at a time:</p>
+        <div class="flex flex-wrap gap-1.5">
+          <LabButton size="sm" @click="nudgeLoop(-1)">&larr; 1 cm</LabButton>
+          <LabButton size="sm" @click="nudgeLoop(-0.1)">&larr; 1 mm</LabButton>
+          <LabButton size="sm" @click="nudgeLoop(0.1)">1 mm &rarr;</LabButton>
+          <LabButton size="sm" @click="nudgeLoop(1)">1 cm &rarr;</LabButton>
+        </div>
+      </div>
       <div v-if="measureArmed" class="mt-2 pt-2 border-t border-gray-100 dark:border-gray-700 text-[11px] text-amber-600 dark:text-amber-400">Click the 50g hanger or the bottle to measure its distance from G.</div>
       <div v-if="pendingReading" class="mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
         <p class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1">{{ pendingReading.label }}</p>
@@ -86,6 +95,17 @@ const standKey = computed(() => standCfg.value?.key ?? 'stand1')
 const ruleKey = computed(() => ruleCfg.value?.key ?? 'rule1')
 const hangerKey = computed(() => hangerCfg.value?.key ?? 'hanger1')
 const bottleKey = computed(() => bottleCfg.value?.key ?? 'bottle1')
+// Centre-of-gravity mode: the experiment has no loads (no hanger, no bottle). The rule alone hangs
+// from a thread loop the student slides along it until it hangs level; the mark at the loop is then
+// its centre of gravity. With loads it stays the moments see-saw, pivoted at 50 cm.
+const cogMode = computed(() => !hangerCfg.value && !bottleCfg.value)
+const ruleMassG = computed(() => Number(mergedProps(ruleKey.value).mass_g ?? 100))
+// A uniform rule balances at its middle; a real one is a fraction off (wear, the end caps), so each
+// run's rule balances somewhere from 49.6 to 50.4 cm and the student must find it, not assume it
+const RULE_COG_CM = 50 + Math.round((Math.random() - 0.5) * 8) / 10
+const COG_TOLERANCE_CM = 0.3
+/** the mark (cm) the thread loop holds the rule at, in centre-of-gravity mode */
+const loopCm = ref(30)
 const hangerMassG = computed(() => Number(mergedProps(hangerKey.value).mass_g ?? 50))
 const bottleMassG = computed(() => Number(mergedProps(bottleKey.value).mass_g ?? 36))
 
@@ -122,6 +142,8 @@ function liveOffset(key: string, stored: number | null): number | null {
 /** Net moment in gram-centimetres - mass x distance-from-G, metres converted to cm so the
  *  sensitivity/tolerance constants above are in familiar, tunable gram-cm units. */
 const netMomentGcm = computed(() => {
+  // centre-of-gravity mode: the rule's own weight acts at its centre of gravity, the loop is the pivot
+  if (cogMode.value) return ruleMounted.value ? ruleMassG.value * (RULE_COG_CM - loopCm.value) : 0
   let m = 0
   const h = liveOffset(hangerKey.value, hangerOffsetM.value)
   const b = liveOffset(bottleKey.value, bottleOffsetM.value)
@@ -130,7 +152,9 @@ const netMomentGcm = computed(() => {
   return m
 })
 const targetAngle = computed(() => Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, -netMomentGcm.value * SENSITIVITY)))
-const isBalanced = computed(() => hangerOffsetM.value !== null && bottleOffsetM.value !== null && Math.abs(netMomentGcm.value) <= BALANCE_TOLERANCE_GCM)
+const isBalanced = computed(() => cogMode.value
+  ? ruleMounted.value && Math.abs(RULE_COG_CM - loopCm.value) <= COG_TOLERANCE_CM
+  : hangerOffsetM.value !== null && bottleOffsetM.value !== null && Math.abs(netMomentGcm.value) <= BALANCE_TOLERANCE_GCM)
 const displayAngle = ref(0)
 
 let stand: THREE.Group
@@ -164,7 +188,8 @@ function rulerStripTexture() {
       ctx.stroke()
       if (tall) ctx.fillText(String(cm), x, len + 4)
     }
-    // G at the 50 cm mark
+    // G at the 50 cm mark - not in centre-of-gravity mode, where finding it is the experiment
+    if (cogMode.value) return
     ctx.strokeStyle = '#dc2626'
     ctx.lineWidth = 4
     ctx.beginPath()
@@ -244,6 +269,10 @@ function syncScene(dt: number) {
   // the (always-visible-by-default) grab zone in sync with the group so it isn't clickable before
   // the rule has actually been placed.
   ruleGrabZone.visible = ruleGroup.visible
+  // in centre-of-gravity mode the rule slides through the loop: the loop (the group's origin) stays
+  // at the clamp and the rule moves so that its loopCm mark is there
+  const slideX = cogMode.value && ruleMounted.value ? RULE_HALF_M - loopCm.value / 100 : 0
+  ruleMesh.position.x = ruleGrabZone.position.x = slideX
   if (ruleMounted.value) {
     ruleGroup.position.copy(CLAMP)
     ruleGroup.rotation.z = displayAngle.value
@@ -291,7 +320,9 @@ const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
 const dragPoint = new THREE.Vector3()
 const dragOffsetM = ref(0)
 const hoverCursor = ref('grab')
-type Target = { kind: 'rule' } | { kind: 'item'; key: string }
+type Target = { kind: 'rule' } | { kind: 'slide' } | { kind: 'item'; key: string }
+let slideStartX = 0
+let slideStartCm = 0
 let dragging: Target | null = null
 
 function pickTarget(ev: PointerEvent): Target | null {
@@ -322,7 +353,18 @@ function onPointerDown(ev: PointerEvent) {
   if (target.kind === 'rule') {
     if (measureArmed.value) return // the rule itself isn't a measurable target
     selectObject(ruleKey.value)
-    if (props.readOnly || ruleMounted.value) return
+    if (props.readOnly) return
+    if (ruleMounted.value) {
+      if (!cogMode.value) return
+      // slide the rule through the thread loop
+      pointOnPlane(ev, dragPlane, dragPoint)
+      slideStartX = dragPoint.x
+      slideStartCm = loopCm.value
+      dragging = { kind: 'slide' }
+      hoverCursor.value = 'grabbing'
+      window.addEventListener('pointermove', onDragMove)
+      return
+    }
     dragging = { kind: 'rule' }
     hoverCursor.value = 'grabbing'
     onDragMove(ev)
@@ -330,7 +372,7 @@ function onPointerDown(ev: PointerEvent) {
     return
   }
 
-  // target.kind === 'item'
+  if (target.kind !== 'item') return // pickTarget never returns a slide; that starts from the rule above
   if (measureArmed.value && ruleMounted.value) {
     const offset = target.key === hangerKey.value ? hangerOffsetM.value : bottleOffsetM.value
     if (offset === null) return
@@ -350,6 +392,11 @@ function onPointerDown(ev: PointerEvent) {
 function onDragMove(ev: PointerEvent) {
   if (!dragging) return
   pointOnPlane(ev, dragPlane, dragPoint)
+  if (dragging.kind === 'slide') {
+    // dragging the rule to the right brings a lower mark to the loop
+    loopCm.value = clampLoop(slideStartCm - (dragPoint.x - slideStartX) * 100)
+    return
+  }
   dragPoint.y = Math.max(0.02, dragPoint.y)
   if (dragging.kind === 'item') dragOffsetM.value = Math.max(-RULE_HALF_M + 0.03, Math.min(RULE_HALF_M - 0.03, dragPoint.x - CLAMP.x))
 }
@@ -362,9 +409,23 @@ function onPointerUp() {
   dragging = null
   hoverCursor.value = 'grab'
 
+  if (was.kind === 'slide') {
+    settleBalance()
+    return
+  }
   if (was.kind === 'rule') {
-    const nearClamp = dragPoint.distanceTo(CLAMP) < 0.1
+    // centre-of-gravity mode: any part of the rule under the clamp, hung by the loop at that mark
+    const nearClamp = cogMode.value
+      ? Math.abs(dragPoint.y - CLAMP.y) < 0.12 && Math.abs(dragPoint.x - CLAMP.x) < RULE_HALF_M - 0.08
+      : dragPoint.distanceTo(CLAMP) < 0.1
     if (nearClamp && placedKeys.has(standKey.value)) {
+      if (cogMode.value) {
+        let mark = clampLoop(50 + (CLAMP.x - dragPoint.x) * 100)
+        // never hung already level: there would be nothing to find
+        if (Math.abs(mark - RULE_COG_CM) < 3) mark = clampLoop(RULE_COG_CM - 9)
+        loopCm.value = mark
+        wasBalanced = false
+      }
       ruleMounted.value = true
       emit('action', { objectKey: ruleKey.value, action: 'move', value: standKey.value })
     } else {
@@ -390,6 +451,23 @@ function onPointerUp() {
   }
 }
 
+// --- Centre-of-gravity mode: sliding the loop and the "it balances" moment ---------------------------
+function clampLoop(cm: number) {
+  return Math.round(Math.max(5, Math.min(95, cm)) * 10) / 10
+}
+function nudgeLoop(cm: number) {
+  if (props.readOnly || !ruleMounted.value) return
+  loopCm.value = clampLoop(loopCm.value + cm)
+  pendingReading.value = null // a reading taken before moving is no longer where the loop is
+  settleBalance()
+}
+let wasBalanced = false
+/** once the rule comes to rest level (not every time it passes through level while dragged) */
+function settleBalance() {
+  if (isBalanced.value && !wasBalanced) emit('action', { objectKey: ruleKey.value, action: 'move', value: 'balanced' })
+  wasBalanced = isBalanced.value
+}
+
 // --- Measurement ---------------------------------------------------------------------------------
 const selectedKey = ref<string | null>(null)
 const measureArmed = ref(false)
@@ -412,6 +490,12 @@ function deselect() {
 }
 function armMeasure() {
   if (props.readOnly || !ruleMounted.value) return
+  if (cogMode.value) {
+    // read the rule's scale where the thread loop holds it
+    const noise = Math.round((Math.random() - 0.5) * 2) / 10
+    pendingReading.value = { value: (Math.round((loopCm.value + noise) * 10) / 10).toFixed(1), label: 'Mark at the thread loop', targetKey: ruleKey.value }
+    return
+  }
   measureArmed.value = true
   pendingReading.value = null
 }
@@ -428,7 +512,9 @@ const { room, unsupported, pick, pointOnPlane, handleFurnitureClick } = useLabSc
   (r) => {
     buildApparatus(r.scene)
     r.onFrame(syncScene)
-    if (!props.readOnly) flash('Take the apparatus from the tray, hang the rule on the clamp, then slide the hanger and bottle until it balances.')
+    if (!props.readOnly) flash(cogMode.value
+      ? 'Set up the stand, hang the rule from the clamp by its thread loop, then slide the rule until it hangs level.'
+      : 'Take the apparatus from the tray, hang the rule on the clamp, then slide the hanger and bottle until it balances.')
   },
 )
 

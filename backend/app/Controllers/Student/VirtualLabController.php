@@ -59,6 +59,60 @@ class VirtualLabController extends Controller
     }
 
     /**
+     * GET /student/virtual-lab/experiments/{id}
+     * An experiment a teacher linked on an eNote page, opened for practice: it is open in every
+     * term whether or not it was set for the student's class. Nothing is saved or marked.
+     */
+    public function practiceExperiment($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $studentId = $this->getStudentId();
+        if (!$studentId || !$this->service()->studentCanPractise($studentId, (int) $id)) {
+            $this->notFound('Experiment not found');
+            return;
+        }
+        $experiment = $this->service()->getExperimentDetail((int) $id);
+        if (!$experiment) {
+            $this->notFound('Experiment not found');
+            return;
+        }
+        $this->success($experiment);
+    }
+
+    /**
+     * POST /student/virtual-lab/experiments/{id}/practice/action
+     * body: { step_number, object_key, action, value } - checked like a real attempt, nothing saved
+     */
+    public function practiceAction($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $studentId = $this->getStudentId();
+        if (!$studentId || !$this->service()->studentCanPractise($studentId, (int) $id)) {
+            $this->notFound('Experiment not found');
+            return;
+        }
+        $action = (string) $this->input('action');
+        if ($action === '') {
+            $this->validationError(['action' => 'action is required']);
+            return;
+        }
+        $value = $this->input('value');
+        $this->success($this->service()->practiceAction(
+            (int) $id,
+            max(1, (int) $this->input('step_number')),
+            $this->input('object_key') !== null ? (string) $this->input('object_key') : null,
+            $action,
+            $value !== null ? (string) $value : null
+        ));
+    }
+
+    /**
      * POST /student/virtual-lab/assignments/{assignmentId}/start
      */
     public function start($assignmentId): void
