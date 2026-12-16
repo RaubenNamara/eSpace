@@ -6,6 +6,7 @@ namespace eSpace\App\Services;
 
 use eSpace\App\Utils\MimeType;
 use eSpace\App\Utils\ChatHtml;
+use eSpace\App\Support\StudentAccess;
 use PDO;
 
 /**
@@ -496,9 +497,12 @@ class ChatService
 
         // Sync currently-enrolled students into the group (additive only - doesn't remove
         // students who since left the class, keeping this simple and idempotent).
+        $chatEnabledFilter = StudentAccess::chatEnabledFilterSql($db, 's');
         $stmt = $db->prepare(
-            "SELECT DISTINCT student_id FROM student_department_enrollments
-             WHERE class_id = :class_id AND department_id = :department_id AND deleted_at IS NULL AND status = 'active'"
+            "SELECT DISTINCT sde.student_id FROM student_department_enrollments sde
+             JOIN students s ON s.id = sde.student_id AND s.deleted_at IS NULL{$chatEnabledFilter}
+             WHERE sde.class_id = :class_id AND sde.department_id = :department_id
+               AND sde.deleted_at IS NULL AND sde.status = 'active'"
         );
         $stmt->execute(['class_id' => $classId, 'department_id' => $departmentId]);
         foreach ($stmt->fetchAll() as $row) {

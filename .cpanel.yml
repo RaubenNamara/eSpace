@@ -8,6 +8,7 @@ deployment:
     - /bin/mkdir -p $DEPLOYPATH/backend/config
     - /bin/mkdir -p $DEPLOYPATH/backend/public
     - /bin/mkdir -p $DEPLOYPATH/backend/scripts
+    - /bin/mkdir -p $DEPLOYPATH/database/migrations
     - /bin/mkdir -p $DEPLOYPATH/assets
     - /bin/cp -rf frontend/dist/. $DEPLOYPATH/
     - /bin/cp -rf backend/app/. $DEPLOYPATH/backend/app/
@@ -15,3 +16,4 @@ deployment:
     - /bin/cp -rf backend/config/. $DEPLOYPATH/backend/config/
     - /bin/cp -rf backend/public/. $DEPLOYPATH/backend/public/
     - /bin/cp -rf backend/scripts/. $DEPLOYPATH/backend/scripts/
+    - /bin/cp -rf database/migrations/. $DEPLOYPATH/database/migrations/

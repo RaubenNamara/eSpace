@@ -6,6 +6,7 @@ namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Controllers\Controller;
 use eSpace\App\Services\ChatService;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Student Chat Controller
@@ -29,6 +30,16 @@ class ChatController extends Controller
         return $_SESSION['user_id'] ?? null;
     }
 
+    private function requireChatAccess(int $studentId): bool
+    {
+        if (StudentAccess::allows($this->chat->getDb(), $studentId, 'can_use_chat', true)) {
+            return true;
+        }
+
+        $this->error('Chat access is disabled for this account', 403);
+        return false;
+    }
+
     /**
      * People this student can start a direct chat with: classmates + teachers of their
      * department(s)
@@ -46,21 +57,29 @@ class ChatController extends Controller
             $this->error('Student not found', 403);
             return;
         }
+        if (!$this->requireChatAccess($studentId)) {
+            return;
+        }
 
         $db = $this->chat->getDb();
 
-        $stmt = $db->prepare(
-            "SELECT DISTINCT s.id, s.first_name, s.last_name, 'student' as role
+        $classmates = [];
+        if (StudentAccess::allows($db, $studentId, 'can_view_classmates', true)) {
+            $contactFilters = StudentAccess::nonContentOnlyFilterSql($db, 's')
+                . StudentAccess::chatEnabledFilterSql($db, 's');
+            $stmt = $db->prepare(
+                "SELECT DISTINCT s.id, s.first_name, s.last_name, 'student' as role
              FROM student_department_enrollments sde1
              INNER JOIN student_department_enrollments sde2
                 ON sde1.class_id = sde2.class_id AND sde1.department_id = sde2.department_id
              INNER JOIN students s ON sde2.student_id = s.id
              WHERE sde1.student_id = :student_id_a AND sde2.student_id != :student_id_b
-               AND sde1.deleted_at IS NULL AND sde2.deleted_at IS NULL AND sde1.status = 'active' AND sde2.status = 'active' AND s.deleted_at IS NULL
+               AND sde1.deleted_at IS NULL AND sde2.deleted_at IS NULL AND sde1.status = 'active' AND sde2.status = 'active' AND s.deleted_at IS NULL{$contactFilters}
              ORDER BY s.first_name, s.last_name"
-        );
-        $stmt->execute(['student_id_a' => $studentId, 'student_id_b' => $studentId]);
-        $classmates = $this->chat->attachPresence($stmt->fetchAll());
+            );
+            $stmt->execute(['student_id_a' => $studentId, 'student_id_b' => $studentId]);
+            $classmates = $this->chat->attachPresence($stmt->fetchAll());
+        }
 
         $stmt = $db->prepare(
             "SELECT DISTINCT t.id, t.first_name, t.last_name, 'teacher' as role
@@ -93,6 +112,9 @@ class ChatController extends Controller
             $this->error('Student not found', 403);
             return;
         }
+        if (!$this->requireChatAccess($studentId)) {
+            return;
+        }
 
         $db = $this->chat->getDb();
         $stmt = $db->prepare(
@@ -123,6 +145,9 @@ class ChatController extends Controller
             $this->error('Student not found', 403);
             return;
         }
+        if (!$this->requireChatAccess($studentId)) {
+            return;
+        }
 
         $this->success(['conversations' => $this->chat->listConversations($studentId, 'student')]);
     }
@@ -140,6 +165,9 @@ class ChatController extends Controller
         $studentId = $this->getStudentId();
         if (!$studentId) {
             $this->error('Student not found', 403);
+            return;
+        }
+        if (!$this->requireChatAccess($studentId)) {
             return;
         }
 
@@ -160,6 +188,9 @@ class ChatController extends Controller
         $studentId = $this->getStudentId();
         if (!$studentId) {
             $this->error('Student not found', 403);
+            return;
+        }
+        if (!$this->requireChatAccess($studentId)) {
             return;
         }
 
@@ -205,10 +236,18 @@ class ChatController extends Controller
 
         // Verify the contact is actually reachable (classmate or department teacher)
         if ($contactRole === 'student') {
+            if (!StudentAccess::allows($db, $studentId, 'can_view_classmates', true)) {
+                $this->error('Classmate access is disabled for this account', 403);
+                return;
+            }
+            $contactFilters = StudentAccess::nonContentOnlyFilterSql($db, 'contact_student')
+                . StudentAccess::chatEnabledFilterSql($db, 'contact_student');
             $stmt = $db->prepare(
                 "SELECT 1 FROM student_department_enrollments sde1
                  INNER JOIN student_department_enrollments sde2
                     ON sde1.class_id = sde2.class_id AND sde1.department_id = sde2.department_id
+                 INNER JOIN students contact_student
+                    ON contact_student.id = sde2.student_id AND contact_student.deleted_at IS NULL{$contactFilters}
                  WHERE sde1.student_id = :me AND sde2.student_id = :contact_id
                    AND sde1.deleted_at IS NULL AND sde2.deleted_at IS NULL AND sde1.status = 'active' AND sde2.status = 'active' LIMIT 1"
             );
@@ -244,6 +283,9 @@ class ChatController extends Controller
             $this->error('Student not found', 403);
             return;
         }
+        if (!$this->requireChatAccess($studentId)) {
+            return;
+        }
 
         $conversationId = (int) $id;
         if (!$this->chat->isParticipant($conversationId, $studentId, 'student')) {
@@ -275,6 +317,9 @@ class ChatController extends Controller
             $this->error('Not found', 403);
             return;
         }
+        if (!$this->requireChatAccess($studentId)) {
+            return;
+        }
 
         $conversationId = (int) $id;
         if (!$this->chat->isParticipant($conversationId, $studentId, 'student')) {
@@ -300,6 +345,9 @@ class ChatController extends Controller
         $studentId = $this->getStudentId();
         if (!$studentId) {
             $this->error('Student not found', 403);
+            return;
+        }
+        if (!$this->requireChatAccess($studentId)) {
             return;
         }
 
@@ -369,6 +417,9 @@ class ChatController extends Controller
             $this->error('Student not found', 403);
             return;
         }
+        if (!$this->requireChatAccess($studentId)) {
+            return;
+        }
 
         $conversationId = (int) $id;
         if (!$this->chat->clearChat($conversationId, $studentId, 'student')) {
@@ -392,6 +443,9 @@ class ChatController extends Controller
         $studentId = $this->getStudentId();
         if (!$studentId) {
             $this->error('Student not found', 403);
+            return;
+        }
+        if (!$this->requireChatAccess($studentId)) {
             return;
         }
         $conversationId = (int) $id;

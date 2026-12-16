@@ -241,7 +241,8 @@ class AuthController extends Controller
         
         if ($role === 'student') {
             $db = \eSpace\Config\Database::getInstance();
-            $stmt = $db->prepare("SELECT id, username, email, password, role, profile_photo, phone, is_active, last_login_at, last_login_ip, first_name, last_name, admission_number FROM students WHERE id = :id AND deleted_at IS NULL");
+            $accessFields = \eSpace\App\Support\StudentAccess::authSelectFields($db);
+            $stmt = $db->prepare("SELECT id, username, email, password, role, profile_photo, phone, is_active, last_login_at, last_login_ip, first_name, last_name, admission_number, {$accessFields} FROM students WHERE id = :id AND deleted_at IS NULL");
             $stmt->execute(['id' => $userId]);
             $user = $stmt->fetch();
         } elseif ($role === 'teacher') {
@@ -298,7 +299,8 @@ class AuthController extends Controller
         
         if ($role === 'student') {
             $db = \eSpace\Config\Database::getInstance();
-            $stmt = $db->prepare("SELECT id, username, email, password, role, profile_photo, phone, is_active, last_login_at, last_login_ip, first_name, last_name, admission_number FROM students WHERE id = :id AND deleted_at IS NULL");
+            $accessFields = \eSpace\App\Support\StudentAccess::authSelectFields($db);
+            $stmt = $db->prepare("SELECT id, username, email, password, role, profile_photo, phone, is_active, last_login_at, last_login_ip, first_name, last_name, admission_number, {$accessFields} FROM students WHERE id = :id AND deleted_at IS NULL");
             $stmt->execute(['id' => $userId]);
             $user = $stmt->fetch();
         } elseif ($role === 'teacher') {

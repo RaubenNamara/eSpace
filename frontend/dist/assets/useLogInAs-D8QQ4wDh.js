@@ -1,0 +1,5 @@
+<<<<<<<< Updated upstream:frontend/dist/assets/useLogInAs-C_cTjpYX.js
+import{u as i,ac as u,G as c}from"./index-fVkmqxN1.js";function h(){const o=i(),t=u(),a=c();return async(n,r,s)=>{if(!await t.open({title:`Log in as ${s}`,message:`You will see Tusome exactly as ${s} does. Anything you do there (submitting work, sending messages, marking) is done as them. Use "Back to admin" at the top of the page to return.`,confirmLabel:"Log in as them"}))return;const e=await o.impersonate(n,r);e.success||a.error(e.message||"Could not log in as that user.")}}export{h as u};
+========
+import{u as i,ac as u,G as c}from"./index-DQ0PqbZu.js";function h(){const o=i(),t=u(),a=c();return async(n,r,s)=>{if(!await t.open({title:`Log in as ${s}`,message:`You will see Tusome exactly as ${s} does. Anything you do there (submitting work, sending messages, marking) is done as them. Use "Back to admin" at the top of the page to return.`,confirmLabel:"Log in as them"}))return;const e=await o.impersonate(n,r);e.success||a.error(e.message||"Could not log in as that user.")}}export{h as u};
+>>>>>>>> Stashed changes:frontend/dist/assets/useLogInAs-D8QQ4wDh.js

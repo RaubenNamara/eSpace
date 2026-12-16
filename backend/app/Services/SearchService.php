@@ -258,7 +258,13 @@ class SearchService
                 WHERE et.status = 'published' AND et.deleted_at IS NULL
                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde
                               WHERE sde.student_id = {$p} AND sde.department_id = et.department_id
-                                AND sde.deleted_at IS NULL AND (et.class_id IS NULL OR sde.class_id = et.class_id{$classAccessOverride}))";
+                                AND sde.deleted_at IS NULL AND (
+                                    et.class_id IS NULL
+                                    OR sde.class_id = et.class_id
+                                    OR (et.class_group_name IS NOT NULL AND EXISTS (SELECT 1 FROM classes content_search_class WHERE content_search_class.id = sde.class_id AND content_search_class.name = et.class_group_name))
+                                    {$classAccessOverride}
+                                )
+                                AND " . \eSpace\App\Support\StudentAccess::contentClassScopeSql($this->getDb(), 'et') . ")";
         }
 
         if ($want('library')) {
@@ -272,7 +278,8 @@ class SearchService
                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde
                               WHERE sde.student_id = {$p} AND sde.department_id = lb.department_id
                                 AND sde.deleted_at IS NULL AND sde.status = 'active'
-                                AND " . \eSpace\App\Utils\LibraryAudience::clause($this->getDb()) . ")";
+                                AND " . \eSpace\App\Utils\LibraryAudience::clause($this->getDb()) . "
+                                AND " . \eSpace\App\Support\StudentAccess::contentClassScopeSql($this->getDb(), 'lb') . ")";
         }
 
         if ($want('assignment')) {
@@ -297,7 +304,13 @@ class SearchService
                 WHERE ibq.status = 'published' AND ibq.deleted_at IS NULL
                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde
                               WHERE sde.student_id = {$p} AND sde.department_id = ibq.department_id
-                                AND sde.deleted_at IS NULL AND (ibq.class_id IS NULL OR sde.class_id = ibq.class_id{$classAccessOverride}))";
+                                AND sde.deleted_at IS NULL AND (
+                                    ibq.class_id IS NULL
+                                    OR sde.class_id = ibq.class_id
+                                    OR (ibq.class_group_name IS NOT NULL AND EXISTS (SELECT 1 FROM classes content_search_class WHERE content_search_class.id = sde.class_id AND content_search_class.name = ibq.class_group_name))
+                                    {$classAccessOverride}
+                                )
+                                AND " . \eSpace\App\Support\StudentAccess::contentClassScopeSql($this->getDb(), 'ibq') . ")";
         }
 
         if ($want('video')) {
@@ -310,7 +323,13 @@ class SearchService
                 WHERE v.status = 'published' AND v.deleted_at IS NULL
                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde
                               WHERE sde.student_id = {$p} AND sde.department_id = v.department_id
-                                AND sde.deleted_at IS NULL AND (v.class_id IS NULL OR sde.class_id = v.class_id{$classAccessOverride}))";
+                                AND sde.deleted_at IS NULL AND (
+                                    v.class_id IS NULL
+                                    OR sde.class_id = v.class_id
+                                    OR (v.class_group_name IS NOT NULL AND EXISTS (SELECT 1 FROM classes content_search_class WHERE content_search_class.id = sde.class_id AND content_search_class.name = v.class_group_name))
+                                    {$classAccessOverride}
+                                )
+                                AND " . \eSpace\App\Support\StudentAccess::contentClassScopeSql($this->getDb(), 'v') . ")";
         }
 
         if ($want('lesson')) {

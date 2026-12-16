@@ -3,6 +3,7 @@
 namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Controllers\Controller;
+use eSpace\App\Support\StudentAccess;
 use eSpace\Config\Database;
 
 /**
@@ -42,11 +43,7 @@ class ActivityReportController extends Controller
                    SELECT 1 FROM student_department_enrollments sde
                    LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
                    WHERE sde.student_id = :sid_enrol
-                     AND (
-                       sde.class_id = a.class_id
-                       OR (a.class_group_name IS NOT NULL AND sde_c.name = a.class_group_name)
-                       OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = sde.class_id)
-                     )
+                     AND " . StudentAccess::assignmentClassScopeSql($db) . "
                      AND sde.department_id = s.department_id
                      AND sde.deleted_at IS NULL
                      AND sde.status = 'active'

@@ -14,6 +14,10 @@ export interface User {
   first_name?: string
   last_name?: string
   admission_number?: string
+  is_content_only?: boolean
+  all_classes_access?: boolean
+  can_use_chat?: boolean
+  can_view_classmates?: boolean
   must_change_password?: boolean // Teachers only - still on a temporary/admin-set password
 }
 

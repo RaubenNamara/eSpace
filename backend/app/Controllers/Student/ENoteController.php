@@ -9,6 +9,7 @@ use eSpace\App\Support\AssignmentRemoval;
 use eSpace\App\Services\ENoteDuplicateGuard;
 use eSpace\App\Services\ENoteAssessmentReach;
 use eSpace\App\Support\IndependentStudentAccess;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Student eNotes Controller
@@ -92,7 +93,8 @@ class ENoteController extends Controller
      */
     public static function visibilityClause(): string
     {
-        $classAccessOverride = IndependentStudentAccess::classAccessOverrideSql(\eSpace\Config\Database::getInstance());
+        $db = \eSpace\Config\Database::getInstance();
+        $classAccessOverride = IndependentStudentAccess::classAccessOverrideSql($db);
         return "et.status = 'published' AND et.deleted_at IS NULL AND EXISTS (
             SELECT 1 FROM student_department_enrollments sde
             LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
@@ -113,7 +115,7 @@ class ENoteController extends Controller
               AND ste.teacher_id = et.teacher_id
               AND ste.department_id = et.department_id
               AND ste.status = 'withdrawn'
-        )";
+        ) AND " . StudentAccess::contentClassScopeSql($db, 'et');
     }
 
     /**
@@ -414,11 +416,7 @@ class ENoteController extends Controller
                     SELECT 1 FROM student_department_enrollments sde
                     LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
                     WHERE sde.student_id = :student_id_enroll
-                      AND (
-                        sde.class_id = a.class_id
-                        OR (a.class_group_name IS NOT NULL AND sde_c.name = a.class_group_name)
-                        OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = sde.class_id)
-                      )
+                      AND " . StudentAccess::assignmentClassScopeSql($db) . "
                       AND sde.department_id = s.department_id
                       AND sde.deleted_at IS NULL
                       AND sde.status = 'active'
@@ -479,11 +477,7 @@ class ENoteController extends Controller
                     SELECT 1 FROM student_department_enrollments sde
                     LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
                     WHERE sde.student_id = ?
-                      AND (
-                        sde.class_id = a.class_id
-                        OR (a.class_group_name IS NOT NULL AND sde_c.name = a.class_group_name)
-                        OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = sde.class_id)
-                      )
+                      AND " . StudentAccess::assignmentClassScopeSql($db) . "
                       AND sde.department_id = s.department_id
                       AND sde.deleted_at IS NULL
                       AND sde.status = 'active'

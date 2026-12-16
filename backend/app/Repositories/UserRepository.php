@@ -77,7 +77,8 @@ class UserRepository extends Repository
         }
 
         // Check students table directly
-        $stmt = $db->prepare("SELECT id, username, email, password, role, profile_photo, phone, is_active, last_login_at, last_login_ip, first_name, last_name, admission_number, 'student' as table_name FROM students WHERE (username = :identifier3 OR email = :identifier4) AND deleted_at IS NULL");
+        $accessFields = \eSpace\App\Support\StudentAccess::authSelectFields($db);
+        $stmt = $db->prepare("SELECT id, username, email, password, role, profile_photo, phone, is_active, last_login_at, last_login_ip, first_name, last_name, admission_number, {$accessFields}, 'student' as table_name FROM students WHERE (username = :identifier3 OR email = :identifier4) AND deleted_at IS NULL");
         $stmt->execute(['identifier3' => $identifier, 'identifier4' => $identifier]);
         $student = $stmt->fetch();
         if ($student) {

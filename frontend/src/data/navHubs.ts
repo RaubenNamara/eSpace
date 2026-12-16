@@ -12,7 +12,7 @@ export interface HubTab {
   label: string
   icon: string
   /** shown only to some users of the role (see MainLayout's visible()) */
-  gate?: 'publications' | 'super_admin' | 'report_cards'
+  gate?: 'publications' | 'super_admin' | 'report_cards' | 'student_chat'
 }
 
 export interface Hub {
@@ -73,7 +73,7 @@ export const HUBS: Record<string, Hub[]> = {
       ],
       also: ['/student/reports', '/student/constructs']
     },
-    { key: 'chats', label: 'Chats', icon: 'ChatIcon', divider: true, tabs: [{ path: '/student/chat', label: 'Chats', icon: 'ChatIcon' }], also: ['/student/study-groups'] }
+    { key: 'chats', label: 'Chats', icon: 'ChatIcon', divider: true, tabs: [{ path: '/student/chat', label: 'Chats', icon: 'ChatIcon', gate: 'student_chat' }], also: ['/student/study-groups'] }
   ],
 
   teacher: [

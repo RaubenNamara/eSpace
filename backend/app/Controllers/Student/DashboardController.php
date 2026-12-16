@@ -9,6 +9,7 @@ use eSpace\App\Controllers\Controller;
 use eSpace\App\Support\AssignmentRemoval;
 use eSpace\App\Services\AssignmentAccess;
 use eSpace\App\Services\LiveClassService;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Student Dashboard Controller
@@ -229,6 +230,7 @@ class DashboardController extends Controller
                    AND sde.status = 'active'
                    AND lb.published_at <= COALESCE(sde.end_date, NOW())
                    AND " . LibraryAudience::clause($db) . "
+                   AND " . StudentAccess::contentClassScopeSql($db, 'lb') . "
              ) AND NOT EXISTS (
                  SELECT 1 FROM student_teacher_enrollments ste
                  WHERE ste.student_id = :student_id_te
@@ -260,14 +262,16 @@ class DashboardController extends Controller
         $itemBankCount = (int) $stmt->fetch()['cnt'];
 
         // Unread chat messages
-        $stmt = $db->prepare(
-            "SELECT cp.conversation_id, cp.last_read_at FROM chat_participants cp
-             INNER JOIN chat_conversations c ON c.id = cp.conversation_id AND c.deleted_at IS NULL
-             WHERE cp.user_id = :student_id AND cp.user_role = 'student'"
-        );
-        $stmt->execute(['student_id' => $studentId]);
-        $participantRows = $stmt->fetchAll();
-
+        $participantRows = [];
+        if (StudentAccess::allows($db, $studentId, 'can_use_chat', true)) {
+            $stmt = $db->prepare(
+                "SELECT cp.conversation_id, cp.last_read_at FROM chat_participants cp
+                 INNER JOIN chat_conversations c ON c.id = cp.conversation_id AND c.deleted_at IS NULL
+                 WHERE cp.user_id = :student_id AND cp.user_role = 'student'"
+            );
+            $stmt->execute(['student_id' => $studentId]);
+            $participantRows = $stmt->fetchAll();
+        }
         $unreadMessages = 0;
         foreach ($participantRows as $p) {
             $where = "conversation_id = :cid AND NOT (sender_id = :student_id AND sender_role = 'student')";

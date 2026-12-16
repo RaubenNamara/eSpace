@@ -7,6 +7,7 @@ namespace eSpace\App\Controllers\Admin;
 use eSpace\App\Utils\MimeType;
 use eSpace\App\Controllers\Controller;
 use eSpace\App\Utils\GenderGuesser;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Admin Student Controller
@@ -73,8 +74,9 @@ class StudentController extends Controller
 
         // Get paginated results
         $offset = ($page - 1) * $limit;
+        $accessFields = StudentAccess::authSelectFields($this->db);
         $sql = "SELECT s.id, s.username, s.email, s.admission_number, s.first_name, s.last_name, s.phone,
-                       s.is_active, s.created_at, s.class_id, s.stream_id, s.gender, s.profile_photo,
+                       s.is_active, s.created_at, s.class_id, s.stream_id, s.gender, s.profile_photo, {$accessFields},
                        c.name as class_name, c.level as class_level, c.stream_name
                 FROM students s
                 LEFT JOIN classes c ON s.class_id = c.id
@@ -85,6 +87,12 @@ class StudentController extends Controller
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         $students = $stmt->fetchAll();
+        foreach ($students as &$student) {
+            foreach (['is_content_only', 'all_classes_access', 'can_use_chat', 'can_view_classmates'] as $accessColumn) {
+                $student[$accessColumn] = (bool) ($student[$accessColumn] ?? false);
+            }
+        }
+        unset($student);
 
         $genderStmt = $this->db->prepare(
             "SELECT gender, COUNT(*) as count FROM students WHERE deleted_at IS NULL GROUP BY gender"
@@ -124,9 +132,42 @@ class StudentController extends Controller
         }
 
         $data = $this->input();
+        $isContentOnly = filter_var($data['is_content_only'] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($isContentOnly === null) {
+            $this->validationError(['is_content_only' => 'Choose whether this is a content-only account']);
+            return;
+        }
+        if ($isContentOnly && $this->getCurrentUserRole() !== 'super_admin') {
+            $this->forbidden();
+            return;
+        }
 
-        // Validate required fields
-        $errors = $this->validateRequired(['first_name', 'last_name', 'admission_number']);
+        $errors = $this->validateRequired($isContentOnly
+            ? ['first_name', 'last_name']
+            : ['first_name', 'last_name', 'admission_number']);
+
+        $allClassesAccess = false;
+        $canUseChat = false;
+        $canViewClassmates = false;
+        if ($isContentOnly) {
+            foreach (['all_classes_access', 'can_use_chat', 'can_view_classmates'] as $field) {
+                $value = filter_var($data[$field] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($value === null) {
+                    $errors[$field] = 'Choose yes or no';
+                } elseif ($field === 'all_classes_access') {
+                    $allClassesAccess = $value;
+                } elseif ($field === 'can_use_chat') {
+                    $canUseChat = $value;
+                } else {
+                    $canViewClassmates = $value;
+                }
+            }
+
+            if (!$allClassesAccess && empty($data['class_id'])) {
+                $errors['class_id'] = 'Assign a class, or allow content from all classes';
+            }
+        }
+
         if (!empty($errors)) {
             $this->validationError($errors);
             return;
@@ -135,58 +176,148 @@ class StudentController extends Controller
         // Sanitize input
         $data = $this->sanitize($data);
 
-        // Auto-set username and password to reg_no (admission_number)
-        $regNo = $data['admission_number'];
-        $data['username'] = $regNo;
-        $data['password'] = $regNo;
         $data['email'] = null; // Email is optional now
-
-        // Check if reg_no already exists in students table
-        $stmt = $this->db->prepare("SELECT id FROM students WHERE admission_number = ? AND deleted_at IS NULL");
-        $stmt->execute([$regNo]);
-        if ($stmt->fetch()) {
-            $this->error('Registration number already exists', 409);
-            return;
-        }
-
-        // Hash password
-        $hashedPassword = password_hash($regNo, PASSWORD_BCRYPT);
 
         // Derive gender from first name when the admin didn't pick one explicitly
         if (empty($data['gender'])) {
             $data['gender'] = GenderGuesser::guess($data['first_name']);
         }
 
-        // Create student record
-        $studentSql = "INSERT INTO students (username, email, password, role, admission_number, first_name, last_name, gender, class_id, stream_id, is_active, created_at, updated_at) 
-                       VALUES (:username, :email, :password, 'student', :admission_number, :first_name, :last_name, :gender, :class_id, :stream_id, 1, NOW(), NOW())";
-        
         try {
-            $stmt = $this->db->prepare($studentSql);
-            $stmt->execute([
-                'username' => $data['username'],
-                'email' => $data['email'],
-                'password' => $hashedPassword,
-                'admission_number' => $data['admission_number'],
-                'first_name' => $data['first_name'],
-                'last_name' => $data['last_name'],
-                'gender' => $data['gender'],
-                'class_id' => $data['class_id'] ?? null,
-                'stream_id' => $data['stream_id'] ?? null
-            ]);
+            if ($isContentOnly) {
+                foreach (['is_content_only', 'all_classes_access', 'can_use_chat', 'can_view_classmates'] as $column) {
+                    if (!StudentAccess::hasColumn($this->db, $column)) {
+                        $this->error('Run database updates before creating a content-only student.', 409);
+                        return;
+                    }
+                }
 
+                $classId = empty($data['class_id']) ? null : filter_var($data['class_id'], FILTER_VALIDATE_INT);
+                if ($classId !== null && ($classId === false || $classId < 1)) {
+                    $this->validationError(['class_id' => 'Choose a valid class']);
+                    return;
+                }
+                if ($classId !== null) {
+                    $classCheck = $this->db->prepare('SELECT id FROM classes WHERE id = ? AND deleted_at IS NULL');
+                    $classCheck->execute([$classId]);
+                    if (!$classCheck->fetchColumn()) {
+                        $this->validationError(['class_id' => 'Choose a valid class']);
+                        return;
+                    }
+                }
+
+                $year = $this->db->query("SELECT name FROM academic_years WHERE is_current = 1 AND deleted_at IS NULL ORDER BY id DESC LIMIT 1")->fetchColumn();
+                if (!$year) {
+                    $this->error('Set a current academic year before creating a content-only student.', 409);
+                    return;
+                }
+                $departments = $this->db->query('SELECT id FROM departments WHERE deleted_at IS NULL')->fetchAll(\PDO::FETCH_COLUMN);
+                if (!$departments) {
+                    $this->error('Add departments before creating a content-only student.', 409);
+                    return;
+                }
+
+                $slug = static function (string $name): string {
+                    return preg_replace('/[^a-z0-9]+/', '', strtolower($name)) ?: '';
+                };
+                $base = trim($slug($data['first_name']) . '.' . $slug($data['last_name']), '.') ?: 'learner';
+                $base = substr($base, 0, 40);
+                $usernameCheck = $this->db->prepare('SELECT 1 FROM students WHERE username = ? LIMIT 1');
+                for ($attempt = 0; ; $attempt++) {
+                    $suffix = $attempt === 0 ? '' : (string) ($attempt + 1);
+                    $username = substr($base, 0, 50 - strlen($suffix)) . $suffix;
+                    $usernameCheck->execute([$username]);
+                    if (!$usernameCheck->fetchColumn()) {
+                        break;
+                    }
+                }
+                $password = bin2hex(random_bytes(6));
+
+                $this->db->beginTransaction();
+                $stmt = $this->db->prepare(
+                    "INSERT INTO students (username, email, password, role, admission_number, is_content_only, all_classes_access, can_use_chat, can_view_classmates, first_name, last_name, gender, class_id, is_active, created_at, updated_at)
+                     VALUES (?, NULL, ?, 'student', NULL, 1, ?, ?, ?, ?, ?, ?, ?, 1, NOW(), NOW())"
+                );
+                $stmt->execute([
+                    $username,
+                    password_hash($password, PASSWORD_BCRYPT),
+                    (int) $allClassesAccess,
+                    (int) $canUseChat,
+                    (int) $canViewClassmates,
+                    $data['first_name'],
+                    $data['last_name'],
+                    $data['gender'],
+                    $classId,
+                ]);
+                $studentId = (int) $this->db->lastInsertId();
+
+                $enrollment = $this->db->prepare(
+                    "INSERT INTO student_department_enrollments (student_id, department_id, academic_year, class_id, start_date, status, enrolled_at, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, CURDATE(), 'active', NOW(), NOW(), NOW())"
+                );
+                foreach ($departments as $departmentId) {
+                    $enrollment->execute([$studentId, (int) $departmentId, $year, $classId]);
+                }
+                $this->db->commit();
+
+                $this->success([
+                    'id' => $studentId,
+                    'username' => $username,
+                    'email' => null,
+                    'admission_number' => null,
+                    'first_name' => $data['first_name'],
+                    'last_name' => $data['last_name'],
+                    'password' => $password,
+                    'is_content_only' => true,
+                ], 'Content-only student created');
+                return;
+            }
+
+            $regNo = trim((string) $data['admission_number']);
+            $stmt = $this->db->prepare("SELECT id FROM students WHERE admission_number = ? AND deleted_at IS NULL");
+            $stmt->execute([$regNo]);
+            if ($stmt->fetch()) {
+                $this->error('Registration number already exists', 409);
+                return;
+            }
+
+            $hashedPassword = password_hash($regNo, PASSWORD_BCRYPT);
+            $stmt = $this->db->prepare(
+                "INSERT INTO students (username, email, password, role, admission_number, first_name, last_name, gender, class_id, stream_id, is_active, created_at, updated_at)
+                 VALUES (?, NULL, ?, 'student', ?, ?, ?, ?, ?, ?, 1, NOW(), NOW())"
+            );
+            $stmt->execute([
+                $regNo,
+                $hashedPassword,
+                $regNo,
+                $data['first_name'],
+                $data['last_name'],
+                $data['gender'],
+                $data['class_id'] ?? null,
+                $data['stream_id'] ?? null,
+            ]);
             $studentId = (int) $this->db->lastInsertId();
         } catch (\PDOException $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
             error_log("Student creation failed: " . $e->getMessage());
             $this->error('Failed to create student: ' . $e->getMessage(), 500);
+            return;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log("Student creation failed: " . $e->getMessage());
+            $this->error('Failed to create student', 500);
             return;
         }
 
         $this->success([
             'id' => $studentId,
-            'username' => $data['username'],
+            'username' => $regNo,
             'email' => $data['email'],
-            'admission_number' => $data['admission_number'],
+            'admission_number' => $regNo,
             'first_name' => $data['first_name'],
             'last_name' => $data['last_name']
         ], 'Student created successfully');
@@ -205,8 +336,10 @@ class StudentController extends Controller
 
         $id = (int) $this->routeParam('id');
 
+        $accessFields = StudentAccess::authSelectFields($this->db);
         $sql = "SELECT s.id, s.username, s.email, s.admission_number, s.first_name, s.last_name, s.phone,
                        s.is_active, s.created_at, s.class_id, s.stream_id, s.gender,
+                       {$accessFields},
                        c.name as class_name, c.level as class_level, c.stream_name
                 FROM students s
                 LEFT JOIN classes c ON s.class_id = c.id
@@ -325,7 +458,8 @@ class StudentController extends Controller
         $id = (int) $this->routeParam('id');
 
         // Check if student exists
-        $stmt = $this->db->prepare("SELECT id, admission_number, username FROM students WHERE id = ? AND deleted_at IS NULL");
+        $contentOnlyField = StudentAccess::hasColumn($this->db, 'is_content_only') ? 'is_content_only' : '0 AS is_content_only';
+        $stmt = $this->db->prepare("SELECT id, admission_number, username, {$contentOnlyField} FROM students WHERE id = ? AND deleted_at IS NULL");
         $stmt->execute([$id]);
         $student = $stmt->fetch();
 
@@ -334,8 +468,9 @@ class StudentController extends Controller
             return;
         }
 
-        // Generate new password (same as admission_number)
-        $newPassword = $student['admission_number'];
+        $newPassword = !empty($student['is_content_only']) || empty($student['admission_number'])
+            ? bin2hex(random_bytes(6))
+            : $student['admission_number'];
         $hashedPassword = password_hash($newPassword, PASSWORD_BCRYPT);
 
         // Update password

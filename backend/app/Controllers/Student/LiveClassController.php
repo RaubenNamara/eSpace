@@ -7,6 +7,8 @@ namespace eSpace\App\Controllers\Student;
 use eSpace\App\Controllers\Controller;
 use eSpace\App\Services\BBBService;
 use eSpace\App\Services\LiveClassService;
+use eSpace\App\Support\IndependentStudentAccess;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Student Live Class Controller
@@ -60,6 +62,7 @@ class LiveClassController extends Controller
 
     private function visibilityClause(): string
     {
+        $db = $this->getDb();
         // Three ways a live class's class_id/class_group_name can match a student's own
         // enrollment: an exact single-stream match, an "All Streams" class-level match (the
         // student's enrolled class shares lc.class_group_name's name, regardless of which stream),
@@ -76,7 +79,9 @@ class LiveClassController extends Controller
                 (lc.class_id IS NULL AND lc.class_group_name IS NULL)
                 OR sde.class_id = lc.class_id
                 OR (lc.class_group_name IS NOT NULL AND sde_c.name = lc.class_group_name)
+                " . IndependentStudentAccess::classAccessOverrideSql($db) . "
               )
+              AND " . StudentAccess::contentClassScopeSql($db, 'lc') . "
         ) AND NOT EXISTS (
             SELECT 1 FROM student_teacher_enrollments ste
             WHERE ste.student_id = :student_id_te

@@ -6,6 +6,7 @@ namespace eSpace\App\Services;
 
 use eSpace\App\Utils\GenderGuesser;
 use eSpace\Config\Config;
+use eSpace\App\Support\StudentAccess;
 
 /**
  * Brings eSpace's students in line with the school's SMIS roster (the St. Mark SMIS student API).
@@ -21,6 +22,8 @@ use eSpace\Config\Config;
  *  - In eSpace but no longer in SMIS: suspended - account deactivated (cannot sign in) and active
  *    enrolments withdrawn. What was withdrawn is recorded, so a student who reappears in SMIS is
  *    restored exactly. Students an admin deactivated by hand are never reactivated by the sync.
+ *  - Content-only accounts are excluded from roster matching and suspension; they are not school
+ *    register members.
  *
  * All changes happen in one transaction: a failed run changes nothing. A run is refused when the
  * API answer looks wrong (empty, malformed, or far smaller than the school), so an SMIS outage can
@@ -124,9 +127,10 @@ class SmisStudentSync
         $departments = $this->compulsoryDepartments();
 
         $students = [];
+        $contentOnlyFilter = StudentAccess::hasColumn($this->db, 'is_content_only') ? ' AND s.is_content_only = 0' : '';
         foreach ($this->db->query(
             "SELECT s.id, s.admission_number, s.is_active, s.class_id, c.name AS class_name, c.stream_name, c.level
-             FROM students s LEFT JOIN classes c ON c.id = s.class_id WHERE s.deleted_at IS NULL"
+             FROM students s LEFT JOIN classes c ON c.id = s.class_id WHERE s.deleted_at IS NULL{$contentOnlyFilter}"
         )->fetchAll(\PDO::FETCH_ASSOC) as $s) {
             $students[$this->key((string) $s['admission_number'])] = $s;
         }

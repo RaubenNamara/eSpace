@@ -1036,8 +1036,16 @@ watch(menuRole, r => reportCards.check(r), { immediate: true })
 const visible = (tab: HubTab) => !tab.gate || (tab.gate === 'publications' && publications.allowed.value)
   || (tab.gate === 'report_cards' && reportCards.allowed.value)
   || (tab.gate === 'super_admin' && authStore.userRole === 'super_admin')
+  || (tab.gate === 'student_chat' && authStore.user?.can_use_chat !== false)
+const visibleAlso = (path: string) =>
+  (path !== '/student/classes' || authStore.user?.can_view_classmates !== false)
+  && (path !== '/student/study-groups' || authStore.user?.can_view_classmates !== false)
 // the role's hubs, each with only the pages this user may open (a hub left empty is dropped)
-const hubs = computed<Hub[]>(() => (HUBS[menuRole.value] || []).map(h => ({ ...h, tabs: h.tabs.filter(visible) })).filter(h => h.tabs.length))
+const hubs = computed<Hub[]>(() => (HUBS[menuRole.value] || []).map(h => ({
+  ...h,
+  tabs: h.tabs.filter(visible),
+  also: h.also?.filter(visibleAlso)
+})).filter(h => h.tabs.length))
 const inHub = (hub: Hub) => [...hub.tabs.map(t => t.path), ...(hub.also || [])].some(p => isActive(p))
 const currentHub = computed(() => hubs.value.find(inHub) || null)
 const hubTabs = computed(() => currentHub.value?.tabs || [])
