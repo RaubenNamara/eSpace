@@ -679,6 +679,7 @@
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { readerChromeHidden } from '@/composables/useReaderChrome'
 import { usePublicationsAccess } from '@/composables/usePublicationsAccess'
+import { tusomeAiEnabled } from '@/utils/tusomeAi'
 import { useReportCardAccess } from '@/composables/useReportCardAccess'
 import Wordmark from '@/components/brand/Wordmark.vue'
 import { SUPPORT_EMAIL } from '@/data/site'
@@ -1066,8 +1067,6 @@ const leaveDemo = async () => {
 // The sidebar and the tabs at the top of each page come from data/navHubs.ts
 const menuRole = computed(() => (authStore.userRole === 'super_admin' ? 'admin' : authStore.userRole || ''))
 // Tusome AI link in the sidebar (all roles), named after the person's own assistant there.
-// On in development; in a build only where VITE_TUSOME_AI_ENABLED=true is set.
-const tusomeAiEnabled = import.meta.env.DEV || import.meta.env.VITE_TUSOME_AI_ENABLED === 'true'
 const TUSOME_AI_ASSISTANTS: Record<string, string> = { student: 'Akili AI', teacher: 'Hekima AI', hod: 'Kiongozi AI', admin: 'Busara AI' }
 const tusomeAiName = computed(() => TUSOME_AI_ASSISTANTS[menuRole.value] ?? 'Tusome AI')
 const tusomeAiActive = computed(() => route.path === `/${menuRole.value}/ai`)
