@@ -63,6 +63,9 @@ export default defineConfig(({ command }) => ({
       workbox: {
         // Browser (Web Push) notifications - public/push-sw.js shows them and opens Tusome on tap
         importScripts: ['push-sw.js'],
+        // Pages opened at /api/... (the Tusome AI sign-in hand-off in the AI page's frame, file links) must
+        // reach the server, not get the app's own page from the offline copy
+        navigateFallbackDenylist: [/^\/api\//, /^\/backend\//],
         // .mjs and the standard fonts are the PDF reader's own (pdf.js worker) - kept so a PDF saved
         // for offline reading (utils/offline/docs.ts) opens with no network
         globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff2}', 'pdfjs/standard_fonts/*'],
