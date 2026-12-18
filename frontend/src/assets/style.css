@@ -1058,13 +1058,16 @@ figure.image[style*="height"] > figcaption { display: block; }
    its frame; the video's picture keeps its shape inside it (black bars), it is never stretched.
    Editor: an uploaded video's widget carries the width (CKEditor.vue), the YouTube preview fills the figure */
 .ck-content .html-object-embed[style*="width"] > video { width: 100%; }
-figure.media[style*="height"] { display: flex; flex-direction: column; min-width: 0; }
-figure.media[style*="height"] > .ck-media__wrapper,
-figure.media[style*="height"] > .ck-media__wrapper > div { height: 100% !important; }
-figure.media[style*="height"] > .ck-media__wrapper iframe { height: 100% !important; aspect-ratio: auto !important; }
+video[style*="aspect-ratio"] { height: auto; }
+figure.media:is([style*="height"], [style*="aspect-ratio"]) { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+figure.media:is([style*="height"], [style*="aspect-ratio"]) > .ck-media__wrapper,
+figure.media:is([style*="height"], [style*="aspect-ratio"]) > .ck-media__wrapper > div { height: 100% !important; }
+figure.media:is([style*="height"], [style*="aspect-ratio"]) > .ck-media__wrapper iframe { height: 100% !important; aspect-ratio: auto !important; }
 /* reader: the YouTube player (utils/richContent.ts .yt-embed) or Vimeo iframe that replaces the oembed */
-figure.media[style*="height"] .yt-embed { flex: 1 1 0; width: 100%; max-width: none; height: auto; min-height: 0; aspect-ratio: auto; margin: 0; }
-figure.media[style*="height"] > iframe { flex: 1 1 0; width: 100%; height: auto; min-height: 0; margin: 0; }
+figure.media:is([style*="height"], [style*="aspect-ratio"]) .yt-embed { flex: 1 1 0; width: 100%; max-width: none; height: auto; min-height: 0; aspect-ratio: auto; margin: 0; }
+figure.media:is([style*="height"], [style*="aspect-ratio"]) > iframe { flex: 1 1 0; width: 100%; height: auto; min-height: 0; margin: 0; }
+/* a picture stretched or squeezed fills that shape (its width / height, which CKEditor writes as aspect-ratio) at any width */
+img.enote-shaped { height: auto; max-height: none; object-fit: fill; }
 img.image_resized { height: auto; }
 .image-style-align-left { float: left; margin: 0.2em 1.2em 0.6em 0 !important; max-width: 50%; }
 .image-style-align-right { float: right; margin: 0.2em 0 0.6em 1.2em !important; max-width: 50%; }
