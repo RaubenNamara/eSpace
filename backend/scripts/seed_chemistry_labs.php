@@ -17,6 +17,9 @@
  * Safe to re-run: a template whose template_key exists is skipped. --refresh=<template_key> rewrites
  * one in place while no class has been given it.
  *
+ * S.4 dye stains (545/2, Mar/Apr 2026): chemical Q from two suppliers, BA1 vs BA2, decolourising a
+ * fixed 25 cm³ of dye on the same bench (burette1 titrant_word "chemical Q").
+ *
  * Usage: php backend/scripts/seed_chemistry_labs.php [--refresh=<template_key>]
  */
 
@@ -88,6 +91,35 @@ function fa1Trial(int $trial): array
         ['Click the methyl orange dropper bottle beside the flask to add 2-3 drops.', 'flask1', 'pour', 'indicator', null, 'Methyl orange is red in the acidic FA1.'],
         ['Click the burette and press "Half" to let FA2 run in while you swirl. The tap closes by itself when the colour starts to change: then press "Add Drop" one drop at a time until the solution just turns yellow.', 'flask1', 'pour', 'end_point', null, 'The white tile helps you see the colour. Stop at the first drop that turns the solution yellow: that is the end point. Each drop is 0.05 cm³.'],
         ['Click the burette, then "Read Burette" and "Record". This is your FINAL reading.', 'burette1', 'measure', null, null, 'Volume of FA2 used = final reading - initial reading. It goes into your Results Table by itself.'],
+    ]);
+}
+
+/**
+ * One trial of the dye practical (545/2 Mar/Apr 2026, SMACON chemistry): chemical Q from one supplier
+ * (BA1 or BA2) run from the burette into 25.0 cm³ of the dye until it just turns colourless. Same
+ * bench actions as detergentTrial(), worded for the dye and the suppliers.
+ */
+function dyeTrial(string $key, string $supplier, int $trial, bool $first = false): array
+{
+    $label = "$key, trial $trial: ";
+    $steps = [];
+    if (!$first) {
+        $steps[] = [$label . 'Click the wash bottle, then "Wash the conical flask".', 'flask1', 'pour', 'water', null, 'This empties the flask and washes it with distilled water, so every trial starts with a clean flask.'];
+        $label = '';
+    }
+    if ($trial === 1) {
+        $steps[] = [$label . 'Click the wash bottle, then "Rinse the burette".', 'burette1', 'pour', 'rinse_water', null, 'Distilled water washes out anything left in the burette' . ($first ? '.' : ' from the last chemical.')];
+        $steps[] = ["Click the $key bottle ($supplier), then \"Rinse the burette with $key\".", 'burette1', 'pour', "rinse_$key", null, "A little $key removes the water left inside, so $key is not diluted."];
+        $label = '';
+    }
+    return array_merge($steps, [
+        [$label . "Click the $key bottle, then \"" . ($trial === 1 ? 'Fill' : 'Refill') . ' the burette (through the funnel)".', 'burette1', 'pour', $key, null, 'Use the funnel so the chemical does not splash on your skin. Fill to just below the 0.00 cm³ mark with the tap closed.'],
+        ['Click the burette, then "Remove funnel".', 'funnel1', 'move', 'bench', null, 'Always take the funnel out before reading: drops left in it would run in later and spoil your reading.'],
+        ['Click the burette, then "Read Burette" and "Record". This is your INITIAL burette reading.', 'burette1', 'measure', null, null, 'Read at eye level, at the bottom of the curved surface (meniscus) of the liquid.'],
+        ['Click the pipette, then "Fill from the beaker (25 cm³)".', 'pipette1', 'measure', '25', 0.5, 'The pipette filler draws exactly 25.0 cm³ of the dye. Never suck with your mouth.'],
+        ['Click the pipette, then "Pour into Flask" and "Pour".', 'flask1', 'pour', '25', 0.5, 'The 25.0 cm³ of dye runs into the conical flask standing on the white tile.'],
+        ["Click the burette and press \"Half\" to let $key run in while you swirl the flask gently. The tap closes by itself when the dye turns pale: then press \"Add Drop\" one drop at a time until the dye just turns colourless.", 'flask1', 'pour', 'decolourised', null, 'Swirl gently so the dye does not splash. The white tile helps you see the colour. Stop at the first drop that makes the flask colourless: that is the end point. Each drop is 0.05 cm³.'],
+        ['Click the burette, then "Read Burette" and "Record". This is your FINAL burette reading.', 'burette1', 'measure', null, null, "Volume of $key used = final reading - initial reading. It goes into your Results Table by itself."],
     ]);
 }
 
@@ -224,6 +256,74 @@ $templates = [
             ['Calculate the molar mass of MHSO₄ and hence the relative atomic mass of the metal, M. (H = 1, S = 32, O = 16)', 'calculation', '0.1 mol contains 13.6 g, so 1 mol contains 13.6 / 0.1 = 136 g: molar mass of MHSO₄ = 136. M + 1 + 32 + (16 × 4) = M + 97 = 136, so M = 39.', 4, 'after_experiment'],
         ],
         'conclusion' => 'Write your conclusion: what is the relative atomic mass of the metal M, and how did your titration results lead to it?',
+    ],
+    [
+        // From Mr Omoding's marking guide, Chemistry Paper 2 (practical) 545/2, Mar./April 2026,
+        // SMACON chemistry department: removing dye stains, chemical Q from two suppliers.
+        'template_key' => 'chemistry_dye_stain_suppliers_ba1_ba2',
+        'title' => 'Removing Dye Stains: Which Supplier\'s Chemical Q Is Best? (BA1 vs BA2)',
+        'topic' => 'Volumetric analysis: titration',
+        'difficulty' => 'beginner',
+        'minutes' => 60, 'marks' => 30,
+        'skills' => ['recording_observations', 'lab_safety', 'experimental_analysis'],
+        'objective' => 'To determine which chemical, BA1 (QC suppliers) or BA2 (BK suppliers), uses the smaller volume to decolourise a fixed volume of a dye, so as to advise the workers which supplier to buy from to remove dye stains effectively.',
+        'introduction' => "The problem\nWorkers in a local tie and dye company wash their clothes with substance C after work, but it leaves dye stains on their clothes. They came to the school for technical advice. The chemistry teacher advised them to add a liquid chemical Q to the water when washing.\n\n"
+            . "Chemical Q is sold by two suppliers: QC suppliers and BK suppliers. The best supplier is the one whose chemical is needed in the SMALLER volume to remove the dye.\n\n"
+            . "The laboratory manual says dyes are removed by adding a liquid chemical in drops to a fixed volume of the dye:\n   dye + chemical Q → colourless solution\n\n"
+            . "You are provided with\n- Dye solution\n- BA1: a sample of chemical Q from QC suppliers\n- BA2: a sample of chemical Q from BK suppliers\n\n"
+            . "Procedure\na) Clamp a clean burette vertically on the retort stand.\nb) Rinse the burette, then fill it with BA1 through a funnel. Remove the funnel and read the burette (initial reading).\nc) Measure 25.0 cm³ of the dye solution with the pipette and run it into a clean conical flask.\nd) Put the flask on the white tile under the burette. Add BA1 drop by drop while swirling until the dye just turns colourless.\ne) Stop, read the burette (final reading) and record it in the table for BA1.\nf) Repeat steps (c) to (e) two more times to get consistent results.\ng) Wash the burette, then repeat steps (a) to (f) using BA2.\n\n"
+            . "Tips\n- Volume used = final burette reading - initial burette reading.\n- Swirl gently all the time. When the dye turns pale the tap closes: add the last drops one at a time. The end point is the first drop that makes the dye colourless.\n- Your readings go into the Results Table by themselves after each final reading.",
+        'apparatus' => 'Burette (50 cm³), retort stand and clamp, conical flask, pipette (25 cm³) and pipette filler (or a measuring cylinder), white tile, beaker, filter funnel.',
+        'materials' => 'Dye solution, BA1 (chemical Q from QC suppliers), BA2 (chemical Q from BK suppliers), distilled water.',
+        'safety' => 'The dye stains clothes: wear a long laboratory coat and swirl the flask gently so it does not splash. BA1 and BA2 may irritate the skin: wear disposable gloves and fill the burette through a filter funnel. Broken glass cuts: work on a flat bench that is not crowded, clamp the burette and wear closed shoes. Never suck with your mouth: use the pipette filler.',
+        'scene' => [
+            trayItem('stand1', 'retort_stand', 'Retort stand and clamp'),
+            trayItem('burette1', 'burette', 'Burette', [
+                'liquid' => 'Chemical Q', 'titrant_word' => 'chemical Q', 'color' => '#38bdf8', 'capacity_ml' => 50, 'concordance_tolerance_ml' => 0.2,
+                // end_ml per 25 cm³ of dye: the marking guide's averages, BA1 13.10 and BA2 7.10 cm³
+                'solutions' => [
+                    ['key' => 'BA1', 'label' => 'BA1', 'end_ml' => 13.1, 'color' => '#38bdf8'],
+                    ['key' => 'BA2', 'label' => 'BA2', 'end_ml' => 7.1, 'color' => '#4ade80'],
+                ],
+            ]),
+            trayItem('tile1', 'white_tile', 'White tile'),
+            trayItem('flask1', 'conical_flask', 'Conical flask', [
+                'reaction' => 'decolourise', 'liquid' => 'dye solution', 'color' => '#7e22ce', 'capacity_ml' => 100, 'current_volume' => 0,
+                'analyte_name' => 'dye solution', 'bottle_key' => 'dye', 'bottle_label' => 'Dye',
+                'bottle_title' => 'Dye solution',
+                'bottle_info' => 'Dye solution (purple): pour some into the beaker and pipette 25.0 cm³ from it for each trial.',
+            ]),
+            trayItem('beaker1', 'beaker', 'Beaker'),
+            trayItem('funnel1', 'filter_funnel', 'Filter funnel'),
+            trayItem('pipette1', 'pipette', 'Pipette (25 cm³) and filler'),
+        ],
+        'steps' => array_merge(
+            [
+                ['Safety first: put on a long laboratory coat, disposable gloves and closed shoes. The dye stains clothes and BA1/BA2 can irritate the skin.', null, 'acknowledge', null, null, null],
+                ['Set up: click "Retort stand and clamp" in the Apparatus Tray (top left).', 'stand1', 'move', 'stand1', null, 'It goes on a flat bench and holds the burette.'],
+                ['Click "Burette" in the tray.', 'burette1', 'move', 'burette1', null, 'It is clamped vertically to the stand with its tap closed.'],
+                ['Click "White tile" in the tray.', 'tile1', 'move', 'tile1', null, 'It goes under the burette so the colour change is easy to see.'],
+                ['Click "Conical flask" in the tray.', 'flask1', 'move', 'flask1', null, 'It stands on the white tile under the burette tap.'],
+                ['Click "Beaker" in the tray.', 'beaker1', 'move', 'beaker1', null, 'The dye goes in here, and you pipette from it.'],
+                ['Click "Filter funnel" in the tray.', 'funnel1', 'move', 'funnel1', null, 'You fill the burette through it, so the chemical does not splash.'],
+                ['Click "Pipette (25 cm³) and filler" in the tray.', 'pipette1', 'move', 'pipette1', null, 'It measures exactly 25.0 cm³ of the dye.'],
+                ['Click the Dye bottle, then "Pour into the beaker".', 'beaker1', 'pour', 'dye', null, 'This is the dye solution whose colour you will remove.'],
+            ],
+            dyeTrial('BA1', 'QC suppliers', 1, true), dyeTrial('BA1', 'QC suppliers', 2), dyeTrial('BA1', 'QC suppliers', 3),
+            dyeTrial('BA2', 'BK suppliers', 1), dyeTrial('BA2', 'BK suppliers', 2), dyeTrial('BA2', 'BK suppliers', 3),
+        ),
+        'questions' => [
+            ['State the aim of the experiment.', 'short_answer', 'To determine the chemical between BA1 and BA2 that uses a smaller volume to decolourise a fixed volume of the dye, so it can be used by the workers to remove the dye stains. Or: to determine the best supplier (QC or BK) whose chemical uses a small volume to decolourise the dye, to advise the workers.', 2, 'before_experiment'],
+            ['State your hypothesis.', 'short_answer', 'Any one: chemical BA1 uses a smaller volume than BA2 to decolourise a fixed volume of the dye; or chemical BA2 uses a smaller volume to decolourise the dye; or supplier BK is the best supplier, as its chemical uses a smaller volume to decolourise a fixed volume of the dye than supplier QC.', 2, 'before_experiment'],
+            ['Identify the independent, dependent and controlled variables.', 'short_answer', 'Independent: the chemical sample, BA1 or BA2. Dependent: the volume of BA1 or BA2 used to turn the dye colourless. Controlled: the volume of the dye used (25.0 cm³), the temperature of the solutions, the concentration of the dye solution.', 3, 'before_experiment'],
+            ['List the apparatus and materials you used.', 'short_answer', 'Burette, retort stand and clamp, conical flask, pipette (or measuring cylinder), white tile, beaker, filter funnel; dye solution, BA1, BA2, distilled water.', 2, 'before_experiment'],
+            ['Give two risks in this experiment and how each one is reduced (mitigated).', 'short_answer', 'Dye staining clothes when it splashes during measuring, transfer and swirling: wear a long laboratory coat and swirl gently. Skin irritation by BA1/BA2 when filling the burette: fill through a filter funnel and wear disposable gloves. Cuts from broken glass (flask/beaker): work on a flat bench without congestion and wear closed shoes.', 4, 'before_experiment'],
+            ['Write the procedure you followed, in order.', 'procedure', 'Clamp a clean burette vertically on the stand; fill it with BA1 (adjust to 0.00 cm³ / read it); measure 25.0 cm³ of the dye into a clean conical flask; put the flask under the burette and add BA1 drop by drop while swirling until the dye turns colourless; read and record the final reading in the BA1 table; repeat two more times for consistent results; wash the burette and repeat using BA2.', 4, 'before_experiment'],
+            ['Record your results: a table for BA1 and a table for BA2, each with the final burette reading, initial burette reading and volume used (cm³) for experiments 1, 2 and 3. State the volume of dye used.', 'observation', 'Volume of dye used = 25.0 cm³. BA1 about 13.10, 13.20, 13.00 cm³; BA2 about 7.10, 7.00, 7.20 cm³; each volume = final - initial, readings to 2 decimal places.', 6, 'after_experiment'],
+            ['Analyse your results: calculate the average volume of BA1 and of BA2 used. Show your working.', 'calculation', 'Average BA1 = (13.10 + 13.20 + 13.00) / 3 = 39.30 / 3 = 13.10 cm³. Average BA2 = (7.10 + 7.00 + 7.20) / 3 = 21.30 / 3 = 7.10 cm³. BA2 used 7.10 cm³, smaller than the 13.10 cm³ of BA1.', 3, 'after_experiment'],
+            ['Make a conclusion and advise the workers on the best supplier to buy from, based on your results.', 'short_answer', 'Chemical BA2 from BK suppliers used a smaller volume than BA1 from QC suppliers to decolourise the dye, so BA2 is the best chemical for removing the stains. I advise the workers to buy chemical Q from BK suppliers, because a smaller volume of it removes the dye.', 4, 'after_experiment'],
+        ],
+        'conclusion' => 'Write your conclusion: which chemical, BA1 or BA2, removed the dye using the smaller volume, and which supplier should the workers buy from?',
     ],
 ];
 

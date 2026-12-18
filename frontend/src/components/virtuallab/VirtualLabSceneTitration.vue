@@ -60,7 +60,7 @@
         <LabButton size="sm" variant="success" class="mt-1.5 w-full" @click="confirmPipetteFill">Record</LabButton>
       </div>
 
-      <p v-if="selectedKey === 'burette1' && isGuided" class="mb-2 text-[11px] text-gray-500 dark:text-gray-400">{{ buretteSolutionKey ? `Holds ${solutionLabel(buretteSolutionKey)}` : rinsedWith && rinsedWith !== 'water' ? `Rinsed with ${solutionLabel(rinsedWith)}: fill it from the ${solutionLabel(rinsedWith)} bottle.` : `Empty: rinse and fill it using the wash bottle and the ${isIndicator ? solutionLabel(solutionOptions[0]?.key ?? '') : 'detergent'} bottle${solutionOptions.length > 1 ? 's' : ''}.` }}</p>
+      <p v-if="selectedKey === 'burette1' && isGuided" class="mb-2 text-[11px] text-gray-500 dark:text-gray-400">{{ buretteSolutionKey ? `Holds ${solutionLabel(buretteSolutionKey)}` : rinsedWith && rinsedWith !== 'water' ? `Rinsed with ${solutionLabel(rinsedWith)}: fill it from the ${solutionLabel(rinsedWith)} bottle.` : `Empty: rinse and fill it using the wash bottle and the ${isIndicator ? solutionLabel(solutionOptions[0]?.key ?? '') : titrantWord} bottle${solutionOptions.length > 1 ? 's' : ''}.` }}</p>
       <div v-if="selectedKey === 'burette1'" class="space-y-2 mb-2">
         <p class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">Tap</p>
         <div class="grid grid-cols-4 gap-1">
@@ -163,7 +163,9 @@ const analyteBottleKey = `bottle_${analyteKey}`
 const analyteName = String(FLASK_P.analyte_name || 'potassium permanganate')
 const ANALYTE_COLOR = new THREE.Color(isIndicator.value ? (FLASK_P.color || '#e0f2fe') : '#7e22ce')
 const END_VALUE = isIndicator.value ? 'end_point' : 'decolourised'
-const titrantWord = isIndicator.value ? String(mergedProps('burette1').liquid || 'solution') : 'detergent'
+// what the burette's liquid is called in messages: burette1.props.titrant_word (e.g. 'chemical Q'),
+// 'detergent' by default for the decolourising bench
+const titrantWord = isIndicator.value ? String(mergedProps('burette1').liquid || 'solution') : String(mergedProps('burette1').titrant_word || 'detergent')
 const words = isIndicator.value ? {
   pale: `The colour is turning ${IND.pale_name}: add one drop at a time.`,
   tapClosed: `The colour is turning ${IND.pale_name}: the tap has closed. Now press "Add Drop", one drop at a time, until it just turns ${IND.end_name}.`,
@@ -177,9 +179,9 @@ const words = isIndicator.value ? {
   tapClosed: 'The purple is pale: the tap has closed. Now press "Add Drop", one drop at a time, until the colour just disappears.',
   gone: 'The purple colour has gone: close the tap now!',
   near: 'The purple is getting lighter: keep swirling.',
-  over: 'You went past the end point (too much detergent). In the next trial add drop by drop once the colour turns pale.',
+  over: `You went past the end point (too much ${titrantWord}). In the next trial add drop by drop once the colour turns pale.`,
   end: 'The purple colour has just disappeared: this is the end point. Now read the burette.',
-  fillFirst: 'Fill the burette with a detergent first.',
+  fillFirst: titrantWord === 'detergent' ? 'Fill the burette with a detergent first.' : `Fill the burette with ${titrantWord} first.`,
 }
 const solutionOptions = computed<TitrantSolution[]>(() => (mergedProps('burette1').solutions ?? []) as TitrantSolution[])
 const buretteSolutionKey = ref<string | null>(null)
