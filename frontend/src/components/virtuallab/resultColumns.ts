@@ -49,7 +49,14 @@ export const RESULT_COLUMN_LABELS: Record<string, string> = {
 
 export const resultColumnLabel = (col: string) => RESULT_COLUMN_LABELS[col] ?? col.replace(/_/g, ' ')
 
-export const resultCell = (col: string, value: unknown) => (value == null ? '-' : col === 'metal_number' ? `M${value}` : value)
+/** Burette columns: always 2 decimal places, so 13.1 shows as 13.10 (chemistry readings end in 0 or 5). */
+const BURETTE_COLUMNS = new Set(['initial_reading_ml', 'final_reading_ml', 'titre_ml'])
+export const resultCell = (col: string, value: unknown) => {
+  if (value == null) return '-'
+  if (col === 'metal_number') return `M${value}`
+  if (BURETTE_COLUMNS.has(col) && value !== '' && !Number.isNaN(Number(value))) return Number(value).toFixed(2)
+  return value
+}
 
 /** Tailwind classes for a verdict cell, so a pass/fail conclusion stands out in the table. */
 export const resultCellClass = (col: string, value: unknown) => {

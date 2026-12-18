@@ -556,7 +556,7 @@
 
           <div v-if="!isDecolouriseTitration && lastBuretteInitialMl !== null && lastBuretteFinalMl !== null && attempt.status === 'in_progress'" class="bg-indigo-50 dark:bg-indigo-900/20 rounded-xl p-3 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-              <p class="text-xs text-indigo-800 dark:text-indigo-200">Initial={{ lastBuretteInitialMl }}ml, Final={{ lastBuretteFinalMl }}ml &rarr; Titre={{ titreMl }}ml</p>
+              <p class="text-xs text-indigo-800 dark:text-indigo-200">Initial={{ lastBuretteInitialMl?.toFixed(2) }}ml, Final={{ lastBuretteFinalMl?.toFixed(2) }}ml &rarr; Titre={{ titreMl.toFixed(2) }}ml</p>
               <button @click="addTitreResultRow" class="flex-shrink-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Add to Results Table</button>
             </div>
             <p v-if="concordantTitreHint" class="text-[11px] text-amber-700 dark:text-amber-400">{{ concordantTitreHint }}</p>
@@ -1630,9 +1630,9 @@ const addTitreResultRow = async () => {
     }
     lastBuretteInitialMl.value = null
     lastBuretteFinalMl.value = null
-    titreNote.value = { text: `${label}, trial ${trial}: ${final} - ${initial} = ${titre} ${unit} used.`, hint }
+    titreNote.value = { text: `${label}, trial ${trial}: ${final.toFixed(2)} - ${initial.toFixed(2)} = ${titre.toFixed(2)} ${unit} used.`, hint }
     await postNotebook({
-      entry_type: 'result_row', label: `${label} trial ${trial}`, value: String(titre), unit,
+      entry_type: 'result_row', label: `${label} trial ${trial}`, value: titre.toFixed(2), unit,
       extra: { solution: label, trial, initial_reading_ml: initial, final_reading_ml: final, titre_ml: titre },
     })
     await refreshAttempt()
@@ -1640,7 +1640,7 @@ const addTitreResultRow = async () => {
   }
   const trialNumber = titrationTrials.value.length + 1
   await postNotebook({
-    entry_type: 'result_row', label: `Trial ${trialNumber}`, value: String(titre), unit: 'ml',
+    entry_type: 'result_row', label: `Trial ${trialNumber}`, value: titre.toFixed(2), unit: 'ml',
     extra: { trial: trialNumber, initial_reading_ml: initial, final_reading_ml: final, titre_ml: titre },
   })
   lastBuretteInitialMl.value = null

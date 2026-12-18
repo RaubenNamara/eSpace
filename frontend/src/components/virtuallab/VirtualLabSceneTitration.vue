@@ -1624,7 +1624,8 @@ function armBuretteMeasure() {
   if (props.readOnly) return
   if (isGuided.value && funnelInBurette.value) { flashWarning('Remove the funnel first: drops still running out of it would change your reading.'); return }
   const noise = (Math.random() - 0.5) * 0.04
-  pendingReading.value = { value: String(Math.round((currentPhysicalReadingMl.value + noise) * 100) / 100) }
+  // Chemistry practice: a burette is read to 2 decimal places with the last digit 0 or 5 (13.10, 13.15)
+  pendingReading.value = { value: (Math.round((currentPhysicalReadingMl.value + noise) * 20) / 20).toFixed(2) }
 }
 function confirmReading() {
   if (!pendingReading.value) return
