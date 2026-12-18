@@ -670,7 +670,7 @@ class ObjectPositionPlugin {
         // the size given with the side handles (utils/imageSideResize.ts): online media only, a
         // table's size is the table's own
         if (data.item.name !== 'media') return
-        for (const prop of ['width', 'height']) {
+        for (const prop of ['width', 'height', 'aspect-ratio']) {
           const v = data.attributeNewValue?.styles?.[prop]
           if (v) api.writer.setStyle(prop, v, view)
           else if (data.attributeOldValue?.styles?.[prop]) api.writer.removeStyle(prop, view)
@@ -1246,7 +1246,12 @@ const configureEditor = () => {
           classes: ['media', 'media-left', 'media-center', 'media-right', 'media-row', 'enote-cont'],
           // online media sized with the side handles (utils/imageSideResize.ts); a picture's or
           // table's own size is taken by their own plugins first
-          styles: { width: true, height: true }
+          styles: { width: true, height: true, 'aspect-ratio': true }
+        },
+        {
+          // a picture stretched or squeezed with the side handles fills its new shape (utils/imageSideResize.ts)
+          name: 'img',
+          classes: ['enote-shaped']
         },
         {
           // The part of a paragraph or list carried over from the page before (eNote pages that
@@ -1265,7 +1270,7 @@ const configureEditor = () => {
             preload: true
           },
           // sized with the side handles (utils/imageSideResize.ts)
-          styles: { width: true, height: true },
+          styles: { width: true, height: true, 'aspect-ratio': true },
           classes: ['enote-video', 'media-left', 'media-center', 'media-right', 'media-row']
         }
       ]
@@ -1354,6 +1359,32 @@ const onReady = (editor: any) => {
   try { detachTableResize?.(); detachTableResize = attachTableCornerResize(editor) } catch (err) { console.warn('Table corner resize skipped', err) }
   // a bar on each side of a selected picture, video or online media: drag one to stretch or squeeze that side
   try { detachImageResize?.(); detachImageResize = attachImageSideResize(editor) } catch (err) { console.warn('Picture side resize skipped', err) }
+  // the picture size menu's "Original" puts back the picture's own shape too: its real width and
+  // height (as the picture file has them), and it no longer fills a stretched shape
+  try {
+    editor.commands.get('resizeImage')?.on('execute', (_evt: any, args: any[]) => {
+      if (args?.[0]?.width) return
+      const el = editor.model.document.selection.getSelectedElement()
+      if (!el || !editor.plugins.has('GeneralHtmlSupport')) return
+      const view = editor.editing.mapper.toViewElement(el)
+      const dom = view ? editor.editing.view.domConverter.mapViewToDom(view) : null
+      const img: HTMLImageElement | null = dom instanceof HTMLImageElement ? dom : (dom as HTMLElement | null)?.querySelector?.('img') ?? null
+      editor.model.change((writer: any) => {
+        const old = el.getAttribute('htmlImgAttributes')
+        if (old?.classes?.includes('enote-shaped')) {
+          const classes = old.classes.filter((c: string) => c !== 'enote-shaped')
+          const next = { ...old, classes }
+          if (!classes.length) delete next.classes
+          if (Object.keys(next).length) writer.setAttribute('htmlImgAttributes', next, el)
+          else writer.removeAttribute('htmlImgAttributes', el)
+        }
+        if (img?.naturalWidth && img.naturalHeight) {
+          writer.setAttribute('width', img.naturalWidth, el)
+          writer.setAttribute('height', img.naturalHeight, el)
+        }
+      })
+    }, { priority: 'low' })
+  } catch (err) { console.warn('Picture shape reset skipped', err) }
   try { buildRibbon(editor, openTableDialog, ribbonGroups(props.pageMode)) } catch (err) { console.warn('Ribbon layout skipped', err) }
   if (props.pageMode) {
     placeToolbar(editor)

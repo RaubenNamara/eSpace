@@ -808,6 +808,13 @@ html .enote-doc img[style*="height"] {
   max-height: none;
   object-fit: fill;
 }
+/* the same picture saved with its shape (its width / height, written as aspect-ratio): that shape at
+   any page width */
+html .enote-doc img.enote-shaped {
+  height: auto;
+  max-height: none;
+  object-fit: fill;
+}
 
 /* As the teacher sees it in the builder: a table is as wide as the page and starts below a picture
    set to the side; its header row is semi-bold */
