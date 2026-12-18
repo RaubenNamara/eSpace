@@ -17,24 +17,20 @@
          part opens for marking where it sits (one open at a time, so only one heavy canvas is
          mounted). -->
     <template v-for="(part, index) in orderedParts" :key="part.key">
-      <!-- the part's name and, when it is open for marking, its tools on the same line -->
+      <!-- the part's name (a picture has none: the pictures run down the page one under another)
+           and, when it is open for marking, its tools on the same line. All the pictures share one
+           toolbar, at the head of the first picture. -->
       <div
+        v-if="!isImagePart(part) || part.key === firstImageKey"
         class="teacher-marking-canvas__part-head"
         :class="{
           'teacher-marking-canvas__section-label--spaced': index > 0,
-          'teacher-marking-canvas__part-head--tools': (part.key === 'typed' && typedAnswerLayerInfo) || (part.file && part.file.fileType !== 'document' && part.key === selectedKey && selectedFile),
+          'teacher-marking-canvas__part-head--tools': (part.key === 'typed' && typedAnswerLayerInfo) || part.key === firstImageKey || (part.file && part.file.fileType === 'pdf' && part.key === selectedKey && selectedFile),
         }"
       >
-        <p class="teacher-marking-canvas__section-label">
-          <template v-if="orderedParts.length > 1">Part {{ index + 1 }} of {{ orderedParts.length }} · </template>{{ part.label }}
-        </p>
-        <!-- a page photographed sideways: turn it upright (the learner's photo only) -->
-        <RotateFileButtons
-          v-if="part.file && part.file.fileType === 'image' && part.key === selectedKey && canRotate"
-          :busy="rotating"
-          compact
-          @rotate="rotateSelected"
-        />
+        <p v-if="part.key === 'typed'" class="teacher-marking-canvas__section-label">Mark sheet</p>
+        <p v-else-if="part.key === firstImageKey" class="teacher-marking-canvas__section-label">{{ imageCount > 1 ? `Pictures (${imageCount})` : 'Picture' }}</p>
+        <p v-else class="teacher-marking-canvas__section-label">{{ part.label }}</p>
         <AnnotationToolbar
           v-if="part.key === 'typed' && typedAnswerLayerInfo"
           variant="marking"
@@ -50,7 +46,21 @@
           @clear-selected="typedRef?.clearSelected()"
         />
         <AnnotationToolbar
-          v-else-if="part.file && part.file.fileType !== 'document' && part.key === selectedKey && selectedFile"
+          v-else-if="part.key === firstImageKey"
+          variant="marking"
+          :tool="evidenceTool"
+          :color="evidenceColor"
+          :stroke-width="evidenceStrokeWidth"
+          @update:tool="evidenceTool = $event"
+          @update:color="evidenceColor = $event"
+          @update:stroke-width="evidenceStrokeWidth = $event"
+          @undo="activeImageRef()?.undo()"
+          @redo="activeImageRef()?.redo()"
+          @clear-all="activeImageRef()?.clearAll()"
+          @clear-selected="activeImageRef()?.clearSelected()"
+        />
+        <AnnotationToolbar
+          v-else-if="part.file && part.file.fileType === 'pdf' && part.key === selectedKey && selectedFile"
           variant="marking"
           :tool="evidenceTool"
           :color="evidenceColor"
@@ -62,6 +72,14 @@
           @redo="evidenceRef?.redo()"
           @clear-all="evidenceRef?.clearAll()"
           @clear-selected="evidenceRef?.clearSelected()"
+        />
+      </div>
+      <!-- a page photographed sideways: turn it upright (the learner's photo only); each picture its own -->
+      <div v-if="isImagePart(part) && canRotate" class="teacher-marking-canvas__image-rotate" :class="{ 'teacher-marking-canvas__image-rotate--next': part.key !== firstImageKey }">
+        <RotateFileButtons
+          :busy="rotating === part.key"
+          compact
+          @rotate="(dir: 'left' | 'right') => rotateFile(part.file!, dir)"
         />
       </div>
       <template v-if="part.key === 'typed' && typedAnswerLayerInfo">
@@ -87,25 +105,28 @@
       <div v-else-if="part.file && part.file.fileType === 'document' && part.key === selectedKey" class="teacher-marking-canvas__workspace">
         <OfficeViewer :url="part.file.url" :name="part.label" />
       </div>
+      <!-- every picture open at once, one under another -->
+      <div v-else-if="isImagePart(part)" class="teacher-marking-canvas__workspace teacher-marking-canvas__workspace--image" @pointerdown="activeImageKey = part.key">
+        <AnnotationCanvas
+          v-if="imageDims[part.key]"
+          :key="`${part.key}-${rotateTicks[part.key] || 0}`"
+          :ref="(el: any) => { if (el) imageRefs[part.key] = el; else delete imageRefs[part.key] }"
+          :background="part.file!.url"
+          :width="imageDims[part.key].width"
+          :height="imageDims[part.key].height"
+          :readonly-layers="part.file!.isPrimary ? primaryReadonlyLayer : noLayers"
+          :editable-layer="markingLayersByKey[part.key]?.[1] || { objects: [] }"
+          mode="teacher-marking"
+          :tool="evidenceTool"
+          :color="evidenceColor"
+          :stroke-width="evidenceStrokeWidth"
+          @update:editable-layer="(layer: AnnotationLayerJSON) => onImageLayerChange(part.file!, layer)"
+        />
+        <div v-else class="teacher-marking-canvas__image-loading">Loading picture…</div>
+      </div>
       <template v-else-if="part.file && part.key === selectedKey && selectedFile">
         <div class="teacher-marking-canvas__workspace">
-          <AnnotationCanvas
-            v-if="selectedFile.fileType === 'image'"
-            :key="`${selectedFile.key}-${rotateTick}`"
-            :ref="(el: any) => { evidenceRef = el }"
-            :background="selectedFile.url"
-            :width="evidenceImageDims.width"
-            :height="evidenceImageDims.height"
-            :readonly-layers="selectedFile.isPrimary ? combinedReadonlyLayer(1) : []"
-            :editable-layer="markingLayersByKey[selectedFile.key]?.[1] || { objects: [] }"
-            mode="teacher-marking"
-            :tool="evidenceTool"
-            :color="evidenceColor"
-            :stroke-width="evidenceStrokeWidth"
-            @update:editable-layer="onEvidenceImageLayerChange"
-          />
           <PdfAnnotationViewer
-            v-else
             :key="selectedFile.key"
             :ref="(el: any) => { evidenceRef = el }"
             :pdf-url="selectedFile.url"
@@ -363,8 +384,14 @@ const orderedParts = computed(() => {
   return parts.map((p, i) => ({ p, r: rank(p.key, i) })).sort((a, b) => a.r - b.r).map(x => x.p)
 })
 
-// The file part open for marking - the first one in the student's order to begin with
-const selectedKey = ref<string | null>(orderedParts.value.find(p => p.file)?.key ?? null)
+type Part = { key: string; label: string; file: EvidenceFile | null }
+const isImagePart = (part: Part) => part.file?.fileType === 'image'
+const firstImageKey = computed(() => orderedParts.value.find(isImagePart)?.key ?? null)
+const imageCount = computed(() => orderedParts.value.filter(isImagePart).length)
+
+// The PDF or Office file open for marking (one at a time: a PDF is heavy) - the first one in the
+// student's order to begin with. Pictures are always open, one under another.
+const selectedKey = ref<string | null>(orderedParts.value.find(p => p.file && !isImagePart(p))?.key ?? null)
 const selectedFile = computed(() => allFiles.value.find(f => f.key === selectedKey.value) || null)
 
 const evidenceRef = ref<any>(null)
@@ -372,7 +399,17 @@ const evidenceTool = ref<AnnotationTool>(startTool.tool)
 const evidenceColor = ref(startTool.color)
 const evidenceStrokeWidth = ref(startTool.strokeWidth)
 watch([evidenceTool, evidenceColor, evidenceStrokeWidth], ([tool, color, strokeWidth]) => rememberMarkingTool({ tool, color, strokeWidth }))
-const evidenceImageDims = ref({ width: 800, height: 1000 })
+// each picture's canvas, its size, and the one marked last (undo/redo/clear on the shared toolbar act on it)
+const imageRefs: Record<string, any> = {}
+const imageDims = ref<Record<string, { width: number; height: number }>>({})
+const activeImageKey = ref<string | null>(null)
+function activeImageRef() {
+  const key = activeImageKey.value && imageRefs[activeImageKey.value] ? activeImageKey.value : firstImageKey.value
+  return key ? imageRefs[key] : null
+}
+// stable arrays (a fresh one each render makes the canvas reload the learner's layer)
+const primaryReadonlyLayer = computed(() => combinedReadonlyLayer(1))
+const noLayers: AnnotationLayerJSON[] = []
 
 // Keyed the same way as `allFiles` above - 'primary' holds the legacy page-numbered layer
 // (unchanged shape/meaning), each 'af-<id>' holds that one supplementary file's own pages.
@@ -381,24 +418,30 @@ const markingLayersByKey = ref<Record<string, Record<number, AnnotationLayerJSON
   ...Object.fromEntries((props.question.answer_attachments || []).map(f => [`af-${f.id}`, { ...(f.marking_annotations || {}) }]))
 })
 
-function measureEvidenceImage() {
-  if (!selectedFile.value || selectedFile.value.fileType !== 'image' || !selectedFile.value.url) return
-  const img = new Image()
-  img.onload = () => {
-    evidenceImageDims.value = fitDrawingSize(img.naturalWidth, img.naturalHeight)
+const measuredUrl: Record<string, string> = {}
+function measureImages() {
+  for (const f of allFiles.value) {
+    if (f.fileType !== 'image' || !f.url || measuredUrl[f.key] === f.url) continue
+    measuredUrl[f.key] = f.url
+    const img = new Image()
+    img.onload = () => {
+      imageDims.value = { ...imageDims.value, [f.key]: fitDrawingSize(img.naturalWidth, img.naturalHeight) }
+    }
+    img.src = f.url
   }
-  img.src = selectedFile.value.url
 }
+watch(() => allFiles.value.map(f => f.url).join('|'), measureImages, { immediate: true })
 
-watch(() => selectedFile.value?.url, measureEvidenceImage, { immediate: true })
-
-let evidenceSaveTimeout: number | null = null
-let pendingEvidenceSave: (() => Promise<void>) | null = null
+// one save waiting per file and page, so marking two pictures quickly loses neither
+const evidenceSaveTimers: Record<string, number> = {}
+const pendingEvidenceSaves: Record<string, () => Promise<void>> = {}
 
 function persistEvidence(attachmentId: number | null, pageNumber: number, layer: AnnotationLayerJSON) {
-  if (evidenceSaveTimeout) clearTimeout(evidenceSaveTimeout)
-  pendingEvidenceSave = async () => {
-    pendingEvidenceSave = null
+  const slot = `${attachmentId ?? 'p'}:${pageNumber}`
+  if (evidenceSaveTimers[slot]) clearTimeout(evidenceSaveTimers[slot])
+  pendingEvidenceSaves[slot] = async () => {
+    delete pendingEvidenceSaves[slot]
+    delete evidenceSaveTimers[slot]
     try {
       await axios.put(`${API_BASE}/teacher/assignments/${props.assignmentId}/submissions/${props.submissionId}/marking-annotations`, {
         question_id: props.question.id,
@@ -411,21 +454,31 @@ function persistEvidence(attachmentId: number | null, pageNumber: number, layer:
       toast.error('Your marks could not be saved. Check your connection and mark again.')
     }
   }
-  evidenceSaveTimeout = window.setTimeout(() => { pendingEvidenceSave?.() }, 1500)
+  evidenceSaveTimers[slot] = window.setTimeout(() => { pendingEvidenceSaves[slot]?.() }, 1500)
+}
+
+// send a file's waiting saves now (before turning it, or when the sheet closes)
+function flushEvidence(attachmentId?: number | null): Promise<unknown> {
+  const prefix = attachmentId === undefined ? null : `${attachmentId ?? 'p'}:`
+  const runs: Promise<void>[] = []
+  for (const slot of Object.keys(pendingEvidenceSaves)) {
+    if (prefix && !slot.startsWith(prefix)) continue
+    if (evidenceSaveTimers[slot]) clearTimeout(evidenceSaveTimers[slot])
+    runs.push(pendingEvidenceSaves[slot]())
+  }
+  return Promise.all(runs)
 }
 
 // Moving on (the next student, another question) closes this sheet: whatever was drawn in the last
 // moment is saved now rather than after the timer, so going back finds it there
 onBeforeUnmount(() => {
   if (typedSaveTimeout) clearTimeout(typedSaveTimeout)
-  if (evidenceSaveTimeout) clearTimeout(evidenceSaveTimeout)
   pendingTypedSave?.()
-  pendingEvidenceSave?.()
+  flushEvidence()
 })
 
-function onEvidenceImageLayerChange(layer: AnnotationLayerJSON) {
-  const file = selectedFile.value
-  if (!file) return
+function onImageLayerChange(file: EvidenceFile, layer: AnnotationLayerJSON) {
+  activeImageKey.value = file.key
   markingLayersByKey.value = {
     ...markingLayersByKey.value,
     [file.key]: { ...(markingLayersByKey.value[file.key] || {}), 1: layer }
@@ -438,19 +491,14 @@ function onEvidenceImageLayerChange(layer: AnnotationLayerJSON) {
 // turns every mark on it - the learner's writing and the teacher's marks - so the marks saved
 // so far are sent first, then this view takes the turned picture and marks from the reply.
 const canRotate = computed(() => props.question.response_type !== 'pdf_annotation')
-const rotating = ref(false)
-const rotateTick = ref(0)
+const rotating = ref<string | null>(null)
+const rotateTicks = ref<Record<string, number>>({})
 
-async function rotateSelected(direction: 'left' | 'right') {
-  const file = selectedFile.value
-  if (!file || file.fileType !== 'image' || rotating.value) return
-  rotating.value = true
+async function rotateFile(file: EvidenceFile, direction: 'left' | 'right') {
+  if (file.fileType !== 'image' || rotating.value) return
+  rotating.value = file.key
   try {
-    if (evidenceSaveTimeout) {
-      clearTimeout(evidenceSaveTimeout)
-      evidenceSaveTimeout = null
-    }
-    await pendingEvidenceSave?.()
+    await flushEvidence(file.attachmentId)
     const { data } = await axios.post(`${API_BASE}/teacher/assignments/${props.assignmentId}/submissions/${props.submissionId}/rotate-answer-file`, {
       question_id: props.question.id,
       attachment_id: file.attachmentId,
@@ -472,12 +520,12 @@ async function rotateSelected(direction: 'left' | 'right') {
     if (r.marking_layer) {
       markingLayersByKey.value = { ...markingLayersByKey.value, [file.key]: { ...(markingLayersByKey.value[file.key] || {}), 1: r.marking_layer } }
     }
-    evidenceImageDims.value = fitDrawingSize(r.width, r.height)
-    rotateTick.value++
+    imageDims.value = { ...imageDims.value, [file.key]: fitDrawingSize(r.width, r.height) }
+    rotateTicks.value = { ...rotateTicks.value, [file.key]: (rotateTicks.value[file.key] || 0) + 1 }
   } catch (err: any) {
     toast.error(err.response?.data?.message || 'The picture could not be turned. Try again.')
   } finally {
-    rotating.value = false
+    rotating.value = null
   }
 }
 
@@ -529,6 +577,21 @@ function onEvidencePdfLayersChange(pages: Record<number, AnnotationLayerJSON>) {
   .teacher-marking-canvas__part-head :deep(.annotation-toolbar) {
     flex-shrink: 0;
   }
+}
+/* each picture's turn buttons, at its top right; pictures after the first sit a gap below the last */
+.teacher-marking-canvas__image-rotate {
+  display: flex;
+  justify-content: flex-end;
+  margin: 6px 0 4px;
+}
+.teacher-marking-canvas__image-rotate--next {
+  margin-top: 20px;
+}
+.teacher-marking-canvas__image-loading {
+  padding: 40px 0;
+  text-align: center;
+  font-size: 13px;
+  color: #6b7280;
 }
 .teacher-marking-canvas__part-head--tools {
   border-bottom: 1px solid #e5e7eb;
