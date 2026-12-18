@@ -1192,7 +1192,7 @@
                   placeholder="Sub-question text"
                 >
                 <div class="flex items-center space-x-2">
-                  <label class="text-sm text-gray-600 dark:text-gray-400">Marks:</label>
+                  <label class="text-sm text-gray-600 dark:text-gray-400">Marks <span class="text-red-600" title="Required">*</span></label>
                   <input
                     v-model.number="subQ.marks"
                     type="number"
@@ -3503,6 +3503,14 @@ const publishAssignment = async () => {
   }
   if (!form.value.total_marks || form.value.total_marks <= 0) {
     showToast('error', 'Total marks must be greater than 0 - add marks to at least one question')
+    return
+  }
+  // every question, and every part of one in parts, must carry its marks (the server checks too)
+  const noMarks = questions.value
+    .map((q: any, i: number) => ({ n: i + 1, ok: q.sub_questions?.length ? q.sub_questions.every((sq: any) => Number(sq.marks) > 0) : Number(q.marks) > 0 }))
+    .filter(x => !x.ok)
+  if (noMarks.length) {
+    showToast('error', `Give the marks for every question and sub-question first. Missing: ${noMarks.map(x => `Question ${x.n}`).join(', ')}`)
     return
   }
   // Client-side pre-check mirroring the backend's real publish validation (see

@@ -149,7 +149,7 @@ import AnnotationCanvas from './AnnotationCanvas.vue'
 import PdfAnnotationViewer from './PdfAnnotationViewer.vue'
 import OfficeViewer from './OfficeViewer.vue'
 import RotateFileButtons from './RotateFileButtons.vue'
-import { createTypedAnswerLayer, htmlToPlainText, handwritingFontReady, answerLook, sheetWidth, typedSheetIsPage } from '@/composables/useAnnotationCanvas'
+import { createTypedAnswerLayer, htmlToPlainText, handwritingFontReady, answerLook, sheetWidth, typedSheetKind } from '@/composables/useAnnotationCanvas'
 import { resolveAssetUrl } from '@/utils/url'
 import { lastMarkingTool, rememberMarkingTool } from '@/composables/markingToolMemory'
 import { isPlaceholderAttachmentName, answerImageView, fitDrawingSize } from '@/utils/answerAttachment'
@@ -183,9 +183,9 @@ function notifySaved() {
 
 // Rasterized as a read-only Fabric layer (not shown as plain HTML) so the marking canvas stacked
 // on top of it gives the teacher a real annotation surface directly over the student's own words.
-// a whole page to mark on, unless this answer was already marked on the shorter sheet (its marks
-// sit at fractions of that height). Decided once: the component is remade for every script.
-const typedOnPage = typedSheetIsPage(props.question.marking_annotations?.[TYPED_ANSWER_PAGE])
+// the sheet as long as the answer (plus the score box's strip), unless it was already marked at
+// another size (its marks sit at fractions of that height). Decided once: remade for every script.
+const typedSheet = typedSheetKind(props.question.marking_annotations?.[TYPED_ANSWER_PAGE])
 const typedAnswerLayerInfo = computed(() => {
   const text = props.question.answer?.answer_text
   // Typed answers are now Tiptap-authored HTML - an "empty" editor still serializes to a
@@ -195,7 +195,7 @@ const typedAnswerLayerInfo = computed(() => {
   // the learner's mark sheet: ruled paper, in handwriting if they chose it
   const look = answerLook(props.question.answer?.answer_style)
   if ((look.handwriting || look.modern) && !handwritingFontReady.value) return null
-  return createTypedAnswerLayer(text, sheetWidth(props.question.answer?.answer_style), { ...look, page: typedOnPage })
+  return createTypedAnswerLayer(text, sheetWidth(props.question.answer?.answer_style), { ...look, sheet: typedSheet })
 })
 
 // Stable array reference (not a fresh array literal in the template) - AnnotationCanvas re-runs
@@ -265,7 +265,7 @@ let typedSaveTimeout: number | null = null
 let pendingTypedSave: (() => Promise<void>) | null = null
 
 function onTypedAnswerLayerChange(changed: AnnotationLayerJSON) {
-  const layer = typedOnPage ? { ...changed, sheet: 'page' } : changed
+  const layer = typedSheet ? { ...changed, sheet: typedSheet } : changed
   markingLayer.value = { ...markingLayer.value, [TYPED_ANSWER_PAGE]: layer }
   if (typedSaveTimeout) clearTimeout(typedSaveTimeout)
   pendingTypedSave = async () => {

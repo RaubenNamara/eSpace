@@ -346,9 +346,6 @@
               </div>
             </div>
 
-            <!-- this question's score and comment, above the mark sheet (MarkingPanel puts them here) -->
-            <div v-if="question._slotFor" :id="`mark-slot-${question._slotFor}`"></div>
-
             <!-- How the typed answer got there (typed or pasted, time spent): the answer page's counts -->
             <p
               v-if="!isObjective(question) && typingFor(question)"
@@ -385,6 +382,13 @@
                 :student-name="markingData.submission.student_name"
               />
             </template>
+            <!-- this question's score box (MarkingPanel puts it here), in the sheet's bottom-right corner -->
+            <div
+              v-if="question._slotFor"
+              :id="`mark-slot-${question._slotFor}`"
+              class="mark-slot"
+              :class="hasSheet(question) ? 'mark-slot--over' : 'mark-slot--flow'"
+            ></div>
           </div>
 
         </div>
@@ -646,10 +650,10 @@ const scriptQuestions = computed(() => {
     const parts = q.question_type === 'scenario' ? (q.sub_questions || []) : []
     // the scenario is worth what its parts add up to
     const marks = parts.length ? parts.reduce((s: number, p: any) => s + Number(p.marks || 0), 0) : q.marks
-    // _slotFor: the question's score and comment box (MarkingPanel) goes at its top, above the
-    // mark sheet (a question in parts is scored as one, on its first card)
-    out.push({ ...q, marks, _label: `Q${i + 1}`, _context: parts.length > 0, _slotFor: q.id })
-    parts.forEach((p: any, j: number) => out.push({ ...p, _label: `Q${i + 1} (${String.fromCharCode(97 + j)})`, _slotFor: null }))
+    // _slotFor: the question's score box (MarkingPanel) sits in the bottom-right corner of its
+    // sheet (a question in parts is scored as one, on its last part)
+    out.push({ ...q, marks, _label: `Q${i + 1}`, _context: parts.length > 0, _slotFor: parts.length ? null : q.id })
+    parts.forEach((p: any, j: number) => out.push({ ...p, _label: `Q${i + 1} (${String.fromCharCode(97 + j)})`, _slotFor: j === parts.length - 1 ? q.id : null }))
   })
   return out
 })
@@ -673,6 +677,16 @@ const markingGuide = computed<{ title: string; criteria: { criterion: string; lo
 const OBJECTIVE_TYPES = ['multiple_choice_single', 'multiple_choice_multiple', 'true_false']
 function isObjective(question: any): boolean {
   return OBJECTIVE_TYPES.includes(question.question_type)
+}
+
+// a written answer, file or practical to mark on: the score box sits in its bottom-right corner.
+// Otherwise (objective, or left blank) it sits under the question.
+function hasSheet(question: any): boolean {
+  if (isObjective(question) || question._context) return false
+  if (question.practical_app) return true
+  const a = question.answer
+  const text = String(a?.answer_text || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()
+  return !!(text || a?.student_attachment_path || question.answer_attachments?.length)
 }
 
 const loadAssignment = async () => {
@@ -988,6 +1002,44 @@ onMounted(() => {
 .sub-tabs { background: #eef1f6; }
 .sub-row { transition: background-color .15s; }
 .sub-row:hover { background: #f8faff; }
+.mark-slot {
+  position: relative;
+  z-index: 21; /* over the sheet's drawing layer */
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+/* no height of its own: the box sits in the bottom-right corner of the sheet just above it,
+   joined to it (its right and bottom edges on the sheet's), and stays there */
+.mark-slot--over {
+  height: 0;
+  align-items: flex-end;
+}
+.mark-slot--over :deep(.marking-panel__float),
+.mark-slot--flow :deep(.marking-panel__float) {
+  border-width: 1px 0 0 1px;
+  border-color: #c7d2fe;
+  border-radius: 14px 0 14px 0;
+  box-shadow: -4px -4px 14px -8px rgba(30, 41, 99, 0.25);
+  background: #f8faff;
+}
+.dark .mark-slot--over :deep(.marking-panel__float),
+.dark .mark-slot--flow :deep(.marking-panel__float) {
+  background: #1f2937;
+}
+/* no sheet (objective, or left blank): the same box, joined to the question card's bottom-right
+   corner (out over the card's padding, its corner rounded like the card's) */
+.mark-slot--flow {
+  margin: 12px -16px -16px 0;
+}
+.mark-slot--flow :deep(.marking-panel__float) {
+  border-bottom-right-radius: 24px;
+}
+@media (min-width: 640px) {
+  .mark-slot--flow {
+    margin: 12px -24px -24px 0;
+  }
+}
 .sub-q { transition: box-shadow .2s; scroll-margin-top: calc(var(--app-chrome-top, 0px) + 12px); }
 .sub-q:hover { box-shadow: 0 10px 28px -16px rgba(30, 41, 99, .25); }
 .sub-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .6rem; border-radius: 9999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
