@@ -545,6 +545,7 @@
            scrolling; at the very top once the top bar has slid away. -->
       <nav
         v-if="currentHub && hubTabs.length > 1 && !shouldHideAppChrome && !isFullScreenChat && !isImmersiveReader && !tabsInTopBar"
+        ref="hubNavEl"
         class="hub-tabs print:hidden sticky z-30 border-b border-indigo-100 bg-white/95 backdrop-blur dark:bg-gray-900/95 dark:border-gray-800 transition-[top] duration-300"
         :style="{ top: headerHidden ? '0px' : `${headerHeight}px` }"
         :aria-label="`${currentHub.label} pages`"
@@ -682,7 +683,7 @@ import { tusomeAiEnabled } from '@/utils/tusomeAi'
 import { useReportCardAccess } from '@/composables/useReportCardAccess'
 import Wordmark from '@/components/brand/Wordmark.vue'
 import { SUPPORT_EMAIL } from '@/data/site'
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, watchEffect, nextTick } from 'vue'
 import { HUBS, type Hub, type HubTab } from '@/data/navHubs'
 import { appSidebarRequests } from '@/utils/appSidebar'
 import { useRouter, useRoute } from 'vue-router'
@@ -1128,6 +1129,16 @@ onMounted(() => {
   }
 })
 onBeforeUnmount(() => headerObserver?.disconnect())
+
+// How much of the top of the window the sticky bars cover right now (top bar, when showing, plus
+// the hub tab bar), as --app-chrome-top: a page's own sticky bar (the marking tools) sits under it
+const hubNavEl = ref<HTMLElement | null>(null)
+watchEffect(() => {
+  if (typeof document === 'undefined') return
+  const top = (headerEl.value && !headerHidden.value ? headerHeight.value : 0) + (hubNavEl.value?.offsetHeight || 0)
+  document.documentElement.style.setProperty('--app-chrome-top', `${top}px`)
+})
+onBeforeUnmount(() => document.documentElement.style.removeProperty('--app-chrome-top'))
 
 // ---- Students' bottom tab bar on phones ----
 const STUDENT_TABS = [

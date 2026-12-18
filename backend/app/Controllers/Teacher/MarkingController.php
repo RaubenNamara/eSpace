@@ -500,6 +500,26 @@ class MarkingController extends Controller
         }
 
         try {
+            // every question must have a score (0 counts) before the script is finished
+            $stmt = $this->getDb()->prepare(
+                "SELECT q.id, qm.marks_awarded
+                   FROM assignment_questions q
+                   LEFT JOIN question_marks qm ON qm.question_id = q.id AND qm.submission_id = :submission_id
+                  WHERE q.assignment_id = :assignment_id AND q.parent_question_id IS NULL AND q.deleted_at IS NULL
+                  ORDER BY q.display_order, q.id"
+            );
+            $stmt->execute(['submission_id' => $submissionId, 'assignment_id' => $submission['assignment_id']]);
+            $missing = [];
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $i => $row) {
+                if ($row['marks_awarded'] === null) {
+                    $missing[] = 'Q' . ($i + 1);
+                }
+            }
+            if ($missing) {
+                $this->error('Give a score for every question first (0 if nothing is right). Not scored: ' . implode(', ', $missing), 422);
+                return;
+            }
+
             $summary = $this->totalScript($submission, (int) $teacherId);
             $this->success($summary, 'Marking completed successfully');
         } catch (Exception $e) {

@@ -306,6 +306,18 @@ export interface TypedAnswerLook {
   modern?: boolean
   /** the wide page (1000px): normal-size writing, shown at full width, so lines run longer */
   wide?: boolean
+  /** at least one whole page tall (A4 shape), with ruled lines to the bottom, room to mark */
+  page?: boolean
+}
+
+/**
+ * Whether a typed answer's mark sheet is a whole page. Marks are kept as fractions of the sheet's
+ * height, so a sheet must stay the height it was marked at: one marked as a page carries
+ * sheet: 'page'; one marked before pages existed has marks and no flag, and keeps its old height.
+ * An unmarked one opens as a page.
+ */
+export function typedSheetIsPage(markingLayer: AnnotationLayerJSON | null | undefined): boolean {
+  return markingLayer?.sheet === 'page' || !(markingLayer?.objects?.length)
 }
 
 /** The look of a saved answer: its answer_style ('handwriting' / 'print' / none = as first marked) */
@@ -351,7 +363,7 @@ export function createTypedAnswerLayer(text: string, width: number, look: TypedA
     evented: false,
     editable: false
   })
-  const height = Math.max(200, Math.ceil(textbox.height) + padding * 2)
+  const height = Math.max(look.page ? Math.round(width * 297 / 210) : 200, Math.ceil(textbox.height) + padding * 2)
 
   // Ruled paper: a pale blue line under every line of writing, all the way down the page, and a
   // red margin line - plain shapes behind the text, never selectable

@@ -332,6 +332,7 @@
             v-for="(question, index) in scriptQuestions"
             :key="question.id"
             class="sub-q bg-white dark:bg-gray-800 rounded-3xl shadow-sm ring-1 ring-gray-200/70 dark:ring-gray-700 p-4 sm:p-6"
+            data-mark-question
           >
             <div class="mb-5">
               <!-- the number, the question and its marks on one line -->
@@ -344,6 +345,9 @@
                 <span class="mt-0.5 inline-flex flex-shrink-0 items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-bold tabular-nums text-gray-700 dark:bg-gray-700 dark:text-gray-200 whitespace-nowrap">{{ fmtMarks(question.marks) }} {{ Number(question.marks) === 1 ? 'mark' : 'marks' }}</span>
               </div>
             </div>
+
+            <!-- this question's score and comment, above the mark sheet (MarkingPanel puts them here) -->
+            <div v-if="question._slotFor" :id="`mark-slot-${question._slotFor}`"></div>
 
             <!-- How the typed answer got there (typed or pasted, time spent): the answer page's counts -->
             <p
@@ -416,6 +420,7 @@
               :status="markingData.submission.status"
               :total-marks="Number(markingData.submission.total_marks)"
               :initial-feedback="markingData.submission.feedback || ''"
+              inline
               @status-changed="onStatusChanged"
             />
           </div>
@@ -641,8 +646,10 @@ const scriptQuestions = computed(() => {
     const parts = q.question_type === 'scenario' ? (q.sub_questions || []) : []
     // the scenario is worth what its parts add up to
     const marks = parts.length ? parts.reduce((s: number, p: any) => s + Number(p.marks || 0), 0) : q.marks
-    out.push({ ...q, marks, _label: `Q${i + 1}`, _context: parts.length > 0 })
-    parts.forEach((p: any, j: number) => out.push({ ...p, _label: `Q${i + 1} (${String.fromCharCode(97 + j)})` }))
+    // _slotFor: the question's score and comment box (MarkingPanel) goes at its top, above the
+    // mark sheet (a question in parts is scored as one, on its first card)
+    out.push({ ...q, marks, _label: `Q${i + 1}`, _context: parts.length > 0, _slotFor: q.id })
+    parts.forEach((p: any, j: number) => out.push({ ...p, _label: `Q${i + 1} (${String.fromCharCode(97 + j)})`, _slotFor: null }))
   })
   return out
 })
@@ -981,7 +988,7 @@ onMounted(() => {
 .sub-tabs { background: #eef1f6; }
 .sub-row { transition: background-color .15s; }
 .sub-row:hover { background: #f8faff; }
-.sub-q { transition: box-shadow .2s; }
+.sub-q { transition: box-shadow .2s; scroll-margin-top: calc(var(--app-chrome-top, 0px) + 12px); }
 .sub-q:hover { box-shadow: 0 10px 28px -16px rgba(30, 41, 99, .25); }
 .sub-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .6rem; border-radius: 9999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .sub-pill i { width: .4rem; height: .4rem; border-radius: 9999px; background: currentColor; }
