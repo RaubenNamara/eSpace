@@ -403,11 +403,30 @@ class MarkingController extends Controller
                 return;
             }
         }
-        $marksAwarded = isset($data['marks_awarded']) ? (float) $data['marks_awarded'] : null;
+        $marksAwarded = isset($data['marks_awarded']) && $data['marks_awarded'] !== '' ? (float) $data['marks_awarded'] : null;
         $feedback = $data['feedback'] ?? null;
 
         try {
             $db = $this->getDb();
+
+            // a score is from 0 to the question's marks (a question in parts: what its parts add up to)
+            if ($marksAwarded !== null) {
+                $stmt = $db->prepare(
+                    "SELECT q.marks, (SELECT SUM(p.marks) FROM assignment_questions p WHERE p.parent_question_id = q.id AND p.deleted_at IS NULL) AS parts
+                       FROM assignment_questions q WHERE q.id = ?"
+                );
+                $stmt->execute([$questionId]);
+                $q = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$q) {
+                    $this->notFound('Question not found');
+                    return;
+                }
+                $max = $q['parts'] !== null && (float) $q['parts'] > 0 ? (float) $q['parts'] : (float) $q['marks'];
+                if (!is_finite($marksAwarded) || $marksAwarded < 0 || $marksAwarded > $max + 0.0001) {
+                    $this->validationError(['marks_awarded' => 'The score must be from 0 to ' . rtrim(rtrim(number_format($max, 2, '.', ''), '0'), '.')]);
+                    return;
+                }
+            }
 
             $stmt = $db->prepare("SELECT id FROM question_marks WHERE submission_id = :submission_id AND question_id = :question_id");
             $stmt->execute(['submission_id' => $submissionId, 'question_id' => $questionId]);
@@ -502,7 +521,8 @@ class MarkingController extends Controller
         try {
             // every question must have a score (0 counts) before the script is finished
             $stmt = $this->getDb()->prepare(
-                "SELECT q.id, qm.marks_awarded
+                "SELECT q.id, q.marks, qm.marks_awarded,
+                        (SELECT SUM(p.marks) FROM assignment_questions p WHERE p.parent_question_id = q.id AND p.deleted_at IS NULL) AS parts
                    FROM assignment_questions q
                    LEFT JOIN question_marks qm ON qm.question_id = q.id AND qm.submission_id = :submission_id
                   WHERE q.assignment_id = :assignment_id AND q.parent_question_id IS NULL AND q.deleted_at IS NULL
@@ -510,13 +530,21 @@ class MarkingController extends Controller
             );
             $stmt->execute(['submission_id' => $submissionId, 'assignment_id' => $submission['assignment_id']]);
             $missing = [];
+            $tooHigh = [];
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $i => $row) {
+                $max = $row['parts'] !== null && (float) $row['parts'] > 0 ? (float) $row['parts'] : (float) $row['marks'];
                 if ($row['marks_awarded'] === null) {
                     $missing[] = 'Q' . ($i + 1);
+                } elseif ((float) $row['marks_awarded'] > $max + 0.0001 || (float) $row['marks_awarded'] < 0) {
+                    $tooHigh[] = 'Q' . ($i + 1);
                 }
             }
             if ($missing) {
                 $this->error('Give a score for every question first (0 if nothing is right). Not scored: ' . implode(', ', $missing), 422);
+                return;
+            }
+            if ($tooHigh) {
+                $this->error('A score is more than the question is worth: ' . implode(', ', $tooHigh) . '. Correct it first.', 422);
                 return;
             }
 

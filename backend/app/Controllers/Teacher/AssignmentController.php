@@ -1462,6 +1462,27 @@ class AssignmentController extends Controller
             }
         }
 
+        // every question (every part of one in parts) must carry its marks
+        $markless = $db->prepare(
+            "SELECT q.display_order, q.id,
+                    (SELECT COUNT(*) FROM assignment_questions p WHERE p.parent_question_id = q.id AND p.deleted_at IS NULL) AS parts,
+                    (SELECT COUNT(*) FROM assignment_questions p WHERE p.parent_question_id = q.id AND p.deleted_at IS NULL AND (p.marks IS NULL OR p.marks <= 0)) AS bad_parts,
+                    q.marks
+               FROM assignment_questions q
+              WHERE q.assignment_id = :id AND q.parent_question_id IS NULL AND q.deleted_at IS NULL
+              ORDER BY q.display_order, q.id"
+        );
+        $markless->execute(['id' => $assignmentId]);
+        $noMarks = [];
+        foreach ($markless->fetchAll(\PDO::FETCH_ASSOC) as $i => $row) {
+            if ((int) $row['parts'] > 0 ? (int) $row['bad_parts'] > 0 : !((float) $row['marks'] > 0)) {
+                $noMarks[] = 'Question ' . ($i + 1);
+            }
+        }
+        if ($noMarks) {
+            return ['errors' => ['marks' => 'Give the marks for every question and sub-question first. Missing: ' . implode(', ', $noMarks)]];
+        }
+
         try {
             Database::beginTransaction();
 
@@ -1796,6 +1817,31 @@ class AssignmentController extends Controller
      * Add a question to an assignment
      * POST /teacher/assignments/{id}/questions
      */
+    /**
+     * Every question carries its marks: a question in parts (a scenario with sub_questions) needs
+     * them on each part, any other question on itself. Returns the problem, or null.
+     * $partial (an edit): only what the request sends is checked.
+     */
+    private function questionMarksProblem(array $data, bool $partial = false): ?string
+    {
+        $parts = !empty($data['sub_questions']) && is_array($data['sub_questions']) ? $data['sub_questions'] : [];
+        if ($parts) {
+            foreach (array_values($parts) as $i => $part) {
+                if (!is_array($part) || !is_numeric($part['marks'] ?? null) || (float) $part['marks'] <= 0) {
+                    return 'Give the marks for every sub-question (part ' . chr(97 + $i) . ' has none).';
+                }
+            }
+            return null;
+        }
+        if ($partial && !array_key_exists('marks', $data)) {
+            return null;
+        }
+        if (!is_numeric($data['marks'] ?? null) || (float) $data['marks'] <= 0) {
+            return 'Give the marks for this question.';
+        }
+        return null;
+    }
+
     public function addQuestion(): void
     {
         if (!$this->isAuthenticated()) {
@@ -1841,7 +1887,10 @@ class AssignmentController extends Controller
         }
 
         $errors = $this->validateRequired($required, $data);
-        
+        if (empty($errors) && ($marksProblem = $this->questionMarksProblem($data)) !== null) {
+            $errors = ['marks' => $marksProblem];
+        }
+
         if (!empty($errors)) {
             error_log('addQuestion validation errors: ' . json_encode($errors));
             $this->validationError($errors);
@@ -1983,6 +2032,10 @@ class AssignmentController extends Controller
         }
 
         $data = $this->input();
+        if (($marksProblem = $this->questionMarksProblem($data, true)) !== null) {
+            $this->validationError(['marks' => $marksProblem]);
+            return;
+        }
 
         $db = $this->getDb();
 
