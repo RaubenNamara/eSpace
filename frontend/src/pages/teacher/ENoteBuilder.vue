@@ -1347,8 +1347,12 @@ const markDirty = (page: BuilderPage | null) => {
 const saveDirty = (force: BuilderPage | null = null): Promise<boolean> => enqueue(async () => {
   if (force) dirty.add(force)
   for (const page of [...dirty]) {
+    if (!pages.value.includes(page)) { dirty.delete(page); continue }
+    // A page still being made: its creation sends what it holds (and marks it again if it changes
+    // after). Waiting for it here would wait forever when its creation is queued behind this save,
+    // which froze every save, Delete and Duplicate (a page that flowed on during a slow save).
+    if (page.id < 0) continue
     dirty.delete(page)
-    if (!pages.value.includes(page)) continue
     if (page !== force && page._saved === snapshotOf(page)) continue
     if (!await updatePage({ page })) {
       dirty.add(page)
@@ -1519,8 +1523,13 @@ const flushAutosave = async (): Promise<boolean> => {
     clearTimeout(autosaveTimeout.value)
     autosaveTimeout.value = null
   }
-  const ok = await saveDirty()
+  let ok = await saveDirty()
   await writeQueue
+  // a page made a moment ago got its id after that save: what was written on it since goes now
+  if (ok && [...dirty].some(p => p.id > 0)) {
+    ok = await saveDirty()
+    await writeQueue
+  }
   return ok
 }
 
