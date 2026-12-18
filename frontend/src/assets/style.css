@@ -1047,6 +1047,13 @@ figure.image img { display: block; margin: 0 auto; max-width: 100%; min-width: 1
 figure.image.image_resized { max-width: 100%; display: block; box-sizing: border-box; }
 figure.image.image_resized img { width: 100%; }
 figure.image > figcaption { display: table-caption; caption-side: bottom; padding: 0.4em; font-size: 0.85em; color: #4b5563; }
+/* a picture stretched on a side in the eNote builder (utils/imageSideResize.ts) fills the height it was given */
+figure.image[style*="height"] { display: flex; flex-direction: column; }
+figure.image[style*="height"] > img, figure.image[style*="height"] > a { flex: 1 1 0; min-height: 0; }
+figure.image[style*="height"] > a { display: block; }
+figure.image[style*="height"] > img, figure.image[style*="height"] > a > img { width: 100%; height: 100%; min-width: 0; }
+figure.image[style*="height"] img, img[style*="height"] { max-height: none; object-fit: fill; }
+figure.image[style*="height"] > figcaption { display: block; }
 img.image_resized { height: auto; }
 .image-style-align-left { float: left; margin: 0.2em 1.2em 0.6em 0 !important; max-width: 50%; }
 .image-style-align-right { float: right; margin: 0.2em 0 0.6em 1.2em !important; max-width: 50%; }

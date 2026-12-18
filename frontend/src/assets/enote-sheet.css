@@ -782,6 +782,33 @@ html .enote-doc img {
   object-fit: contain;
 }
 
+/* A picture stretched or squeezed with its side handles (utils/imageSideResize.ts) has its own
+   height: it fills that box exactly (a block picture's figure carries the height, its caption
+   stays under it; an inline picture carries it on the img) */
+html .enote-doc figure.image[style*="height"] {
+  display: flex;
+  flex-direction: column;
+}
+html .enote-doc figure.image[style*="height"] > img,
+html .enote-doc figure.image[style*="height"] > a {
+  flex: 1 1 0;
+  min-height: 0;
+}
+html .enote-doc figure.image[style*="height"] > a {
+  display: block;
+}
+html .enote-doc figure.image[style*="height"] > img,
+html .enote-doc figure.image[style*="height"] > a > img {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+html .enote-doc figure.image[style*="height"] img,
+html .enote-doc img[style*="height"] {
+  max-height: none;
+  object-fit: fill;
+}
+
 /* As the teacher sees it in the builder: a table is as wide as the page and starts below a picture
    set to the side; its header row is semi-bold */
 html .enote-doc figure.table {
