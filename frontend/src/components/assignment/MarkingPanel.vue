@@ -10,15 +10,37 @@
       </span>
     </div>
 
-    <h3 class="marking-panel__title">{{ allPractical ? 'Scores' : 'Score and comment' }}</h3>
+    <h3 class="marking-panel__title">{{ allPractical || inline ? 'Scores' : 'Score and comment' }}</h3>
 
-    <div class="marking-panel__questions">
-      <div v-for="(question, index) in questions" :key="question.id" class="marking-panel__question">
+    <!-- inline: each question's score and comment sit on its question in the answer sheet; here
+         just the scores so far, a click away from the question -->
+    <div v-if="inline" class="marking-panel__overview">
+      <button
+        v-for="(question, index) in questions"
+        :key="question.id"
+        type="button"
+        class="marking-panel__overview-item"
+        :class="{ 'marking-panel__overview-item--done': isScored(question), 'marking-panel__overview-item--missing': showMissing && !isScored(question) }"
+        :title="`Go to Q${index + 1}`"
+        @click="goToQuestion(question.id)"
+      >
+        <span>Q{{ index + 1 }}</span>
+        <strong>{{ marksInput[question.id] === null || marksInput[question.id] === undefined ? '-' : fmtMarks(marksInput[question.id]!) }}<span class="marking-panel__max">/{{ fmtMarks(questionMax(question)) }}</span></strong>
+      </button>
+    </div>
+
+    <div class="marking-panel__questions" :class="{ 'marking-panel__questions--inline': inline }">
+      <Teleport v-for="(question, index) in questions" :key="question.id" defer :to="`#mark-slot-${question.id}`" :disabled="!inline">
+      <div
+        class="marking-panel__question"
+        :class="{ 'marking-panel__question--inline': inline, 'marking-panel__question--missing': showMissing && !isScored(question) }"
+        :data-score-for="question.id"
+      >
         <p v-if="curriculumLabel(question)" class="marking-panel__curriculum-label">{{ curriculumLabel(question) }}</p>
         <!-- An ICT practical is scored beside the work (Open and mark); here it only shows -->
         <template v-if="isPractical(question)">
           <div class="marking-panel__question-header">
-            <span>Q{{ index + 1 }} <span class="marking-panel__max">/ {{ fmtMarks(questionMax(question)) }}</span></span>
+            <span>{{ inline ? 'Score' : `Q${index + 1}` }} <span class="marking-panel__max">/ {{ fmtMarks(questionMax(question)) }}</span></span>
             <strong class="marking-panel__practical-score">{{ practicalScore(question) === null ? '-' : fmtMarks(practicalScore(question)!) }}</strong>
           </div>
           <p v-if="feedbackInput[question.id]" class="marking-panel__practical-comment">{{ feedbackInput[question.id] }}</p>
@@ -26,7 +48,8 @@
         </template>
         <template v-else>
         <div class="marking-panel__question-header">
-          <span>Q{{ index + 1 }} <span class="marking-panel__max">/ {{ fmtMarks(questionMax(question)) }}</span></span>
+          <span>{{ inline ? 'Score' : `Q${index + 1}` }} <span class="marking-panel__max">/ {{ fmtMarks(questionMax(question)) }}</span><span class="marking-panel__required" title="Required">*</span></span>
+          <span v-if="showMissing && !isScored(question)" class="marking-panel__missing-note">Give a score (0 if nothing is right)</span>
           <input
             type="number"
             min="0"
@@ -34,6 +57,9 @@
             step="0.5"
             :value="marksInput[question.id]"
             :disabled="locked"
+            required
+            :aria-invalid="showMissing && !isScored(question)"
+            :aria-label="`Score for Q${index + 1}, out of ${fmtMarks(questionMax(question))}`"
             class="marking-panel__marks-input"
             @input="onMarksInput(question.id, ($event.target as HTMLInputElement).value)"
           >
@@ -49,6 +75,7 @@
         <CommentChips v-if="!locked" :current="feedbackInput[question.id] || ''" @insert="t => addComment(question.id, t)" />
         </template>
       </div>
+      </Teleport>
     </div>
 
     <div class="marking-panel__summary">
@@ -71,6 +98,9 @@
 
     <div class="marking-panel__actions">
       <span class="marking-panel__status-badge" :class="`marking-panel__status-badge--${status}`">{{ formatStatus(status) }}</span>
+      <p v-if="status !== 'returned' && unscored.length" class="marking-panel__unscored">
+        Still to score: {{ unscored.map(u => u.label).join(', ') }}
+      </p>
 
       <button
         v-if="status !== 'returned'"
@@ -124,11 +154,31 @@ interface Props {
   status: string
   totalMarks: number
   initialFeedback?: string
+  /**
+   * Put each question's score and comment on the question itself, in a #mark-slot-<question id>
+   * box the page gives every question; the panel keeps the totals, general feedback and Finish.
+   */
+  inline?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   initialFeedback: '',
+  inline: false,
 })
+
+// Every question needs a score (0 counts) before the script can be finished
+const isScored = (q: MarkableQuestion) => {
+  const v = marksInput.value[q.id]
+  return v !== null && v !== undefined && !Number.isNaN(Number(v))
+}
+const unscored = computed(() => props.questions.map((q, i) => ({ q, label: `Q${i + 1}` })).filter(x => !isScored(x.q)))
+const showMissing = ref(false)
+
+function goToQuestion(questionId: number) {
+  const slot = document.getElementById(`mark-slot-${questionId}`)
+  const card = (slot?.closest('[data-mark-question]') as HTMLElement | null) || slot
+  card?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 const emit = defineEmits<{
   (e: 'status-changed', status: string): void
@@ -281,6 +331,15 @@ function onGeneralFeedbackInput() {
 const finishing = ref(false)
 async function finishAndReturn() {
   if (finishing.value) return
+  if (unscored.value.length) {
+    showMissing.value = true
+    toast.error(`Give a score for every question first. Not scored: ${unscored.value.map(u => u.label).join(', ')}`)
+    const first = unscored.value[0].q
+    if (props.inline) goToQuestion(first.id)
+    else document.querySelector<HTMLElement>(`[data-score-for="${first.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    window.setTimeout(() => document.querySelector<HTMLInputElement>(`[data-score-for="${first.id}"] input`)?.focus({ preventScroll: true }), 400)
+    return
+  }
   finishing.value = true
   try {
     if (!(await saveMarksNow()) || !(await saveGeneralFeedbackNow())) {
@@ -316,6 +375,99 @@ watch(() => props.initialFeedback, (val) => {
 </script>
 
 <style scoped>
+.marking-panel__overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+}
+.marking-panel__overview-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 4px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #f9fafb;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b7280;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.marking-panel__overview-item strong {
+  font-size: 14px;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+}
+.marking-panel__overview-item:hover {
+  border-color: #a5b4fc;
+  background: #eef2ff;
+}
+.marking-panel__overview-item--done {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+}
+.dark .marking-panel__overview-item {
+  border-color: #374151;
+  background: #111827;
+  color: #9ca3af;
+}
+.dark .marking-panel__overview-item strong {
+  color: #f3f4f6;
+}
+.marking-panel__overview-item--missing {
+  border-color: #f87171;
+  background: #fef2f2;
+}
+.dark .marking-panel__overview-item--done {
+  border-color: #065f46;
+  background: rgba(6, 95, 70, 0.2);
+}
+/* every question's box has gone to its question: no empty gap left here */
+.marking-panel__questions--inline {
+  display: none;
+}
+/* on the question, above the mark sheet */
+.marking-panel__question.marking-panel__question--inline {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid #c7d2fe;
+  border-radius: 16px;
+  background: #f5f7ff;
+}
+.marking-panel__required {
+  margin-left: 3px;
+  color: #dc2626;
+  font-weight: 700;
+}
+.marking-panel__missing-note {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b91c1c;
+}
+.marking-panel__question.marking-panel__question--missing {
+  border-color: #f87171;
+  background: #fef2f2;
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.25);
+}
+.marking-panel__question--missing .marking-panel__marks-input {
+  border-color: #dc2626;
+}
+.dark .marking-panel__question.marking-panel__question--missing {
+  border-color: #b91c1c;
+  background: rgba(127, 29, 29, 0.25);
+}
+.marking-panel__unscored {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b91c1c;
+}
+.dark .marking-panel__question.marking-panel__question--inline {
+  border-color: #3730a3;
+  background: rgba(55, 48, 163, 0.15);
+}
 .marking-panel {
   display: flex;
   flex-direction: column;
@@ -428,6 +580,7 @@ watch(() => props.initialFeedback, (val) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   font-size: 13px;
   color: #374151;
   margin-bottom: 6px;

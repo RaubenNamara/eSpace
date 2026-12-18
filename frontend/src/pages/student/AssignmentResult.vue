@@ -347,7 +347,9 @@ const typedAnswerLayers = computed(() => {
     const phone = phoneSheetWidth.value > 0 && !hasTypedMarks(question)
     const width = phone ? phoneSheetWidth.value : sheetWidth(question.answer?.answer_style)
     // the phone layout is the wide page's look (normal-size writing) at the phone's width
-    map[question.id] = { ...createTypedAnswerLayer(text, width, phone ? { ...look, wide: true, modern: look.modern || !look.handwriting } : look), width, phone }
+    // marked on a whole page: shown on the same page, so the marks sit where the teacher put them
+    const page = !phone && question.marking_annotations?.[TYPED_ANSWER_PAGE]?.sheet === 'page'
+    map[question.id] = { ...createTypedAnswerLayer(text, width, phone ? { ...look, wide: true, modern: look.modern || !look.handwriting } : { ...look, page }), width, phone }
   }
   return map
 })
