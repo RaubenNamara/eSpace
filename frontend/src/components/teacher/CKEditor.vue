@@ -667,7 +667,27 @@ class ObjectPositionPlugin {
         const now: string[] = (data.attributeNewValue?.classes || []).filter((c: string) => MEDIA_CLASSES.includes(c))
         old.forEach(c => api.writer.removeClass(c, view))
         now.forEach(c => api.writer.addClass(c, view))
+        // the size given with the side handles (utils/imageSideResize.ts): online media only, a
+        // table's size is the table's own
+        if (data.item.name !== 'media') return
+        for (const prop of ['width', 'height']) {
+          const v = data.attributeNewValue?.styles?.[prop]
+          if (v) api.writer.setStyle(prop, v, view)
+          else if (data.attributeOldValue?.styles?.[prop]) api.writer.removeStyle(prop, view)
+        }
       }
+      // An uploaded video sized with the side handles (utils/imageSideResize.ts) saves its width as a
+      // share of the line on the <video>; in the editor the video sits in a widget (an inline-block
+      // span) inside the line, so the widget takes that width and the video fills it
+      dispatcher.on('insert:htmlVideo', (_evt: any, data: any, api: any) => {
+        const width = data.item.getAttribute('htmlVideoAttributes')?.styles?.width
+        const view = api.mapper.toViewElement(data.item)
+        if (!width || !view) return
+        api.writer.setStyle('width', width, view)
+        for (const child of view.getChildren()) {
+          if (child.is('element', 'video')) api.writer.setStyle('width', '100%', child)
+        }
+      }, { priority: 'low' })
       dispatcher.on('attribute:htmlFigureAttributes:media', showPosition, { priority: 'low' })
       dispatcher.on('attribute:htmlFigureAttributes:table', showPosition, { priority: 'low' })
     })
@@ -1223,7 +1243,10 @@ const configureEditor = () => {
         {
           // (enote-cont: a table carried on from the page before - see below)
           name: 'figure',
-          classes: ['media', 'media-left', 'media-center', 'media-right', 'media-row', 'enote-cont']
+          classes: ['media', 'media-left', 'media-center', 'media-right', 'media-row', 'enote-cont'],
+          // online media sized with the side handles (utils/imageSideResize.ts); a picture's or
+          // table's own size is taken by their own plugins first
+          styles: { width: true, height: true }
         },
         {
           // The part of a paragraph or list carried over from the page before (eNote pages that
@@ -1241,6 +1264,8 @@ const configureEditor = () => {
             controls: true,
             preload: true
           },
+          // sized with the side handles (utils/imageSideResize.ts)
+          styles: { width: true, height: true },
           classes: ['enote-video', 'media-left', 'media-center', 'media-right', 'media-row']
         }
       ]
@@ -1327,7 +1352,7 @@ const onReady = (editor: any) => {
   editorInstance = editor
   // Word-like corner handle: drag a table's bottom-right corner to size the whole table
   try { detachTableResize?.(); detachTableResize = attachTableCornerResize(editor) } catch (err) { console.warn('Table corner resize skipped', err) }
-  // a bar on each side of a selected picture: drag one to stretch or squeeze that side
+  // a bar on each side of a selected picture, video or online media: drag one to stretch or squeeze that side
   try { detachImageResize?.(); detachImageResize = attachImageSideResize(editor) } catch (err) { console.warn('Picture side resize skipped', err) }
   try { buildRibbon(editor, openTableDialog, ribbonGroups(props.pageMode)) } catch (err) { console.warn('Ribbon layout skipped', err) }
   if (props.pageMode) {
