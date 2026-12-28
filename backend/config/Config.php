@@ -109,22 +109,113 @@ class Config
     public static function getDatabaseConfig(bool $forThisSchool = true): array
     {
         self::load();
-        
+
+        // the server the database is on: the default one (DB_HOST...), or the school's own
+        // (schools.db_server in the platform database, see databaseServer())
+        $server = self::databaseServer($forThisSchool ? \eSpace\App\Support\Tenant::serverName() : null);
+
         return [
-            'host' => self::get('DB_HOST'),
-            'port' => (int) self::get('DB_PORT'),
+            'host' => $server['host'],
+            'port' => $server['port'],
             // the signed-in school's own database (see Tenant); the home DB_NAME otherwise
             'database' => $forThisSchool ? \eSpace\App\Support\Tenant::databaseName() : self::get('DB_NAME'),
-            'username' => self::get('DB_USER'),
-            'password' => self::get('DB_PASS'),
+            'username' => $server['username'],
+            'password' => $server['password'],
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
-            'options' => [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES => false,
-            ]
+            'options' => self::pdoOptions(),
         ];
+    }
+
+    /**
+     * Options for every PDO Tusome opens. DB_PERSISTENT=true keeps each PHP worker's connections
+     * open between requests (PDO's own pooling, the only kind there is without a pooler such as
+     * ProxySQL): no new MySQL login per request. Off unless set - see docs/database-scaling.md.
+     */
+    public static function pdoOptions(): array
+    {
+        self::load();
+        $options = [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ];
+        if (filter_var(self::get('DB_PERSISTENT', false), FILTER_VALIDATE_BOOLEAN)) {
+            $options[PDO::ATTR_PERSISTENT] = true;
+        }
+        return $options;
+    }
+
+    /**
+     * A database server's address and login. No name (or an unknown one): the default server,
+     * DB_HOST / DB_PORT / DB_USER / DB_PASS. A name such as "east" reads DB_SERVER_EAST_HOST,
+     * _PORT, _USER and _PASS, each falling back to the default's - so a school whose database
+     * lives on another server names it in schools.db_server, and its login stays in .env.
+     *
+     * @return array{name: ?string, host: string, port: int, username: string, password: string}
+     */
+    public static function databaseServer(?string $name): array
+    {
+        self::load();
+        $default = [
+            'name' => null,
+            'host' => (string) self::get('DB_HOST'),
+            'port' => (int) self::get('DB_PORT', 3306),
+            'username' => (string) self::get('DB_USER'),
+            'password' => (string) self::get('DB_PASS'),
+        ];
+        $key = self::serverKey($name);
+        if ($key === null || (string) self::get("DB_SERVER_{$key}_HOST", '') === '') {
+            return $default;
+        }
+        return [
+            'name' => $name,
+            'host' => (string) self::get("DB_SERVER_{$key}_HOST"),
+            'port' => (int) self::filled("DB_SERVER_{$key}_PORT", $default['port']),
+            'username' => (string) self::filled("DB_SERVER_{$key}_USER", $default['username']),
+            'password' => (string) self::filled("DB_SERVER_{$key}_PASS", $default['password']),
+        ];
+    }
+
+    /**
+     * The read replica of a server, or null when it has none: DB_READ_HOST (and _PORT, _USER,
+     * _PASS) for the default server, DB_SERVER_<NAME>_READ_HOST for a named one. Login details
+     * not given are the primary's.
+     *
+     * @return ?array{host: string, port: int, username: string, password: string}
+     */
+    public static function readServer(?string $name): ?array
+    {
+        self::load();
+        $primary = self::databaseServer($name);
+        $prefix = $primary['name'] === null ? 'DB_READ' : 'DB_SERVER_' . self::serverKey($primary['name']) . '_READ';
+        $host = (string) self::filled("{$prefix}_HOST", '');
+        if ($host === '') {
+            return null;
+        }
+        return [
+            'host' => $host,
+            'port' => (int) self::filled("{$prefix}_PORT", $primary['port']),
+            'username' => (string) self::filled("{$prefix}_USER", $primary['username']),
+            'password' => (string) self::filled("{$prefix}_PASS", $primary['password']),
+        ];
+    }
+
+    /** A setting, or $default when it is missing or empty ("DB_READ_USER=" means "not given") */
+    private static function filled(string $key, mixed $default): mixed
+    {
+        $v = self::get($key);
+        return $v === null || $v === '' ? $default : $v;
+    }
+
+    /** "east-1" -> "EAST_1"; null for no name or one that can't be an .env key */
+    private static function serverKey(?string $name): ?string
+    {
+        $name = strtoupper(trim((string) $name));
+        if ($name === '' || !preg_match('/^[A-Z0-9][A-Z0-9_-]{0,38}$/', $name)) {
+            return null;
+        }
+        return str_replace('-', '_', $name);
     }
 
     /**

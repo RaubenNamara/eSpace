@@ -247,15 +247,8 @@ class Router
             [$controllerClass, $method] = $handler;
             try {
                 $controller = new $controllerClass();
-            } catch (\Exception $e) {
-                error_log("Controller instantiation failed: " . $e->getMessage());
-                http_response_code(500);
-                header('Content-Type: application/json');
-                echo json_encode([
-                    'success' => false,
-                    'message' => 'Something went wrong on the server. Please try again.',
-                ] + (\eSpace\Config\Config::isDebug() ? ['error' => $controllerClass . ': ' . $e->getMessage()] : []));
-                exit;
+            } catch (\Throwable $e) {
+                self::serverError($e, 'Controller instantiation failed', $controllerClass . ': ');
             }
         } else {
             // For closure handlers
@@ -305,18 +298,34 @@ class Router
             } elseif (is_callable($handler)) {
                 call_user_func_array($handler, $params);
             }
-        } catch (\Exception $e) {
-            error_log("Handler execution failed: " . $e->getMessage());
-            error_log("Exception trace: " . $e->getTraceAsString());
-            http_response_code(500);
-            header('Content-Type: application/json');
-            echo json_encode([
-                'success' => false,
-                'message' => 'Something went wrong on the server. Please try again.',
-            ] + (\eSpace\Config\Config::isDebug() ? ['error' => $e->getMessage()] : []));
-            exit;
+        } catch (\Throwable $e) {
+            self::serverError($e, 'Handler execution failed');
         }
         
+    }
+
+    /**
+     * A server error the person can report: a short reference code goes in the answer and on the
+     * same error_log line as the real error, so support finds it by searching the log for "ref ABC123".
+     * \Throwable, not \Exception: PHP's own errors (a TypeError, a call to an undefined function)
+     * would otherwise end in a blank 500 page.
+     */
+    private static function serverError(\Throwable $e, string $what, string $prefix = ''): never
+    {
+        $ref = strtoupper(bin2hex(random_bytes(3)));
+        $where = ($_SERVER['REQUEST_METHOD'] ?? '') . ' ' . strtok($_SERVER['REQUEST_URI'] ?? '', '?');
+        error_log("[ref {$ref}] {$what} ({$where}): " . get_class($e) . ': ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
+        error_log("[ref {$ref}] trace: " . $e->getTraceAsString());
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: application/json');
+        }
+        echo json_encode([
+            'success' => false,
+            'message' => "Something went wrong on the server. Please try again. If it keeps happening, tell support this code: {$ref}",
+            'ref' => $ref,
+        ] + (\eSpace\Config\Config::isDebug() ? ['error' => $prefix . $e->getMessage()] : []));
+        exit;
     }
 
     /**

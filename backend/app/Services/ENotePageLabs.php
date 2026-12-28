@@ -18,7 +18,7 @@ class ENotePageLabs
     {
         if (self::$ready === null) {
             try {
-                self::$ready = (bool) $db->query("SHOW TABLES LIKE 'enote_page_lab_links'")->fetch();
+                self::$ready = \eSpace\App\Support\Schema::hasTable($db, 'enote_page_lab_links');
             } catch (\PDOException $e) {
                 self::$ready = false;
             }

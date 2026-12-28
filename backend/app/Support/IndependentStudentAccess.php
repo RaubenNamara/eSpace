@@ -8,7 +8,7 @@ final class IndependentStudentAccess
 {
     public static function supportsAllClassesAccess(\PDO $db): bool
     {
-        return (bool) $db->query("SHOW COLUMNS FROM students LIKE 'all_classes_access'")->fetch();
+        return \eSpace\App\Support\Schema::hasColumn($db, 'students', 'all_classes_access');
     }
 
     public static function classAccessOverrideSql(\PDO $db, string $studentIdSql = 'sde.student_id'): string

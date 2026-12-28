@@ -26,7 +26,8 @@ class ImpactReportController extends Controller
             $this->forbidden();
             return;
         }
-        $db = \eSpace\Config\Database::getInstance();
+        // a long read-only report: the read replica when there is one (Database::read)
+        $db = \eSpace\Config\Database::read();
 
         $month = (string) $this->query('month', '');
         if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {

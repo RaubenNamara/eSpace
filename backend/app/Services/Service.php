@@ -206,13 +206,17 @@ abstract class Service
     /**
      * Hash password using Argon2id
      */
+    protected const PASSWORD_OPTIONS = ['memory_cost' => 65536, 'time_cost' => 4, 'threads' => 3];
+
     protected function hashPassword(string $password): string
     {
-        return password_hash($password, PASSWORD_ARGON2ID, [
-            'memory_cost' => 65536,
-            'time_cost' => 4,
-            'threads' => 3
-        ]);
+        return password_hash($password, PASSWORD_ARGON2ID, self::PASSWORD_OPTIONS);
+    }
+
+    /** An older or weaker hash (bcrypt from an import, say) that should be redone as Argon2id */
+    protected function needsRehash(string $hash): bool
+    {
+        return password_needs_rehash($hash, PASSWORD_ARGON2ID, self::PASSWORD_OPTIONS);
     }
 
     /**

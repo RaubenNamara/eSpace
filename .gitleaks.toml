@@ -1,0 +1,13 @@
+# Secret scanning (gitleaks, run by .github/workflows/ci.yml): the standard rules, minus files that
+# are built or downloaded rather than written by us.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "built and third-party files"
+paths = [
+  '''frontend/dist/''',
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)node_modules/''',
+  '''(^|/)vendor/''',
+]

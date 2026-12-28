@@ -27,7 +27,7 @@ final class ENoteShelf
             return;
         }
         try {
-            self::$hasColumn = (bool) $db->query("SHOW COLUMNS FROM enote_topics LIKE 'shelf_order'")->fetch();
+            self::$hasColumn = \eSpace\App\Support\Schema::hasColumn($db, 'enote_topics', 'shelf_order');
             if (!self::$hasColumn) {
                 $db->exec("ALTER TABLE enote_topics ADD COLUMN IF NOT EXISTS shelf_order INT NULL DEFAULT NULL AFTER cover_design");
                 self::$hasColumn = true;

@@ -41,7 +41,7 @@ class NoticeController extends Controller
         }
         $done = true;
         try {
-            if (!$db->query("SHOW COLUMNS FROM notices LIKE 'hidden'")->fetch()) {
+            if (!\eSpace\App\Support\Schema::hasColumn($db, 'notices', 'hidden')) {
                 $db->exec("ALTER TABLE notices ADD COLUMN hidden TINYINT(1) NOT NULL DEFAULT 0 AFTER pinned");
             }
         } catch (\Throwable $e) {

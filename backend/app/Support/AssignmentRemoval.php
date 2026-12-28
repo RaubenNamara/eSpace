@@ -18,8 +18,7 @@ final class AssignmentRemoval
     {
         if (self::$hasColumn === null) {
             try {
-                self::$hasColumn = (bool) \eSpace\Config\Database::getInstance()
-                    ->query("SHOW COLUMNS FROM assignments LIKE 'removed_at'")->fetch();
+                self::$hasColumn = Schema::hasColumn(\eSpace\Config\Database::getInstance(), 'assignments', 'removed_at');
             } catch (\Throwable $e) {
                 self::$hasColumn = false;
             }

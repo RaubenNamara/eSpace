@@ -29,7 +29,7 @@ final class SignOut
     {
         if (!array_key_exists($table, self::$has)) {
             try {
-                self::$has[$table] = (bool) self::db()->query("SHOW COLUMNS FROM `{$table}` LIKE 'signed_out_at'")->fetch();
+                self::$has[$table] = \eSpace\App\Support\Schema::hasColumn(self::db(), $table, 'signed_out_at');
             } catch (\Throwable $e) {
                 self::$has[$table] = false;
             }

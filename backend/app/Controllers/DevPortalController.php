@@ -313,6 +313,7 @@ class DevPortalController extends Controller
             'INSERT INTO schools (code, name, kind, db_name, status, contact_name, contact_email, contact_phone, notes) VALUES (?, ?, ?, ?, \'active\', ?, ?, ?, ?)'
         )->execute([$code, $name, $kind, $dbName, $clean('contact_name', 120) ?: null, $clean('contact_email', 150) ?: null, $clean('contact_phone', 40) ?: null, $clean('notes', 1000) ?: null]);
         $newId = (int) $this->platform->lastInsertId();
+        Tenant::forgetSchool($code);
         $this->audit('enrol_school', $code, "{$name} · database {$dbName} · {$tables} tables · admin {$adminUsername}");
 
         // Its tables are the home school's, so it has had the same database updates: the home
@@ -430,6 +431,8 @@ class DevPortalController extends Controller
         if ($fields) {
             $params[] = (int) $id;
             $this->platform->prepare('UPDATE schools SET ' . implode(', ', $fields) . ' WHERE id = ?')->execute($params);
+            // a paused school is signed out on its very next request, not up to 30 seconds later
+            Tenant::forgetSchool($school['code']);
             $this->audit($status === 'suspended' ? 'pause_school' : ($status === 'active' ? 'resume_school' : 'edit_school'), $school['code']);
         }
         $this->success(['id' => (int) $id], 'Saved');

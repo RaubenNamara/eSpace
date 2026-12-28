@@ -393,3 +393,66 @@ Keywords: report cards, released reports, termly reports
 1. Report cards are made by the school's admin from the marks teachers enter.
 2. Once released to teachers, open **Insights**, then **Released reports** to see them.
 3. Make sure your assessments and paper exam marks are in before the end of term.
+
+## Hekima AI, your teaching assistant
+Q: What is Hekima AI?
+Q: Can the AI help me prepare lessons?
+Q: How do I use the AI as a teacher?
+Keywords: hekima, ai, tusome ai, assistant, chatbot, lesson plan ai, scheme of work ai, ai help
+
+Hekima AI is Tusome's teaching assistant. It drafts lesson plans, schemes of work, questions and marking guides, and answers questions about your subjects.
+
+1. Open **Hekima AI** in the menu. On a laptop the Tusome menu folds to its icons to give the AI more room.
+2. Type what you need in the box at the bottom and press **Send**, or tap one of the ideas on the first screen (Scheme of work, Lesson plan, Questions, Marking guide).
+3. To work from a file, press the paper clip and attach a PDF, Word or text file (up to 3 at a time).
+4. Your chats are kept on the left. Press **New chat** to start another.
+5. Under an answer you can copy it, ask again with **Regenerate**, listen to it with **Listen**, or keep it with **Save as** Word or PDF.
+
+Tip: Always read what the AI writes before you use it with a class. It can make mistakes.
+Tip: Thumbs down under a poor answer lets you write a better one. The school's reviewers use these to improve the AI.
+
+## Making lesson plans, question papers and slides with Hekima AI (Create)
+Q: Can the AI make a lesson plan document?
+Q: How do I make a question paper or mark sheet with the AI?
+Q: Can the AI make PowerPoint slides?
+Keywords: create, lesson plan, scheme of work, question paper, mark sheet, slides, powerpoint, word, pdf, excel, chart, generate document
+
+The Create page makes a finished file you can download and print.
+
+1. Open **Hekima AI**, then press **Create** on the left.
+2. Choose **Document**, **Chart** or **Picture** at the top.
+3. For a document, follow the numbered steps: 1 choose what to make (for example Lesson plan, Scheme of work, Question paper, Mark sheet or Slides), 2 choose the file type, 3 describe it, such as "S.1 Physics, states of matter, 80 minutes, class of 45 learners".
+4. Press **Create** at the bottom of the form. The file appears on the right; press **Download**.
+5. To get the same file in another type, press one of the buttons next to **Also as**.
+
+Tip: Choosing a kind of document fills in a sensible file type (a mark sheet becomes Excel, slides become PowerPoint). You can still change it.
+Tip: Press **Use the example** to see the kind of description that works well.
+
+## Turning an AI question paper into a Tusome assessment
+Q: Can I put the AI's questions into an assessment?
+Q: How do I send AI questions to Tusome?
+Q: Can Hekima AI make a quiz my students answer on Tusome?
+Keywords: send to tusome, ai questions, ai quiz, question paper to assessment, import ai questions, multiple choice from ai
+
+A question paper Hekima AI makes can go straight into a new Tusome assessment, so students answer it on Tusome and it is marked for you.
+
+1. Open **Hekima AI**, then **Create**, and make a **Question paper** (any file type).
+2. When it is ready, press **Send to Tusome** under the file.
+3. A new assessment opens with the paper's name, and the **Import multiple-choice questions** box already holds its multiple-choice questions, with the answers from the AI's marking guide.
+4. Change anything you need, press **Next: check answers**, check each question and its answer, then add them.
+5. Finish the assessment as usual (class, dates, marks) and save it.
+
+Tip: Only the multiple-choice questions (Section A) are sent. Add the structured questions yourself if you want them in the assessment.
+Tip: Always check the answers - the AI can get one wrong.
+
+## My files in Hekima AI
+Q: Where are the documents the AI made for me?
+Q: How do I download an AI document again?
+Keywords: my files, ai files, download again, saved documents, delete file
+
+Every file Hekima AI makes for you is kept in **My files**. Only you can see them.
+
+1. Open **Hekima AI**, then press **My files** on the left.
+2. Files are grouped into Today, This week and Earlier, newest first.
+3. Search by name, or tap a type (Word, PDF, Excel, PowerPoint, Charts, Pictures) to see only that kind.
+4. Press **Download** to get a file again, or the bin on its card to delete it.

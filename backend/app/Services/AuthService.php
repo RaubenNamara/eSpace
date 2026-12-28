@@ -97,6 +97,10 @@ class AuthService extends Service
         // Clear failed attempts
         $this->clearFailedAttempts($identifier);
 
+        // A password still kept the old way (bcrypt, some at a low cost from bulk imports) is
+        // stored again as Argon2id now that we have it typed in - the only moment we can
+        $this->upgradeHash($user, $password);
+
         // Update last login
         $this->userRepository->updateLastLogin($user['id'], $this->getClientIp());
 
@@ -151,66 +155,6 @@ class AuthService extends Service
         }
     }
 
-    /**
-     * Register new user
-     */
-    public function register(array $data): array
-    {
-        // Validate data
-        $rules = [
-            'username' => ['required', 'string', 'min:3'],
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string', 'min:8'],
-            'role' => ['required', 'in:student,teacher,hod,admin']
-        ];
-
-        $errors = $this->validate($data, $rules);
-
-        if (!empty($errors)) {
-            return [
-                'success' => false,
-                'message' => 'Validation failed',
-                'errors' => $errors
-            ];
-        }
-
-        // Check if username exists
-        if ($this->userRepository->findByUsername($data['username'])) {
-            return [
-                'success' => false,
-                'message' => 'Username already exists'
-            ];
-        }
-
-        // Check if email exists
-        if ($this->userRepository->findByEmail($data['email'])) {
-            return [
-                'success' => false,
-                'message' => 'Email already exists'
-            ];
-        }
-
-        // Hash password
-        $data['password'] = $this->hashPassword($data['password']);
-
-        // Create user
-        $userId = $this->userRepository->create($data);
-
-        if (!$userId) {
-            return [
-                'success' => false,
-                'message' => 'Failed to create user'
-            ];
-        }
-
-        $user = $this->userRepository->findById($userId);
-
-        return [
-            'success' => true,
-            'message' => 'Registration successful',
-            'user' => $this->getUserData($user)
-        ];
-    }
 
     /**
      * Change password
@@ -302,95 +246,7 @@ class AuthService extends Service
         ];
     }
 
-    /**
-     * Request password reset
-     */
-    public function requestPasswordReset(string $email): array
-    {
-        $user = $this->userRepository->findByEmail($email);
 
-        if (!$user) {
-            // Don't reveal if email exists
-            return [
-                'success' => true,
-                'message' => 'If the email exists, a reset link has been sent'
-            ];
-        }
-
-        // Generate reset token
-        $token = $this->generateToken();
-        $expiresAt = date('Y-m-d H:i:s', time() + 3600); // 1 hour
-
-        // Store token (would normally save to database)
-        // For now, we'll use session
-        $_SESSION['password_reset_token'] = $token;
-        $_SESSION['password_reset_email'] = $email;
-        $_SESSION['password_reset_expires'] = $expiresAt;
-
-        // The token is never returned to the caller: that would let anyone take over an account
-        return [
-            'success' => true,
-            'message' => 'If the email exists, a reset link has been sent'
-        ];
-    }
-
-    /**
-     * Reset password
-     */
-    public function resetPassword(string $token, string $newPassword): array
-    {
-        // Validate token
-        if (!isset($_SESSION['password_reset_token']) || 
-            $_SESSION['password_reset_token'] !== $token ||
-            strtotime($_SESSION['password_reset_expires']) < time()) {
-            return [
-                'success' => false,
-                'message' => 'Invalid or expired reset token'
-            ];
-        }
-
-        $email = $_SESSION['password_reset_email'];
-        $user = $this->userRepository->findByEmail($email);
-
-        if (!$user) {
-            return [
-                'success' => false,
-                'message' => 'User not found'
-            ];
-        }
-
-        // Validate new password
-        $errors = $this->validate(['password' => $newPassword], ['password' => ['required', 'string', 'min:8']]);
-
-        if (!empty($errors)) {
-            return [
-                'success' => false,
-                'message' => 'Validation failed',
-                'errors' => $errors
-            ];
-        }
-
-        // Hash new password
-        $hashedPassword = $this->hashPassword($newPassword);
-
-        // Update password
-        if (!$this->userRepository->updatePassword($user['id'], $hashedPassword)) {
-            return [
-                'success' => false,
-                'message' => 'Failed to update password'
-            ];
-        }
-
-        // Clear reset token
-        unset($_SESSION['password_reset_token']);
-        unset($_SESSION['password_reset_email']);
-        unset($_SESSION['password_reset_expires']);
-
-        return [
-            'success' => true,
-            'message' => 'Password reset successful'
-        ];
-    }
 
     /**
      * Create session
@@ -494,7 +350,7 @@ class AuthService extends Service
                 ) ENGINE=InnoDB'
             );
             // pw: which password the failures were against (added later)
-            if (!$db->query("SHOW COLUMNS FROM login_throttle LIKE 'pw'")->fetch()) {
+            if (!\eSpace\App\Support\Schema::hasColumn($db, 'login_throttle', 'pw')) {
                 $db->exec('ALTER TABLE login_throttle ADD COLUMN pw CHAR(16) NULL');
             }
             $ready = true;
@@ -571,20 +427,28 @@ class AuthService extends Service
         }
     }
 
+    private function upgradeHash(array $user, string $password): void
+    {
+        if (empty($user['password']) || !$this->needsRehash((string) $user['password'])) {
+            return;
+        }
+        $role = match ($user['table_name'] ?? null) {
+            'student', 'teacher', 'hod' => $user['table_name'],
+            default => $user['role'] ?? null,
+        };
+        try {
+            $this->userRepository->updatePasswordForRole((int) $user['id'], (string) $role, $this->hashPassword($password));
+        } catch (\Throwable $e) {
+            // the sign-in has worked; the old hash still does too
+            error_log('Password rehash: ' . $e->getMessage());
+        }
+    }
+
     /**
      * Get client IP
      */
     private function getClientIp(): string
     {
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-        
-        if (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-            $ip = trim($ips[0]);
-        } elseif (isset($_SERVER['HTTP_CLIENT_IP'])) {
-            $ip = $_SERVER['HTTP_CLIENT_IP'];
-        }
-
-        return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '0.0.0.0';
+        return \eSpace\App\Support\ClientIp::get();
     }
 }

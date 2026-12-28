@@ -397,3 +397,65 @@ Keywords: study group, group chat, revision group
 1. Open **Chats** and tap the new chat button.
 2. Choose to make a study group, pick classmates and give it a name.
 3. Everyone in the group can message the group.
+
+## Akili AI, your study assistant
+Q: What is Akili AI?
+Q: How do I use the AI?
+Q: Can the AI help me revise?
+Q: How do I ask the AI a question?
+Keywords: akili, ai, tusome ai, assistant, chatbot, ask ai, ai help, study assistant
+
+Akili AI is Tusome's study assistant. It explains topics, gives you practice questions and helps you revise.
+
+1. Open **Akili AI** in the menu. On a laptop the Tusome menu folds to its icons to give the AI more room.
+2. Type your question in the box at the bottom and press **Send**, or tap one of the ideas on the first screen (Explain a topic, Practise, Compare, Revise).
+3. To ask about a file, press the paper clip and attach a PDF, Word or text file (up to 3 at a time).
+4. Your chats are kept on the left. Press **New chat** to start another, or tap an old one to carry on.
+5. Under an answer you can copy it, ask again with **Regenerate**, listen to it with **Listen**, or keep it with **Save as** Word or PDF.
+
+Tip: The AI can make mistakes. Check important facts against your eNotes or ask your teacher.
+Tip: Press the thumbs up or thumbs down under an answer to tell the school if it helped. With thumbs down you can say what was wrong.
+
+## Making a file with Akili AI (Create)
+Q: Can the AI make a Word document for me?
+Q: How do I make a PDF, Excel file or slides with the AI?
+Q: Can the AI draw a chart?
+Keywords: create, make document, word file, pdf, excel, powerpoint, slides, chart, picture, generate file
+
+The Create page makes a file you can download: a Word document, PDF, Excel sheet, PowerPoint slides, a chart or a picture.
+
+1. Open **Akili AI**, then press **Create** on the left.
+2. Choose **Document**, **Chart** or **Picture** at the top.
+3. For a document, follow the numbered steps: 1 choose what to make, 2 choose the file type (Word, PDF, Excel or PowerPoint), 3 describe it in your own words.
+4. Press **Create** at the bottom of the form. The file appears on the right; press **Download**.
+5. To get the same file in another type, press one of the buttons next to **Also as**.
+
+Tip: Not sure what to write? Press **Use the example** to fill in an example you can change.
+Tip: For a chart, give your own numbers. If you leave them out the AI guesses them and marks the chart as an estimate.
+
+## My files (files the AI made for me)
+Q: Where are the files the AI made?
+Q: How do I download my AI file again?
+Q: How do I delete a file the AI made?
+Keywords: my files, ai files, download again, saved files, delete file
+
+Every file Akili AI makes for you, in Create or with Save as under an answer, is kept in **My files**. Only you can see them.
+
+1. Open **Akili AI**, then press **My files** on the left.
+2. Files are grouped into Today, This week and Earlier, newest first.
+3. Type in **Search your files** to find one by its name, or tap a type (Word, PDF, Excel, PowerPoint, Charts, Pictures) to see only that kind.
+4. Press **Download** on a file to get it again.
+5. To remove a file, press the bin on its card and confirm.
+
+## Explaining an eNote page with Akili AI
+Q: Can the AI explain my notes?
+Q: How do I get a page read aloud?
+Q: I don't understand a sentence in my notes
+Keywords: ai explainer, explain, explain page, listen, read aloud, tutor, ai tutor, explain selection, i don't understand
+
+While you read eNotes, Akili AI can explain a page or a sentence to you, and read it aloud.
+
+1. Open an eNote and go to the page.
+2. Press **AI Explainer** in the top margin of the page to have the whole page explained, or **Listen** beside it to have the page read aloud.
+3. To ask about just part of a page, select the words, then press **Explain with Akili AI** in the small menu that pops up.
+4. The explanation opens beside the book. Ask a follow-up question there if you need more.

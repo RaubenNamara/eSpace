@@ -65,7 +65,7 @@ class AssignmentViews
             return true;
         }
         try {
-            return (bool) $db->query("SHOW TABLES LIKE 'assignment_views'")->fetchColumn();
+            return \eSpace\App\Support\Schema::hasTable($db, 'assignment_views');
         } catch (\Throwable $e) {
             return false;
         }

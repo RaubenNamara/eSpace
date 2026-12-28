@@ -29,6 +29,10 @@
             <span v-if="fileName" class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ fileName }}</span>
             <button type="button" class="ml-auto text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline" @click="text = EXAMPLE">Fill in an example</button>
           </div>
+          <p v-if="initialText" class="rounded-lg bg-indigo-50 dark:bg-indigo-900/25 border border-indigo-200 dark:border-indigo-800 px-3 py-2 text-sm text-indigo-900 dark:text-indigo-100">
+            <span class="font-semibold">From {{ fromName || 'Tusome AI' }}:</span>
+            the multiple-choice questions it wrote, with the answers from its marking guide. Change anything you need, then check each question on the next step.
+          </p>
           <textarea
             v-model="text"
             rows="12"
@@ -123,7 +127,8 @@ import { computed, ref } from 'vue'
 import { parseMcqText, type ImportedMcq } from '@/utils/mcqImport'
 import { safeHtml } from '@/utils/safeHtml'
 
-const props = defineProps<{ marksLeft: number; defaultMarks?: number }>()
+// initialText / fromName: questions handed over by Tusome AI's Create page (utils/tusomeAi.ts)
+const props = defineProps<{ marksLeft: number; defaultMarks?: number; initialText?: string; fromName?: string }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'add', questions: ImportedMcq[]): void }>()
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
@@ -141,7 +146,7 @@ C. Time
 D. Temperature`
 
 const step = ref<'paste' | 'check'>('paste')
-const text = ref('')
+const text = ref(props.initialText ?? '')
 const fileName = ref('')
 const fileError = ref('')
 const marksEach = ref(Math.max(1, props.defaultMarks || 1))

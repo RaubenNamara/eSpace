@@ -27,10 +27,10 @@ final class AnswerIntegrity
             return self::$ready;
         }
         try {
-            if (!$db->query("SHOW COLUMNS FROM assignments LIKE 'no_paste'")->fetch()) {
+            if (!\eSpace\App\Support\Schema::hasColumn($db, 'assignments', 'no_paste')) {
                 $db->exec("ALTER TABLE assignments ADD COLUMN IF NOT EXISTS no_paste TINYINT(1) NOT NULL DEFAULT 0");
             }
-            if (!$db->query("SHOW COLUMNS FROM assignment_answers LIKE 'typing_stats'")->fetch()) {
+            if (!\eSpace\App\Support\Schema::hasColumn($db, 'assignment_answers', 'typing_stats')) {
                 $db->exec("ALTER TABLE assignment_answers ADD COLUMN IF NOT EXISTS typing_stats TEXT NULL DEFAULT NULL");
             }
             self::$ready = true;

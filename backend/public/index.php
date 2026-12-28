@@ -60,6 +60,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 // Set JSON header
 header('Content-Type: application/json; charset=utf-8');
+
+// A change (POST/PUT/PATCH/DELETE) sent from another website - including another *.tusome.ug
+// address, which SameSite cookies count as the same site - is stopped here (Support\RequestOrigin)
+$crossSite = \eSpace\App\Support\RequestOrigin::check();
+if ($crossSite !== null) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => $crossSite]);
+    exit;
+}
 // API answers are live data (chats, marks, notifications): never kept by the browser or a proxy /
 // CDN in front of the site, or a page checking for new messages would keep getting the old answer.
 // A controller that wants caching (e.g. PublicStatsController) sets its own Cache-Control after this.

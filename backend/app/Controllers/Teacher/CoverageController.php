@@ -49,7 +49,7 @@ class CoverageController extends Controller
     private function tableExists($db, string $table): bool
     {
         try {
-            return (bool) $db->query("SHOW TABLES LIKE " . $db->quote($table))->fetch();
+            return \eSpace\App\Support\Schema::hasTable($db, $table);
         } catch (\Throwable $e) {
             return false;
         }
@@ -58,7 +58,7 @@ class CoverageController extends Controller
     private function columnExists($db, string $table, string $column): bool
     {
         try {
-            return (bool) $db->query("SHOW COLUMNS FROM `{$table}` LIKE " . $db->quote($column))->fetch();
+            return \eSpace\App\Support\Schema::hasColumn($db, $table, $column);
         } catch (\Throwable $e) {
             return false;
         }

@@ -91,7 +91,7 @@ SQL
     {
         if (self::$ready === null) {
             try {
-                self::$ready = (bool) $db->query("SHOW TABLES LIKE 'enote_simulations'")->fetch();
+                self::$ready = \eSpace\App\Support\Schema::hasTable($db, 'enote_simulations');
             } catch (\PDOException $e) {
                 self::$ready = false;
             }
@@ -114,11 +114,11 @@ SQL
         // tables made before the subject was tied to the department's subject
         if (!self::$columnsChecked) {
             self::$columnsChecked = true;
-            if (!$db->query("SHOW COLUMNS FROM simulations LIKE 'subject_id'")->fetch()) {
+            if (!\eSpace\App\Support\Schema::hasColumn($db, 'simulations', 'subject_id')) {
                 $db->exec("ALTER TABLE simulations ADD COLUMN subject_id int(10) unsigned DEFAULT NULL AFTER department_id, ADD KEY idx_sim_subject (subject_id)");
             }
             // simulations an admin makes: the school's (no teacher)
-            if (!$db->query("SHOW COLUMNS FROM simulations LIKE 'admin_id'")->fetch()) {
+            if (!\eSpace\App\Support\Schema::hasColumn($db, 'simulations', 'admin_id')) {
                 $db->exec("ALTER TABLE simulations MODIFY teacher_id int(10) unsigned DEFAULT NULL, ADD COLUMN admin_id int(10) unsigned DEFAULT NULL AFTER teacher_id");
             }
         }

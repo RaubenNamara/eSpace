@@ -4,6 +4,9 @@
 # repo (~/repositories/eSpace) takes the latest main from GitHub, then the same copy steps as
 # .cpanel.yml put it into the live site (~/public_html/eSpace).
 #
+# Then every school's database updates (database/migrations) are run, as the developer portal's
+# Updates tab does - a school that stops with an error is shown and recorded there.
+#
 # Use: push to GitHub first (frontend/dist rebuilt and committed), then in the VS Code terminal:
 #     .\deploy-live.ps1
 #
@@ -39,6 +42,10 @@ cp -rf backend/public/. $D/backend/public/
 cp -rf backend/scripts/. $D/backend/scripts/
 cp -rf database/migrations/. $D/database/migrations/
 echo "LIVE: $(git log --oneline -1 | cut -c1-90)"
+# every school's database updates (database/migrations) - as the developer portal's Updates does
+if ! php $D/backend/scripts/update_schools.php run; then
+  echo "DATABASE UPDATES STOPPED for a school - read the line above; the portal's Updates tab shows it too."
+fi
 '@
 
 # PowerShell would send Windows line endings, which bash on the server can't read
@@ -48,4 +55,4 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "Deploy FAILED (exit $LASTEXITCODE) - nothing after the error was copied. Read the message above." -ForegroundColor Red
     exit $LASTEXITCODE
 }
-Write-Host "Deployed. New database changes (migrations) still run from the developer portal's Updates tab." -ForegroundColor Green
+Write-Host "Deployed. Every school's database updates were run too (see the lines above)." -ForegroundColor Green

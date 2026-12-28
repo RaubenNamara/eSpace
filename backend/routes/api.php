@@ -167,10 +167,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
 
         // Classes
         Router::get('/classes', 'eSpace\App\Controllers\Student\ClassController@index');
-        Router::get('/classes/{id}', 'eSpace\App\Controllers\Student\ClassController@show');
         Router::get('/classes/{id}/students', 'eSpace\App\Controllers\Student\ClassController@students');
-        Router::get('/classes/{id}/topics', 'eSpace\App\Controllers\Student\ClassController@topics');
-        Router::get('/classes/{id}/resources', 'eSpace\App\Controllers\Student\ClassController@resources');
 
         // Live Classes (BigBlueButton)
         Router::get('/live-classes', 'eSpace\App\Controllers\Student\LiveClassController@index');
@@ -183,7 +180,6 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/assignments/new-count', 'eSpace\App\Controllers\Student\AssignmentController@newCount');
         Router::get('/assignments/{id}', 'eSpace\App\Controllers\Student\AssignmentController@show');
         Router::post('/assignments/{id}/submit', 'eSpace\App\Controllers\Student\AssignmentController@submit');
-        Router::get('/assignments/{id}/feedback', 'eSpace\App\Controllers\Student\AssignmentController@feedback');
         
         // eLibrary
         Router::get('/library', 'eSpace\App\Controllers\Student\LibraryController@index');
@@ -648,9 +644,6 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/search/suggestions', 'eSpace\App\Controllers\SearchController@suggestions');
 
         // Reports
-        Router::get('/reports/class-performance', 'eSpace\App\Controllers\Teacher\ReportController@classPerformance');
-        Router::get('/reports/assignment-performance', 'eSpace\App\Controllers\Teacher\ReportController@assignmentPerformance');
-        Router::get('/reports/student-performance', 'eSpace\App\Controllers\Teacher\ReportController@studentPerformance');
 
         // Engagement analytics (eNotes/library/item-bank read, video watched, live-class attendance)
         Router::get('/analytics/engagement', 'eSpace\App\Controllers\Teacher\AnalyticsController@engagement');
@@ -712,8 +705,6 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/virtual-lab/students/{studentId}/skills', 'eSpace\App\Controllers\Teacher\VirtualLabController@studentSkills');
 
         // Student View (preview)
-        Router::get('/student-view', 'eSpace\App\Controllers\Teacher\StudentViewController@index');
-        Router::get('/student-view/{path}', 'eSpace\App\Controllers\Teacher\StudentViewController@proxy');
         
         // Settings
         Router::get('/settings', 'eSpace\App\Controllers\Teacher\SettingsController@index');

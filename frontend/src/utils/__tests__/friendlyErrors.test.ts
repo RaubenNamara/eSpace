@@ -59,4 +59,16 @@ describe('friendly error messages', () => {
     const r: any = await messageOf(api.get('/x'))
     expect(r).toEqual({ status: 401, message: 'Authentication required' })
   })
+  it('the server\'s reference code is shown, so support can find the error', async () => {
+    const api = instanceReplying(failWith(500, { success: false, message: 'An error occurred', ref: 'A1B2C3' }))
+    const r: any = await messageOf(api.get('/x'))
+    expect(r.message).toMatch(/Something went wrong on Tusome/)
+    expect(r.message).toContain('(code A1B2C3)')
+  })
+
+  it('a plain message keeps its reference code', async () => {
+    const api = instanceReplying(failWith(500, { success: false, message: 'Failed to create academic year', ref: 'D4E5F6' }))
+    const r: any = await messageOf(api.get('/x'))
+    expect(r.message).toBe('Failed to create academic year (code D4E5F6)')
+  })
 })

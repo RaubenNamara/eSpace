@@ -58,13 +58,15 @@ class PageNoteController extends Controller
                 {$classAccessOverride}
               )
               AND et.published_at <= COALESCE(sde.end_date, NOW())
+              -- a content-only learner's own class: it reads this enrolment (sde), so it sits in here
+              AND " . StudentAccess::contentClassScopeSql($db, 'et') . "
         ) AND NOT EXISTS (
             SELECT 1 FROM student_teacher_enrollments ste
             WHERE ste.student_id = :student_id_te
               AND ste.teacher_id = et.teacher_id
               AND ste.department_id = et.department_id
               AND ste.status = 'withdrawn'
-        ) AND " . StudentAccess::contentClassScopeSql($db, 'et');
+        )";
     }
 
     // Mirrors Student\LibraryController::visibilityClause().

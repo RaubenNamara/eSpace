@@ -26,3 +26,28 @@ export function tusomeAiSide(auth: { userRole: string | null | undefined; user: 
 
 /** Each role's assistant in Tusome AI. */
 export const tusomeAiName = (role: string | null | undefined): string => NAMES[String(role)] ?? 'Tusome AI'
+
+/**
+ * Questions handed over by Tusome AI (its Create page, "Send to Tusome"): kept for the assessment
+ * builder to pick up once, in this tab only, for ten minutes. Plain text - the builder's import
+ * box reads it and the teacher checks every question before it is added.
+ */
+const AI_QUESTIONS_KEY = 'tusome-ai-questions'
+export interface AiQuestions { title: string; text: string; from: string }
+
+export function keepAiQuestions(q: AiQuestions): void {
+  sessionStorage.setItem(AI_QUESTIONS_KEY, JSON.stringify({ ...q, at: Date.now() }))
+}
+
+export function takeAiQuestions(): AiQuestions | null {
+  const raw = sessionStorage.getItem(AI_QUESTIONS_KEY)
+  sessionStorage.removeItem(AI_QUESTIONS_KEY)
+  if (!raw) return null
+  try {
+    const q = JSON.parse(raw)
+    if (typeof q?.text !== 'string' || !q.text.trim() || Date.now() - Number(q.at) > 10 * 60 * 1000) return null
+    return { title: String(q.title ?? '').slice(0, 200), text: q.text.slice(0, 60000), from: String(q.from ?? 'Tusome AI') }
+  } catch {
+    return null
+  }
+}

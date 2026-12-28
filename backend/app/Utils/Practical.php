@@ -44,7 +44,7 @@ final class Practical
         }
         self::$checked = true;
         try {
-            if (!$db->query("SHOW COLUMNS FROM assignment_questions LIKE 'practical_app'")->fetch()) {
+            if (!\eSpace\App\Support\Schema::hasColumn($db, 'assignment_questions', 'practical_app')) {
                 $db->exec("ALTER TABLE assignment_questions ADD COLUMN practical_app VARCHAR(16) NULL DEFAULT NULL AFTER response_type,
                            ADD COLUMN practical_starter_path VARCHAR(255) NULL DEFAULT NULL AFTER practical_app");
             }
@@ -52,7 +52,7 @@ final class Practical
             if ($col && !str_contains((string) $col['Type'], "'practical'")) {
                 $db->exec("ALTER TABLE assignment_answers MODIFY answer_mode ENUM('typed','canvas','pdf_upload','image_upload','practical') NOT NULL DEFAULT 'typed'");
             }
-            if (!$db->query("SHOW TABLES LIKE 'assignment_practical_files'")->fetch()) {
+            if (!\eSpace\App\Support\Schema::hasTable($db, 'assignment_practical_files')) {
                 $db->exec(
                     "CREATE TABLE IF NOT EXISTS assignment_practical_files (
                         id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,

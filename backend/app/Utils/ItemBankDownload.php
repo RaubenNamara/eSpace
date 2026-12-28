@@ -17,7 +17,7 @@ class ItemBankDownload
     {
         if (self::$available === null) {
             try {
-                self::$available = (bool) $db->query("SHOW COLUMNS FROM item_bank_questions LIKE 'allow_download'")->fetch();
+                self::$available = \eSpace\App\Support\Schema::hasColumn($db, 'item_bank_questions', 'allow_download');
             } catch (\Throwable $e) {
                 self::$available = false;
             }

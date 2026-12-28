@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace eSpace\App\Services;
 
+use eSpace\App\Support\Schema;
+
 /**
  * Database updates for every school (developer portal, Updates). Each school has its own
  * database, so a new database/migrations/*.sql file has to reach all of them, not only St Mark's.
@@ -88,19 +90,43 @@ final class SchemaUpdater
         );
         $dir = dirname(__DIR__, 3) . '/database/migrations/';
         foreach ($this->pending($schoolId) as $file) {
+            $already = 0;
             try {
                 foreach (self::statements((string) file_get_contents($dir . $file)) as $sql) {
-                    $db->exec($sql);
+                    try {
+                        $db->exec($sql);
+                    } catch (\PDOException $e) {
+                        // a step someone already ran by hand (the table, column or index is there):
+                        // the database already has what this step makes, so carry on
+                        if (!self::alreadyInPlace($e)) throw $e;
+                        $already++;
+                    }
                 }
             } catch (\Throwable $e) {
                 $message = mb_substr($e->getMessage(), 0, 1000);
                 $record->execute([$schoolId, $file, 'failed', $message]);
+                Schema::changed($db);
                 return ['applied' => $applied, 'failed' => ['file' => $file, 'message' => $message]];
             }
-            $record->execute([$schoolId, $file, 'applied', null]);
+            $record->execute([$schoolId, $file, 'applied', $already ? "{$already} step(s) were already in place" : null]);
             $applied[] = $file;
         }
+        if ($applied) {
+            // tables were added, changed or dropped: don't trust what was known about them
+            Schema::changed($db);
+        }
         return ['applied' => $applied, 'failed' => null];
+    }
+
+    /**
+     * MySQL errors that only mean "this is already done": the table exists (1050), the column
+     * exists (1060), the index or key name exists (1061), there is already a primary key (1068),
+     * the foreign key exists (1826), or what is being dropped is already gone (1091).
+     */
+    public static function alreadyInPlace(\PDOException $e): bool
+    {
+        $code = (int) ($e->errorInfo[1] ?? 0);
+        return in_array($code, [1050, 1060, 1061, 1068, 1091, 1826], true);
     }
 
     /**

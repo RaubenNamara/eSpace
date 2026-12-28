@@ -149,11 +149,19 @@ abstract class Controller
     /**
      * Send error response
      */
-    public function error(string $message, int $statusCode = 400, array $errors = []): void
+    public function error(string $message, int $statusCode = 400, array $errors = [], bool $hide = false): void
     {
+        // A server error gets a short reference code, on the answer and on the error_log line, so
+        // support can find what happened from what the person reads out ("ref ABC123" in the log)
+        $ref = null;
+        if ($statusCode >= 500) {
+            $ref = strtoupper(bin2hex(random_bytes(3)));
+            $where = ($_SERVER['REQUEST_METHOD'] ?? '') . ' ' . strtok($_SERVER['REQUEST_URI'] ?? '', '?');
+            error_log("[ref {$ref}] {$statusCode} ({$where}): {$message}");
+        }
+
         // A database error names tables and columns - it goes to the log, not the browser
-        if ($statusCode >= 500 && !Config::isDebug() && preg_match('/SQLSTATE|PDOException|\.php\b/', $message)) {
-            error_log($message);
+        if ($statusCode >= 500 && !Config::isDebug() && ($hide || preg_match('/SQLSTATE|PDOException|\.php\b/', $message))) {
             $message = 'An error occurred';
         }
 
@@ -161,6 +169,9 @@ abstract class Controller
             'success' => false,
             'message' => $message
         ];
+        if ($ref !== null) {
+            $response['ref'] = $ref;
+        }
 
         if (!empty($errors)) {
             $response['errors'] = $errors;
@@ -206,11 +217,8 @@ abstract class Controller
      */
     protected function serverError(string $message = 'Internal server error'): void
     {
-        if (Config::isDebug()) {
-            $this->error($message, 500);
-        } else {
-            $this->error('An error occurred', 500);
-        }
+        // the real message goes to the log (with the reference code); people see "An error occurred"
+        $this->error($message, 500, [], true);
     }
 
     /**
@@ -618,17 +626,7 @@ abstract class Controller
      */
     protected function getClientIp(): string
     {
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-        
-        // Check for proxy headers
-        if (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-            $ip = trim($ips[0]);
-        } elseif (isset($_SERVER['HTTP_CLIENT_IP'])) {
-            $ip = $_SERVER['HTTP_CLIENT_IP'];
-        }
-
-        return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '0.0.0.0';
+        return \eSpace\App\Support\ClientIp::get();
     }
 
     /**

@@ -691,7 +691,7 @@ class MasteryController extends Controller
     private function hasEnotePageLink($db): bool
     {
         try {
-            return (bool) $db->query("SHOW COLUMNS FROM assignments LIKE 'enote_page_id'")->fetch();
+            return \eSpace\App\Support\Schema::hasColumn($db, 'assignments', 'enote_page_id');
         } catch (\Throwable $e) {
             return false;
         }

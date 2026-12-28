@@ -23,7 +23,7 @@ final class LibraryAudience
     {
         if (self::$exists === null) {
             try {
-                self::$exists = (bool) $db->query("SHOW TABLES LIKE 'library_book_classes'")->fetch();
+                self::$exists = \eSpace\App\Support\Schema::hasTable($db, 'library_book_classes');
             } catch (\Throwable $e) {
                 self::$exists = false;
             }

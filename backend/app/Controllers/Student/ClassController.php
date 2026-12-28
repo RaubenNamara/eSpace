@@ -54,9 +54,12 @@ class ClassController extends Controller
         }
 
         $db = $this->getDb();
-        $nonContentOnlyFilter = StudentAccess::nonContentOnlyFilterSql($db, 'se2');
+        // is_content_only is a column of students, not of the enrolment: join the classmate's row
+        // (it named se2.is_content_only before, which failed once the column existed)
+        $nonContentOnlyFilter = StudentAccess::nonContentOnlyFilterSql($db, 'st2');
         $studentCount = StudentAccess::allows($db, $studentId, 'can_view_classmates', true)
             ? '(SELECT COUNT(*) FROM student_department_enrollments se2
+                ' . ($nonContentOnlyFilter !== '' ? 'INNER JOIN students st2 ON st2.id = se2.student_id' : '') . '
                 WHERE se2.class_id = c.id AND se2.department_id = sde.department_id
                   AND se2.deleted_at IS NULL AND se2.status = \'active\'' . $nonContentOnlyFilter . ')'
             : '0';

@@ -521,7 +521,7 @@ class AssignmentController extends Controller
     {
         if ($this->answerStyleColumn === null) {
             try {
-                if (!$this->pdo->query("SHOW COLUMNS FROM assignment_answers LIKE 'answer_style'")->fetch()) {
+                if (!\eSpace\App\Support\Schema::hasColumn($this->pdo, 'assignment_answers', 'answer_style')) {
                     $this->pdo->exec("ALTER TABLE assignment_answers ADD COLUMN IF NOT EXISTS answer_style VARCHAR(20) NULL DEFAULT NULL");
                     // the first time: answers no teacher has marked on yet move to the app's font
                     $this->pdo->exec(\eSpace\App\Support\AnswerStyle::UNMARKED_TO_PRINT_SQL);
@@ -542,7 +542,7 @@ class AssignmentController extends Controller
     {
         if ($this->partsOrderColumn === null) {
             try {
-                $this->partsOrderColumn = (bool) $this->pdo->query("SHOW COLUMNS FROM assignment_answers LIKE 'parts_order'")->fetch();
+                $this->partsOrderColumn = \eSpace\App\Support\Schema::hasColumn($this->pdo, 'assignment_answers', 'parts_order');
             } catch (\Throwable $e) {
                 $this->partsOrderColumn = false;
             }

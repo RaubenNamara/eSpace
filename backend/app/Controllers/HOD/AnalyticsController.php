@@ -24,7 +24,8 @@ class AnalyticsController extends Controller
 {
     private function getDb()
     {
-        return \eSpace\Config\Database::getInstance();
+        // department analytics only read: the read replica when there is one (Database::read)
+        return \eSpace\Config\Database::read();
     }
 
     private function isHOD(): bool

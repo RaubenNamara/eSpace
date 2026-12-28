@@ -141,7 +141,7 @@ class AssignmentController extends Controller
     private function hasRemovedColumn($db): bool
     {
         try {
-            return (bool) $db->query("SHOW COLUMNS FROM assignments LIKE 'removed_at'")->fetch();
+            return \eSpace\App\Support\Schema::hasColumn($db, 'assignments', 'removed_at');
         } catch (\PDOException $e) {
             return false;
         }

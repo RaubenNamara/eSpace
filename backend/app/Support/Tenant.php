@@ -22,6 +22,8 @@ final class Tenant
     private static bool $platformTried = false;
     /** @var array<string, ?array> */
     private static array $byCode = [];
+    /** How long a school looked up in the platform database is kept in APCu (seconds) */
+    private const SCHOOL_TTL = 30;
 
     /** The code that means "the home database" (St Mark's) */
     public static function homeCode(): string
@@ -57,14 +59,40 @@ final class Tenant
         if (array_key_exists($code, self::$byCode)) {
             return self::$byCode[$code];
         }
+        // Every request at a school other than the home one looks its school up. With APCu the
+        // answer is kept SCHOOL_TTL seconds, so most requests never open the platform database at
+        // all (a paused school is signed out within that time). Without APCu: asked each request.
+        $apcu = function_exists('apcu_fetch') && filter_var(ini_get('apc.enabled'), FILTER_VALIDATE_BOOLEAN);
+        $key = 'tusome-school|' . Config::get('PLATFORM_DB_NAME', 'tusome_platform') . '|' . $code;
+        if ($apcu) {
+            $hit = apcu_fetch($key, $found);
+            if ($found && (is_array($hit) || $hit === null)) {
+                return self::$byCode[$code] = $hit;
+            }
+        }
         $db = self::platform();
         $row = null;
         if ($db) {
-            $stmt = $db->prepare('SELECT id, code, name, kind, db_name, status, is_master FROM schools WHERE code = ?');
+            // * so the optional db_server column (database/platform/006_school_db_server.sql) is
+            // read where it exists, and nothing breaks where it doesn't yet
+            $stmt = $db->prepare('SELECT * FROM schools WHERE code = ?');
             $stmt->execute([$code]);
             $row = $stmt->fetch(\PDO::FETCH_ASSOC) ?: null;
+            if ($apcu) {
+                apcu_store($key, $row, self::SCHOOL_TTL);
+            }
         }
         return self::$byCode[$code] = $row;
+    }
+
+    /** Drop a school's kept copy (after the developer portal adds, pauses or edits it) */
+    public static function forgetSchool(string $code): void
+    {
+        $code = strtolower(trim($code));
+        unset(self::$byCode[$code]);
+        if (function_exists('apcu_delete')) {
+            apcu_delete('tusome-school|' . Config::get('PLATFORM_DB_NAME', 'tusome_platform') . '|' . $code);
+        }
     }
 
     /** A school chosen for this one request only, not kept in the session (see useForRequest) */
@@ -200,16 +228,53 @@ final class Tenant
         return $school ? 'Tusome is paused for this school.' : 'This school is no longer on Tusome.';
     }
 
+    /**
+     * The database server this request's school is on: its schools.db_server name, or null for
+     * the default server (DB_HOST). Config::databaseServer() turns the name into an address.
+     */
+    public static function serverName(): ?string
+    {
+        $code = self::sessionCode();
+        if ($code === null || $code === self::homeCode()) {
+            return null;
+        }
+        $server = self::find($code)['db_server'] ?? null;
+        return is_string($server) && $server !== '' ? $server : null;
+    }
+
+    /** @var array<string, ?string> server names by database name */
+    private static array $serverByDb = [];
+
+    /** The server a school's database is on, found by the database's name (null: the default) */
+    public static function serverForDatabase(?string $dbName): ?string
+    {
+        if ($dbName === null || $dbName === '' || $dbName === (string) Config::get('DB_NAME')) {
+            return null;
+        }
+        if (!array_key_exists($dbName, self::$serverByDb)) {
+            $server = null;
+            if ($db = self::platform()) {
+                $stmt = $db->prepare('SELECT * FROM schools WHERE db_name = ? LIMIT 1');
+                $stmt->execute([$dbName]);
+                $server = $stmt->fetch(\PDO::FETCH_ASSOC)['db_server'] ?? null;
+            }
+            self::$serverByDb[$dbName] = is_string($server) && $server !== '' ? $server : null;
+        }
+        return self::$serverByDb[$dbName];
+    }
+
     /** A PDO for any school's database (developer portal work: enrolling, activating learners) */
     public static function connect(?string $dbName): \PDO
     {
-        $c = Config::getDatabaseConfig(false);
+        $dbName = $dbName ?: (string) Config::get('DB_NAME');
+        $c = Config::databaseServer(self::serverForDatabase($dbName));
         $pdo = new \PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $c['host'], $c['port'], $dbName ?: (string) Config::get('DB_NAME')),
+            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $c['host'], $c['port'], $dbName),
             $c['username'],
             $c['password'],
-            $c['options']
+            Config::pdoOptions()
         );
+        Schema::remember($pdo, $c['host'] . ':' . $c['port'] . '/' . $dbName);
         $pdo->exec("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");
         $pdo->exec("SET SESSION sql_mode = 'NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION'");
         return $pdo;

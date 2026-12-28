@@ -20,7 +20,7 @@ final class AssignmentRedo
     {
         if (self::$exists === null) {
             try {
-                self::$exists = (bool) $db->query("SHOW TABLES LIKE 'assignment_redo_grants'")->fetch();
+                self::$exists = \eSpace\App\Support\Schema::hasTable($db, 'assignment_redo_grants');
             } catch (\Throwable $e) {
                 self::$exists = false;
             }
@@ -41,7 +41,7 @@ final class AssignmentRedo
         if (self::exists($db)) {
             // the marks of attempts cleared for a redo (migration 180)
             try {
-                if (!$db->query("SHOW COLUMNS FROM assignment_redo_grants LIKE 'previous_scores'")->fetch()) {
+                if (!\eSpace\App\Support\Schema::hasColumn($db, 'assignment_redo_grants', 'previous_scores')) {
                     $db->exec('ALTER TABLE assignment_redo_grants ADD COLUMN IF NOT EXISTS previous_scores TEXT NULL DEFAULT NULL');
                 }
             } catch (\Throwable $e) {

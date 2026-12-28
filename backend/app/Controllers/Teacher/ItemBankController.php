@@ -975,7 +975,7 @@ class ItemBankController extends Controller
     private function curriculumLinksAvailable($db): bool
     {
         try {
-            return (bool) $db->query("SHOW TABLES LIKE 'item_bank_curriculum_topics'")->fetch();
+            return \eSpace\App\Support\Schema::hasTable($db, 'item_bank_curriculum_topics');
         } catch (\Throwable $e) {
             return false;
         }

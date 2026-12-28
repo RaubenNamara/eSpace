@@ -60,13 +60,15 @@ class VideoController extends Controller
                 {$classAccessOverride}
               )
               AND v.published_at <= COALESCE(sde.end_date, NOW())
+              -- a content-only learner's own class: it reads this enrolment (sde), so it sits in here
+              AND " . StudentAccess::contentClassScopeSql($db, 'v') . "
         ) AND NOT EXISTS (
             SELECT 1 FROM student_teacher_enrollments ste
             WHERE ste.student_id = :student_id_te
               AND ste.teacher_id = v.teacher_id
               AND ste.department_id = v.department_id
               AND ste.status = 'withdrawn'
-        ) AND " . StudentAccess::contentClassScopeSql($db, 'v');
+        )";
     }
 
     /**

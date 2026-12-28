@@ -34,7 +34,7 @@ class AssignmentResourceController extends Controller
         }
         $checked = true;
         try {
-            if (!$db->query("SHOW COLUMNS FROM assignment_resources LIKE 'question_id'")->fetch()) {
+            if (!\eSpace\App\Support\Schema::hasColumn($db, 'assignment_resources', 'question_id')) {
                 $db->exec('ALTER TABLE assignment_resources ADD COLUMN question_id INT UNSIGNED NULL DEFAULT NULL AFTER assignment_id, ADD KEY idx_assignment_resources_question (question_id)');
             }
         } catch (\Throwable $e) {

@@ -1,0 +1,69 @@
+# Checks on every push and pull request to main: the backend's PHP has no syntax errors and its
+# tests pass (routes, database updates, the Assistant's manual), the frontend type-checks and its
+# tests pass, no password or key has been committed (anywhere in the history), and no package we
+# use has a critical published security hole. A red cross on GitHub means something below
+# failed - open it to see what. docs/security.md says what to do about each.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo, pdo_mysql, mbstring, json, openssl
+          tools: composer
+      - name: Install
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: PHP syntax
+        run: find app config routes scripts -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Tests
+        run: vendor/bin/phpunit
+      - name: Known security holes in PHP packages
+        run: composer audit --no-dev
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Type check
+        run: npm run type-check
+      - name: Tests
+        run: npm test
+      - name: Known security holes in packages the site ships
+        # fails only on critical ones; the full list (high and below) is printed for review
+        run: npm audit --omit=dev --audit-level=critical
+
+  secrets:
+    # Passwords, API keys and private keys committed by mistake - in this push or anywhere in
+    # the history (fetch-depth 0). Found one? It is public to anyone with the repository: change
+    # the key first (docs/security.md, "Changing a key"), then remove it from the code.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

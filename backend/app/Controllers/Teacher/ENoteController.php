@@ -207,7 +207,7 @@ class ENoteController extends Controller
         static $has = null;
         if ($has === null) {
             try {
-                $has = (bool) $this->getDb()->query("SHOW COLUMNS FROM enote_pages LIKE 'flows_on'")->fetch();
+                $has = \eSpace\App\Support\Schema::hasColumn($this->getDb(), 'enote_pages', 'flows_on');
             } catch (\PDOException $e) {
                 $has = false;
             }

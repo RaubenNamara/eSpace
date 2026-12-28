@@ -104,8 +104,8 @@ frontend/vite.config.ts.timestamp-*.mjs
 # Composer
 composer.lock
 
-# Package manager
-package-lock.json
+# Package manager. frontend/package-lock.json IS committed: it pins every package to an exact,
+# checksummed version, so CI (npm ci) and every build install the same code that was audited.
 yarn.lock
 
 # login attempt counters (see LoginThrottle)

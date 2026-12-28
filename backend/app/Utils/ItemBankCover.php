@@ -17,7 +17,7 @@ class ItemBankCover
     {
         if (self::$available === null) {
             try {
-                self::$available = (bool) $db->query("SHOW COLUMNS FROM item_bank_questions LIKE 'cover_image'")->fetch();
+                self::$available = \eSpace\App\Support\Schema::hasColumn($db, 'item_bank_questions', 'cover_image');
             } catch (\Throwable $e) {
                 self::$available = false;
             }

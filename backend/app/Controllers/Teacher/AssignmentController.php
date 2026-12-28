@@ -1672,7 +1672,7 @@ class AssignmentController extends Controller
 
             // Support files (the copy points at the same stored files); a question's own files go
             // with that question's copy, and are left out if the question wasn't copied
-            if ($db->query("SHOW TABLES LIKE 'assignment_resources'")->fetch()) {
+            if (\eSpace\App\Support\Schema::hasTable($db, 'assignment_resources')) {
                 $stmt = $db->prepare('SELECT * FROM assignment_resources WHERE assignment_id = ?');
                 $stmt->execute([$assignmentId]);
                 foreach ($stmt->fetchAll() as $row) {

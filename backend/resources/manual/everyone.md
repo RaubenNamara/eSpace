@@ -266,3 +266,17 @@ Keywords: assistant, bot, ai, human, who are you
 I am the Tusome Assistant. I know the Tusome manual for your role and can walk you through anything in Tusome, step by step. I am not a person - for your account, marks or anything I can't answer, message the super admin with the round button at the bottom left, or ask your teacher.
 
 Tip: I can't do schoolwork or give assessment answers. For revision, learners can use Ask my notes.
+
+## An error with a code
+Q: What does "Something went wrong" with a code mean?
+Q: I got an error message with a code
+Q: What is the code at the end of an error?
+Keywords: error, something went wrong, error code, code, server error, not working, bug, failed
+
+When Tusome itself has a problem, the message ends with a short code such as "(code A1B2C3)". The code lets support find exactly what went wrong.
+
+1. Try once more - many problems pass by themselves.
+2. If it happens again, write down the code (or take a screenshot).
+3. Send it to Tusome support (Support, at the bottom of the menu, opens an email), with your school, your role and the page you were on.
+
+Tip: The code is different every time the error happens, so send the newest one.

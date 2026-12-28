@@ -13,21 +13,14 @@ final class StudentAccess
         'can_view_classmates',
     ];
 
-    /** @var array<string, bool> */
-    private static array $columnCache = [];
-
     public static function hasColumn(\PDO $db, string $column): bool
     {
         if (!in_array($column, self::ACCESS_COLUMNS, true)) {
             throw new \InvalidArgumentException('Unsupported student access column');
         }
 
-        $key = spl_object_id($db) . ':' . $column;
-        if (!array_key_exists($key, self::$columnCache)) {
-            self::$columnCache[$key] = (bool) $db->query("SHOW COLUMNS FROM students LIKE '{$column}'")->fetch();
-        }
-
-        return self::$columnCache[$key];
+        // Schema keeps the answer (for the request, and between requests where it can)
+        return Schema::hasColumn($db, 'students', $column);
     }
 
     public static function authSelectFields(\PDO $db): string

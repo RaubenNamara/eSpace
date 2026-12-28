@@ -146,38 +146,6 @@ class AuthController extends Controller
         }
     }
 
-    /**
-     * Register new user
-     * POST /auth/register
-     */
-    public function register(): void
-    {
-        $data = $this->input();
-
-        // Validate required fields
-        $errors = $this->validateRequired(['username', 'email', 'password', 'role']);
-
-        if (!empty($errors)) {
-            $this->validationError($errors);
-            return;
-        }
-
-        // Sanitize input
-        $data = $this->sanitize($data);
-
-        // Attempt registration
-        $result = $this->authService->register($data);
-
-        if ($result['success']) {
-            $this->success($result['user'], $result['message']);
-        } else {
-            if (isset($result['errors'])) {
-                $this->validationError($result['errors'], $result['message']);
-            } else {
-                $this->error($result['message'], 400);
-            }
-        }
-    }
 
     /**
      * Logout user
@@ -491,58 +459,5 @@ class AuthController extends Controller
         $this->success(['profile_photo' => $photoUrl], 'Profile photo updated');
     }
 
-    /**
-     * Request password reset
-     * POST /auth/forgot-password
-     */
-    public function forgotPassword(): void
-    {
-        $email = $this->input('email');
 
-        // Validate
-        $errors = $this->validateRequired(['email']);
-
-        if (!empty($errors)) {
-            $this->validationError($errors);
-            return;
-        }
-
-        // Validate email format
-        if (!$this->validateEmail($email)) {
-            $this->validationError(['email' => 'Invalid email format']);
-            return;
-        }
-
-        // Request reset
-        $result = $this->authService->requestPasswordReset($email);
-
-        $this->success($result, $result['message']);
-    }
-
-    /**
-     * Reset password
-     * POST /auth/reset-password
-     */
-    public function resetPassword(): void
-    {
-        $token = $this->input('token');
-        $newPassword = $this->input('new_password');
-
-        // Validate
-        $errors = $this->validateRequired(['token', 'new_password']);
-
-        if (!empty($errors)) {
-            $this->validationError($errors);
-            return;
-        }
-
-        // Reset password
-        $result = $this->authService->resetPassword($token, $newPassword);
-
-        if ($result['success']) {
-            $this->success([], $result['message']);
-        } else {
-            $this->error($result['message'], 400);
-        }
-    }
 }

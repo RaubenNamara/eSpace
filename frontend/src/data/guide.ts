@@ -61,7 +61,7 @@ export const GUIDE: GuidePart[] = [
           `Something in Tusome is not working: write to Tusome support at ${SUPPORT_EMAIL} (Support, at the bottom of the menu, opens an email for you).`,
           'In your email, say your school, whether you are a student, teacher, HOD or admin, the page you were on and what happened - a screenshot helps a lot.'
         ],
-        tips: ['Never send your password to anyone, support included - Tusome support will never ask for it.']
+        tips: ['Seeing "Something went wrong" with a code such as (code A1B2C3)? Send that code with your message - it lets support find exactly what happened.', 'Never send your password to anyone, support included - Tusome support will never ask for it.']
       }
     ]
   },
@@ -131,6 +131,12 @@ export const GUIDE: GuidePart[] = [
       {
         id: 's-notices', title: 'Notices from the school', icon: 'speaker',
         steps: ['Notices slide across the top of your dashboard; new ones say NEW and the label shows how many.', 'Tap a notice to read it in full underneath - that counts as read, and your teacher can see you have read it.', 'Rest a finger or the pointer on the notices to stop them moving.']
+      },
+      {
+        id: 's-ai', title: 'Akili AI - your study assistant', icon: 'sparkles',
+        intro: 'Akili AI explains topics, gives you practice questions, explains eNote pages and makes files for you.',
+        steps: ['Open Akili AI in the menu (on a laptop the menu folds to its icons to give it room).', 'Type a question and press Send, or tap one of the ideas on the first screen. Attach a PDF, Word or text file with the paper clip to ask about it.', 'Under an answer: copy it, Regenerate it, Listen to it, or keep it with Save as Word or PDF.', 'Create (on the left) makes a Word, PDF, Excel or PowerPoint file, a chart or a picture: follow the three numbered steps, press Create, then Download.', 'My files keeps everything the AI made for you - search it, filter by type, download again or delete.', 'While reading an eNote, press AI Explainer at the top of a page to have it explained, or Listen to hear it; or select some words and press Explain with Akili AI.'],
+        tips: ['The AI can make mistakes - check important facts in your eNotes or with your teacher.', 'Thumbs up or down under an answer tells the school whether it helped.']
       },
       {
         id: 's-more', title: 'Achievements, history and chats', icon: 'trophy',
@@ -236,6 +242,12 @@ export const GUIDE: GuidePart[] = [
       {
         id: 't-notices', title: 'Posting a notice', icon: 'speaker',
         steps: ['Open Noticeboard and tap Post a notice.', 'Choose one of your classes (or all its streams), write the notice, and post.', 'It slides across the top of your students\' dashboards until they read it.', 'Open your notice to see how many have read it - and who hasn\'t yet.']
+      },
+      {
+        id: 't-ai', title: 'Hekima AI - your teaching assistant', icon: 'sparkles',
+        intro: 'Hekima AI drafts lesson plans, schemes of work, questions and marking guides, and makes finished files.',
+        steps: ['Open Hekima AI in the menu, type what you need and press Send - or tap Scheme of work, Lesson plan, Questions or Marking guide on the first screen.', 'Create (on the left) makes a finished file: choose what to make (Lesson plan, Scheme of work, Question paper, Mark sheet, Slides...), the file type, then describe it - for example "S.1 Physics, states of matter, 80 minutes, class of 45 learners".', 'Press Create, then Download. Also as gives the same file in another type.', 'Made a Question paper? Press Send to Tusome under it: a new assessment opens with its multiple-choice questions and answers in the import box - check each one, add them, then finish the assessment as usual.', 'My files keeps every file the AI made for you.'],
+        tips: ['Always read what the AI writes before you use it with a class.', 'Thumbs down under a poor answer lets you write a better one - the school\'s reviewers use it to improve the AI.']
       },
       {
         id: 't-results', title: 'Marksheets and physical exams', icon: 'chart',

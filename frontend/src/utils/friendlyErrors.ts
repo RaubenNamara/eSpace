@@ -45,9 +45,15 @@ export function installFriendlyErrors(instance: AxiosInstance = axios): void {
         error.response.data = { ...(typeof data === 'object' && data ? data : {}), success: false, message: sentence.busy }
       } else if (status >= 500) {
         const message = typeof data === 'object' && data ? String(data.message ?? '') : ''
-        if (!message || TECHNICAL.test(message)) {
+        // the server's reference code for this error (backend Controller::error, Router): shown so
+        // the person can tell support, who find the real error in the log by it
+        const ref = typeof data === 'object' && data && typeof data.ref === 'string' ? data.ref : ''
+        const withRef = (text: string) => (ref && !text.includes(ref) ? `${text} (code ${ref})` : text)
+        if (!message || TECHNICAL.test(message) || message === 'An error occurred') {
           if (message) console.error('Server error:', message)
-          error.response.data = { ...(typeof data === 'object' && data ? data : {}), success: false, message: sentence.broken }
+          error.response.data = { ...(typeof data === 'object' && data ? data : {}), success: false, message: withRef(sentence.broken) }
+        } else if (ref) {
+          error.response.data = { ...data, message: withRef(message) }
         }
       }
       return Promise.reject(error)

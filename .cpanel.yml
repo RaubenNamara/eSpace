@@ -17,3 +17,6 @@ deployment:
     - /bin/cp -rf backend/public/. $DEPLOYPATH/backend/public/
     - /bin/cp -rf backend/scripts/. $DEPLOYPATH/backend/scripts/
     - /bin/cp -rf database/migrations/. $DEPLOYPATH/database/migrations/
+    # every school's database updates (database/migrations), as the developer portal's Updates tab does;
+    # a school that stops is recorded there. "|| true" so a stopped update never undoes the deploy.
+    - php $DEPLOYPATH/backend/scripts/update_schools.php run || true

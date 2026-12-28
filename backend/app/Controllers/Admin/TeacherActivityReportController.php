@@ -81,7 +81,8 @@ class TeacherActivityReportController extends Controller
             $this->forbidden();
             return;
         }
-        $db = \eSpace\Config\Database::getInstance();
+        // a long read-only report: the read replica when there is one (Database::read)
+        $db = \eSpace\Config\Database::read();
 
         // the school's today as the database keeps time (PHP runs on UTC, three hours behind)
         $today = (string) $db->query('SELECT CURDATE()')->fetchColumn();

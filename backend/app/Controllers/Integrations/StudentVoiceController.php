@@ -23,9 +23,8 @@ class StudentVoiceController extends Controller
 {
     public function teaching(): void
     {
-        $key = (string) Config::get('STUDENT_VOICE_API_KEY', '');
         $given = (string) ($_SERVER['HTTP_X_STUDENT_VOICE_KEY'] ?? '');
-        if (strlen($key) < 32 || !hash_equals($key, $given)) {
+        if (!self::keyMatches($given)) {
             $this->notFound('Not found');
             return;
         }
@@ -80,5 +79,21 @@ class StudentVoiceController extends Controller
             'student_subjects' => array_map(fn ($r) => [(string) $r[0], (int) $r[1]], $studentSubjects),
             'student_teachers' => array_map(fn ($r) => [(string) $r[0], (int) $r[1], (int) $r[2]], $studentTeachers),
         ]);
+    }
+
+    /**
+     * The key Student Voice sent is the current one - or, while a key is being changed, the one
+     * before it (STUDENT_VOICE_API_KEY_PREVIOUS: put the new key in STUDENT_VOICE_API_KEY, the old
+     * one here, update Student Voice, then empty this; docs/security.md, "Changing a key")
+     */
+    public static function keyMatches(string $given): bool
+    {
+        foreach (['STUDENT_VOICE_API_KEY', 'STUDENT_VOICE_API_KEY_PREVIOUS'] as $name) {
+            $key = (string) Config::get($name, '');
+            if (strlen($key) >= 32 && hash_equals($key, $given)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

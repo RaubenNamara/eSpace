@@ -525,7 +525,7 @@ class ChatService
     {
         if (self::$liveColumns === null) {
             try {
-                self::$liveColumns = (bool) $this->getDb()->query("SHOW COLUMNS FROM chat_participants LIKE 'activity_at'")->fetch();
+                self::$liveColumns = \eSpace\App\Support\Schema::hasColumn($this->getDb(), 'chat_participants', 'activity_at');
             } catch (\PDOException $e) {
                 self::$liveColumns = false;
             }

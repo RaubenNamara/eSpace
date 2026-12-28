@@ -8,11 +8,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useThemeStore } from '../stores/theme'
-import { sendTusomeAiTheme, tusomeAiOrigin, tusomeAiSide } from '../utils/tusomeAi'
+import { useRouter } from 'vue-router'
+import { keepAiQuestions, sendTusomeAiTheme, tusomeAiOrigin, tusomeAiSide } from '../utils/tusomeAi'
 
 const NAMES: Record<string, string> = { student: 'Akili AI', teacher: 'Hekima AI', hod: 'Kiongozi AI', admin: 'Busara AI', super_admin: 'Busara AI' }
 
 const authStore = useAuthStore()
+const router = useRouter()
 const name = computed(() => NAMES[String(authStore.userRole)] ?? 'Tusome AI')
 const wrap = ref<HTMLElement | null>(null)
 const height = ref('calc(100dvh - 5rem)')
@@ -29,11 +31,19 @@ watch(() => themeStore.isDarkMode, (dark) => sendTusomeAiTheme(frame.value, dark
 // page), the frame is shown anyway after a while.
 let fallback = 0
 function onMessage(e: MessageEvent) {
-  const d = e.data as { source?: string; type?: string } | null
-  if (e.origin !== tusomeAiOrigin || !d || d.source !== 'tusome-ai' || d.type !== 'ready') return
-  loaded.value = true
-  sendTusomeAiTheme(frame.value, themeStore.isDarkMode)
+  const d = e.data as { source?: string; type?: string; title?: unknown; text?: unknown } | null
+  if (e.origin !== tusomeAiOrigin || !d || d.source !== 'tusome-ai') return
+  if (d.type === 'ready') {
+    loaded.value = true
+    sendTusomeAiTheme(frame.value, themeStore.isDarkMode)
+  } else if (d.type === 'send-questions' && typeof d.text === 'string' && d.text.trim() && canMakeAssessments.value) {
+    // "Send to Tusome" on Tusome AI's Create page: a new assessment, its import box filled in
+    keepAiQuestions({ title: typeof d.title === 'string' ? d.title : '', text: d.text, from: name.value })
+    router.push({ name: 'AssignmentBuilder', query: { from: 'ai' } })
+  }
 }
+// whoever may open the teacher's assessment builder (teachers, and HODs who also teach)
+const canMakeAssessments = computed(() => authStore.hasRole('teacher'))
 function frameLoaded() {
   sendTusomeAiTheme(frame.value, themeStore.isDarkMode)
   clearTimeout(fallback)

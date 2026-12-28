@@ -63,7 +63,7 @@ class TeacherRemovalService
     public function isReady(): bool
     {
         try {
-            return (bool) $this->db()->query("SHOW TABLES LIKE 'teacher_removals'")->fetch();
+            return \eSpace\App\Support\Schema::hasTable($this->db(), 'teacher_removals');
         } catch (\PDOException $e) {
             return false;
         }

@@ -45,7 +45,7 @@ final class AnswerStyle
         }
         try {
             $db = \eSpace\Config\Database::getInstance();
-            if (!$db->query("SHOW COLUMNS FROM assignment_answers LIKE 'answer_style'")->fetch()) {
+            if (!\eSpace\App\Support\Schema::hasColumn($db, 'assignment_answers', 'answer_style')) {
                 return; // created (and filled) the first time a learner saves a typed answer
             }
             $moved = $db->exec("UPDATE assignment_answers a SET a.answer_style = CASE WHEN a.answer_style = 'handwriting' THEN 'handwriting_wide' ELSE 'print_wide' END

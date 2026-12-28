@@ -1032,7 +1032,7 @@
               Bulk import
             </button>
           </div>
-          <McqBulkImport v-if="mcqImportOpen" :marks-left="remainingMarksBudget" :default-marks="questionForm.marks || 1" @close="mcqImportOpen = false" @add="addImportedMcqs" />
+          <McqBulkImport v-if="mcqImportOpen" :marks-left="remainingMarksBudget" :default-marks="questionForm.marks || 1" :initial-text="aiQuestions?.text" :from-name="aiQuestions?.from" @close="mcqImportOpen = false; aiQuestions = null" @add="addImportedMcqs" />
 
           <!-- Multiple choice: a time limit for the whole assessment. The clock starts when a learner
                opens it and their answers are handed in by themselves when it runs out. -->
@@ -1470,6 +1470,7 @@ import AoiScenarioSuggest from '@/components/assignment/AoiScenarioSuggest.vue'
 import { scenarioHtml, markingGuideJson, type AoiSuggestion } from '@/utils/aoiDraft'
 import ItemPickerModal from '@/components/enotes/ItemPickerModal.vue'
 import McqBulkImport from '@/components/assignment/McqBulkImport.vue'
+import { takeAiQuestions, type AiQuestions } from '@/utils/tusomeAi'
 import type { ImportedMcq } from '@/utils/mcqImport'
 import { fetchPaper, toAssessmentQuestion } from '@/utils/itemBankQuestions'
 import PdfAnnotationViewer from '@/components/assignment/PdfAnnotationViewer.vue'
@@ -3024,6 +3025,8 @@ const saveQuestion = async (addAnother = false) => {
 // it - the same marks rules and the same outcome / topic as the question being set - with the
 // correct answer the teacher chose, so marking knows it. Each can be opened and changed afterwards.
 const mcqImportOpen = ref(false)
+// questions sent from Tusome AI's Create page ("Send to Tusome"), shown in the import box once
+const aiQuestions = ref<AiQuestions | null>(null)
 const escapeHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const addImportedMcqs = (items: ImportedMcq[]) => {
   const total = items.reduce((n, q) => n + Number(q.marks), 0)
@@ -3063,6 +3066,7 @@ const addImportedMcqs = (items: ImportedMcq[]) => {
     } as any)
   })
   mcqImportOpen.value = false
+  aiQuestions.value = null
   closeQuestionModal()
   showToast('success', `Added ${items.length} multiple-choice ${items.length === 1 ? 'question' : 'questions'}. Open any of them to change it.`)
 }
@@ -3836,6 +3840,21 @@ onMounted(async () => {
       // Under the assessment's first outcome / topic, when it has one
       await addFromItemBank(fromItem, [fromPage], curriculumQuestionGroups.value[0] || null)
       router.replace({ query: {} })
+    }
+  }
+
+  // "Send to Tusome" from Tusome AI: a new assessment named after the paper, its multiple-choice
+  // questions waiting in the import box for the teacher to check
+  if (!isEdit.value && route.query.from === 'ai') {
+    const q = takeAiQuestions()
+    router.replace({ query: {} })
+    if (q) {
+      if (!form.value.title && q.title) form.value.title = q.title
+      aiQuestions.value = q
+      editingQuestion.value = null
+      questionForm.value = { ...questionForm.value, question_type: 'multiple_choice_single' }
+      showAddQuestionModal.value = true
+      mcqImportOpen.value = true
     }
   }
 
