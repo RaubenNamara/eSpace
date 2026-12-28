@@ -110,7 +110,7 @@ class UserController extends Controller
         ]);
         } catch (\Exception $e) {
             error_log("Error in UserController::index: " . $e->getMessage());
-            error_log("Stack trace: " . $e->getTraceAsString());
+            error_log("Stack trace: " . \eSpace\App\Support\SafeTrace::of($e));
             $this->error('Failed to fetch users: ' . $e->getMessage(), 500);
         }
     }

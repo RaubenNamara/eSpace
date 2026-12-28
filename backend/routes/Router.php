@@ -315,7 +315,7 @@ class Router
         $ref = strtoupper(bin2hex(random_bytes(3)));
         $where = ($_SERVER['REQUEST_METHOD'] ?? '') . ' ' . strtok($_SERVER['REQUEST_URI'] ?? '', '?');
         error_log("[ref {$ref}] {$what} ({$where}): " . get_class($e) . ': ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
-        error_log("[ref {$ref}] trace: " . $e->getTraceAsString());
+        error_log("[ref {$ref}] trace: " . \eSpace\App\Support\SafeTrace::of($e));
         if (!headers_sent()) {
             http_response_code(500);
             header('Content-Type: application/json');

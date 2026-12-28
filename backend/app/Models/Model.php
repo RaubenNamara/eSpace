@@ -319,7 +319,7 @@ abstract class Model
             ];
         } catch (\Exception $e) {
             error_log("Error in Model::paginate: " . $e->getMessage());
-            error_log("Stack trace: " . $e->getTraceAsString());
+            error_log("Stack trace: " . \eSpace\App\Support\SafeTrace::of($e));
             throw $e;
         }
     }

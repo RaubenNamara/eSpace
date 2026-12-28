@@ -765,7 +765,7 @@ class StudentController extends Controller
             ], $message);
         } catch (\PDOException $e) {
             error_log("Student enrollment failed: " . $e->getMessage());
-            error_log("Stack trace: " . $e->getTraceAsString());
+            error_log("Stack trace: " . \eSpace\App\Support\SafeTrace::of($e));
             $this->error('Failed to enroll students: ' . $e->getMessage(), 500);
         }
     }

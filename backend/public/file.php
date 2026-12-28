@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+// Error traces never carry function arguments (passwords, tokens, what people typed): see SafeTrace
+ini_set('zend.exception_ignore_args', '1');
+
 // Serves an uploaded file to someone allowed to have it - see App\Support\FileAccess. Reached only
 // through the rewrite in this folder's .htaccess, so the file's address never changes. Supports
 // Range requests (a video can skip ahead) and answers 304 when the browser's copy is still good.
 
 require_once __DIR__ . '/../vendor/autoload.php';
-require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../config/Config.php';
 require_once __DIR__ . '/../config/Database.php';
 
 use eSpace\App\Support\FileAccess;

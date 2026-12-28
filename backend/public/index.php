@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// Error traces never carry function arguments (passwords, tokens, what people typed): see SafeTrace
+ini_set('zend.exception_ignore_args', '1');
+
 /**
  * eSpace Backend API Entry Point
  * 
@@ -16,7 +19,7 @@ date_default_timezone_set('UTC');
 require_once __DIR__ . '/../vendor/autoload.php';
 
 // Load configuration
-require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../config/Config.php';
 require_once __DIR__ . '/../config/Database.php';
 
 use eSpace\Config\Config;

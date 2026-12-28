@@ -19,7 +19,7 @@ if (PHP_SAPI !== 'cli') {
 date_default_timezone_set('UTC');
 
 require __DIR__ . '/../vendor/autoload.php';
-require __DIR__ . '/../config/config.php';
+require __DIR__ . '/../config/Config.php';
 require __DIR__ . '/../config/Database.php';
 
 \eSpace\Config\Config::load();

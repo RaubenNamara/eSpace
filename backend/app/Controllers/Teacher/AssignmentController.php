@@ -1022,7 +1022,7 @@ class AssignmentController extends Controller
         } catch (Exception $e) {
             Database::rollback();
             error_log('Assignment creation failed: ' . $e->getMessage());
-            error_log('Stack trace: ' . $e->getTraceAsString());
+            error_log('Stack trace: ' . \eSpace\App\Support\SafeTrace::of($e));
             $this->serverError('Failed to create assignment: ' . $e->getMessage());
         }
     }

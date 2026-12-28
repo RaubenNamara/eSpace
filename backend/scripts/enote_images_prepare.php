@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 chdir(dirname(__DIR__));
 require 'vendor/autoload.php';
-require 'config/config.php';
+require 'config/Config.php';
 require 'config/Database.php';
 
 use eSpace\App\Support\ENoteImages;
