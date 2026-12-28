@@ -99,14 +99,70 @@ Keywords: bulk enrolment, spreadsheet, excel, optional subject, sitting plan, cl
 
 Tip: The sheet needs a NAME (or NAMES) column and a STREAM column.
 
-## Promoting students to the next class
+## Promoting the whole school at the end of the year
 Q: How do I promote students?
 Q: How do I move students to the next class?
-Keywords: promotion, promote, new year, next class
+Q: How do I promote the whole school?
+Keywords: promotion, promote, new year, next class, end of year, promote all
 
-1. In the last term of the year, open **People**, then **Promotion**.
-2. Move students up to their next class. Their history stays in Academic History.
-3. Add the next term on **Terms**, so dashboards and report cards move on.
+One button moves the whole school on. Every learner keeps their past work, assessments, eNotes and books.
+
+1. First add next year under **School setup**, then **Academic Years**.
+2. Open **People**, then **Promotion**.
+3. Under **End of year: promote the whole school**, check the year ending and the new year.
+4. Press **Check what will happen**. A table shows each class and where its learners go.
+5. Press **Promote the whole school** and confirm.
+6. S.1, S.2, S.3 and S.5 move up to the next class in the same stream. A class that does not exist yet is made for you.
+7. S.4 and S.6 learners finish. They are grayed: they can still sign in and open all their work, but cannot hand anything in.
+8. Add the next term on **Terms**, so dashboards and report cards move on.
+
+Tip: Pressing the button again changes nothing. Learners already moved, by the button or by the SMIS sync, are left where they are.
+
+## Putting finished S.4 learners in S.5
+Q: How do I move S.4 learners to S.5?
+Q: How do I give S.5 learners their subjects?
+Q: How do I bring back a finished S.4 learner?
+Keywords: S.4, S.5, A Level, finished O Level, bulk assign, subjects, grayed
+
+After the year-end promotion, S.4 learners are grayed until you put the ones staying on in S.5.
+
+1. Open **People**, then **Promotion**.
+2. Under **Finished S.4: put them in S.5**, tick the learners joining A Level. Search by name or admission number.
+3. Choose their S.5 class.
+4. Tick the subjects they take. General Paper is ticked for you.
+5. Press **Put them in S.5** and confirm.
+6. They become active again in that class. They still keep all their O Level work.
+
+Tip: Learners with different subject combinations can be done in groups, one combination at a time.
+
+## Grayed learners (finished or left the school)
+Q: What does a grayed learner mean?
+Q: How do I mark a learner as having left the school?
+Q: Can a learner who left still sign in?
+Keywords: grayed, left school, changed school, finished, read-only, transferred, completed
+
+A grayed learner can sign in and open all their work from their years here, but cannot hand in, chat or change anything. They see a "Read-only account" note at the top of each page.
+
+1. Learners are grayed when they finish S.4 or S.6, or leave the school.
+2. To mark learners as having left, open **People**, then **Promotion**.
+3. Under **Move chosen learners**, choose the year and their class, and tick them.
+4. Press **Mark as left the school** and confirm.
+5. On **People**, then **Students**, grayed learners show "Finished S.4", "Finished S.6" or "Left school". Tap the **Finished or left** box to list them.
+
+Tip: To stop someone signing in at all, turn their account off on the Students page instead.
+
+## SMIS sync and promotion (St Mark's)
+Q: What happens when SMIS promotes students?
+Q: Does the SMIS sync promote learners?
+Keywords: SMIS, sync, promotion, roster, left school
+
+When SMIS has already promoted learners, the sync just follows SMIS.
+
+1. A learner SMIS shows in a higher class, or in the same class in a new year, is moved there. They keep all their old work.
+2. A learner moving from S.4 to S.5 gets General Paper. Give them their other subjects under **Finished S.4: put them in S.5**, or with bulk enrolment.
+3. A learner no longer in SMIS is grayed, not shut out. Last in S.6: finished S.6. Last in S.4: finished S.4. Any other class: left the school.
+4. A grayed learner who comes back into SMIS is made active again with their subjects.
+5. The sync never moves a learner down. If SMIS shows a lower class, it means SMIS has not promoted them yet, and the sync result lists them.
 
 ## Parents' weekly update links
 Q: How do I give a parent access?

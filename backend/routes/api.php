@@ -1088,6 +1088,11 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/promotion/preview', 'eSpace\App\Controllers\Admin\PromotionController@preview');
         Router::post('/promotion/promote', 'eSpace\App\Controllers\Admin\PromotionController@promote');
         Router::get('/promotion/history', 'eSpace\App\Controllers\Admin\PromotionController@history');
+        Router::get('/promotion/school', 'eSpace\App\Controllers\Admin\PromotionController@schoolPreview');
+        Router::post('/promotion/school', 'eSpace\App\Controllers\Admin\PromotionController@promoteSchool');
+        Router::get('/promotion/grayed', 'eSpace\App\Controllers\Admin\PromotionController@grayed');
+        Router::post('/promotion/assign', 'eSpace\App\Controllers\Admin\PromotionController@assign');
+        Router::post('/promotion/left', 'eSpace\App\Controllers\Admin\PromotionController@markLeft');
 
         // eNotes
         Router::get('/enotes', 'eSpace\App\Controllers\Admin\ENoteController@index');

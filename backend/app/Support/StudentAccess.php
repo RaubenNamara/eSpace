@@ -11,6 +11,7 @@ final class StudentAccess
         'all_classes_access',
         'can_use_chat',
         'can_view_classmates',
+        'standing',
     ];
 
     public static function hasColumn(\PDO $db, string $column): bool
@@ -30,6 +31,8 @@ final class StudentAccess
             'all_classes_access' => 0,
             'can_use_chat' => 1,
             'can_view_classmates' => 1,
+            // finished S.4/S.6 or left: read-only (Middleware\StandingGuard)
+            'standing' => "'active'",
         ];
 
         $fields = [];
@@ -105,6 +108,22 @@ final class StudentAccess
             )
             " . IndependentStudentAccess::classAccessOverrideSql($db, "{$enrollmentAlias}.student_id") . "
         ) AND " . self::contentClassScopeSql($db, $resourceAlias, $enrollmentAlias);
+    }
+
+    /**
+     * Enrolment statuses that still let a learner open what was given to that class: the one they
+     * are in now, and the ones they finished here (moved up, completed S.4/S.6, changed school).
+     * Content queries pair this with "published before the enrolment's end date", so after moving
+     * up a learner keeps every eNote, book, video and assessment from their old class, and nothing
+     * the old class is given after they left. 'withdrawn' (taken off a subject, or suspended) is not
+     * kept.
+     */
+    public const KEPT_ENROLLMENT_STATUSES = ['active', 'promoted', 'completed', 'transferred'];
+
+    public static function keptEnrollmentSql(string $enrollmentAlias = 'sde'): string
+    {
+        self::assertAlias($enrollmentAlias);
+        return "{$enrollmentAlias}.status IN ('" . implode("','", self::KEPT_ENROLLMENT_STATUSES) . "')";
     }
 
     public static function nonContentOnlyFilterSql(\PDO $db, string $studentAlias): string

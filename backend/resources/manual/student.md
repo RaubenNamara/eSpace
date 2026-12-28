@@ -459,3 +459,18 @@ While you read eNotes, Akili AI can explain a page or a sentence to you, and rea
 2. Press **AI Explainer** in the top margin of the page to have the whole page explained, or **Listen** beside it to have the page read aloud.
 3. To ask about just part of a page, select the words, then press **Explain with Akili AI** in the small menu that pops up.
 4. The explanation opens beside the book. Ask a follow-up question there if you need more.
+
+## Moving up a class, finishing, or leaving the school
+Q: Will I lose my notes when I move to the next class?
+Q: Why is my account read-only?
+Q: Can I still see my work after S.4 or S.6?
+Keywords: promotion, next class, read-only, finished, S.4, S.6, left school, old notes
+
+Your work stays with you when you move on.
+
+1. When you move up a class, you keep every eNote, book, video and assessment from your old class. You also get your new class's work.
+2. When you finish S.4 or S.6, or leave the school, your account becomes read-only.
+3. A read-only account can still sign in and open all your work from your years here.
+4. You cannot hand in work, chat or write notes while it is read-only. A note at the top of each page tells you why.
+5. If you stay on for S.5, the school puts you in your class and gives you your subjects. Then you can hand in work again.
+

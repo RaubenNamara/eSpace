@@ -50,7 +50,7 @@ class PageNoteController extends Controller
             WHERE sde.student_id = :student_id
               AND sde.department_id = et.department_id
               AND sde.deleted_at IS NULL
-              AND sde.status = 'active'
+              AND " . \eSpace\App\Support\StudentAccess::keptEnrollmentSql() . "
               AND (
                 (et.class_id IS NULL AND et.class_group_name IS NULL)
                 OR sde.class_id = et.class_id
@@ -78,7 +78,7 @@ class PageNoteController extends Controller
             WHERE sde.student_id = :student_id
               AND sde.department_id = lb.department_id
               AND sde.deleted_at IS NULL
-              AND sde.status = 'active'
+              AND " . \eSpace\App\Support\StudentAccess::keptEnrollmentSql() . "
               AND lb.published_at <= COALESCE(sde.end_date, NOW())
               AND " . LibraryAudience::clause($db) . "
               AND " . StudentAccess::contentClassScopeSql($db, 'lb') . "

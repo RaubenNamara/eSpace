@@ -592,6 +592,11 @@
           <a href="/#demo" class="font-semibold text-indigo-800 dark:text-indigo-200 hover:underline">Get Tusome for your school</a>
           <button type="button" class="px-3 py-1.5 rounded-lg bg-indigo-900 text-white text-xs font-semibold hover:bg-indigo-800" @click="leaveDemo">Leave the demo</button>
         </div>
+        <!-- A grayed learner (finished S.4/S.6, or left): they read their old work but hand in nothing -->
+        <div v-if="authStore.user?.role === 'student' && authStore.user?.standing && authStore.user.standing !== 'active'" class="print:hidden mb-4 rounded-2xl border border-gray-300 bg-gray-100 dark:bg-gray-800 dark:border-gray-600 px-4 py-3 text-sm text-gray-700 dark:text-gray-200" role="status">
+          <b class="text-gray-900 dark:text-white">Read-only account.</b>
+          {{ authStore.user.read_only_reason || 'You can open all your work, but you cannot hand in or change anything.' }}
+        </div>
         <router-view />
       </main>
     </div>

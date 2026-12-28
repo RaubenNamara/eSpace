@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace eSpace\App\Controllers\Admin;
 
 use eSpace\App\Controllers\Controller;
+use eSpace\App\Services\PromotionService;
 
 /**
  * Admin Student Promotion Controller
@@ -283,6 +284,250 @@ class PromotionController extends Controller
         $stmt = $this->db->prepare($sql);
         $stmt->execute();
         $this->success(['promotions' => $stmt->fetchAll()]);
+    }
+
+    /**
+     * What "Promote the whole school" would do, class by class. No writes.
+     * GET /admin/promotion/school?from_academic_year_id=&to_academic_year_id=
+     */
+    public function schoolPreview(): void
+    {
+        if (!$this->isAdmin()) {
+            $this->forbidden();
+            return;
+        }
+        $years = $this->yearPair((int) $this->query('from_academic_year_id', 0), (int) $this->query('to_academic_year_id', 0));
+        if (is_string($years)) {
+            $this->validationError(['academic_year' => $years]);
+            return;
+        }
+        $service = new PromotionService($this->db);
+        $this->success($service->previewSchool($years[0], $years[1]) + [
+            'standing_ready' => PromotionService::hasStanding($this->db),
+            'runs' => $this->recentRuns(),
+        ]);
+    }
+
+    /**
+     * The button: S.1-S.3 and S.5 move up a class, S.4 finish O Level and S.6 finish A Level
+     * (grayed: they still sign in and see their work). All in one transaction.
+     * POST /admin/promotion/school {from_academic_year_id, to_academic_year_id, term_id?}
+     */
+    public function promoteSchool(): void
+    {
+        if (!$this->isAdmin()) {
+            $this->forbidden();
+            return;
+        }
+        if (!PromotionService::hasStanding($this->db)) {
+            $this->error('This school needs its database updates first (ask the developers to run them), then try again.', 409);
+            return;
+        }
+        $data = $this->input();
+        $years = $this->yearPair((int) ($data['from_academic_year_id'] ?? 0), (int) ($data['to_academic_year_id'] ?? 0));
+        if (is_string($years)) {
+            $this->validationError(['academic_year' => $years]);
+            return;
+        }
+        $termId = !empty($data['term_id']) ? (int) $data['term_id'] : null;
+        $by = $this->getCurrentUserId();
+        $service = new PromotionService($this->db);
+
+        $lock = (int) $this->db->query("SELECT GET_LOCK('tusome_school_promotion', 0)")->fetchColumn();
+        if ($lock !== 1) {
+            $this->error('A promotion is already running. Wait for it to finish.', 409);
+            return;
+        }
+        try {
+            $this->db->beginTransaction();
+            $result = $service->promoteSchool($years[0], $years[1], $termId, $by);
+            $c = $result['counts'];
+            $this->db->prepare(
+                "INSERT INTO promotion_runs (from_academic_year_id, to_academic_year_id, promoted, completed_o, completed_a, skipped, run_by, details)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            )->execute([$years[0], $years[1], $c['promoted'], $c['completed_o'], $c['completed_a'], $c['skipped'], $by, json_encode($result['details'])]);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log('School promotion failed: ' . $e->getMessage());
+            $this->error('The promotion failed and nothing was changed.', 500);
+            return;
+        } finally {
+            $this->db->query("SELECT RELEASE_LOCK('tusome_school_promotion')");
+        }
+
+        $parts = [];
+        foreach (['promoted' => 'moved up a class', 'completed_o' => 'finished S.4 (grayed until given S.5 subjects)', 'completed_a' => 'finished S.6 (grayed)'] as $k => $text) {
+            if ($c[$k]) {
+                $parts[] = "{$c[$k]} {$text}";
+            }
+        }
+        $message = $parts ? implode(', ', $parts) . '.' : 'Nobody was left to move: every learner is already in the new year.';
+        $this->success($result, $message);
+    }
+
+    /**
+     * Grayed learners (finished S.4, finished S.6, left the school), with the last class they were in.
+     * GET /admin/promotion/grayed?standing=completed_o
+     */
+    public function grayed(): void
+    {
+        if (!$this->isAdmin()) {
+            $this->forbidden();
+            return;
+        }
+        if (!PromotionService::hasStanding($this->db)) {
+            $this->success(['students' => [], 'standing_ready' => false]);
+            return;
+        }
+        $standing = (string) $this->query('standing', '');
+        $where = in_array($standing, PromotionService::GRAYED, true) ? 's.standing = ?' : "s.standing IN ('completed_o','completed_a','left')";
+        $stmt = $this->db->prepare(
+            "SELECT s.id, s.admission_number, s.first_name, s.last_name, s.gender, s.standing, s.standing_changed_at,
+                    c.name AS class_name, c.stream_name, ay.name AS academic_year
+             FROM students s
+             LEFT JOIN classes c ON c.id = s.class_id
+             LEFT JOIN academic_years ay ON ay.id = c.academic_year_id
+             WHERE s.deleted_at IS NULL AND {$where}
+             ORDER BY s.standing, c.name, c.stream_name, s.last_name, s.first_name"
+        );
+        $stmt->execute(in_array($standing, PromotionService::GRAYED, true) ? [$standing] : []);
+        $this->success(['students' => $stmt->fetchAll(), 'standing_ready' => true]);
+    }
+
+    /**
+     * Finished S.4s staying on: into an S.5 class with the subjects (departments) they take.
+     * POST /admin/promotion/assign {student_ids[], to_class_id, department_ids[], term_id?}
+     */
+    public function assign(): void
+    {
+        if (!$this->isAdmin()) {
+            $this->forbidden();
+            return;
+        }
+        if (!PromotionService::hasStanding($this->db)) {
+            $this->error('This school needs its database updates first (ask the developers to run them), then try again.', 409);
+            return;
+        }
+        $data = $this->input();
+        $studentIds = array_values(array_filter(array_map('intval', (array) ($data['student_ids'] ?? []))));
+        $departmentIds = array_values(array_filter(array_map('intval', (array) ($data['department_ids'] ?? []))));
+        $toClassId = (int) ($data['to_class_id'] ?? 0);
+        if (!$studentIds) {
+            $this->validationError(['student_ids' => 'Choose at least one learner.']);
+            return;
+        }
+        if (!$departmentIds) {
+            $this->validationError(['department_ids' => 'Choose the subjects they will take.']);
+            return;
+        }
+        if (!$this->classExists($toClassId)) {
+            $this->validationError(['to_class_id' => 'Choose the class they are going to.']);
+            return;
+        }
+        $in = implode(',', array_fill(0, count($departmentIds), '?'));
+        $found = $this->db->prepare("SELECT COUNT(*) FROM departments WHERE id IN ({$in}) AND deleted_at IS NULL");
+        $found->execute($departmentIds);
+        if ((int) $found->fetchColumn() !== count($departmentIds)) {
+            $this->validationError(['department_ids' => 'One of those subjects no longer exists.']);
+            return;
+        }
+
+        try {
+            $this->db->beginTransaction();
+            $result = (new PromotionService($this->db))->assignToClass(
+                $studentIds, $toClassId, $departmentIds, !empty($data['term_id']) ? (int) $data['term_id'] : null, $this->getCurrentUserId()
+            );
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log('Assign to class failed: ' . $e->getMessage());
+            $this->error('Nothing was changed: the assignment failed.', 500);
+            return;
+        }
+        $message = "{$result['assigned']} learner(s) put in the class with " . count($departmentIds) . ' subject(s).';
+        if ($result['skipped']) {
+            $message .= ' ' . count($result['skipped']) . ' skipped: they are not waiting for S.5.';
+        }
+        $this->success($result, $message);
+    }
+
+    /**
+     * An admin marks learners as having left the school (grayed: they still sign in and see their
+     * work, but hand in nothing).
+     * POST /admin/promotion/left {student_ids[]}
+     */
+    public function markLeft(): void
+    {
+        if (!$this->isAdmin()) {
+            $this->forbidden();
+            return;
+        }
+        if (!PromotionService::hasStanding($this->db)) {
+            $this->error('This school needs its database updates first (ask the developers to run them), then try again.', 409);
+            return;
+        }
+        $ids = array_values(array_filter(array_map('intval', (array) ($this->input()['student_ids'] ?? []))));
+        if (!$ids) {
+            $this->validationError(['student_ids' => 'Choose at least one learner.']);
+            return;
+        }
+        $service = new PromotionService($this->db);
+        $check = $this->db->prepare("SELECT id FROM students WHERE id = ? AND deleted_at IS NULL AND standing = 'active'");
+        $done = 0;
+        try {
+            $this->db->beginTransaction();
+            foreach ($ids as $id) {
+                $check->execute([$id]);
+                if ($check->fetchColumn()) {
+                    $service->gray($id, 'left');
+                    $done++;
+                }
+            }
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log('Mark left failed: ' . $e->getMessage());
+            $this->error('Nothing was changed.', 500);
+            return;
+        }
+        $this->success(['marked' => $done], "{$done} learner(s) marked as left the school.");
+    }
+
+    /** [fromId, toId], or the message to show */
+    private function yearPair(int $fromId, int $toId): array|string
+    {
+        if (!$fromId || !$toId) {
+            return 'Choose the year you are leaving and the year you are going into.';
+        }
+        if ($fromId === $toId) {
+            return 'The new year must be a different academic year. Add next year under Academic Years first.';
+        }
+        if ($this->academicYearName($fromId) === null || $this->academicYearName($toId) === null) {
+            return 'Academic year not found.';
+        }
+        return [$fromId, $toId];
+    }
+
+    private function recentRuns(): array
+    {
+        if (!\eSpace\App\Support\Schema::hasTable($this->db, 'promotion_runs')) {
+            return [];
+        }
+        return $this->db->query(
+            "SELECT r.id, r.promoted, r.completed_o, r.completed_a, r.skipped, r.run_at, fy.name AS from_year, ty.name AS to_year, u.username AS run_by
+             FROM promotion_runs r
+             LEFT JOIN academic_years fy ON fy.id = r.from_academic_year_id
+             LEFT JOIN academic_years ty ON ty.id = r.to_academic_year_id
+             LEFT JOIN users u ON u.id = r.run_by
+             ORDER BY r.id DESC LIMIT 5"
+        )->fetchAll();
     }
 
     /**

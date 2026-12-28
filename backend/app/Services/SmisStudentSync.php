@@ -17,11 +17,18 @@ use eSpace\App\Support\StudentAccess;
  *    their level - O Level (S.1-S.4): MTC, BIO, CHEM, PHY, HIST, GEOG, ENG; A Level (S.5-S.6): GP -
  *    so they see those departments' published work straight away.
  *  - In both: login details (username, password) and names are never touched. If SMIS has them in
- *    another class or stream, their class and this year's active enrolments move with them (and a
- *    change of level adds the new level's compulsory departments).
- *  - In eSpace but no longer in SMIS: suspended - account deactivated (cannot sign in) and active
- *    enrolments withdrawn. What was withdrawn is recorded, so a student who reappears in SMIS is
- *    restored exactly. Students an admin deactivated by hand are never reactivated by the sync.
+ *    another stream of the same class, their class and this year's active enrolments move with them.
+ *  - SMIS promoted them (a higher class, or the same class in a new year): Tusome just follows, the
+ *    way the Promote button does (PromotionService::moveTo) - old enrolments closed as 'promoted',
+ *    so they keep all their old work; new ones opened in the SMIS class. Moving from O to A Level
+ *    gives them the A Level compulsory departments only (their subjects come by bulk assign).
+ *    SMIS showing a lower class than Tusome is taken as SMIS not having promoted yet: left alone.
+ *  - Finished S.4 (grayed) and SMIS now has them in S.5/S.6: they stayed on, so they go in.
+ *  - In Tusome but no longer in SMIS: grayed, not shut out - they still sign in and see their
+ *    work but hand in nothing (Middleware\StandingGuard). Last in S.6: finished A Level; S.4:
+ *    finished O Level; any other class: left the school. What was closed is recorded, so one who
+ *    reappears in SMIS is restored exactly. Students an admin deactivated by hand are never
+ *    reactivated by the sync.
  *  - Content-only accounts are excluded from roster matching and suspension; they are not school
  *    register members.
  *
@@ -100,7 +107,7 @@ class SmisStudentSync
         $runId = (int) $this->db->lastInsertId();
 
         try {
-            $result = $this->sync($runId);
+            $result = $this->sync($runId, $startedBy);
             $this->finish($runId, 'success', $result['counts'], $result['message'], $result['details']);
             return ['ok' => true, 'message' => $result['message'], 'run' => $this->runRow($runId)];
         } catch (\Throwable $e) {
@@ -116,7 +123,7 @@ class SmisStudentSync
         }
     }
 
-    private function sync(int $runId): array
+    private function sync(int $runId, ?int $startedBy = null): array
     {
         $roster = $this->fetchRoster();
 
@@ -125,16 +132,20 @@ class SmisStudentSync
             throw new \RuntimeException('There is no current academic year. Set one first (Academic Years).');
         }
         $departments = $this->compulsoryDepartments();
+        if (!PromotionService::hasStanding($this->db)) {
+            throw new \RuntimeException('This school needs its database updates first (189_student_standing). Nothing was changed.');
+        }
+        $promotion = new PromotionService($this->db);
 
         $students = [];
         $contentOnlyFilter = StudentAccess::hasColumn($this->db, 'is_content_only') ? ' AND s.is_content_only = 0' : '';
         foreach ($this->db->query(
-            "SELECT s.id, s.admission_number, s.is_active, s.class_id, c.name AS class_name, c.stream_name, c.level
+            "SELECT s.id, s.admission_number, s.is_active, s.standing, s.class_id, c.name AS class_name, c.stream_name, c.level, c.academic_year_id
              FROM students s LEFT JOIN classes c ON c.id = s.class_id WHERE s.deleted_at IS NULL{$contentOnlyFilter}"
         )->fetchAll(\PDO::FETCH_ASSOC) as $s) {
             $students[$this->key((string) $s['admission_number'])] = $s;
         }
-        $activeCount = count(array_filter($students, fn ($s) => (int) $s['is_active'] === 1));
+        $activeCount = count(array_filter($students, fn ($s) => (int) $s['is_active'] === 1 && $s['standing'] === 'active'));
         if (count($roster) < self::MIN_ROSTER_SHARE * $activeCount) {
             throw new \RuntimeException(sprintf(
                 'SMIS returned only %d students but eSpace has %d active. That looks like an SMIS problem, so nothing was changed.',
@@ -143,8 +154,8 @@ class SmisStudentSync
         }
         $suspendedBySync = array_flip(array_map('intval', $this->db->query("SELECT student_id FROM student_sync_suspensions")->fetchAll(\PDO::FETCH_COLUMN)));
 
-        $counts = ['fetched' => count($roster), 'created' => 0, 'enrolled' => 0, 'moved' => 0, 'suspended' => 0, 'reactivated' => 0];
-        $details = ['created' => [], 'moved' => [], 'suspended' => [], 'reactivated' => []];
+        $counts = ['fetched' => count($roster), 'created' => 0, 'enrolled' => 0, 'moved' => 0, 'promoted' => 0, 'suspended' => 0, 'reactivated' => 0];
+        $details = ['created' => [], 'moved' => [], 'promoted' => [], 'behind' => [], 'suspended' => [], 'reactivated' => []];
 
         $this->db->beginTransaction();
 
@@ -180,14 +191,50 @@ class SmisStudentSync
 
             $studentId = (int) $existing['id'];
 
-            // came back to SMIS after the sync suspended them: restore what the sync took away
-            if ((int) $existing['is_active'] === 0 && isset($suspendedBySync[$studentId])) {
+            // came back to SMIS after the sync grayed (or, before, suspended) them: restore what it took away
+            if (isset($suspendedBySync[$studentId]) && ((int) $existing['is_active'] === 0 || $existing['standing'] !== 'active')) {
                 $this->reactivate($studentId);
+                $existing['is_active'] = 1;
+                $existing['standing'] = 'active';
                 $counts['reactivated']++;
                 $details['reactivated'][] = $label;
             }
 
-            // another class or stream in SMIS: move them (logins and names untouched)
+            $rosterNumber = (int) PromotionService::classNumber($className);
+            $haveNumber = PromotionService::classNumber($existing['class_name'] ?? null);
+
+            if ($existing['standing'] !== 'active') {
+                // finished O Level, and SMIS has them in A Level: they stayed on
+                if ($existing['standing'] === 'completed_o' && $rosterNumber >= 5) {
+                    $counts['enrolled'] += $promotion->moveTo($studentId, $classId, $departments['A Level'], null, $startedBy);
+                    $counts['promoted']++;
+                    $details['promoted'][] = "{$r['regNo']} {$r['name']}: finished S.4 -> {$className}-{$r['stream']} (give them their A Level subjects)";
+                }
+                // otherwise SMIS has not caught up with them finishing yet: leave them grayed
+                continue;
+            }
+            if ((int) $existing['class_id'] === $classId) {
+                continue;
+            }
+            $from = $existing['class_name'] ? $existing['class_name'] . ($existing['stream_name'] ? '-' . $existing['stream_name'] : '') : 'no class';
+            $sameYear = (int) ($existing['academic_year_id'] ?? 0) === (int) $year['id'];
+
+            // SMIS lower than Tusome: SMIS has not promoted yet. Never moved down by the sync.
+            if ($haveNumber !== null && $rosterNumber < $haveNumber) {
+                $details['behind'][] = "{$r['regNo']} {$r['name']}: SMIS has {$className}-{$r['stream']}, Tusome has {$from}. Left as is (move them by hand if they are repeating).";
+                continue;
+            }
+
+            // SMIS promoted them, or it is a new year: follow, keeping their old work
+            if ($haveNumber !== null && ($rosterNumber > $haveNumber || !$sameYear)) {
+                $levelChanged = ($existing['level'] ?? null) !== $level;
+                $counts['enrolled'] += $promotion->moveTo($studentId, $classId, $levelChanged ? $departments[$level] : null, null, $startedBy);
+                $counts['promoted']++;
+                $details['promoted'][] = "{$r['regNo']} {$r['name']}: {$from} -> {$className}-{$r['stream']}";
+                continue;
+            }
+
+            // another stream (or no class before): move them (logins and names untouched)
             if ((int) $existing['class_id'] !== $classId) {
                 $moveStudent->execute([$classId, $studentId]);
                 $moveEnrollments->execute([$classId, $studentId, $year['name']]);
@@ -200,45 +247,43 @@ class SmisStudentSync
             }
         }
 
-        // in eSpace, active, but no longer in SMIS: suspend
-        $withdraw = $this->db->prepare(
-            "UPDATE student_department_enrollments SET status = 'withdrawn', end_date = CURDATE(), updated_at = NOW()
-             WHERE student_id = ? AND status = 'active' AND deleted_at IS NULL"
-        );
-        $activeEnrollments = $this->db->prepare("SELECT id FROM student_department_enrollments WHERE student_id = ? AND status = 'active' AND deleted_at IS NULL");
-        $deactivate = $this->db->prepare("UPDATE students SET is_active = 0, updated_at = NOW() WHERE id = ?");
+        // in Tusome, active, but no longer in SMIS: grayed (they still sign in and see their work)
         $record = $this->db->prepare(
             "INSERT INTO student_sync_suspensions (student_id, run_id, suspended_at, enrollment_ids) VALUES (?, ?, NOW(), ?)
              ON DUPLICATE KEY UPDATE run_id = VALUES(run_id), suspended_at = NOW(), enrollment_ids = VALUES(enrollment_ids)"
         );
+        $gone = ['completed_a' => 'finished S.6', 'completed_o' => 'finished S.4', 'left' => 'left the school'];
         foreach ($students as $key => $s) {
-            if (isset($roster[$key]) || (int) $s['is_active'] !== 1) {
+            if (isset($roster[$key]) || (int) $s['is_active'] !== 1 || $s['standing'] !== 'active') {
                 continue;
             }
             $studentId = (int) $s['id'];
-            $activeEnrollments->execute([$studentId]);
-            $ids = array_map('intval', $activeEnrollments->fetchAll(\PDO::FETCH_COLUMN));
-            $withdraw->execute([$studentId]);
-            $deactivate->execute([$studentId]);
+            $standing = PromotionService::standingWhenGone($s['class_name'] ?? null);
+            $ids = $promotion->gray($studentId, $standing);
             $record->execute([$studentId, $runId, json_encode($ids)]);
             $counts['suspended']++;
-            $details['suspended'][] = $s['admission_number'];
+            $details['suspended'][] = "{$s['admission_number']} ({$gone[$standing]})";
         }
 
         $this->db->commit();
 
         $parts = [];
-        foreach (['created' => 'new students added', 'moved' => 'moved to their SMIS class/stream', 'suspended' => 'suspended (no longer in SMIS)', 'reactivated' => 'reactivated'] as $k => $text) {
+        foreach (['created' => 'new students added', 'promoted' => 'moved up as SMIS promoted them', 'moved' => 'moved to their SMIS stream', 'suspended' => 'grayed (no longer in SMIS: they can still sign in and see their work)', 'reactivated' => 'back in SMIS and active again'] as $k => $text) {
             if ($counts[$k]) {
                 $parts[] = "{$counts[$k]} {$text}";
             }
         }
+        if ($details['behind']) {
+            $parts[] = count($details['behind']) . ' left in a higher class than SMIS shows (SMIS has not promoted them yet)';
+        }
         $message = 'Sync complete: ' . ($parts ? implode(', ', $parts) : 'everything already matched SMIS') . ". {$counts['fetched']} students in SMIS.";
+        // the runs table has one "moved" column: promotions count as moves there
+        $counts['moved'] += $counts['promoted'];
         return ['counts' => $counts, 'message' => $message, 'details' => $details];
     }
 
     /** RegNo => [regNo, name, class, stream], from the SMIS API */
-    private function fetchRoster(): array
+    protected function fetchRoster(): array
     {
         $url = (string) (Config::get('SMIS_STUDENTS_API_URL') ?: self::DEFAULT_URL);
         $ch = curl_init($url);
@@ -345,12 +390,12 @@ class SmisStudentSync
         $ids = json_decode((string) $stmt->fetchColumn(), true) ?: [];
         $restore = $this->db->prepare(
             "UPDATE IGNORE student_department_enrollments SET status = 'active', end_date = NULL, updated_at = NOW()
-             WHERE id = ? AND student_id = ? AND status = 'withdrawn' AND deleted_at IS NULL"
+             WHERE id = ? AND student_id = ? AND status IN ('withdrawn', 'completed', 'transferred') AND deleted_at IS NULL"
         );
         foreach ($ids as $id) {
             $restore->execute([(int) $id, $studentId]);
         }
-        $this->db->prepare("UPDATE students SET is_active = 1, updated_at = NOW() WHERE id = ?")->execute([$studentId]);
+        $this->db->prepare("UPDATE students SET is_active = 1, standing = 'active', standing_changed_at = NOW(), updated_at = NOW() WHERE id = ?")->execute([$studentId]);
         $this->db->prepare("DELETE FROM student_sync_suspensions WHERE student_id = ?")->execute([$studentId]);
     }
 

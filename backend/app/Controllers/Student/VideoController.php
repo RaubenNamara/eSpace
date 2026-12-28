@@ -52,7 +52,7 @@ class VideoController extends Controller
             WHERE sde.student_id = :student_id
               AND sde.department_id = v.department_id
               AND sde.deleted_at IS NULL
-              AND sde.status = 'active'
+              AND " . \eSpace\App\Support\StudentAccess::keptEnrollmentSql() . "
               AND (
                 (v.class_id IS NULL AND v.class_group_name IS NULL)
                 OR sde.class_id = v.class_id

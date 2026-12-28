@@ -1,8 +1,13 @@
 <template>
   <div class="w-full">
     <div>
-      <PageHeader title="Student promotion" description="Advance students from one class to the next while keeping their full enrollment history." icon="trend" accent="indigo">
+      <PageHeader title="Student promotion" description="Move learners on at the end of the year. Everyone keeps their past work, assessments and eNotes." icon="trend" accent="indigo">
       </PageHeader>
+
+      <YearEndPromotion :years="academicYears" :terms="terms" :classes="classes" @changed="onYearEndChanged" />
+
+      <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-1">Move chosen learners</h3>
+      <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">For one class at a time: learners repeating, changing stream, or leaving the school.</p>
 
       <!-- Setup -->
       <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6 border border-gray-100 dark:border-gray-700">
@@ -142,6 +147,14 @@
         >
           {{ promoting ? 'Promoting...' : `Confirm Promotion (${preview?.eligible.length || 0})` }}
         </button>
+        <button
+          @click="markLeft"
+          :disabled="selectedStudentIds.length === 0 || markingLeft"
+          class="px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+          title="They can still sign in and open their work, but cannot hand anything in"
+        >
+          {{ markingLeft ? 'Saving...' : `Mark as left the school (${selectedStudentIds.length})` }}
+        </button>
       </div>
 
       <!-- History -->
@@ -182,6 +195,7 @@
 
 <script setup lang="ts">
 import PageHeader from '@/components/ui/PageHeader.vue'
+import YearEndPromotion from '@/components/admin/YearEndPromotion.vue'
 import { ref, computed, onMounted } from 'vue'
 import { apiService } from '../../services/api'
 import { useToastStore } from '@/stores/toast'
@@ -375,6 +389,31 @@ const confirmPromotion = async () => {
     toast.error(error.response?.data?.message || 'Failed to promote students')
   } finally {
     promoting.value = false
+  }
+}
+
+// the year-end button or the S.5 assign changed classes and learners
+const onYearEndChanged = async () => {
+  await Promise.all([fetchClasses(), fetchHistory(), fetchStudents()])
+}
+
+// Changed school: grayed - they still sign in and read their work, but hand in nothing
+const markingLeft = ref(false)
+const markLeft = async () => {
+  const n = selectedStudentIds.value.length
+  if (!n) return
+  if (!await confirmDialog.open({ title: 'Mark as left the school', message: `Mark ${n} learner(s) as having left? They can still sign in and open their work, but cannot hand anything in.`, confirmLabel: 'Mark as left' })) return
+  markingLeft.value = true
+  try {
+    const response = await apiService.post('/admin/promotion/left', { student_ids: selectedStudentIds.value })
+    toast.success(response.data.message || 'Done')
+    selectedStudentIds.value = []
+    resetPreview()
+    await fetchStudents()
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || 'Nothing was changed')
+  } finally {
+    markingLeft.value = false
   }
 }
 

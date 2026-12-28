@@ -305,6 +305,8 @@ class AuthService extends Service
             $userData['all_classes_access'] = !empty($user['all_classes_access']);
             $userData['can_use_chat'] = array_key_exists('can_use_chat', $user) ? (bool) $user['can_use_chat'] : true;
             $userData['can_view_classmates'] = array_key_exists('can_view_classmates', $user) ? (bool) $user['can_view_classmates'] : true;
+            $userData['standing'] = (string) ($user['standing'] ?? 'active');
+            $userData['read_only_reason'] = \eSpace\App\Middleware\StandingGuard::messageFor($userData['standing']);
         }
         
         // Add teacher_id for HODs who are also teachers

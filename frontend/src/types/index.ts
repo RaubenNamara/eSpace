@@ -18,6 +18,8 @@ export interface User {
   all_classes_access?: boolean
   can_use_chat?: boolean
   can_view_classmates?: boolean
+  standing?: 'active' | 'completed_o' | 'completed_a' | 'left' // students: grayed (read-only) when not active
+  read_only_reason?: string | null
   must_change_password?: boolean // Teachers only - still on a temporary/admin-set password
 }
 

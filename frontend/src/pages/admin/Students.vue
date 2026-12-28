@@ -104,7 +104,8 @@
         <span class="capitalize text-gray-600 dark:text-gray-300">{{ row.gender || '-' }}</span>
       </template>
       <template #cell-is_active="{ row }">
-        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold" :class="row.is_active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'">{{ row.is_active ? 'Active' : 'Inactive' }}</span>
+        <span v-if="row.is_active && row.standing && row.standing !== 'active'" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300" :title="'Grayed: signs in and reads their work, hands in nothing'">{{ standingLabel(row.standing) }}</span>
+        <span v-else class="px-2 py-0.5 rounded-full text-[11px] font-semibold" :class="row.is_active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'">{{ row.is_active ? 'Active' : 'Inactive' }}</span>
       </template>
       <template #actions="{ row }">
         <ActionMenu :label="`Actions for ${row.name}`" :items="[
@@ -420,6 +421,7 @@ interface Student {
   first_name: string
   last_name: string
   is_active: number
+  standing?: string
   created_at: string
   class_id?: number
   class_name?: string
@@ -529,12 +531,16 @@ const rows = computed(() => students.value.map(s => ({
   name: niceName(`${s.first_name} ${s.last_name}`),
   class: s.class_name ? (s.stream_name ? `${s.class_name}-${s.stream_name}` : s.class_name) : ''
 })))
+// finished S.4/S.6 or left: they sign in and read their work, but hand in nothing
+const isGrayed = (s: { standing?: string }) => !!s.standing && s.standing !== 'active'
+const standingLabel = (st: string) => ({ completed_o: 'Finished S.4', completed_a: 'Finished S.6', left: 'Left school' } as Record<string, string>)[st] || st
 const inClass = computed(() => rows.value.filter(s => !classFilter.value || String(s.class_id) === String(classFilter.value)))
 const statItems = computed<StatItem[]>(() => [
   { label: 'Students', value: inClass.value.length.toLocaleString(), key: 'all', tone: 'indigo' },
   { label: 'Girls', value: inClass.value.filter(s => s.gender === 'female').length.toLocaleString(), key: 'female', tone: 'violet' },
   { label: 'Boys', value: inClass.value.filter(s => s.gender === 'male').length.toLocaleString(), key: 'male', tone: 'sky' },
   { label: 'Inactive', value: inClass.value.filter(s => !s.is_active).length.toLocaleString(), key: 'inactive', tone: 'gray' },
+  { label: 'Finished or left', value: inClass.value.filter(s => isGrayed(s)).length.toLocaleString(), key: 'grayed', tone: 'gray', hint: 'read-only' },
   { label: 'No class', value: inClass.value.filter(s => !s.class_id).length.toLocaleString(), key: 'noclass', tone: 'amber', hint: 'need placing' }
 ])
 const shown = computed(() => inClass.value.filter(s => {
@@ -542,6 +548,7 @@ const shown = computed(() => inClass.value.filter(s => {
     case 'female': return s.gender === 'female'
     case 'male': return s.gender === 'male'
     case 'inactive': return !s.is_active
+    case 'grayed': return isGrayed(s)
     case 'noclass': return !s.class_id
     default: return true
   }

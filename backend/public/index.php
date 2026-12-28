@@ -131,6 +131,14 @@ if ($demoBlocked !== null) {
     exit;
 }
 
+// A grayed learner (finished S.4/S.6, or left) reads their old work but changes nothing
+$standingBlocked = \eSpace\App\Middleware\StandingGuard::check();
+if ($standingBlocked !== null) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => $standingBlocked, 'read_only' => true]);
+    exit;
+}
+
 // Load routes
 require_once __DIR__ . '/../routes/api.php';
 
