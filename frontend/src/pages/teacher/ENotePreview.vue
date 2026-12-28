@@ -230,6 +230,15 @@
           </svg>
         </button>
 
+        <!-- Page style: a student reads on the teacher's page or any other paper they like -->
+        <NotesStylePicker
+          v-if="isStudentMode && currentPage"
+          v-model="readStyle"
+          compact
+          align-right
+          :options="READ_STYLES"
+          button-class="p-1.5 rounded-lg bg-white dark:bg-gray-700 ring-1 ring-[#ecdfbd] dark:ring-gray-600 hover:bg-[#fff8e8] dark:hover:bg-gray-600 transition-colors"
+        />
         <!-- Reading focus overlay picker - a colored tint over the page, common reading-focus aid. -->
         <div v-if="currentPage" class="relative">
           <button
@@ -600,7 +609,7 @@
                        edge now turns the page on phones too. -->
                   <!-- Pages look like the pages of the book that opened on the shelf: cream paper, a
                        serif title over a gold rule, the page number as a small label -->
-                  <div v-for="(page, pageIdx) in pages" :key="page.id" class="enote-flip-page enote-paper">
+                  <div v-for="(page, pageIdx) in pages" :key="page.id" class="enote-flip-page enote-paper" :class="pagePaperClass">
                     <!-- page-flip sets display on the page element itself, so the column layout that
                          pushes the footer to the foot of a short page lives on this inner wrapper -->
                     <div class="enote-page-inner enote-sheet">
@@ -608,7 +617,7 @@
                       <h2 v-if="hasMeaningfulTitle(page.title)" class="paper-title">
                         {{ page.title }}
                       </h2>
-                      <div class="prose dark:prose-invert max-w-none enote-doc" :class="{ 'notebook-paper rounded-lg': topic?.page_style === 'notebook' }">
+                      <div class="prose dark:prose-invert max-w-none enote-doc" :class="docPaperClass">
                         <!-- Every page, the one being read included, is drawn the same way, so a
                              highlight lands on the same words wherever it was made; the AI Tutor
                              marks its paragraph on this drawn page (see markTutorBlocks) -->
@@ -879,6 +888,14 @@
         </svg>
       </button>
 
+      <div v-if="isStudentMode" class="fixed top-2 left-1/2 -translate-x-1/2 sm:top-3 z-50">
+        <NotesStylePicker
+          v-model="readStyle"
+          compact
+          :options="READ_STYLES"
+          button-class="flex items-center p-2 rounded-full bg-gray-900/40 hover:bg-gray-900/60 backdrop-blur-sm shadow-lg transition-colors"
+        />
+      </div>
       <button
         @click="exitReadMode"
         class="fixed top-2 right-2 sm:top-4 sm:right-4 z-50 flex items-center gap-1.5 pl-3 pr-3.5 py-2 rounded-full bg-gray-900/40 hover:bg-gray-900/60 text-white backdrop-blur-sm shadow-lg transition-colors"
@@ -1121,6 +1138,8 @@ import { fastPictures, loadPictureFacts, pictureSrcs, onPictureLoaded, onPicture
 import { resolveAssetUrl } from '@/utils/url'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { useReadModeStore } from '@/stores/readMode'
+import NotesStylePicker from '@/components/enotes/NotesStylePicker.vue'
+import { READ_STYLES, useReadStyle, type NotesStyle } from '@/composables/useNotesStyle'
 import { applyHighlights, rangeToOffsets, removeHighlightMark, type StoredHighlight } from '@/utils/textHighlight'
 import AITutorPlayer from '@/components/enotes/AITutorPlayer.vue'
 import AiTutorDrawer from '@/components/tusomeAi/AiTutorDrawer.vue'
@@ -1151,6 +1170,17 @@ const topicId = computed(() => parseInt(route.params.id as string))
 const previewRole = computed(() => route.meta.previewRole as string | undefined)
 const isPreviewMode = computed(() => !!previewRole.value)
 const isStudentMode = computed(() => route.meta.studentMode === true)
+// How the pages look: the teacher's choice (the printed book or the notebook), or - for a student -
+// any other paper they pick from the toolbar, remembered on their device
+const readStyle = useReadStyle()
+const pagePaper = computed<NotesStyle>(() => {
+  const teachers: NotesStyle = topic.value?.page_style === 'notebook' ? 'notebook' : 'plain'
+  return isStudentMode.value && readStyle.value !== 'teacher' ? readStyle.value : teachers
+})
+// The paper covers the whole page (pp-*, note-styles.css); the writing keeps its own lines where it
+// has them (notebook, revision cards), stretched to the foot of the page so they line up with it
+const docPaperClass = computed(() => pagePaper.value === 'plain' ? '' : pagePaper.value === 'notebook' ? 'notebook-paper' : `ns-read ns-read-${pagePaper.value}`)
+const pagePaperClass = computed(() => pagePaper.value === 'plain' ? '' : `pp pp-${pagePaper.value}`)
 
 // A page's Virtual Lab experiment: a student opens the one set for their class (the teacher's
 // experiment reaches a class as an assignment); a teacher, HOD or admin practises it

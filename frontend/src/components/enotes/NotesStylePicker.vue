@@ -1,13 +1,15 @@
 <template>
-  <!-- Pick how your own summaries look: a button showing the current paper, and a list of every
-       paper with a small sample of each. compact = an icon-sized button (the summary box). -->
+  <!-- Pick a paper: a button showing the current one, and a list of every paper with a small
+       sample of each. Used for a student's own summaries and for how they read an eNote (that
+       list adds "As your teacher set it"). compact = an icon-sized button; buttonClass replaces
+       the button's own look (the reader's toolbar). -->
   <div ref="root" class="relative inline-flex">
     <button
       type="button"
       class="inline-flex items-center gap-2 transition-colors"
-      :class="compact
+      :class="buttonClass || (compact
         ? 'p-1 rounded-lg text-gray-500 hover:bg-black/5 dark:hover:bg-white/10'
-        : 'pl-2 pr-3 py-1.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:border-indigo-300'"
+        : 'pl-2 pr-3 py-1.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:border-indigo-300')"
       :title="`Page style: ${current.label}`"
       aria-haspopup="listbox"
       :aria-expanded="open"
@@ -30,7 +32,7 @@
         :style="place"
         @keydown.esc="open = false"
       >
-        <li v-for="s in NOTES_STYLES" :key="s.id">
+        <li v-for="s in list_" :key="s.id">
           <button
             type="button"
             role="option"
@@ -55,10 +57,12 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { NOTES_STYLES, notesStyleOption, type NotesStyle } from '@/composables/useNotesStyle'
+import { NOTES_STYLES } from '@/composables/useNotesStyle'
 
-const props = withDefaults(defineProps<{ compact?: boolean; up?: boolean; alignRight?: boolean }>(), { compact: false, up: false, alignRight: false })
-const model = defineModel<NotesStyle>({ required: true })
+interface Option { id: string; label: string; hint: string; hand: boolean }
+const props = withDefaults(defineProps<{ compact?: boolean; up?: boolean; alignRight?: boolean; options?: Option[]; buttonClass?: string }>(), { compact: false, up: false, alignRight: false, options: undefined, buttonClass: '' })
+const model = defineModel<string>({ required: true })
+const list_ = computed<Option[]>(() => props.options ?? NOTES_STYLES)
 
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
@@ -67,7 +71,7 @@ const place = ref<Record<string, string>>({})
 
 // Where the list goes: under (or over) the button, kept inside the screen
 const WIDTH = 256
-const HEIGHT = 6 * 52 + 12
+const HEIGHT = () => list_.value.length * 52 + 12
 const position = () => {
   const r = root.value?.getBoundingClientRect()
   if (!r) return
@@ -76,15 +80,15 @@ const position = () => {
   let left = props.alignRight ? r.right - WIDTH : r.left
   left = Math.max(8, Math.min(left, vw - WIDTH - 8))
   const below = vh - r.bottom
-  const goUp = props.up ? r.top > HEIGHT + 8 || r.top > below : below < HEIGHT + 8 && r.top > below
+  const goUp = props.up ? r.top > HEIGHT() + 8 || r.top > below : below < HEIGHT() + 8 && r.top > below
   place.value = goUp
     ? { left: `${left}px`, bottom: `${vh - r.top + 8}px` }
     : { left: `${left}px`, top: `${r.bottom + 8}px` }
 }
 watch(open, (o) => { if (o) position() })
-const current = computed(() => notesStyleOption(model.value))
+const current = computed(() => list_.value.find(o => o.id === model.value) ?? list_.value[0])
 
-const pick = (id: NotesStyle) => {
+const pick = (id: string) => {
   model.value = id
   open.value = false
 }

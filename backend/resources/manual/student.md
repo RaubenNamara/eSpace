@@ -62,6 +62,22 @@ Keywords: highlight, colour, mark text
 
 Tip: Only you see your highlights.
 
+## Changing how eNote pages look
+Q: Can I read my notes in notebook style?
+Q: How do I change the page style of my eNotes?
+Q: Can I read eNotes on squared paper, sticky notes or revision cards?
+Keywords: page style, notebook, squared, graph paper, dotted, sticky notes, revision cards, printed book, look of notes, paper
+
+Your teacher chooses how each topic's pages look, but you can read them on the paper you like best.
+
+1. Open an eNote.
+2. In the bar at the top of the book, tap the small paper button (it shows the paper you are reading on).
+3. Pick one: **As your teacher set it**, **Printed book**, **Notebook**, **Squared**, **Dotted**, **Sticky notes** or **Revision cards**.
+4. The pages change straight away. Tusome remembers your choice on this device for every eNote you open.
+
+Tip: In Read Mode the same paper button sits at the top of the screen, over the middle of the book.
+Tip: Pick **As your teacher set it** to go back to the page your teacher chose.
+
 ## Read Mode (full screen)
 Q: How do I read in full screen?
 Q: What is Read Mode?

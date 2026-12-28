@@ -139,3 +139,193 @@
     repeating-linear-gradient(to bottom, transparent 0, transparent calc(0.36rem - 1px), rgba(96, 165, 250, 0.5) calc(0.36rem - 1px), rgba(96, 165, 250, 0.5) 0.36rem);
 }
 .dark .ns-swatch-notebook { background-color: #1b2130; }
+
+/* ---- Reading an eNote on another paper (ENotePreview, a student's own choice) ----
+   The paper goes on the page's writing (.enote-doc), as the teacher's notebook page does. */
+.ns-swatch-teacher {
+  background:
+    linear-gradient(#c9a96b, #c9a96b) 0.3rem 0.45rem / 1.1rem 1.5px no-repeat,
+    linear-gradient(rgba(43, 33, 22, 0.25), rgba(43, 33, 22, 0.25)) 0.3rem 0.8rem / 1.5rem 1px no-repeat,
+    linear-gradient(rgba(43, 33, 22, 0.25), rgba(43, 33, 22, 0.25)) 0.3rem 1.05rem / 1.2rem 1px no-repeat,
+    #f8f0dc;
+}
+.dark .ns-swatch-teacher { background-color: #2a2418; }
+
+html .enote-doc.ns-read {
+  --ns-ink: #14307d;
+  --ns-head: #1b3fa0;
+  border-radius: 0.6rem;
+  padding: 0.6rem 1.1rem 1rem;
+  color: var(--ns-ink) !important;
+}
+html .enote-doc.ns-read :is(p, li, td, th, blockquote, span, strong, em, b, i) { color: inherit !important; }
+html .enote-doc.ns-read :is(h1, h2, h3, h4, h5, h6) { color: var(--ns-head) !important; }
+html .enote-doc.ns-read li::marker { color: var(--ns-head); }
+html .enote-doc.ns-read :is(table, th, td) { border-color: rgba(27, 63, 160, 0.2) !important; }
+html .enote-doc.ns-read :is(th, thead tr) { background: rgba(255, 255, 255, 0.45) !important; }
+/* the handwritten papers */
+html .enote-doc:is(.ns-read-squared, .ns-read-dotted, .ns-read-sticky),
+html .enote-doc:is(.ns-read-squared, .ns-read-dotted, .ns-read-sticky) :is(p, li, td, th, blockquote, h1, h2, h3, h4, h5, h6, strong, em) {
+  font-family: 'Patrick Hand', 'Comic Sans MS', cursive !important;
+}
+/* Patrick Hand is small for its size, so the handwritten papers write a size up */
+html .enote-doc:is(.ns-read-squared, .ns-read-dotted, .ns-read-sticky) { font-size: 1.22rem !important; line-height: 1.55 !important; }
+html .enote-doc:is(.ns-read-squared, .ns-read-dotted, .ns-read-sticky) :is(p, li, td, th, blockquote) { font-size: inherit !important; line-height: inherit !important; }
+html .enote-doc:is(.ns-read-squared, .ns-read-dotted, .ns-read-sticky) :is(h1, h2, h3, h4) { font-weight: 400 !important; line-height: 1.25 !important; }
+html .enote-doc:is(.ns-read-squared, .ns-read-dotted, .ns-read-sticky) h1 { font-size: 1.7em !important; }
+html .enote-doc:is(.ns-read-squared, .ns-read-dotted, .ns-read-sticky) h2 { font-size: 1.45em !important; }
+html .enote-doc:is(.ns-read-squared, .ns-read-dotted, .ns-read-sticky) :is(h3, h4) { font-size: 1.25em !important; }
+html .enote-doc.ns-read-card :is(h1, h2, h3, h4) { font-family: Georgia, 'Times New Roman', serif; }
+
+html .enote-doc.ns-read-squared {
+  --sq: 1.4rem;
+  --sq-fine: rgba(27, 63, 160, 0.1);
+  --sq-bold: rgba(27, 63, 160, 0.2);
+  background-color: #fcfdff;
+  background-image:
+    linear-gradient(var(--sq-bold) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sq-bold) 1px, transparent 1px),
+    linear-gradient(var(--sq-fine) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sq-fine) 1px, transparent 1px);
+  background-size: calc(var(--sq) * 5) calc(var(--sq) * 5), calc(var(--sq) * 5) calc(var(--sq) * 5), var(--sq) var(--sq), var(--sq) var(--sq);
+}
+html .enote-doc.ns-read-dotted {
+  --ns-head: #a87a0c;
+  background-color: #faf5e8;
+  background-image: radial-gradient(circle at 1px 1px, rgba(20, 48, 125, 0.28) 1.1px, transparent 1.5px);
+  background-size: 1.25rem 1.25rem;
+}
+html .enote-doc.ns-read-sticky {
+  --ns-ink: #3b2f0b;
+  --ns-head: #14307d;
+  background: linear-gradient(180deg, #fff3c4 0%, #ffeaa0 100%);
+  box-shadow: 0 12px 20px -14px rgba(90, 64, 0, 0.5), inset 0 -10px 18px -14px rgba(160, 110, 0, 0.35);
+  border-radius: 0.35rem 0.35rem 1.2rem 0.35rem;
+}
+html .enote-doc.ns-read-card {
+  --ns-ink: #1f2937;
+  background-color: #fff;
+  border-top: 6px solid #1b3fa0;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 8px 18px -12px rgba(20, 48, 125, 0.35);
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.55em - 1px), rgba(27, 63, 160, 0.12) calc(1.55em - 1px), rgba(27, 63, 160, 0.12) 1.55em);
+  background-position: 0 0.6rem;
+}
+html.dark .enote-doc.ns-read { --ns-ink: #e5e7eb; --ns-head: #9db3f2; }
+html.dark .enote-doc.ns-read-squared { --sq-fine: rgba(143, 169, 239, 0.08); --sq-bold: rgba(143, 169, 239, 0.16); background-color: #151c2c; }
+html.dark .enote-doc.ns-read-dotted { --ns-ink: #f3ead2; --ns-head: #e9c25a; background-color: #1c1a17; background-image: radial-gradient(circle at 1px 1px, rgba(250, 245, 232, 0.16) 1.1px, transparent 1.5px); }
+html.dark .enote-doc.ns-read-sticky { --ns-ink: #fdf1c7; --ns-head: #f3d77a; background: linear-gradient(180deg, #4a3d12 0%, #3d320e 100%); }
+html.dark .enote-doc.ns-read-card { background-color: #1a2234; border-top-color: #4166d6; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.55em - 1px), rgba(143, 169, 239, 0.1) calc(1.55em - 1px), rgba(143, 169, 239, 0.1) 1.55em); }
+html .enote-doc.ns-read :is(th, thead tr) { color: inherit; }
+html.dark .enote-doc.ns-read :is(th, thead tr) { background: rgba(255, 255, 255, 0.05) !important; }
+
+/* ---- The paper over the whole book page (ENotePreview: .enote-paper.pp-<style>) ----
+   Each keeps the curve into the spine; the writing area stretches to the foot of the page and
+   drops its own box, so the page reads as one sheet of that paper. */
+.enote-paper.pp {
+  --pp-spine-r: linear-gradient(90deg, rgba(30, 30, 40, 0.16) 0, rgba(30, 30, 40, 0.06) 2.5%, rgba(30, 30, 40, 0) 9%);
+  --pp-spine-l: linear-gradient(270deg, rgba(30, 30, 40, 0.16) 0, rgba(30, 30, 40, 0.06) 2.5%, rgba(30, 30, 40, 0) 9%);
+  --pp-none: linear-gradient(transparent, transparent);
+  box-shadow: inset 0 0 30px rgba(20, 30, 60, 0.07);
+}
+.enote-paper.pp .enote-fit { flex: 1 1 auto; display: flex; flex-direction: column; }
+.enote-paper.pp .enote-doc { flex: 1 1 auto; }
+.enote-paper.pp .enote-doc.ns-read { background-color: transparent !important; box-shadow: none !important; border-top: 0 !important; border-radius: 0 !important; padding: 0.2rem 0 1rem !important; }
+.enote-paper.pp .enote-doc.ns-read:is(.ns-read-squared, .ns-read-dotted, .ns-read-sticky) { background-image: none !important; }
+.enote-paper.pp .enote-doc.notebook-paper { border-radius: 0 !important; background-color: transparent !important; }
+
+/* the paper itself; --left / --right add the spine's shadow on the inner edge */
+.enote-paper.pp-notebook { --pp-bg: #fffdf7; --pp-pattern: var(--pp-none); }
+.enote-paper.pp-squared {
+  --pp-bg: #fcfdff;
+  --pp-pattern:
+    linear-gradient(rgba(27, 63, 160, 0.2) 1px, transparent 1px) 0 0 / 7rem 7rem,
+    linear-gradient(90deg, rgba(27, 63, 160, 0.2) 1px, transparent 1px) 0 0 / 7rem 7rem,
+    linear-gradient(rgba(27, 63, 160, 0.1) 1px, transparent 1px) 0 0 / 1.4rem 1.4rem,
+    linear-gradient(90deg, rgba(27, 63, 160, 0.1) 1px, transparent 1px) 0 0 / 1.4rem 1.4rem;
+}
+.enote-paper.pp-dotted {
+  --pp-bg: #faf5e8;
+  --pp-pattern: radial-gradient(circle at 1px 1px, rgba(20, 48, 125, 0.28) 1.1px, transparent 1.5px) 0 0 / 1.25rem 1.25rem;
+}
+.enote-paper.pp-sticky {
+  --pp-bg: #ffefb0;
+  --pp-pattern: linear-gradient(180deg, #fff6cf 0%, #ffeba3 70%, #fde296 100%);
+}
+.enote-paper.pp-card {
+  --pp-bg: #ffffff;
+  --pp-pattern: linear-gradient(#1b3fa0, #1b3fa0) 0 0 / 100% 7px no-repeat;
+}
+.enote-paper.pp,
+.enote-paper.pp.\-\-left,
+.enote-paper.pp.\-\-right {
+  background: var(--pp-pattern), var(--pp-bg) !important;
+}
+.enote-paper.pp.\-\-right { background: var(--pp-spine-r), var(--pp-pattern), var(--pp-bg) !important; }
+.enote-paper.pp.\-\-left { background: var(--pp-spine-l), var(--pp-pattern), var(--pp-bg) !important; }
+/* the sticky pad's tape, over the top of each page */
+.enote-paper.pp-sticky .enote-page-inner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 6rem;
+  height: 1.4rem;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.5);
+  border-left: 1px dashed rgba(0, 0, 0, 0.06);
+  border-right: 1px dashed rgba(0, 0, 0, 0.06);
+  pointer-events: none;
+}
+/* the page's foot keeps the paper's colour */
+.enote-paper.pp-notebook .enote-page-footer { background: rgba(255, 253, 247, 0.97); border-top-color: rgba(96, 165, 250, 0.35); }
+.enote-paper.pp-squared .enote-page-footer { background: rgba(252, 253, 255, 0.97); border-top-color: rgba(27, 63, 160, 0.2); }
+.enote-paper.pp-dotted .enote-page-footer { background: rgba(250, 245, 232, 0.97); border-top-color: rgba(217, 165, 32, 0.35); }
+.enote-paper.pp-sticky .enote-page-footer { background: rgba(253, 226, 150, 0.97); border-top-color: rgba(160, 110, 0, 0.2); }
+.enote-paper.pp-card .enote-page-footer { background: rgba(255, 255, 255, 0.97); border-top-color: #e5e7eb; }
+/* headings over the writing in the paper's ink */
+.enote-paper:is(.pp-squared, .pp-card) .paper-title { color: #14307d; }
+.enote-paper.pp-dotted .paper-title { color: #14307d; border-bottom-color: rgba(217, 165, 32, 0.5); }
+.enote-paper.pp-sticky .paper-title { color: #3b2f0b; border-bottom-color: rgba(120, 90, 20, 0.25); }
+.enote-paper.pp-notebook .paper-title { color: #1d4ed8; border-bottom-color: rgba(239, 68, 68, 0.45); }
+
+/* dark mode */
+html.dark .enote-paper.pp { box-shadow: none; --pp-spine-r: linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0, rgba(0, 0, 0, 0) 9%); --pp-spine-l: linear-gradient(270deg, rgba(0, 0, 0, 0.35) 0, rgba(0, 0, 0, 0) 9%); }
+html.dark .enote-paper.pp-notebook { --pp-bg: #1b2130; }
+html.dark .enote-paper.pp-squared {
+  --pp-bg: #151c2c;
+  --pp-pattern:
+    linear-gradient(rgba(143, 169, 239, 0.16) 1px, transparent 1px) 0 0 / 7rem 7rem,
+    linear-gradient(90deg, rgba(143, 169, 239, 0.16) 1px, transparent 1px) 0 0 / 7rem 7rem,
+    linear-gradient(rgba(143, 169, 239, 0.08) 1px, transparent 1px) 0 0 / 1.4rem 1.4rem,
+    linear-gradient(90deg, rgba(143, 169, 239, 0.08) 1px, transparent 1px) 0 0 / 1.4rem 1.4rem;
+}
+html.dark .enote-paper.pp-dotted { --pp-bg: #1c1a17; --pp-pattern: radial-gradient(circle at 1px 1px, rgba(250, 245, 232, 0.16) 1.1px, transparent 1.5px) 0 0 / 1.25rem 1.25rem; }
+html.dark .enote-paper.pp-sticky { --pp-bg: #3d320e; --pp-pattern: linear-gradient(180deg, #4a3d12 0%, #3d320e 100%); }
+html.dark .enote-paper.pp-card { --pp-bg: #1a2234; --pp-pattern: linear-gradient(#4166d6, #4166d6) 0 0 / 100% 7px no-repeat; }
+html.dark .enote-paper.pp-sticky .enote-page-inner::before { background: rgba(255, 255, 255, 0.12); }
+html.dark .enote-paper.pp-notebook .enote-page-footer { background: rgba(27, 33, 48, 0.97); }
+html.dark .enote-paper.pp-squared .enote-page-footer { background: rgba(21, 28, 44, 0.97); }
+html.dark .enote-paper.pp-dotted .enote-page-footer { background: rgba(28, 26, 23, 0.97); }
+html.dark .enote-paper.pp-sticky .enote-page-footer { background: rgba(61, 50, 14, 0.97); }
+html.dark .enote-paper.pp-card .enote-page-footer { background: rgba(26, 34, 52, 0.97); }
+html.dark .enote-paper.pp .paper-title { color: #f3f4f6; }
+html.dark .enote-paper.pp-dotted .paper-title { color: #e9c25a; }
+html.dark .enote-paper.pp-sticky .paper-title { color: #fdf1c7; }
+/* the notebook's red margin runs the whole page (drawn on the sheet, so it moves with the writing's
+   own margin: 14px page edge + the notebook's 2.6rem), and the title starts where the writing does */
+.enote-paper.pp-notebook .enote-doc.notebook-paper {
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--nb-line) - 1px), var(--nb-rule) calc(var(--nb-line) - 1px), var(--nb-rule) var(--nb-line)) !important;
+  background-position: 0 0.35rem !important;
+}
+.enote-paper.pp-notebook .enote-page-inner::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(14px + 2.6rem);
+  width: 1.5px;
+  background: rgba(239, 68, 68, 0.55);
+  pointer-events: none;
+}
+html.dark .enote-paper.pp-notebook .enote-page-inner::after { background: rgba(248, 113, 113, 0.45); }
+.enote-paper.pp-notebook .paper-title { padding-left: calc(3.4rem - 0px); font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-weight: 400; }
