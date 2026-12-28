@@ -1,6 +1,6 @@
-# eSpace - Enterprise eLearning Management System
+# Tusome (formerly eSpace)
 
-A production-ready, enterprise-level Secondary School eLearning Management System built with modern technologies.
+A secondary school eLearning and school management system, live at https://tusome.ug. Each school has its own database (multi-school).
 
 ## Technology Stack
 
@@ -82,8 +82,11 @@ eSpace/
 cd backend
 composer install
 cp .env.example .env
-php migrate.php
+# load database/schema.sql into the school's database, then bring every school up to date:
+php scripts/update_schools.php run
 ```
+
+After every `git pull`, run `php backend/scripts/update_schools.php run` again: new files in `database/migrations` reach every school.
 
 ### Frontend Setup
 ```bash
@@ -91,6 +94,18 @@ cd frontend
 npm install
 npm run dev
 ```
+
+## Deploying
+1. Commit the source, then `npm run build` in `frontend/` and commit `frontend/dist` (the server never builds).
+2. Push to GitHub (`origin`) and the backup remote.
+3. Run `.\deploy-live.ps1`. It updates the server, runs every school's database updates, runs the health check on the server and smoke-checks the live site from outside.
+
+## Documentation
+- `docs/security.md`: what protects Tusome, how each part was checked, and what is still to do
+- `docs/checks-and-monitoring.md`: health, deploy checks, cron jobs, backups, data checks, exam fairness, and the live status
+- `docs/promotion.md`: end-of-year promotion, grayed learners and the SMIS sync
+- `docs/database-scaling.md`: read replica, sharding, connection pooling
+- `backend/resources/manual/*.md`: the user manual (what the in-app Assistant answers from). Update it with every feature change.
 
 ## Security Features
 - Argon2id password hashing

@@ -3,6 +3,24 @@
 How Tusome notices problems: with the server, with a school's data, and with exams. Written for the
 Tusome team, who run the live server.
 
+## Live status (28 Dec 2026)
+
+| | State |
+|---|---|
+| Deployed | `d22578691`: health, deploy checks, data checks, exam fairness, promotion. Database updates 189 and 190 applied to St Mark's. |
+| Health | **OK** on every check (`/api/health` says `ok`) |
+| Deploy smoke check | passed: home page 200, health 200, wrong password 401 |
+| Files left behind | 21 removed-from-git PHP files moved out of the site to `~/stray-files-2026-12-28/`, with their folders and a `LIST.txt`. Delete that folder after a quiet month. |
+| Backups | one nightly file, `smacon_espace.sql.gz`, is complete: on live the platform tables are inside the home database (`PLATFORM_DB_NAME` = `DB_NAME`) |
+| **To do** | add `ALERT_EMAIL` and `HEALTH_TOKEN` to the live `.env`; add the watchdog and backup-check cron jobs; set up UptimeRobot with an SSL alert. Steps are below. |
+
+The 21 files moved out were:
+- old controllers and services removed from git between August and November: Evidence, Category report, School-based assessment, Exam plan, School identity, Stream, Content approval, and the Admin and HOD Library, Video and Item Bank controllers;
+- `Support/Totp.php` and `scripts/reset_dev_two_step.php`, from the removed two-step sign-in;
+- the lowercase `config/config.php` from the December sign-in outage.
+
+No route pointed at any of them. The error log stayed clean after the move.
+
 ## 1. Server checks (operational)
 
 ### Health: `GET /api/health`

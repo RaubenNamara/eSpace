@@ -198,6 +198,11 @@ If a secret is ever committed:
 | Permissions-Policy | camera, microphone, geolocation: Tusome only; payment, usb: off |
 | X-XSS-Protection | **New**: `0`. The old browser filter it switched on was removed from browsers, and could be misused. |
 
+### Files left behind by deploys
+- **New.** A deploy copies with `cp` and never deletes, so a file removed from git stayed on the server and could still be loaded, like the stale `config.php` behind the December sign-in outage.
+- Each deploy now writes the list of files git has. The health check (`/api/health`, `scripts/health.php`) names any PHP file on the server that is not in it.
+- On 28 Dec 2026, 21 such files were moved to `~/stray-files-2026-12-28/`, and the check now passes. See `docs/checks-and-monitoring.md`.
+
 ### Penetration testing
 Done on 28 Dec 2026, from outside and on a local copy:
 - the role and sign-in sweep above;
