@@ -154,6 +154,11 @@ class RateLimitMiddleware extends Middleware
      */
     private function getRedisConnection(): ?RedisClient
     {
+        // predis is no longer a dependency (every 2.x release has a security advisory and nothing
+        // routes through this middleware): without it, counts are kept in the session
+        if (!class_exists(RedisClient::class)) {
+            return null;
+        }
         try {
             $config = Config::getRedisConfig();
             return new RedisClient([
