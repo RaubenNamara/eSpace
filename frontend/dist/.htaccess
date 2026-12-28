@@ -69,8 +69,10 @@
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()"
   # A first Content-Security-Policy that can't break a page: no other site may frame Tusome, no
-  # injected <base> can redirect the app's links and scripts, and no plugin content (<object>/<embed>).
-  Header always set Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+  # injected <base> can redirect the app's links and scripts, no plugin content (<object>/<embed>),
+  # no form that sends what's typed to another site, and any http:// picture or file a page
+  # names is fetched over https instead. (Next step, scripts: see docs/security.md.)
+  Header always set Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests"
   <FilesMatch "\.(js|css|woff2?|ttf|eot|svg|png|jpg|jpeg|gif|webp|ico)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
