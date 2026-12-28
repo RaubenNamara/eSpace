@@ -12,6 +12,8 @@ namespace eSpace\App\Utils;
  *    The answer page counts these (TypedAnswerEditor.vue) and sends running totals with each save.
  *  - assignments.no_paste: the teacher's "No pasting" switch - the answer box refuses pastes.
  *  - similarPairs(): typed answers to the same question that are nearly the same between classmates.
+ *  - sameWrongPairs(): classmates who picked the same wrong options on multiple-choice questions
+ *    more often than luck explains - the usual sign of copied objective answers.
  * Columns come from migration 174; ensureSchema() adds them if it hasn't run.
  */
 final class AnswerIntegrity
@@ -117,18 +119,118 @@ final class AnswerIntegrity
                 $a = $sets[$ids[$i]];
                 for ($j = $i + 1; $j < $n; $j++) {
                     $b = $sets[$ids[$j]];
-                    $small = count($a) <= count($b) ? $a : $b;
-                    $big = $small === $a ? $b : $a;
-                    $common = 0;
-                    foreach ($small as $k => $_) {
-                        if (isset($big[$k])) {
-                            $common++;
-                        }
-                    }
-                    $percent = (int) round(100 * $common / (count($a) + count($b) - $common));
+                    $percent = self::overlap($a, $b);
                     if ($percent >= $minPercent) {
                         $pairs[] = ['question_id' => (int) $qid, 'a' => (int) $ids[$i], 'b' => (int) $ids[$j], 'percent' => $percent];
                     }
+                }
+            }
+        }
+        return $pairs;
+    }
+
+    /** How much two answers' four-word runs overlap, 0-100 (shared runs over all runs of either) */
+    public static function overlap(array $a, array $b): int
+    {
+        if (!$a || !$b) {
+            return 0;
+        }
+        $small = count($a) <= count($b) ? $a : $b;
+        $big = $small === $a ? $b : $a;
+        $common = 0;
+        foreach ($small as $k => $_) {
+            if (isset($big[$k])) {
+                $common++;
+            }
+        }
+        return (int) round(100 * $common / (count($a) + count($b) - $common));
+    }
+
+    /** Two typed answers to one question, 0-100 alike, the question's own words left out */
+    public static function percentAlike(string $a, string $b, string $questionText = ''): int
+    {
+        $exclude = self::shingles(self::words($questionText));
+        return self::overlap(self::shingles(self::words($a), $exclude), self::shingles(self::words($b), $exclude));
+    }
+
+    /**
+     * A multiple-choice answer as stored (option id "4", ids "3,5" or "[3,5]") made comparable:
+     * the ids in order, "3,5". '' when nothing was chosen.
+     */
+    public static function choiceKey(?string $answer): string
+    {
+        if ($answer === null || !preg_match_all('/\d+/', $answer, $m)) {
+            return '';
+        }
+        $ids = array_map('intval', $m[0]);
+        sort($ids);
+        return implode(',', array_unique($ids));
+    }
+
+    /**
+     * Classmates who chose the same wrong option on multiple-choice questions more often than luck
+     * explains. Each shared wrong answer is weighed by how many classmates chose that option too: a
+     * wrong option half the class picked is a common mistake and says little; one nobody else picked,
+     * again and again, is the usual sign of copying.
+     *
+     * For a pair, the chance of each shared wrong answer is the share of the other learners who
+     * chose it; multiplied together, that is how likely their shared mistakes are by luck. A pair is
+     * returned only when that is below 1 in (number of pairs in the class x 20) - comparing every
+     * pair means some will look alike by chance, so the bar rises with the class - and they share
+     * at least $minShared wrong answers, at least half the wrong answers of whichever got fewer wrong.
+     * Needs at least 5 multiple-choice questions.
+     *
+     * $choices: [question_id => [submission_id => choiceKey]]; $correct: [question_id => choiceKey].
+     * Returns [['a', 'b', 'questions' => [qid, ...]]].
+     */
+    public static function sameWrongPairs(array $choices, array $correct, int $minShared = 3): array
+    {
+        $choices = array_filter($choices, static fn ($q) => isset($correct[$q]) && $correct[$q] !== '', ARRAY_FILTER_USE_KEY);
+        if (count($choices) < 5) {
+            return [];
+        }
+        $wrongCount = [];
+        $wrong = []; // submission_id => [question_id => [key, chance another learner chose it]]
+        $learners = [];
+        foreach ($choices as $qid => $bySubmission) {
+            $answered = array_filter($bySubmission, static fn ($k) => $k !== '');
+            $freq = array_count_values($answered);
+            $n = count($answered);
+            foreach ($answered as $sid => $k) {
+                $learners[$sid] = true;
+                if ($k === $correct[$qid]) {
+                    continue;
+                }
+                $wrongCount[$sid] = ($wrongCount[$sid] ?? 0) + 1;
+                // of the learners other than a pair who both chose it, the share who chose this same
+                // wrong option (half a learner added, so one nobody else chose isn't treated as impossible)
+                $chance = $n > 2 ? ($freq[$k] - 2 + 0.5) / ($n - 2) : 1.0;
+                $wrong[$sid][$qid] = [$k, min(1.0, max(0.0001, $chance))];
+            }
+        }
+        $people = count($learners);
+        $bar = log(max(1, $people * ($people - 1) / 2) * 20);
+        $pairs = [];
+        $ids = array_keys($wrong);
+        sort($ids);
+        for ($i = 0, $c = count($ids); $i < $c; $i++) {
+            $a = $wrong[$ids[$i]];
+            if (count($a) < $minShared) {
+                continue;
+            }
+            for ($j = $i + 1; $j < $c; $j++) {
+                $b = $wrong[$ids[$j]];
+                $shared = [];
+                $evidence = 0.0;
+                foreach ($a as $qid => [$k, $chance]) {
+                    if (isset($b[$qid]) && $b[$qid][0] === $k) {
+                        $shared[] = (int) $qid;
+                        $evidence += -log($chance);
+                    }
+                }
+                $fewer = min($wrongCount[$ids[$i]] ?? 0, $wrongCount[$ids[$j]] ?? 0);
+                if (count($shared) >= $minShared && $fewer > 0 && count($shared) * 2 >= $fewer && $evidence >= $bar) {
+                    $pairs[] = ['a' => (int) $ids[$i], 'b' => (int) $ids[$j], 'questions' => $shared];
                 }
             }
         }

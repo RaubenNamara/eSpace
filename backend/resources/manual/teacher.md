@@ -245,11 +245,22 @@ Tip: Returned results update the student's Learning Map straight away.
 ## Own-work checks (pasted or copied answers)
 Q: What does Mostly pasted mean?
 Q: How do I know if a student copied?
-Keywords: mostly pasted, copied, like classmate, plagiarism, own work
+Q: How do I compare two students' answers?
+Q: What does Same wrong answers as mean?
+Keywords: mostly pasted, copied, like classmate, plagiarism, own work, cheating, compare, same wrong answers, multiple choice
 
-1. An answer shows **Mostly pasted** when most of it was pasted in.
-2. It shows **Like <name>** when it is very like a classmate's.
-3. Open it and judge for yourself.
+1. Open the assessment's submissions. A script with a sign shows it in orange under the learner's name:
+   - **Mostly pasted**: most of a typed answer was pasted in, not typed.
+   - **Like <name>'s (88%)**: a typed answer is nearly the same as that classmate's.
+   - **Same wrong answers as <name> (5)**: on multiple-choice questions, both chose the same wrong options, more often than luck explains (wrong options most of the class also chose don't count).
+2. Open the script. The orange box at the top lists each sign.
+3. Tap **Compare** next to a sign. Both learners' scripts open side by side:
+   - typed answers next to each other, with the wording both wrote marked in yellow;
+   - multiple-choice questions where both chose the same wrong option, with the right answer and how many classmates chose it too.
+4. Read them and judge for yourself. These are signs, not proof: copying a definition from the notes word for word is not cheating.
+5. If it is not their own work, tap **Not their own work: send back to redo** in the orange box.
+
+Tip: Only the teacher who set the assessment sees the multiple-choice sign. A colleague sharing the marking sees the signs on the questions they mark.
 
 ## Returning, taking back or messaging about a script
 Q: How do I return a script?

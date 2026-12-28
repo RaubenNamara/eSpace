@@ -419,6 +419,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
 
         // Marking workspace (canvas/PDF marking layer, per-question marks, status workflow)
         Router::get('/assignments/{id}/integrity', 'eSpace\App\Controllers\Teacher\MarkingController@integrity');
+        Router::get('/assignments/{id}/integrity/compare', 'eSpace\App\Controllers\Teacher\MarkingController@compareScripts');
         Router::get('/assignments/{id}/marking-by-question','eSpace\App\Controllers\Teacher\MarkingController@markingByQuestion');
         Router::get('/assignments/{id}/markers', 'eSpace\App\Controllers\Teacher\MarkingController@markers');
         Router::put('/assignments/{id}/markers', 'eSpace\App\Controllers\Teacher\MarkingController@saveMarker');

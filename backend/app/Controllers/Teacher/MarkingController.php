@@ -1236,14 +1236,22 @@ class MarkingController extends Controller
 
         $names = [];
         $byQuestion = [];
+        $choices = [];
         $out = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $a) {
             $qid = (int) $a['question_id'];
             $sid = (int) $a['submission_id'];
-            if (isset($objective[$qid]) || ($mine !== null && !in_array($qid, $mine, true))) {
+            $names[$sid] = $a['student_name'];
+            if (isset($objective[$qid])) {
+                // multiple-choice: only for the teacher who set it (a colleague marks typed questions)
+                if ($mine === null) {
+                    $choices[$qid][$sid] = \eSpace\App\Utils\AnswerIntegrity::choiceKey($a['answer_text']);
+                }
                 continue;
             }
-            $names[$sid] = $a['student_name'];
+            if ($mine !== null && !in_array($qid, $mine, true)) {
+                continue;
+            }
             if (trim((string) $a['answer_text']) !== '') {
                 $byQuestion[$qid][$sid] = (string) $a['answer_text'];
             }
@@ -1263,14 +1271,207 @@ class MarkingController extends Controller
                 ];
             }
         }
+        // The same unusual wrong options on several multiple-choice questions
+        if ($choices) {
+            $correct = [];
+            $ids = array_keys($choices);
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $opt = $db->prepare("SELECT question_id, id FROM assignment_question_options WHERE is_correct = 1 AND question_id IN ({$in})");
+            $opt->execute($ids);
+            $right = [];
+            foreach ($opt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $right[(int) $r['question_id']][] = (int) $r['id'];
+            }
+            foreach ($right as $qid => $optIds) {
+                $correct[$qid] = \eSpace\App\Utils\AnswerIntegrity::choiceKey(implode(',', $optIds));
+            }
+            foreach (\eSpace\App\Utils\AnswerIntegrity::sameWrongPairs($choices, $correct) as $p) {
+                $qs = array_map(static fn ($q) => $labels[$q] ?? 'Q', $p['questions']);
+                foreach ([[$p['a'], $p['b']], [$p['b'], $p['a']]] as [$one, $other]) {
+                    $out[$one]['same_wrong'][] = [
+                        'submission_id' => $other,
+                        'student_name' => $names[$other] ?? '',
+                        'questions' => $qs,
+                    ];
+                }
+            }
+        }
+
         foreach ($out as &$o) {
             if (!empty($o['similar'])) {
                 usort($o['similar'], static fn ($x, $y) => $y['percent'] <=> $x['percent']);
+            }
+            if (!empty($o['same_wrong'])) {
+                usort($o['same_wrong'], static fn ($x, $y) => count($y['questions']) <=> count($x['questions']));
             }
         }
         unset($o);
 
         $this->success(['scripts' => (object) $out]);
+    }
+
+    /**
+     * Two learners' scripts side by side, for the teacher to judge an own-work sign: each typed
+     * question both answered, how alike the answers are, and the plain text of both (the page
+     * marks the wording they share); and the multiple-choice questions where both chose the same
+     * wrong option, with what they chose, the right answer and how many others chose the same.
+     * GET /teacher/assignments/{id}/integrity/compare?a=<submission id>&b=<submission id>
+     */
+    public function compareScripts(): void
+    {
+        $this->requireAuth();
+        $this->requireRole('teacher');
+
+        $teacherId = (int) $this->getTeacherId();
+        $assignmentId = (int) $this->routeParam('id');
+        $subA = (int) $this->query('a', 0);
+        $subB = (int) $this->query('b', 0);
+        $db = $this->getDb();
+
+        $stmt = $db->prepare("SELECT id, teacher_id FROM assignments WHERE id = ? AND deleted_at IS NULL");
+        $stmt->execute([$assignmentId]);
+        $assignment = $stmt->fetch(PDO::FETCH_ASSOC);
+        $isOwner = $assignment && (int) $assignment['teacher_id'] === $teacherId;
+        $mine = $assignment && !$isOwner ? $this->markerQuestions($assignmentId, $teacherId) : null;
+        if (!$assignment || (!$isOwner && $mine === null)) {
+            $this->notFound('Assessment not found');
+            return;
+        }
+        if ($subA <= 0 || $subB <= 0 || $subA === $subB) {
+            $this->validationError(['b' => 'Choose two different scripts to compare']);
+            return;
+        }
+        // both scripts must be handed-in work on this assessment
+        $stmt = $db->prepare(
+            "SELECT sub.id, CONCAT(s.first_name, ' ', s.last_name) AS student_name
+               FROM assignment_submissions sub JOIN students s ON s.id = sub.student_id
+              WHERE sub.assignment_id = ? AND sub.id IN (?, ?) AND sub.submitted_at IS NOT NULL"
+        );
+        $stmt->execute([$assignmentId, $subA, $subB]);
+        $who = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $who[(int) $r['id']] = $r['student_name'];
+        }
+        if (count($who) !== 2) {
+            $this->notFound('Script not found');
+            return;
+        }
+
+        $stmt = $db->prepare(
+            "SELECT id, parent_question_id, question_type, question_text FROM assignment_questions
+              WHERE assignment_id = ? AND deleted_at IS NULL ORDER BY display_order, id"
+        );
+        $stmt->execute([$assignmentId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $labels = [];
+        $top = 0;
+        $subCount = [];
+        foreach ($rows as $r) {
+            if (!$r['parent_question_id']) {
+                $labels[(int) $r['id']] = 'Q' . (++$top);
+            }
+        }
+        foreach ($rows as $r) {
+            if ($r['parent_question_id']) {
+                $parent = (int) $r['parent_question_id'];
+                $n = $subCount[$parent] = ($subCount[$parent] ?? 0) + 1;
+                $labels[(int) $r['id']] = ($labels[$parent] ?? 'Q') . '(' . chr(96 + min(26, $n)) . ')';
+                if ($mine !== null && in_array($parent, $mine, true)) {
+                    $mine[] = (int) $r['id'];
+                }
+            }
+        }
+        $objectiveTypes = ['multiple_choice_single', 'multiple_choice_multiple', 'true_false'];
+        $plain = static fn (string $html) => trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['<br', '</p>', '</li>', '</div>'], [' <br', ' </p>', ' </li>', ' </div>'], $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
+
+        $stmt = $db->prepare("SELECT submission_id, question_id, answer_text FROM assignment_answers WHERE submission_id IN (?, ?)");
+        $stmt->execute([$subA, $subB]);
+        $ans = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $ans[(int) $r['question_id']][(int) $r['submission_id']] = (string) $r['answer_text'];
+        }
+
+        $typed = [];
+        $objective = [];
+        foreach ($rows as $r) {
+            $qid = (int) $r['id'];
+            $isObjective = in_array($r['question_type'], $objectiveTypes, true);
+            if ($r['question_type'] === 'scenario' || ($isObjective ? $mine !== null : ($mine !== null && !in_array($qid, $mine, true)))) {
+                continue;
+            }
+            $a = $ans[$qid][$subA] ?? '';
+            $b = $ans[$qid][$subB] ?? '';
+            if ($isObjective) {
+                $objective[$qid] = [\eSpace\App\Utils\AnswerIntegrity::choiceKey($a), \eSpace\App\Utils\AnswerIntegrity::choiceKey($b)];
+                continue;
+            }
+            $ta = $plain($a);
+            $tb = $plain($b);
+            if ($ta === '' || $tb === '') {
+                continue;
+            }
+            $typed[] = [
+                'question_id' => $qid,
+                'label' => $labels[$qid] ?? 'Q',
+                'question' => mb_substr($plain((string) $r['question_text']), 0, 300),
+                'percent' => \eSpace\App\Utils\AnswerIntegrity::percentAlike($a, $b, (string) $r['question_text']),
+                'a' => $ta,
+                'b' => $tb,
+            ];
+        }
+        usort($typed, static fn ($x, $y) => $y['percent'] <=> $x['percent']);
+
+        // multiple-choice: the same wrong option, with the option texts and how many others chose it
+        $sameWrong = [];
+        if ($objective) {
+            $ids = array_keys($objective);
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $stmt = $db->prepare("SELECT id, question_id, option_text, is_correct FROM assignment_question_options WHERE question_id IN ({$in}) ORDER BY display_order, id");
+            $stmt->execute($ids);
+            $optText = [];
+            $right = [];
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $o) {
+                $optText[(int) $o['id']] = $plain((string) $o['option_text']);
+                if ((int) $o['is_correct']) {
+                    $right[(int) $o['question_id']][] = (int) $o['id'];
+                }
+            }
+            $stmt = $db->prepare(
+                "SELECT ans.question_id, ans.answer_text FROM assignment_answers ans
+                   JOIN assignment_submissions sub ON sub.id = ans.submission_id
+                  WHERE sub.assignment_id = ? AND sub.submitted_at IS NOT NULL AND ans.question_id IN ({$in})"
+            );
+            $stmt->execute([$assignmentId, ...$ids]);
+            $freq = [];
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $k = \eSpace\App\Utils\AnswerIntegrity::choiceKey($r['answer_text']);
+                if ($k !== '') {
+                    $freq[(int) $r['question_id']][$k] = ($freq[(int) $r['question_id']][$k] ?? 0) + 1;
+                }
+            }
+            $text = static fn (string $key) => implode(' + ', array_map(static fn ($id) => $optText[(int) $id] ?? '?', explode(',', $key)));
+            foreach ($objective as $qid => [$ka, $kb]) {
+                $rk = \eSpace\App\Utils\AnswerIntegrity::choiceKey(implode(',', $right[$qid] ?? []));
+                if ($ka === '' || $rk === '' || $ka !== $kb || $ka === $rk) {
+                    continue;
+                }
+                $sameWrong[] = [
+                    'question_id' => $qid,
+                    'label' => $labels[$qid] ?? 'Q',
+                    'chosen' => $text($ka),
+                    'correct' => $text($rk),
+                    'others' => max(0, ($freq[$qid][$ka] ?? 2) - 2),
+                    'answered' => array_sum($freq[$qid] ?? []),
+                ];
+            }
+        }
+
+        $this->success([
+            'a' => ['submission_id' => $subA, 'student_name' => $who[$subA]],
+            'b' => ['submission_id' => $subB, 'student_name' => $who[$subB]],
+            'typed' => $typed,
+            'same_wrong' => $sameWrong,
+        ]);
     }
 
     /**

@@ -145,7 +145,7 @@
                   {{ [submission.is_redo && submission.redo_until && !isMarked(submission) ? `Redo until ${redoDayLabel(submission.redo_until)}` : '', earlierTries(submission)].filter(Boolean).join(' · ') }}
                 </span>
                 <span v-if="hasFlags(submission.id)" class="block text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate">
-                  {{ [flagsFor(submission.id)?.pasted?.length ? 'Mostly pasted' : '', similarShort(submission.id)].filter(Boolean).join(' · ') }}
+                  {{ [flagsFor(submission.id)?.pasted?.length ? 'Mostly pasted' : '', similarShort(submission.id), sameWrongShort(submission.id)].filter(Boolean).join(' · ') }}
                 </span>
                 <span class="mt-1 flex items-center gap-1.5 text-xs min-w-0">
                   <span class="sub-pill flex-shrink-0" :class="statusTone(submission)"><i></i>{{ statusWord(submission) }}</span>
@@ -203,6 +203,9 @@
                       </p>
                       <p v-if="flagsFor(submission.id)?.similar?.length" class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/25 text-[11px] font-semibold text-amber-800 dark:text-amber-300" title="A classmate's typed answer to the same question is nearly the same">
                         {{ similarShort(submission.id) }}
+                      </p>
+                      <p v-if="flagsFor(submission.id)?.same_wrong?.length" class="mt-1 ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/25 text-[11px] font-semibold text-amber-800 dark:text-amber-300" title="A classmate chose the same unusual wrong options on several multiple-choice questions">
+                        {{ sameWrongShort(submission.id) }}
                       </p>
                     </div>
                   </div>
@@ -309,7 +312,7 @@
           </div>
 
           <!-- Own-work signs on this script, to look at before marking (never a verdict) -->
-          <div v-if="currentFlags && (currentFlags.pasted?.length || currentFlags.similar?.length)" class="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/15 p-4 sm:p-5">
+          <div v-if="currentFlags && (currentFlags.pasted?.length || currentFlags.similar?.length || currentFlags.same_wrong?.length)" class="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/15 p-4 sm:p-5">
             <p class="text-sm font-semibold text-amber-900 dark:text-amber-100">Check this is {{ markingData.submission.student_name }}'s own work</p>
             <ul class="mt-2 space-y-1.5 text-sm text-amber-900 dark:text-amber-100">
               <li v-if="currentFlags.pasted?.length">
@@ -319,6 +322,12 @@
               <li v-for="s in currentFlags.similar || []" :key="`${s.submission_id}-${s.question}`">
                 <b class="font-semibold">{{ s.question }}</b> is {{ s.percent }}% the same as
                 <button type="button" class="font-semibold underline underline-offset-2 hover:no-underline" @click="openClassmate(s.submission_id)">{{ s.student_name }}'s</button>.
+                <button type="button" class="ml-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-white/80 dark:bg-gray-900/60 ring-1 ring-amber-300 dark:ring-amber-800 hover:bg-white dark:hover:bg-gray-900" @click="openCompare(s.submission_id)">Compare</button>
+              </li>
+              <li v-for="s in currentFlags.same_wrong || []" :key="`w-${s.submission_id}`">
+                <b class="font-semibold">{{ listQuestions(s.questions) }}:</b> the same wrong {{ s.questions.length === 1 ? 'answer' : 'answers' }} as
+                <button type="button" class="font-semibold underline underline-offset-2 hover:no-underline" @click="openClassmate(s.submission_id)">{{ s.student_name }}</button>, which few classmates chose.
+                <button type="button" class="ml-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-white/80 dark:bg-gray-900/60 ring-1 ring-amber-300 dark:ring-amber-800 hover:bg-white dark:hover:bg-gray-900" @click="openCompare(s.submission_id)">Compare</button>
               </li>
             </ul>
             <p class="mt-2 text-xs text-amber-800/80 dark:text-amber-200/80">These are signs, not proof: read the answers and judge. Copying a fact from the notes word for word is not cheating.</p>
@@ -465,6 +474,16 @@
       </div>
     </Teleport>
 
+    <!-- Two scripts side by side, from an own-work sign -->
+    <CompareScriptsDialog
+      v-if="compareWith && markingData"
+      :assignment-id="assignmentId"
+      :a="markingData.submission.id"
+      :b="compareWith"
+      @close="compareWith = null"
+      @open="compareOpenScript"
+    />
+
     <!-- Deleting the work, so the learner can do it again -->
     <Teleport to="body">
       <div v-if="redoOpen && redoTarget" class="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" @click.self="redoOpen = false">
@@ -524,6 +543,7 @@ import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
 import TeacherMarkingCanvas from '@/components/assignment/TeacherMarkingCanvas.vue'
 import MarkingPanel from '@/components/assignment/MarkingPanel.vue'
+import CompareScriptsDialog from '@/components/assignment/CompareScriptsDialog.vue'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
 import { objectiveAnswerText } from '@/utils/objectiveAnswer'
@@ -723,7 +743,8 @@ const loadSubmissions = async () => {
 // answered mostly by pasting and classmates with nearly the same typed answer. Signs for the
 // teacher to look at, never a verdict.
 type SimilarTo = { submission_id: number; student_name: string; question: string; percent: number }
-const integrity = ref<Record<number, { pasted?: string[]; similar?: SimilarTo[] }>>({})
+type SameWrongAs = { submission_id: number; student_name: string; questions: string[] }
+const integrity = ref<Record<number, { pasted?: string[]; similar?: SimilarTo[]; same_wrong?: SameWrongAs[] }>>({})
 const loadIntegrity = async () => {
   try {
     const res = await axios.get(`${API_BASE}/teacher/assignments/${assignmentId.value}/integrity`)
@@ -733,7 +754,19 @@ const loadIntegrity = async () => {
   }
 }
 const flagsFor = (submissionId: number) => integrity.value[submissionId] || null
-const hasFlags = (submissionId: number) => !!(flagsFor(submissionId)?.pasted?.length || flagsFor(submissionId)?.similar?.length)
+const hasFlags = (submissionId: number) => !!(flagsFor(submissionId)?.pasted?.length || flagsFor(submissionId)?.similar?.length || flagsFor(submissionId)?.same_wrong?.length)
+/** "Same wrong answers as Joel Okello (5)" - multiple choice, the classmate with the most in common */
+const sameWrongShort = (submissionId: number) => {
+  const list = flagsFor(submissionId)?.same_wrong || []
+  if (!list.length) return ''
+  return `Same wrong answers as ${list[0].student_name} (${list[0].questions.length})${list.length > 1 ? ` +${list.length - 1} more` : ''}`
+}
+/** "Q2, Q4 and Q9" */
+const listQuestions = (qs: string[]) => (qs.length > 1 ? `${qs.slice(0, -1).join(', ')} and ${qs[qs.length - 1]}` : qs[0] || '')
+// The two scripts side by side (CompareScriptsDialog)
+const compareWith = ref<number | null>(null)
+const openCompare = (otherSubmissionId: number) => { compareWith.value = otherSubmissionId }
+const compareOpenScript = (submissionId: number) => { compareWith.value = null; openClassmate(submissionId) }
 /** "Like Joel Okello's (88%)" - the closest classmate, with how many more */
 const similarShort = (submissionId: number) => {
   const list = flagsFor(submissionId)?.similar || []
