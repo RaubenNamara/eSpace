@@ -121,6 +121,7 @@ const AdminTerms = () => import('../pages/admin/Terms.vue')
 const AdminENoteCurriculum = () => import('../pages/admin/ENoteCurriculum.vue')
 const AdminConstructs = () => import('../pages/admin/Constructs.vue')
 const AdminPromotion = () => import('../pages/admin/Promotion.vue')
+const AdminDataChecks = () => import('../pages/admin/DataChecks.vue')
 const AdminReports = () => import('../pages/admin/Reports.vue')
 const AdminMarksheet = () => import('../pages/admin/Marksheet.vue')
 const AdminPhysicalExams = () => import('../pages/admin/PhysicalExams.vue')
@@ -493,6 +494,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'enotes-curriculum', name: 'AdminENoteCurriculum', component: AdminENoteCurriculum },
       { path: 'constructs', name: 'AdminConstructs', component: AdminConstructs },
       { path: 'promotion', name: 'AdminPromotion', component: AdminPromotion },
+      { path: 'checks', name: 'AdminDataChecks', component: AdminDataChecks },
       { path: 'reports', name: 'AdminReports', component: AdminReports },
       { path: 'audit-logs', redirect: '/admin/logs' },
       { path: 'demo-requests', name: 'AdminDemoRequests', component: AdminDemoRequests },

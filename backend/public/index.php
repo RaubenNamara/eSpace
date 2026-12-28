@@ -103,6 +103,12 @@ if ($tooBig !== null && empty($_POST) && empty($_FILES)) {
     exit;
 }
 
+// Outside monitors ask whether Tusome is well (Support\Health) - answered before the maintenance
+// switch and the tenant guard, so a monitor always gets a real answer
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && preg_match('#/api/health/?$#', (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH))) {
+    (new \eSpace\App\Controllers\HealthController())->index();
+}
+
 // The developer portal's "Suspend Tusome" switch (Support\Maintenance): while the team updates the
 // system, every request gets 503 and the app shows its "being updated" screen. Sessions are kept,
 // so everyone carries on where they were once it is switched off.

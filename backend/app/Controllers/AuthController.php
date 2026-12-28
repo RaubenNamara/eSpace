@@ -133,6 +133,14 @@ class AuthController extends Controller
                      VALUES (:user_id, :role, :username, :full_name, :ip_address, :user_agent, NOW())'
                 )->execute($row);
             }
+            // this browser's id, for the exam fairness checks (signed in elsewhere during an attempt)
+            try {
+                if (\eSpace\App\Support\Schema::hasColumn($db, 'login_logs', 'device_id')) {
+                    $db->prepare('UPDATE login_logs SET device_id = ? WHERE id = ?')->execute([\eSpace\App\Support\DeviceId::get(), (int) $db->lastInsertId()]);
+                }
+            } catch (\PDOException $e) {
+                error_log('login device id: ' . $e->getMessage());
+            }
 
             $school = $entered['school'];
             $this->success([

@@ -230,6 +230,7 @@ export const HUBS: Record<string, Hub[]> = {
         { path: '/admin/reports', label: 'Reports', icon: 'ChartBarIcon' },
         { path: '/admin/impact', label: 'School impact', icon: 'ChartIcon' },
         { path: '/admin/end-of-term', label: 'End of term', icon: 'CheckCircleIcon' },
+        { path: '/admin/checks', label: 'Data checks', icon: 'CheckCircleIcon' },
         { path: '/admin/charts', label: 'Engagement', icon: 'ChartIcon' },
         { path: '/admin/rewards', label: 'Rewards & Badges', icon: 'TrophyIcon' }
       ]

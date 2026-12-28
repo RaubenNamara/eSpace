@@ -145,7 +145,7 @@
                   {{ [submission.is_redo && submission.redo_until && !isMarked(submission) ? `Redo until ${redoDayLabel(submission.redo_until)}` : '', earlierTries(submission)].filter(Boolean).join(' · ') }}
                 </span>
                 <span v-if="hasFlags(submission.id)" class="block text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate">
-                  {{ [flagsFor(submission.id)?.pasted?.length ? 'Mostly pasted' : '', similarShort(submission.id), sameWrongShort(submission.id)].filter(Boolean).join(' · ') }}
+                  {{ [flagsFor(submission.id)?.pasted?.length ? 'Mostly pasted' : '', similarShort(submission.id), sameWrongShort(submission.id), ...fairnessShort(submission.id)].filter(Boolean).join(' · ') }}
                 </span>
                 <span class="mt-1 flex items-center gap-1.5 text-xs min-w-0">
                   <span class="sub-pill flex-shrink-0" :class="statusTone(submission)"><i></i>{{ statusWord(submission) }}</span>
@@ -206,6 +206,9 @@
                       </p>
                       <p v-if="flagsFor(submission.id)?.same_wrong?.length" class="mt-1 ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/25 text-[11px] font-semibold text-amber-800 dark:text-amber-300" title="A classmate chose the same unusual wrong options on several multiple-choice questions">
                         {{ sameWrongShort(submission.id) }}
+                      </p>
+                      <p v-for="label in fairnessShort(submission.id)" :key="label" class="mt-1 ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/25 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                        {{ label }}
                       </p>
                     </div>
                   </div>
@@ -312,7 +315,7 @@
           </div>
 
           <!-- Own-work signs on this script, to look at before marking (never a verdict) -->
-          <div v-if="currentFlags && (currentFlags.pasted?.length || currentFlags.similar?.length || currentFlags.same_wrong?.length)" class="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/15 p-4 sm:p-5">
+          <div v-if="currentFlags && (currentFlags.pasted?.length || currentFlags.similar?.length || currentFlags.same_wrong?.length || currentFlags.too_fast || currentFlags.shared_device?.length || currentFlags.other_place)" class="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/15 p-4 sm:p-5">
             <p class="text-sm font-semibold text-amber-900 dark:text-amber-100">Check this is {{ markingData.submission.student_name }}'s own work</p>
             <ul class="mt-2 space-y-1.5 text-sm text-amber-900 dark:text-amber-100">
               <li v-if="currentFlags.pasted?.length">
@@ -329,6 +332,18 @@
                 <button type="button" class="font-semibold underline underline-offset-2 hover:no-underline" @click="openClassmate(s.submission_id)">{{ s.student_name }}</button>, which few classmates chose.
                 <button type="button" class="ml-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-white/80 dark:bg-gray-900/60 ring-1 ring-amber-300 dark:ring-amber-800 hover:bg-white dark:hover:bg-gray-900" @click="openCompare(s.submission_id)">Compare</button>
               </li>
+              <li v-if="currentFlags.too_fast">
+                <b class="font-semibold">Very quick:</b> handed in after {{ minutesLabel(currentFlags.too_fast.minutes) }} with {{ currentFlags.too_fast.percent }}%.
+                <span class="text-amber-800/80 dark:text-amber-200/80">Most of the class took about {{ minutesLabel(currentFlags.too_fast.median) }}.</span>
+              </li>
+              <li v-for="s in currentFlags.shared_device || []" :key="`d-${s.submission_id}`">
+                <b class="font-semibold">Same device:</b> handed in from the same device as
+                <button type="button" class="font-semibold underline underline-offset-2 hover:no-underline" @click="openClassmate(s.submission_id)">{{ s.student_name }}</button><span v-if="s.minutes_apart !== null">, {{ s.minutes_apart < 1 ? 'within a minute' : `${minutesLabel(s.minutes_apart)} apart` }}</span>.
+                <span class="text-amber-800/80 dark:text-amber-200/80">A shared lab computer can explain this.</span>
+              </li>
+              <li v-if="currentFlags.other_place">
+                <b class="font-semibold">Signed in elsewhere:</b> the account was signed in on another device {{ currentFlags.other_place.count === 1 ? 'once' : `${currentFlags.other_place.count} times` }} during the attempt, first at {{ formatTime(currentFlags.other_place.first_at) }}.
+              </li>
             </ul>
             <p class="mt-2 text-xs text-amber-800/80 dark:text-amber-200/80">These are signs, not proof: read the answers and judge. Copying a fact from the notes word for word is not cheating.</p>
             <button v-if="assignment" type="button" class="mt-3 px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 bg-white dark:bg-gray-900 hover:bg-rose-50 dark:hover:bg-rose-900/20" @click="openRedo('own')">
@@ -336,6 +351,13 @@
             </button>
           </div>
 
+          <!-- A mark changed after the learner had it back (Support\MarkChangeLog) -->
+          <div v-if="currentFlags?.mark_changes?.length" class="rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 p-4 text-sm text-gray-700 dark:text-gray-200">
+            <p class="font-semibold text-gray-900 dark:text-white">Mark changed after release</p>
+            <ul class="mt-1 space-y-1">
+              <li v-for="(c, i) in currentFlags.mark_changes" :key="i">{{ formatDay(c.at) }} {{ formatTime(c.at) }}: {{ c.old ?? 'no mark' }} to {{ c.new ?? 'no mark' }}, by {{ c.by }}</li>
+            </ul>
+          </div>
 
           <div
             v-for="(question, index) in scriptQuestions"
@@ -744,7 +766,17 @@ const loadSubmissions = async () => {
 // teacher to look at, never a verdict.
 type SimilarTo = { submission_id: number; student_name: string; question: string; percent: number }
 type SameWrongAs = { submission_id: number; student_name: string; questions: string[] }
-const integrity = ref<Record<number, { pasted?: string[]; similar?: SimilarTo[]; same_wrong?: SameWrongAs[] }>>({})
+type DeviceShare = { submission_id: number; student_name: string; minutes_apart: number | null }
+type MarkChange = { old: string | null; new: string | null; by: string; at: string }
+// exam fairness signs (Utils\ExamFairness) and marks changed after release, for the teacher who set it
+type ScriptFlags = {
+  pasted?: string[]; similar?: SimilarTo[]; same_wrong?: SameWrongAs[]
+  too_fast?: { minutes: number; median: number; percent: number }
+  shared_device?: DeviceShare[]
+  other_place?: { count: number; first_at: string }
+  mark_changes?: MarkChange[]
+}
+const integrity = ref<Record<number, ScriptFlags>>({})
 const loadIntegrity = async () => {
   try {
     const res = await axios.get(`${API_BASE}/teacher/assignments/${assignmentId.value}/integrity`)
@@ -754,7 +786,19 @@ const loadIntegrity = async () => {
   }
 }
 const flagsFor = (submissionId: number) => integrity.value[submissionId] || null
-const hasFlags = (submissionId: number) => !!(flagsFor(submissionId)?.pasted?.length || flagsFor(submissionId)?.similar?.length || flagsFor(submissionId)?.same_wrong?.length)
+const hasFlags = (submissionId: number) => !!(flagsFor(submissionId)?.pasted?.length || flagsFor(submissionId)?.similar?.length || flagsFor(submissionId)?.same_wrong?.length || fairnessShort(submissionId).length)
+const minutesLabel = (m: number) => (m < 1 ? 'under a minute' : m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`)
+/** Short labels for the exam fairness signs on a script, for the list */
+const fairnessShort = (submissionId: number): string[] => {
+  const f = flagsFor(submissionId)
+  if (!f) return []
+  return [
+    f.too_fast ? `Very quick (${minutesLabel(f.too_fast.minutes)}, ${f.too_fast.percent}%)` : '',
+    f.shared_device?.length ? `Same device as ${f.shared_device[0].student_name}${f.shared_device.length > 1 ? ` +${f.shared_device.length - 1} more` : ''}` : '',
+    f.other_place ? 'Signed in elsewhere during it' : '',
+    f.mark_changes?.length ? 'Mark changed after release' : '',
+  ].filter(Boolean)
+}
 /** "Same wrong answers as Joel Okello (5)" - multiple choice, the classmate with the most in common */
 const sameWrongShort = (submissionId: number) => {
   const list = flagsFor(submissionId)?.same_wrong || []

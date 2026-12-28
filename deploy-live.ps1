@@ -49,6 +49,13 @@ echo "LIVE: $(git log --oneline -1 | cut -c1-90)"
 if ! php $D/backend/scripts/update_schools.php run < /dev/null; then
   echo "DATABASE UPDATES STOPPED for a school - read the line above; the portal's Updates tab shows it too."
 fi
+# what git has, so the health check can name files left behind on the server (cp never deletes)
+mkdir -p $D/backend/storage
+git ls-files backend/app backend/config backend/public backend/routes backend/scripts > $D/backend/storage/deploy-manifest.txt
+echo "HEALTH CHECK:"
+if ! php $D/backend/scripts/health.php < /dev/null; then
+  echo "HEALTH NEEDS A LOOK - read the lines above."
+fi
 }
 '@
 
@@ -62,3 +69,44 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 Write-Host "Deployed. Every school's database updates were run too (see the lines above)." -ForegroundColor Green
+
+# 3. Smoke check from outside, as a visitor: the site, the API and sign-in answer as they should
+$Site = if ($env:TUSOME_SMOKE_SITE) { $env:TUSOME_SMOKE_SITE } else { 'https://tusome.ug' }
+function Get-Status([string]$Method, [string]$Url, [string]$Body) {
+    try {
+        $params = @{ Uri = $Url; Method = $Method; UseBasicParsing = $true; TimeoutSec = 30; Headers = @{ Origin = $Site } }
+        if ($Body) { $params.Body = $Body; $params.ContentType = 'application/json' }
+        $r = Invoke-WebRequest @params
+        return @{ Code = [int]$r.StatusCode; Text = [string]$r.Content }
+    } catch {
+        $resp = $_.Exception.Response
+        if ($resp) {
+            $text = ''
+            if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $text = $_.ErrorDetails.Message }
+            else { try { $text = (New-Object System.IO.StreamReader($resp.GetResponseStream())).ReadToEnd() } catch {} }
+            return @{ Code = [int]$resp.StatusCode; Text = $text }
+        }
+        return @{ Code = 0; Text = $_.Exception.Message }
+    }
+}
+$smoke = @(
+    @{ Name = 'Home page'; Method = 'GET'; Url = "$Site/"; Body = $null; Ok = { param($r) $r.Code -eq 200 -and $r.Text -match 'id="app"' } },
+    @{ Name = 'Health'; Method = 'GET'; Url = "$Site/api/health"; Body = $null; Ok = { param($r) $r.Code -eq 200 -and $r.Text -match '"status":"(ok|degraded)"' } },
+    @{ Name = 'Sign-in (wrong password)'; Method = 'POST'; Url = "$Site/api/auth/login"; Body = '{"identifier":"smoke.check","password":"not-a-password"}'; Ok = { param($r) $r.Code -eq 401 -and $r.Text -match '"success":false' } }
+)
+$failedSmoke = 0
+foreach ($s in $smoke) {
+    $r = Get-Status $s.Method $s.Url $s.Body
+    if (& $s.Ok $r) {
+        Write-Host ("  ok    {0} ({1})" -f $s.Name, $r.Code) -ForegroundColor Green
+    } else {
+        $failedSmoke++
+        $snippet = if ($r.Text) { $r.Text.Substring(0, [Math]::Min(160, $r.Text.Length)) } else { '' }
+        Write-Host ("  FAIL  {0}: got {1} {2}" -f $s.Name, $r.Code, $snippet) -ForegroundColor Red
+    }
+}
+if ($failedSmoke -gt 0) {
+    Write-Host "SMOKE CHECK FAILED ($failedSmoke) - the live site may be broken. Check ~/logs/tusome_ug.php.error.log now." -ForegroundColor Red
+    exit 3
+}
+Write-Host "Smoke check passed." -ForegroundColor Green

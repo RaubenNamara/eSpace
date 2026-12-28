@@ -27,3 +27,4 @@ require __DIR__ . '/../config/Database.php';
 $siteUrl = $argv[1] ?? 'https://tusome.ug';
 $result = \eSpace\App\Controllers\Admin\ParentLinkController::sendDue(\eSpace\Config\Database::getInstance(), $siteUrl, true);
 echo date('Y-m-d H:i') . " parent digests: {$result['sent']} sent, {$result['failed']} failed\n";
+\eSpace\App\Support\Heartbeat::beat('parent_digests', true, "{$result['sent']} sent, {$result['failed']} failed");

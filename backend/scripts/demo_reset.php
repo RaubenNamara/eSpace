@@ -30,7 +30,9 @@ try {
         echo date('H:i:s') . "  {$line}\n";
     }
     printf("%s demo school rebuilt in %.1fs\n", date('Y-m-d H:i'), microtime(true) - $started);
+    \eSpace\App\Support\Heartbeat::beat('demo_reset');
 } catch (\Throwable $e) {
     fwrite(STDERR, date('Y-m-d H:i') . ' demo reset failed: ' . $e->getMessage() . "\n");
+    \eSpace\App\Support\Heartbeat::beat('demo_reset', false, mb_substr($e->getMessage(), 0, 200));
     exit(1);
 }

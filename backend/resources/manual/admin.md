@@ -164,6 +164,27 @@ When SMIS has already promoted learners, the sync just follows SMIS.
 4. A grayed learner who comes back into SMIS is made active again with their subjects.
 5. The sync never moves a learner down. If SMIS shows a lower class, it means SMIS has not promoted them yet, and the sync result lists them.
 
+## Data checks before releasing reports
+Q: How do I check the data before releasing reports?
+Q: Which classes have no class teacher?
+Q: Which teachers have not changed their password?
+Q: How do I find duplicate learners?
+Q: Where do I see marks changed after release?
+Keywords: data checks, checks, before reports, missing marks, duplicate learners, class teacher, first password, marks changed
+
+Data checks lists what to put right, with the learners, classes or teachers each check found.
+
+1. Open **Reports**, then **Data checks**.
+2. Each check shows **OK**, or how many it found.
+3. Tap a check that found something. A table lists them, with what to do under **To fix**.
+4. **Before releasing reports**: marks above the most possible, report card assessments with learners who have no mark, learners with no class or subjects, and report card subjects with no marks.
+5. **Term setup**: classes with no class teacher, subjects with learners but no teacher, and assessments a week past the deadline not yet marked.
+6. **Accounts**: possible duplicate learners, learners who left over a year ago and can still sign in, and teachers still on their first password.
+7. **Exam fairness**: marks changed after release in the last 60 days, with who changed them.
+8. Fix what you can, then tap **Check again**.
+
+Tip: Run the checks at the start of each term and again before you release report cards.
+
 ## Parents' weekly update links
 Q: How do I give a parent access?
 Q: How do parents see their child's progress?

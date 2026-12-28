@@ -784,6 +784,11 @@ class AssignmentController extends Controller
                               WHERE id = :submission_id";
                 $stmt = $this->pdo->prepare($submitSql);
                 $stmt->execute(['submission_id' => $submissionId]);
+                // where it was handed in from, for the exam fairness checks (Utils\ExamFairness)
+                if (\eSpace\App\Support\Schema::hasColumn($this->pdo, 'assignment_submissions', 'submitted_device')) {
+                    $this->pdo->prepare("UPDATE assignment_submissions SET submitted_ip = ?, submitted_device = ? WHERE id = ?")
+                        ->execute([$this->getClientIp(), \eSpace\App\Support\DeviceId::get(), $submissionId]);
+                }
             }
 
             $this->pdo->commit();

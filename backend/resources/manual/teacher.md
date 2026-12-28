@@ -262,6 +262,25 @@ Keywords: mostly pasted, copied, like classmate, plagiarism, own work, cheating,
 
 Tip: Only the teacher who set the assessment sees the multiple-choice sign. A colleague sharing the marking sees the signs on the questions they mark.
 
+## Exam fairness signs (very quick, same device, signed in elsewhere)
+Q: What does Very quick mean on a script?
+Q: What does Same device as mean?
+Q: What does Signed in elsewhere mean?
+Q: How do I see if a mark was changed after release?
+Keywords: exam fairness, very quick, too fast, same device, signed in elsewhere, cheating, mark changed, after release
+
+The teacher who set an assessment sees these signs in orange under the learner's name, next to the own-work signs.
+
+1. **Very quick (4 min, 95%)**: handed in in well under the time most of the class took, with a high mark. It needs at least five timed scripts.
+2. **Same device as <name>**: one device handed in scripts for different learners.
+3. **Signed in elsewhere during it**: the learner's account was signed in on another device while they were answering.
+4. **Mark changed after release**: the mark changed after the learner had the script back.
+5. Open the script to see more. The orange box says how long they took, how far apart the hand-ins were, and when the other sign-in happened.
+6. A grey box at the top of the script lists each mark change: when, from what to what, and by whom.
+7. Read the answers and judge for yourself. A strong learner can be quick. A shared lab computer explains "same device".
+
+Tip: In a computer lab, ask each learner to sign out when they finish, so the next learner's work is their own.
+
 ## Returning, taking back or messaging about a script
 Q: How do I return a script?
 Q: How do I mark a script again?

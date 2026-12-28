@@ -1094,6 +1094,9 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/promotion/assign', 'eSpace\App\Controllers\Admin\PromotionController@assign');
         Router::post('/promotion/left', 'eSpace\App\Controllers\Admin\PromotionController@markLeft');
 
+        // School data checks (reports, term setup, accounts, marks changed after release)
+        Router::get('/checks', 'eSpace\App\Controllers\Admin\DataChecksController@index');
+
         // eNotes
         Router::get('/enotes', 'eSpace\App\Controllers\Admin\ENoteController@index');
         Router::get('/enotes/{id}', 'eSpace\App\Controllers\Admin\ENoteController@show');

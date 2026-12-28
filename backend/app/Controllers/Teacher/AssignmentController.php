@@ -2576,6 +2576,7 @@ class AssignmentController extends Controller
         try {
             Database::beginTransaction();
 
+            $markBefore = \eSpace\App\Support\MarkChangeLog::before($db, (int) $submissionId);
             // Update submission
             $sql = "UPDATE assignment_submissions 
                     SET manual_score = :manual_score, 
@@ -2595,6 +2596,7 @@ class AssignmentController extends Controller
                 'marked_by' => $teacherId,
                 'submission_id' => $submissionId
             ]);
+            \eSpace\App\Support\MarkChangeLog::after($db, (int) $submissionId, $markBefore, 'marking');
 
             // Update individual answer marks if provided
             if (isset($data['answers']) && is_array($data['answers'])) {

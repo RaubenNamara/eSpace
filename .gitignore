@@ -119,3 +119,7 @@ backend/storage/cache/
 
 # light copies of learners' photos for showing on screen (App\Support\AnswerImages), made on the server
 backend/storage/answer-images/
+
+# cron heartbeats and watchdog state (Support\Heartbeat), and the deploy manifest (Support\Health)
+backend/storage/heartbeats/
+backend/storage/deploy-manifest.txt

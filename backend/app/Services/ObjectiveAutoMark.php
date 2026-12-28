@@ -67,12 +67,14 @@ final class ObjectiveAutoMark
 
         // out of the questions' own marks (what could actually be scored)
         $summary = Grading::computeSummary($awarded, $available);
+        $before = \eSpace\App\Support\MarkChangeLog::before($db, $submissionId);
         $db->prepare(
             "UPDATE assignment_submissions
              SET auto_score = ?, total_score = ?, percentage = ?, status = 'returned',
                  marked_at = NOW(), graded_at = NOW(), released_at = NOW(), updated_at = NOW()
              WHERE id = ?"
         )->execute([$summary['marks_awarded'], $summary['marks_awarded'], $summary['percentage'], $submissionId]);
+        \eSpace\App\Support\MarkChangeLog::after($db, $submissionId, $before, 'auto-marking');
 
         return $summary;
     }

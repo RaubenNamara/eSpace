@@ -605,8 +605,10 @@ class MarkingController extends Controller
         $stmt = $db->prepare("SELECT COALESCE(SUM(marks_awarded), 0) FROM question_marks WHERE submission_id = ?");
         $stmt->execute([$submissionId]);
         $summary = Grading::computeSummary((float) $stmt->fetchColumn(), (float) $row['total_marks']);
+        $before = \eSpace\App\Support\MarkChangeLog::before($db, $submissionId);
         $db->prepare("UPDATE assignment_submissions SET manual_score = ?, total_score = ?, percentage = ?, updated_at = NOW() WHERE id = ?")
             ->execute([$summary['marks_awarded'], $summary['marks_awarded'], $summary['percentage'], $submissionId]);
+        \eSpace\App\Support\MarkChangeLog::after($db, $submissionId, $before, 'marking');
     }
 
     private function totalScript(array $submission, int $teacherId): array
@@ -622,6 +624,7 @@ class MarkingController extends Controller
         $marksAwarded = (float) $stmt->fetch()['total'];
 
         $summary = Grading::computeSummary($marksAwarded, $totalMarks);
+        $before = \eSpace\App\Support\MarkChangeLog::before($db, (int) $submission['id']);
 
         $stmt = $db->prepare(
             "UPDATE assignment_submissions
@@ -636,6 +639,7 @@ class MarkingController extends Controller
             'marked_by' => $teacherId,
             'id' => $submission['id'],
         ]);
+        \eSpace\App\Support\MarkChangeLog::after($db, (int) $submission['id'], $before, 'marking');
         return $summary;
     }
 
@@ -1297,6 +1301,11 @@ class MarkingController extends Controller
             }
         }
 
+        // Exam fairness signs and marks changed after release: for the teacher who set it
+        if ($mine === null) {
+            $this->addFairnessSigns($db, $assignmentId, $out);
+        }
+
         foreach ($out as &$o) {
             if (!empty($o['similar'])) {
                 usort($o['similar'], static fn ($x, $y) => $y['percent'] <=> $x['percent']);
@@ -1308,6 +1317,92 @@ class MarkingController extends Controller
         unset($o);
 
         $this->success(['scripts' => (object) $out]);
+    }
+
+    /**
+     * Adds to each script's signs (Utils\ExamFairness): too_fast, shared_device, other_place, and
+     * mark_changes (a mark changed after the learner had it back: Support\MarkChangeLog).
+     */
+    private function addFairnessSigns(\PDO $db, int $assignmentId, array &$out): void
+    {
+        $tracked = \eSpace\App\Support\Schema::hasColumn($db, 'assignment_submissions', 'submitted_device');
+        $stmt = $db->prepare(
+            "SELECT sub.id, sub.student_id, sub.started_at, sub.submitted_at, sub.percentage,
+                    " . ($tracked ? 'sub.submitted_ip, sub.submitted_device' : 'NULL AS submitted_ip, NULL AS submitted_device') . ",
+                    CONCAT(s.first_name, ' ', s.last_name) AS student_name
+               FROM assignment_submissions sub JOIN students s ON s.id = sub.student_id
+              WHERE sub.assignment_id = ? AND sub.submitted_at IS NOT NULL AND sub.deleted_at IS NULL"
+        );
+        $stmt->execute([$assignmentId]);
+        $subs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (!$subs) {
+            return;
+        }
+        $timing = [];
+        $devices = [];
+        foreach ($subs as $s) {
+            $id = (int) $s['id'];
+            $start = $s['started_at'] ? strtotime((string) $s['started_at']) : null;
+            $end = strtotime((string) $s['submitted_at']) ?: null;
+            $timing[$id] = [
+                'minutes' => $start && $end && $end > $start ? ($end - $start) / 60 : null,
+                'percent' => $s['percentage'] !== null ? (float) $s['percentage'] : null,
+            ];
+            $devices[$id] = ['student_id' => (int) $s['student_id'], 'name' => (string) $s['student_name'], 'device' => $s['submitted_device'], 'at' => $end];
+        }
+        foreach (\eSpace\App\Utils\ExamFairness::tooFast($timing) as $id => $sign) {
+            $out[$id]['too_fast'] = $sign;
+        }
+        foreach (\eSpace\App\Utils\ExamFairness::sharedDevices($devices) as $id => $others) {
+            $out[$id]['shared_device'] = $others;
+        }
+
+        // signed in somewhere else during the attempt
+        $studentIds = array_values(array_unique(array_map(static fn ($s) => (int) $s['student_id'], $subs)));
+        $starts = array_filter(array_map(static fn ($s) => $s['started_at'], $subs));
+        if ($starts) {
+            $in = implode(',', array_fill(0, count($studentIds), '?'));
+            $hasDevice = \eSpace\App\Support\Schema::hasColumn($db, 'login_logs', 'device_id');
+            $logins = $db->prepare(
+                "SELECT user_id, logged_in_at, ip_address, " . ($hasDevice ? 'device_id' : 'NULL AS device_id') . "
+                   FROM login_logs WHERE role = 'student' AND user_id IN ({$in}) AND logged_in_at BETWEEN ? AND ?"
+            );
+            $logins->execute(array_merge($studentIds, [min($starts), max(array_map(static fn ($s) => $s['submitted_at'], $subs))]));
+            $byStudent = [];
+            foreach ($logins->fetchAll(PDO::FETCH_ASSOC) as $l) {
+                $byStudent[(int) $l['user_id']][] = ['at' => (int) strtotime((string) $l['logged_in_at']), 'device' => $l['device_id'], 'ip' => $l['ip_address']];
+            }
+            foreach ($subs as $s) {
+                $list = $byStudent[(int) $s['student_id']] ?? [];
+                if (!$list) {
+                    continue;
+                }
+                $sign = \eSpace\App\Utils\ExamFairness::otherPlaces([
+                    'start' => $s['started_at'] ? (int) strtotime((string) $s['started_at']) : null,
+                    'end' => (int) strtotime((string) $s['submitted_at']),
+                    'device' => $s['submitted_device'],
+                    'ip' => $s['submitted_ip'],
+                ], $list);
+                if ($sign) {
+                    $out[(int) $s['id']]['other_place'] = ['count' => $sign['count'], 'first_at' => date('c', $sign['first_at'])];
+                }
+            }
+        }
+
+        if (\eSpace\App\Support\Schema::hasTable($db, 'mark_changes')) {
+            $changes = $db->prepare(
+                "SELECT submission_id, old_score, new_score, changed_by_name, changed_by_role, source, changed_at
+                   FROM mark_changes WHERE assignment_id = ? ORDER BY changed_at"
+            );
+            $changes->execute([$assignmentId]);
+            foreach ($changes->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                $out[(int) $c['submission_id']]['mark_changes'][] = [
+                    'old' => $c['old_score'], 'new' => $c['new_score'],
+                    'by' => $c['changed_by_name'] ?: ($c['source'] === 'auto-marking' ? 'Auto-marking' : 'Unknown'),
+                    'at' => $c['changed_at'],
+                ];
+            }
+        }
     }
 
     /**
