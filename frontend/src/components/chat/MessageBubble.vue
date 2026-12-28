@@ -36,18 +36,21 @@
           <AudioPlayer :src="resolveAssetUrl(message.attachment)" :is-mine="message.is_mine" />
         </div>
         <video v-else-if="message.attachment_type === 'video'" :src="resolveAssetUrl(message.attachment)" controls class="mb-1 rounded-md max-h-72 max-w-full"></video>
-        <a
-          v-else-if="message.attachment_type === 'file'"
-          :href="resolveAssetUrl(message.attachment)"
-          target="_blank"
-          rel="noopener"
-          class="flex items-center gap-2.5 mb-1 px-3 py-2.5 rounded-md bg-[var(--wa-quote)] hover:opacity-90"
-        >
-          <svg class="w-8 h-8 flex-shrink-0 text-[var(--wa-icon)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-          </svg>
-          <span class="text-sm truncate">{{ message.attachment_name || 'File' }}</span>
-        </a>
+        <!-- a document (PDF, Word...): Open shows it in a new tab, Download saves it to the device
+             under the name it was sent with (file.php ?download=1) -->
+        <div v-else-if="message.attachment_type === 'file'" class="mb-1 min-w-[220px] max-w-[300px] rounded-md bg-[var(--wa-quote)] overflow-hidden">
+          <a :href="fileUrl" target="_blank" rel="noopener" class="flex items-center gap-2.5 px-3 py-2.5 hover:opacity-90" :title="`Open ${fileName}`">
+            <span class="flex-shrink-0 w-9 h-11 rounded flex items-end justify-center pb-1 text-[9px] font-bold text-white" :class="fileExt === 'PDF' ? 'bg-rose-600' : 'bg-indigo-600'" aria-hidden="true">{{ fileExt || 'FILE' }}</span>
+            <span class="min-w-0">
+              <span class="block text-sm font-medium truncate">{{ fileName }}</span>
+              <span class="block text-xs text-[var(--wa-muted)]">{{ [fileExt, fileSize].filter(Boolean).join(' · ') }}</span>
+            </span>
+          </a>
+          <div class="grid grid-cols-2 border-t border-black/10 dark:border-white/10 text-[13px] font-semibold text-[var(--wa-green-dark)] dark:text-[var(--wa-green)]">
+            <a :href="fileUrl" target="_blank" rel="noopener" class="py-2 text-center hover:bg-black/5 dark:hover:bg-white/5">Open</a>
+            <a :href="downloadUrl" :download="fileName" class="py-2 text-center border-l border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5">Download</a>
+          </div>
+        </div>
 
         <!-- a formatted message (cleaned on the server and again here): its own block, the time under it -->
         <div v-if="richHtml" class="wa-rich" v-html="richHtml"></div>
@@ -112,6 +115,21 @@ defineEmits<{ reply: [ChatMessage]; 'scroll-to': [number]; 'preview-image': [str
 // computed once per message, not on every render of a long conversation
 const richHtml = computed(() => safeChatHtml(props.message.message_html))
 const textParts = computed(() => linkParts(chatText(props.message.message)))
+
+// a sent document: where it opens, where it downloads, and what it is
+const fileUrl = computed(() => resolveAssetUrl(props.message.attachment))
+const fileName = computed(() => props.message.attachment_name || String(props.message.attachment || '').split('/').pop() || 'File')
+const fileExt = computed(() => (fileName.value.includes('.') ? fileName.value.split('.').pop()!.toUpperCase().slice(0, 4) : ''))
+const fileSize = computed(() => {
+  const b = props.message.attachment_size
+  if (!b) return ''
+  return b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`
+})
+const downloadUrl = computed(() => {
+  const url = fileUrl.value
+  if (!url) return ''
+  return `${url}${url.includes('?') ? '&' : '?'}download=1&name=${encodeURIComponent(fileName.value)}`
+})
 
 // older servers only send is_read
 const tick = computed(() => props.message.status ?? (props.message.is_read ? 'read' : 'sent'))

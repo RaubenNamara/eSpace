@@ -135,6 +135,17 @@ if ($ext === 'svg') {
 }
 if (!isset($types[$ext])) {
     header('Content-Disposition: attachment'); // anything else downloads; it never opens as a page
+} elseif (isset($_GET['download'])) {
+    // ?download=1[&name=...]: saved to the device instead of opened (a chat's Download button), under
+    // the name it was sent with - phones ignore a link's own download attribute in the installed app
+    $name = is_string($_GET['name'] ?? null) ? $_GET['name'] : basename($file);
+    $name = trim((string) preg_replace('/[\x00-\x1F\x7F"\\\\\/:*?<>|]+/u', ' ', $name));
+    $name = mb_substr($name !== '' ? $name : basename($file), 0, 150);
+    if (strtolower(pathinfo($name, PATHINFO_EXTENSION)) !== $ext) {
+        $name .= '.' . $ext;
+    }
+    $ascii = (string) preg_replace('/[^\x20-\x7E]+/', '_', $name);
+    header('Content-Disposition: attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name));
 }
 
 if (trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
