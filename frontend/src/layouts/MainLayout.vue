@@ -150,7 +150,7 @@
          desktop only. Sits outside the sidebar (rather than inside it) so it isn't clipped by
          the sidebar's own overflow-hidden, and its `left` tracks the sidebar's current width. -->
     <button
-      v-if="sidebarOpen && !shouldHideAppChrome && !isFullScreenChat"
+      v-if="sidebarOpen && !shouldHideAppChrome && !chatOverlay"
       @click="sidebarCollapsed = !sidebarCollapsed"
       :title="isIconOnly ? 'Expand sidebar' : 'Collapse sidebar'"
       class="print:!hidden hidden lg:flex fixed top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-slate-400 dark:border-white/10 shadow-md items-center justify-center text-slate-600 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-all duration-300 z-50"
@@ -166,14 +166,14 @@
       v-if="sidebarOpen && !shouldHideAppChrome"
       @click="sidebarOpen = false"
       class="print:hidden fixed inset-0 bg-black/50 z-40"
-      :class="isFullScreenChat ? '' : 'lg:hidden'"
+      :class="chatOverlay ? '' : 'lg:hidden'"
     ></div>
 
     <!-- Main Content -->
     <div
       class="print:!ml-0 min-h-screen flex flex-col ml-0"
       :class="[
-        shouldHideAppChrome || isFullScreenChat ? '' : { 'lg:ml-[248px]': sidebarOpen && !sidebarCollapsed, 'lg:ml-[88px]': sidebarOpen && sidebarCollapsed },
+        shouldHideAppChrome || chatOverlay ? '' : { 'lg:ml-[248px]': sidebarOpen && !sidebarCollapsed, 'lg:ml-[88px]': sidebarOpen && sidebarCollapsed },
         /* no slide on the eNotes reader: the book would slide across as Read Mode opens */
         isImmersiveReader ? '' : 'transition-all duration-300',
       ]"
@@ -767,6 +767,11 @@ const showSuperAdminButton = computed(() =>
 // menu stays closed - on desktop too - until the chat's own menu button asks for it
 // (utils/appSidebar), then slides in over the chat instead of pushing it aside.
 const isFullScreenChat = computed(() => !!route.meta.fullScreenChat)
+// On a laptop or bigger the chat keeps Tusome's menu as its icon rail, as Tusome AI's page does
+// (folded on the way in, put back on the way out); on phones and tablets the menu still slides in
+// over the chat from its menu button.
+const isDesktop = ref(typeof window !== 'undefined' ? window.innerWidth >= DESKTOP_BREAKPOINT : true)
+const chatOverlay = computed(() => isFullScreenChat.value && !isDesktop.value)
 
 // Pixel offset for the collapse-arrow button: it sits centered on the sidebar's right edge,
 // which is 12px (the `lg:left-3` inset) plus the sidebar's own width - since the button is 24px
@@ -774,10 +779,11 @@ const isFullScreenChat = computed(() => !!route.meta.fullScreenChat)
 const sidebarToggleLeftPx = computed(() => (isIconOnly.value ? 64 : 224))
 // "Message the super admin" sits bottom-LEFT, just past the menu on laptops: on the right it sat
 // where readers turn pages and write their summaries
-const superAdminButtonLeft = computed(() => (sidebarOpen.value && !isFullScreenChat.value ? `${sidebarToggleLeftPx.value + 28}px` : '16px'))
+const superAdminButtonLeft = computed(() => (sidebarOpen.value && !chatOverlay.value ? `${sidebarToggleLeftPx.value + 28}px` : '16px'))
 
 const applyResponsiveSidebar = () => {
-  sidebarOpen.value = !isFullScreenChat.value && window.innerWidth >= DESKTOP_BREAKPOINT
+  isDesktop.value = window.innerWidth >= DESKTOP_BREAKPOINT
+  sidebarOpen.value = !chatOverlay.value && isDesktop.value
   if (!sidebarOpen.value) {
     // Mobile's sidebar is a manually-toggled full-width overlay - the collapsed icon-only rail
     // is a desktop-only affordance, so drop any collapsed state left over from a resize.
@@ -787,10 +793,10 @@ const applyResponsiveSidebar = () => {
 
 // Entering chat hides the menu; leaving it restores the usual open-on-desktop menu
 watch(isFullScreenChat, () => applyResponsiveSidebar(), { immediate: true })
-// Tusome AI's page (pages/TusomeAi.vue) folds the menu to its icon rail, giving the assistant the
-// room; leaving it puts the menu back as it was. The collapse arrow still works while there.
+// Tusome AI's page (pages/TusomeAi.vue) and the chat fold the menu to its icon rail, giving them
+// the room; leaving puts the menu back as it was. The collapse arrow still works while there.
 let collapsedBeforeAi: boolean | null = null
-watch(() => /\/ai$/.test(route.path), (onAi) => {
+watch(() => /\/ai$/.test(route.path) || isFullScreenChat.value, (onAi) => {
   if (onAi && collapsedBeforeAi === null) {
     collapsedBeforeAi = sidebarCollapsed.value
     if (window.innerWidth >= DESKTOP_BREAKPOINT) sidebarCollapsed.value = true
@@ -802,7 +808,7 @@ watch(() => /\/ai$/.test(route.path), (onAi) => {
 // The chat's menu button
 watch(appSidebarRequests, () => { sidebarOpen.value = true })
 // Picking something from the menu over a chat closes it again
-watch(() => route.fullPath, () => { if (isFullScreenChat.value) sidebarOpen.value = false })
+watch(() => route.fullPath, () => { if (chatOverlay.value) sidebarOpen.value = false })
 
 // Top bar hide-on-scroll: hidden while scrolling down past a small threshold, shown again on
 // any scroll up or near the top - mirrors the Landing page header behaviour.

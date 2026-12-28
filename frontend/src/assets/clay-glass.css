@@ -75,41 +75,6 @@ html.dark .look-clay::before {
   100% { transform: translate3d(-2%, 2%, 0) scale(1.02); }
 }
 
-/* ---- glass cards ---- */
-.look-clay .card,
-.look-clay .sd-card,
-.look-clay .usage-card,
-.look-clay :is(div, section, article, li, form, details, a, label).bg-white.border:is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]),
-.look-clay :is(div, section, article, li).bg-white:is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.shadow, .shadow-sm, .shadow-md) {
-  background-color: var(--neo-surface) !important;
-  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05)) !important;
-  border-color: var(--neo-border) !important;
-  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--neo-raised) !important;
-}
-html.dark .look-clay :is(.card, .sd-card, .usage-card),
-html.dark .look-clay :is(div, section, article, li, form, details, a, label).bg-white.border:is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]),
-html.dark .look-clay :is(div, section, article, li).dark\:bg-gray-800:is(.rounded-lg, .rounded-xl, .rounded-2xl) {
-  background-color: var(--neo-surface) !important;
-  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0)) !important;
-  border-color: var(--neo-border) !important;
-}
-.look-clay .card,
-.look-clay .sd-card,
-.look-clay .usage-card { border-radius: 1.25rem; }
-
-/* blur only where there is room and power for it; phones get a more solid card instead */
-@media (min-width: 768px) {
-  .look-clay :is(.card, .sd-card, .usage-card),
-  .look-clay :is(div, section, article, li, form, details, a, label).bg-white.border:is(.rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]) {
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-  }
-}
-@media (max-width: 767px) {
-  .look-clay { --neo-surface: rgba(255, 255, 255, 0.82); }
-  html.dark .look-clay { --neo-surface: rgba(24, 34, 56, 0.9); }
-}
-
 /* card title bars: a light cream glass strip with navy writing and a gold rule */
 html:not(.dark) .look-clay :is(.dash-bar, .sd-card-head) {
   background: linear-gradient(180deg, rgba(250, 245, 232, 0.92), rgba(250, 245, 232, 0.7));
@@ -238,7 +203,7 @@ html.dark .look-clay aside.app-frame-sidebar {
   backdrop-filter: blur(16px) saturate(160%);
 }
 
-/* tables inside glass cards: a faint row line instead of solid white */
+/* tables inside cards: a faint header instead of solid white */
 .look-clay table thead tr { background: rgba(250, 245, 232, 0.6); }
 html.dark .look-clay table thead tr { background: rgba(255, 255, 255, 0.04); }
 
@@ -254,4 +219,115 @@ html.dark .look-clay table thead tr { background: rgba(255, 255, 255, 0.04); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .look-clay { --neo-surface: rgba(255, 255, 255, 0.92); }
   html.dark .look-clay { --neo-surface: rgba(24, 34, 56, 0.95); }
+}
+
+
+/* =============================================================================================
+   Clay cards, everywhere in Tusome (every role, .app-look): the same raised tile as Tusome AI's
+   file-type cards - a white-to-pale-blue surface with a light top edge and a soft shade at the
+   foot, sitting above the page. Everything a person can press (a tile, a stat card, a card that
+   is a link or button) lifts towards them on hover and presses in when touched; big panels only
+   deepen their shadow, so a table or form does not move under the pointer.
+   --------------------------------------------------------------------------------------------- */
+.app-look {
+  --tc-clay: linear-gradient(150deg, #ffffff 0%, #f4f6fc 55%, #e8edf8 100%);
+  --tc-line: rgba(255, 255, 255, 0.85);
+  --tc-shadow:
+    0 10px 22px -12px rgba(23, 42, 89, 0.36),
+    0 2px 4px rgba(23, 42, 89, 0.06),
+    inset 0 3px 6px rgba(255, 255, 255, 0.95),
+    inset 0 -4px 8px rgba(23, 42, 89, 0.08);
+  --tc-shadow-hover:
+    0 22px 34px -16px rgba(23, 42, 89, 0.45),
+    0 4px 8px rgba(23, 42, 89, 0.08),
+    inset 0 3px 6px rgba(255, 255, 255, 0.95),
+    inset 0 -4px 8px rgba(23, 42, 89, 0.08);
+  --tc-shadow-press:
+    0 4px 10px -8px rgba(23, 42, 89, 0.4),
+    inset 0 4px 8px rgba(23, 42, 89, 0.13),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.8);
+  --tc-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+html.dark .app-look {
+  --tc-clay: linear-gradient(150deg, #2a3a5d 0%, #212f4d 55%, #1a263f 100%);
+  --tc-line: rgba(255, 255, 255, 0.06);
+  --tc-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.75), inset 0 2px 4px rgba(255, 255, 255, 0.08), inset 0 -4px 8px rgba(0, 0, 0, 0.3);
+  --tc-shadow-hover: 0 22px 34px -16px rgba(0, 0, 0, 0.85), inset 0 2px 4px rgba(255, 255, 255, 0.1), inset 0 -4px 8px rgba(0, 0, 0, 0.3);
+  --tc-shadow-press: 0 3px 8px -6px rgba(0, 0, 0, 0.7), inset 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 -1px 2px rgba(255, 255, 255, 0.06);
+}
+
+/* the surface: every card, panel and tile */
+.app-look :is(.card, .dash-box, .sd-card, .usage-card, .stat-card:not(.stat-card-on), .dash-chip:not(.dash-chip-alert)),
+.app-look :is(div, section, article, ul, ol, li, form, details, a, label, button).bg-white.border:is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]),
+.app-look :is(div, section, article, ul, ol, li, a).bg-white:is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.shadow, .shadow-sm, .shadow-md),
+html.dark .app-look :is(div, section, article, ul, ol, li, a, button).dark\:bg-gray-800:is(.rounded-xl, .rounded-2xl):is(.border, .shadow, .shadow-sm) {
+  background-color: transparent !important;
+  background-image: var(--tc-clay) !important;
+  border-color: var(--tc-line) !important;
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tc-shadow) !important;
+  transition: transform 0.28s var(--tc-ease), box-shadow 0.22s ease, background 0.2s ease;
+}
+.app-look :is(.card, .dash-box, .sd-card, .usage-card) { border-radius: 1.15rem; }
+/* big panels: a deeper shadow under the pointer, no movement */
+.app-look :is(.card, .dash-box, .sd-card, .usage-card):hover,
+.app-look :is(div, section, article, ul, ol, li, form, details).bg-white.border:is(.rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]):hover {
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tc-shadow-hover) !important;
+}
+
+/* the pressable ones: tiles, stat cards that filter, cards that are links or buttons */
+.app-look :is(.sd-tile, .sd-jump, .stat-card-action, a.card, button.card, .card.cursor-pointer, a.usage-card, a.sd-card, a.dash-chip, button.dash-chip),
+.app-look :is(a, button).bg-white.border:is(.rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]),
+.app-look :is(div, li, article).cursor-pointer.bg-white:is(.rounded-xl, .rounded-2xl),
+.app-look :is(div, li, article, a).bg-white:is(.rounded-xl, .rounded-2xl)[class*="hover:-translate"] {
+  transition: transform 0.28s var(--tc-ease), box-shadow 0.22s ease, background 0.2s ease;
+  will-change: transform;
+}
+.app-look :is(.sd-tile, .sd-jump, .stat-card-action, a.card, button.card, .card.cursor-pointer, a.usage-card, a.sd-card, a.dash-chip, button.dash-chip):hover,
+.app-look :is(a, button).bg-white.border:is(.rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]):hover,
+.app-look :is(div, li, article).cursor-pointer.bg-white:is(.rounded-xl, .rounded-2xl):hover,
+.app-look :is(div, li, article, a).bg-white:is(.rounded-xl, .rounded-2xl)[class*="hover:-translate"]:hover {
+  transform: translateY(-4px) scale(1.015);
+  z-index: 2;
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tc-shadow-hover) !important;
+}
+.app-look :is(.sd-tile, .sd-jump, .stat-card-action, a.card, button.card, .card.cursor-pointer, a.usage-card, a.sd-card, a.dash-chip, button.dash-chip):active,
+.app-look :is(a, button).bg-white.border:is(.rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]):active,
+.app-look :is(div, li, article).cursor-pointer.bg-white:is(.rounded-xl, .rounded-2xl):active {
+  transform: translateY(1px) scale(0.985);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tc-shadow-press) !important;
+  transition-duration: 0.08s;
+}
+/* tiles keep their own soft colour, as clay of that colour */
+.app-look :is(.sd-tile, .sd-jump) { box-shadow: var(--tc-shadow); border: 1px solid var(--tc-line); }
+.app-look :is(.sd-tile, .sd-jump):hover { box-shadow: var(--tc-shadow-hover); }
+/* a chosen stat card stays the deep blue one, raised like the others */
+.app-look .stat-card-on { box-shadow: 0 14px 24px -12px rgba(12, 24, 66, 0.6), inset 0 2px 3px rgba(255, 255, 255, 0.18), inset 0 -4px 8px rgba(0, 0, 0, 0.2); }
+
+/* phones: no hover, so a touch gives the lift briefly instead */
+@media (hover: none) {
+  .app-look :is(.card, .dash-box, .sd-card, .usage-card):hover { box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tc-shadow) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-look :is(.sd-tile, .sd-jump, .stat-card-action, a.card, button.card, .card, .sd-card, .usage-card) { transition: none !important; }
+  .app-look :is(.sd-tile, .sd-jump, .stat-card-action, a.card, button.card, .card.cursor-pointer):hover { transform: none; }
+}
+
+/* Any other card you can press, whatever page it is on: a rounded link or button with room inside
+   (padding) and an edge - class and stream tiles, subject tiles, day cards, shelf items - lifts the
+   same way. Small buttons (no padding class of 3 or more) stay put. */
+.app-look main :is(a, button):is(.rounded-xl, .rounded-2xl):is(.border, [class*="ring-1"], .shadow, .shadow-sm):is([class*=" p-3"], [class*=" p-4"], [class*=" p-5"], [class^="p-3"], [class^="p-4"], [class*=" px-4 py-3"], [class*=" py-3"]):not(:disabled) {
+  transition: transform 0.28s var(--tc-ease), box-shadow 0.22s ease, background 0.2s ease;
+}
+.app-look main :is(a, button):is(.rounded-xl, .rounded-2xl):is(.border, [class*="ring-1"], .shadow, .shadow-sm):is([class*=" p-3"], [class*=" p-4"], [class*=" p-5"], [class^="p-3"], [class^="p-4"], [class*=" px-4 py-3"], [class*=" py-3"]):not(:disabled):hover {
+  transform: translateY(-4px) scale(1.015);
+  z-index: 2;
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tc-shadow-hover) !important;
+}
+.app-look main :is(a, button):is(.rounded-xl, .rounded-2xl):is(.border, [class*="ring-1"], .shadow, .shadow-sm):is([class*=" p-3"], [class*=" p-4"], [class*=" p-5"], [class^="p-3"], [class^="p-4"], [class*=" px-4 py-3"], [class*=" py-3"]):not(:disabled):active {
+  transform: translateY(1px) scale(0.985);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tc-shadow-press) !important;
+  transition-duration: 0.08s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-look main :is(a, button):is(.rounded-xl, .rounded-2xl):hover { transform: none !important; }
 }
