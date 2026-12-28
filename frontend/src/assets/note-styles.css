@@ -1,0 +1,141 @@
+/* ---------------------------------------------------------------------------------------------
+   The looks a student can pick for their own summaries (composables/useNotesStyle.ts):
+   squared, dotted, sticky notes and revision cards. Plain lives in MyNotes.vue and Notebook in
+   style.css (.notebook-paper, .nb-textarea). Each look has:
+     .ns-page-<id>   a summary's page on My summaries
+     .ns-ta-<id>     the box a summary is typed in while reading
+     .ns-swatch-<id> a small sample for the style picker
+   Handwritten looks use Patrick Hand (loaded in style.css). Tusome's colours: royal blue
+   #1B3FA0, deep blue #14307D, gold #D9A520, cream #FAF5E8.
+   --------------------------------------------------------------------------------------------- */
+.ns-hand { font-family: 'Patrick Hand', 'Comic Sans MS', cursive; }
+
+/* ---- Squared: maths graph paper, small squares with a bolder square every five ---- */
+.ns-page-squared, .ns-ta-squared, .ns-swatch-squared {
+  --sq: 1.4rem;
+  --sq-fine: rgba(27, 63, 160, 0.1);
+  --sq-bold: rgba(27, 63, 160, 0.2);
+  background-color: #fcfdff;
+  background-image:
+    linear-gradient(var(--sq-bold) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sq-bold) 1px, transparent 1px),
+    linear-gradient(var(--sq-fine) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sq-fine) 1px, transparent 1px);
+  background-size: calc(var(--sq) * 5) calc(var(--sq) * 5), calc(var(--sq) * 5) calc(var(--sq) * 5), var(--sq) var(--sq), var(--sq) var(--sq);
+  color: #14307d;
+}
+.ns-swatch-squared { --sq: 0.32rem; }
+.dark :is(.ns-page-squared, .ns-ta-squared, .ns-swatch-squared) {
+  --sq-fine: rgba(143, 169, 239, 0.08);
+  --sq-bold: rgba(143, 169, 239, 0.16);
+  background-color: #151c2c;
+  color: #dbe4ff;
+}
+
+/* ---- Dotted: a cream dot-grid journal ---- */
+.ns-page-dotted, .ns-ta-dotted, .ns-swatch-dotted {
+  --dot: 1.25rem;
+  --dot-ink: rgba(20, 48, 125, 0.28);
+  background-color: #faf5e8;
+  background-image: radial-gradient(circle at 1px 1px, var(--dot-ink) 1.1px, transparent 1.5px);
+  background-size: var(--dot) var(--dot);
+  color: #14307d;
+}
+.ns-swatch-dotted { --dot: 0.4rem; }
+.dark :is(.ns-page-dotted, .ns-ta-dotted, .ns-swatch-dotted) {
+  --dot-ink: rgba(250, 245, 232, 0.16);
+  background-color: #1c1a17;
+  color: #f3ead2;
+}
+
+/* ---- Sticky notes: gold-yellow paper, a strip of tape, tilted a touch ---- */
+.ns-page-sticky, .ns-ta-sticky, .ns-swatch-sticky {
+  background: linear-gradient(180deg, #fff3c4 0%, #ffeaa0 100%);
+  color: #3b2f0b;
+}
+.ns-page-sticky {
+  position: relative;
+  border-radius: 0.35rem 0.35rem 1.4rem 0.35rem !important;
+  border: none !important;
+  box-shadow: 0 14px 22px -14px rgba(90, 64, 0, 0.55), 0 2px 4px rgba(90, 64, 0, 0.12), inset 0 -10px 18px -14px rgba(160, 110, 0, 0.35) !important;
+  overflow: visible !important;
+  transform: rotate(-0.8deg);
+  transition: transform 220ms cubic-bezier(.34, 1.56, .64, 1);
+}
+.ns-page-sticky:nth-child(even) { transform: rotate(0.9deg); background: linear-gradient(180deg, #fde9c8 0%, #f9d9a4 100%); }
+.ns-page-sticky:nth-child(3n) { transform: rotate(-0.3deg); background: linear-gradient(180deg, #e8eefc 0%, #d6e0fa 100%); }
+.ns-page-sticky:hover { transform: rotate(0deg) translateY(-2px); }
+/* the tape */
+.ns-page-sticky::before {
+  content: '';
+  position: absolute;
+  top: -0.6rem;
+  left: 50%;
+  width: 4.5rem;
+  height: 1.3rem;
+  transform: translateX(-50%) rotate(-2deg);
+  background: rgba(255, 255, 255, 0.55);
+  border-left: 1px dashed rgba(0, 0, 0, 0.06);
+  border-right: 1px dashed rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.ns-ta-sticky { border-color: rgba(217, 165, 32, 0.5) !important; }
+.dark :is(.ns-page-sticky, .ns-ta-sticky, .ns-swatch-sticky) {
+  background: linear-gradient(180deg, #4a3d12 0%, #3d320e 100%);
+  color: #fdf1c7;
+}
+.dark .ns-page-sticky:nth-child(even) { background: linear-gradient(180deg, #4a3316 0%, #3d2a12 100%); }
+.dark .ns-page-sticky:nth-child(3n) { background: linear-gradient(180deg, #1f2d55 0%, #1a2647 100%); }
+.dark .ns-page-sticky::before { background: rgba(255, 255, 255, 0.14); }
+
+/* ---- Revision cards: white index cards, a royal-blue band, a red rule under the heading and
+   blue lines under the writing (drawn on the writing itself, so each line of text sits on one) ---- */
+.ns-page-card, .ns-ta-card, .ns-swatch-card, .ns-card-body {
+  --card-line: 1.6rem;
+  --card-rule: rgba(27, 63, 160, 0.14);
+}
+.ns-page-card, .ns-ta-card, .ns-swatch-card { background-color: #ffffff; color: #1f2937; }
+.ns-page-card { border-top: 6px solid #1b3fa0 !important; }
+.ns-card-body, .ns-ta-card, .ns-swatch-card {
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--card-line) - 1px), var(--card-rule) calc(var(--card-line) - 1px), var(--card-rule) var(--card-line));
+}
+.ns-ta-card { border-top: 4px solid #1b3fa0 !important; line-height: var(--card-line) !important; background-attachment: local !important; background-position: 0 0.3rem; padding-top: 0.3rem !important; }
+.ns-swatch-card { --card-line: 0.4rem; border-top: 3px solid #1b3fa0; }
+.dark :is(.ns-page-card, .ns-ta-card, .ns-swatch-card) { background-color: #1a2234; color: #e5e7eb; }
+.dark :is(.ns-card-body, .ns-ta-card, .ns-swatch-card) { --card-rule: rgba(143, 169, 239, 0.12); }
+.dark :is(.ns-page-card, .ns-ta-card) { border-top-color: #4166d6 !important; }
+
+/* typing boxes for the handwritten looks */
+:is(.ns-ta-squared, .ns-ta-dotted, .ns-ta-sticky) {
+  font-family: 'Patrick Hand', 'Comic Sans MS', cursive !important;
+  font-size: 1.05rem !important;
+  line-height: 1.4rem !important;
+  background-attachment: local !important;
+}
+:is(.ns-ta-squared, .ns-ta-dotted, .ns-ta-sticky, .ns-ta-card):focus { --tw-ring-color: rgba(27, 63, 160, 0.35); }
+.ns-ta-squared { border-color: rgba(27, 63, 160, 0.25) !important; }
+.ns-ta-dotted { border-color: rgba(20, 48, 125, 0.2) !important; }
+
+/* the picker's samples */
+[class*="ns-swatch-"], .ns-swatch-plain {
+  display: block;
+  width: 2.25rem;
+  height: 1.6rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  flex-shrink: 0;
+}
+.ns-swatch-plain { background: linear-gradient(90deg, rgba(120, 90, 40, 0.07), transparent 20%), #fdfaf3; }
+.dark .ns-swatch-plain { background: #1f2937; }
+.ns-swatch-sticky { transform: rotate(-4deg); border-color: rgba(217, 165, 32, 0.4); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ns-page-sticky, .ns-page-sticky:nth-child(n) { transform: none; transition: none; }
+}
+.ns-swatch-notebook {
+  background-color: #fffdf7;
+  background-image:
+    linear-gradient(to right, transparent 0.45rem, rgba(239, 68, 68, 0.6) 0.45rem, rgba(239, 68, 68, 0.6) calc(0.45rem + 1px), transparent calc(0.45rem + 1px)),
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(0.36rem - 1px), rgba(96, 165, 250, 0.5) calc(0.36rem - 1px), rgba(96, 165, 250, 0.5) 0.36rem);
+}
+.dark .ns-swatch-notebook { background-color: #1b2130; }

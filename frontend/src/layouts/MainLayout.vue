@@ -1,5 +1,5 @@
 <template>
-  <div class="app-look min-h-screen bg-cream-100 dark:bg-gray-950">
+  <div class="app-look min-h-screen bg-cream-100 dark:bg-gray-950" :class="{ 'look-clay': ['student', 'teacher', 'hod'].includes(menuRole) }">
     <!-- Sidebar -->
     <!-- A raised indigo drawer with a gold active marker; it stays flush to the edge on mobile. -->
     <aside

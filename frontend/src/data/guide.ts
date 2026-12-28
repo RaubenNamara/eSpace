@@ -121,7 +121,7 @@ export const GUIDE: GuidePart[] = [
       {
         id: 's-notes', title: 'My summaries - and downloading them', icon: 'pencil',
         intro: 'Every summary you write on a page of an eNote, a library book or a past paper is kept in one place.',
-        steps: ['While reading, tap Summarise at the foot of a page and write what you understood.', 'Open Learn, then the My summaries tab (or the Summaries tile on your dashboard) and pick a subject - your summaries are grouped by topic, each one on its own page.', 'Delete one you no longer need with the Delete button on its page.', 'Tap Download PDF to save them to your phone or computer - plain, or as a notebook. They are yours to keep, even after you finish school.'],
+        steps: ['While reading, tap Summarise at the foot of a page and write what you understood.', 'Open Learn, then the My summaries tab (or the Summaries tile on your dashboard) and pick a subject - your summaries are grouped by topic, each one on its own page.', 'Delete one you no longer need with the Delete button on its page.', 'Pick how your summaries look with the page-style button next to Download PDF: Plain, Notebook, Squared, Dotted, Sticky notes or Revision cards. Tusome remembers your choice on this device, and the small paper button in the summary box while reading changes it too.', 'Tap Download PDF to save them to your phone or computer in the style you picked. They are yours to keep, even after you finish school.'],
         tips: ['Search or filter first to download just one subject.']
       },
       {

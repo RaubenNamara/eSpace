@@ -4,10 +4,7 @@
   <div class="w-full max-w-4xl">
     <PageHeader title="My summaries" description="Your summaries from reading, by subject." icon="pencil" accent="indigo">
       <template #actions>
-        <div class="inline-flex rounded-xl border border-gray-300 dark:border-gray-600 overflow-hidden text-sm font-semibold" role="group" aria-label="How your notes look">
-          <button type="button" class="px-3 py-2" :class="notesStyle === 'plain' ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'" @click="notesStyle = 'plain'">Plain</button>
-          <button type="button" class="px-3 py-2" :class="notesStyle === 'notebook' ? 'bg-blue-700 text-white' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'" style="font-family: 'Patrick Hand', cursive" @click="notesStyle = 'notebook'">Notebook</button>
-        </div>
+        <NotesStylePicker v-model="notesStyle" align-right />
         <button type="button" :disabled="!notes.length || making" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50" @click="download">
           <AppIcon name="download" class="w-4 h-4" /><span class="hidden sm:inline">{{ making ? 'Making the PDF…' : 'Download PDF' }}</span><span class="sm:hidden">{{ making ? '…' : 'PDF' }}</span>
         </button>
@@ -60,22 +57,22 @@
             <router-link :to="openLink(s)" class="text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:underline flex-shrink-0">Open</router-link>
           </div>
 
-          <div class="space-y-3">
+          <div :class="look.list">
             <article
               v-for="n in s.notes"
               :key="n.id"
               class="mn-page rounded-xl border overflow-hidden"
-              :class="notesStyle === 'notebook' ? 'notebook-paper border-blue-200 dark:border-blue-900' : 'mn-paper border-amber-900/10 dark:border-gray-700'"
+              :class="look.paper"
             >
-              <div class="px-5 sm:px-7 pt-5 pb-4">
-                <div class="flex items-start gap-2 pb-2 mb-3 border-b-2" :class="notesStyle === 'notebook' ? 'border-rose-300/70' : 'border-amber-700/20 dark:border-gray-600'">
-                  <span class="flex-shrink-0 mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider" :class="notesStyle === 'notebook' ? 'bg-blue-100 text-blue-800' : 'bg-amber-800 text-amber-50'">{{ n.kind === 'enote' ? `Page ${n.page}` : `p. ${n.page}` }}</span>
-                  <p class="min-w-0 flex-1 text-sm font-bold leading-snug" :class="notesStyle === 'notebook' ? 'mn-hand-title text-blue-900' : 'mn-serif-title text-stone-800 dark:text-gray-100'">{{ headingOf(n) }}</p>
+              <div :class="look.inner">
+                <div class="flex items-start gap-2 pb-2 mb-3 border-b-2" :class="look.head">
+                  <span class="flex-shrink-0 mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider" :class="look.badge">{{ n.kind === 'enote' ? `Page ${n.page}` : `p. ${n.page}` }}</span>
+                  <p class="min-w-0 flex-1 text-sm font-bold leading-snug" :class="look.title">{{ headingOf(n) }}</p>
                 </div>
-                <div :class="notesStyle === 'notebook' ? 'mn-hand' : 'mn-serif text-stone-800 dark:text-gray-100'">
-                  <p v-for="(para, j) in paragraphsOf(n.text)" :key="j" class="whitespace-pre-line" :class="{ 'mn-drop': j === 0 }">{{ para }}</p>
+                <div :class="look.body">
+                  <p v-for="(para, j) in paragraphsOf(n.text)" :key="j" class="whitespace-pre-line" :class="{ 'mn-drop': j === 0 && look.drop }">{{ para }}</p>
                 </div>
-                <div class="flex items-center gap-2 pt-2 mt-1 border-t text-[11px] text-stone-500 dark:text-gray-400" :class="notesStyle === 'notebook' ? 'border-blue-200' : 'border-amber-700/10 dark:border-gray-700'">
+                <div class="flex items-center gap-2 pt-2 mt-1 border-t text-[11px] text-stone-500 dark:text-gray-400" :class="look.foot">
                   <span class="flex-1">Written {{ timeAgo(n.updated_at) }}</span>
                   <button type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/30" title="Delete this note" @click="removeNote(n)">
                     <AppIcon name="trash" class="w-3.5 h-3.5" />Delete
@@ -101,12 +98,28 @@ import Skeleton from '@/components/ui/Skeleton.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import { useConfirmStore } from '@/stores/confirm'
 import { timeAgo } from '@/components/dashboard/teacher/time'
-import { buildMyNotesPdf, buildNotebookPdf, type MyNote } from '@/utils/myNotesPdf'
-import { useNotesStyle } from '@/composables/useNotesStyle'
+import { buildMyNotesPdf, buildHandwrittenPdf, type MyNote } from '@/utils/myNotesPdf'
+import { useNotesStyle, type NotesStyle } from '@/composables/useNotesStyle'
+import NotesStylePicker from '@/components/enotes/NotesStylePicker.vue'
 import { useToastStore } from '@/stores/toast'
 
 const toast = useToastStore()
 const notesStyle = useNotesStyle()
+
+// How each part of a summary's page looks in the chosen style (the paper is in note-styles.css)
+interface Look { list: string; paper: string; inner: string; head: string; badge: string; title: string; body: string; foot: string; drop: boolean }
+const PAD = 'px-5 sm:px-7 pt-5 pb-4'
+const HAND_BODY = 'mn-hand mn-hand-free'
+const LOOKS: Record<NotesStyle, Look> = {
+  plain: { list: 'space-y-3', paper: 'mn-paper border-amber-900/10 dark:border-gray-700', inner: PAD, head: 'border-amber-700/20 dark:border-gray-600', badge: 'bg-amber-800 text-amber-50', title: 'mn-serif-title text-stone-800 dark:text-gray-100', body: 'mn-serif text-stone-800 dark:text-gray-100', foot: 'border-amber-700/10 dark:border-gray-700', drop: true },
+  notebook: { list: 'space-y-3', paper: 'notebook-paper border-blue-200 dark:border-blue-900', inner: PAD, head: 'border-rose-300/70', badge: 'bg-blue-100 text-blue-800', title: 'mn-hand-title text-blue-900 dark:text-blue-200', body: 'mn-hand', foot: 'border-blue-200 dark:border-blue-900', drop: true },
+  squared: { list: 'space-y-3', paper: 'ns-page-squared border-indigo-200 dark:border-indigo-900/60', inner: PAD, head: 'border-indigo-300/60 dark:border-indigo-700/60', badge: 'bg-indigo-600 text-white', title: 'mn-hand-title text-indigo-900 dark:text-indigo-200', body: HAND_BODY, foot: 'border-indigo-200 dark:border-indigo-800/60', drop: false },
+  dotted: { list: 'space-y-3', paper: 'ns-page-dotted border-amber-900/10 dark:border-white/10', inner: 'px-6 sm:px-9 pt-6 pb-4', head: 'border-[#d9a520]/50 border-dashed', badge: 'bg-[#d9a520] text-[#14307d]', title: 'mn-hand-title text-[#14307d] dark:text-amber-100', body: HAND_BODY, foot: 'border-[#d9a520]/30 border-dashed', drop: false },
+  sticky: { list: 'grid sm:grid-cols-2 gap-x-5 gap-y-7 pt-3', paper: 'ns-page-sticky', inner: 'px-5 pt-6 pb-3', head: 'border-black/10 dark:border-white/10', badge: 'bg-black/10 text-[#3b2f0b] dark:bg-white/15 dark:text-amber-50', title: 'mn-hand-title text-[#3b2f0b] dark:text-amber-50', body: HAND_BODY, foot: 'border-black/10 dark:border-white/10', drop: false },
+  card: { list: 'grid sm:grid-cols-2 gap-4', paper: 'ns-page-card border-gray-200 dark:border-gray-700 shadow-sm', inner: 'px-5 pt-3 pb-3', head: 'border-rose-300/80 dark:border-rose-400/40 items-center', badge: 'bg-[#1b3fa0] text-white', title: 'text-[0.95rem] text-gray-900 dark:text-white', body: 'ns-card-body', foot: 'border-gray-100 dark:border-gray-700', drop: false }
+}
+const look = computed(() => LOOKS[notesStyle.value] ?? LOOKS.plain)
+
 const notes = ref<MyNote[]>([])
 const student = ref<{ name: string; class_label: string | null; admission_number: string | null }>({ name: '', class_label: null, admission_number: null })
 const school = ref<string | null>(null)
@@ -179,10 +192,11 @@ const openLink = (s: { kind: string; source_id: number }) => (s.kind === 'enote'
 const download = async () => {
   making.value = true
   try {
-    // What's on screen: a search or filter downloads just those - plain, or as a notebook
-    const doc = notesStyle.value === 'notebook'
-      ? await buildNotebookPdf(shown.value, student.value, school.value)
-      : buildMyNotesPdf(shown.value, student.value, school.value)
+    // What's on screen: a search or filter downloads just those, in the style chosen
+    const st = notesStyle.value
+    const doc = st === 'plain' || st === 'card'
+      ? buildMyNotesPdf(shown.value, student.value, school.value, st)
+      : await buildHandwrittenPdf(shown.value, student.value, school.value, st)
     const name = (student.value.name || 'my').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')
     doc.save(`${name}-notes-${new Date().toISOString().slice(0, 10)}.pdf`)
   } catch {
@@ -259,5 +273,32 @@ onMounted(async () => {
 }
 .notebook-paper .mn-drop::first-letter {
   color: #be123c;
+}
+/* the handwritten looks other than the ruled notebook: no lines to sit on, so a natural spacing */
+.mn-hand-free {
+  color: inherit;
+  line-height: 1.6rem;
+}
+.mn-hand-free > p {
+  margin: 0 0 0.9rem !important;
+}
+.ns-page-squared .mn-hand-free { color: #14307d; }
+.dark .ns-page-squared .mn-hand-free { color: #dbe4ff; }
+.ns-page-dotted .mn-drop::first-letter { color: #b7861a; }
+.dark .ns-page-dotted .mn-drop::first-letter { color: #e9c25a; }
+/* revision cards: each paragraph on the card's blue lines */
+.ns-card-body {
+  font-size: 0.92rem;
+  line-height: 1.6rem;
+}
+.ns-card-body > p {
+  margin: 0;
+}
+/* a blank ruled line between paragraphs */
+.ns-card-body > p + p {
+  margin-top: 1.6rem;
+}
+.ns-card-body > p:last-child {
+  margin-bottom: 0.2rem;
 }
 </style>

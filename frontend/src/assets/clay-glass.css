@@ -1,0 +1,257 @@
+/* ---------------------------------------------------------------------------------------------
+   Clay and liquid glass for the student, teacher and HOD sides (the same look as Tusome AI).
+   MainLayout adds .look-clay to its root for those roles only; the admin side is untouched.
+   Cards are frosted glass floating over a slow-moving wash of Tusome's royal blue, gold and
+   cream; tiles and main buttons are soft clay. Colours: royal blue #1B3FA0, deep blue #14307D,
+   gold #D9A520, cream #FAF5E8.
+   --------------------------------------------------------------------------------------------- */
+.look-clay {
+  --clay-blue: #1b3fa0;
+  --clay-deep: #14307d;
+  --clay-gold: #d9a520;
+  --clay-cream: #faf5e8;
+
+  /* the existing card rules read these, so every framed card turns to glass */
+  --neo-surface: rgba(255, 255, 255, 0.58);
+  --neo-border: rgba(255, 255, 255, 0.75);
+  --neo-raised: 0 18px 40px -22px rgba(20, 48, 125, 0.38), 0 2px 6px -2px rgba(20, 48, 125, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --neo-raised-hover: 0 24px 46px -22px rgba(20, 48, 125, 0.46), 0 3px 8px -2px rgba(20, 48, 125, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --neo-inset: inset 2px 3px 6px rgba(20, 48, 125, 0.12), inset -2px -2px 5px rgba(255, 255, 255, 0.85);
+  --neo-inset-focus: inset 1px 2px 4px rgba(20, 48, 125, 0.1), inset -1px -1px 4px rgba(255, 255, 255, 0.8);
+  --frame-border: rgba(255, 255, 255, 0.75);
+
+  --glass-blur: blur(18px) saturate(160%);
+  --clay-brand: linear-gradient(160deg, #3358c4 0%, #1b3fa0 55%, #14307d 100%);
+  --clay-brand-shadow: 0 10px 20px -10px rgba(20, 48, 125, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -3px 6px rgba(8, 22, 70, 0.35);
+  --clay-brand-press: inset 0 3px 8px rgba(8, 22, 70, 0.45);
+  --clay-light: linear-gradient(160deg, #ffffff 0%, #f6f1e6 100%);
+  --clay-light-shadow: 0 8px 18px -12px rgba(20, 48, 125, 0.45), inset 0 1px 0 #fff, inset 0 -2px 5px rgba(120, 95, 50, 0.12);
+  --clay-tile-shadow: 0 10px 20px -14px rgba(20, 48, 125, 0.5), inset 0 2px 2px rgba(255, 255, 255, 0.85), inset 0 -4px 8px rgba(20, 48, 125, 0.08);
+
+  position: relative;
+  isolation: isolate;
+  background: #f4f1ea !important;
+}
+html.dark .look-clay {
+  --clay-blue: #2f55c4;
+  --neo-surface: rgba(24, 34, 56, 0.62);
+  --neo-border: rgba(255, 255, 255, 0.09);
+  --neo-raised: 0 18px 40px -20px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --neo-raised-hover: 0 24px 46px -20px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --neo-inset: inset 2px 3px 6px rgba(0, 0, 0, 0.45), inset -1px -1px 3px rgba(255, 255, 255, 0.04);
+  --neo-inset-focus: inset 1px 2px 4px rgba(0, 0, 0, 0.4);
+  --frame-border: rgba(255, 255, 255, 0.09);
+  --clay-brand: linear-gradient(160deg, #4166d6 0%, #2f55c4 55%, #1f3f9e 100%);
+  --clay-light: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+  --clay-light-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --clay-tile-shadow: 0 10px 20px -14px rgba(0, 0, 0, 0.8), inset 0 1px 1px rgba(255, 255, 255, 0.08), inset 0 -4px 8px rgba(0, 0, 0, 0.2);
+  background: #0c1322 !important;
+}
+
+/* the liquid wash behind everything */
+.look-clay::before {
+  content: '';
+  position: fixed;
+  inset: -10%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 42% at 12% 18%, rgba(27, 63, 160, 0.2), transparent 70%),
+    radial-gradient(32% 36% at 88% 12%, rgba(217, 165, 32, 0.2), transparent 70%),
+    radial-gradient(40% 44% at 78% 82%, rgba(27, 63, 160, 0.16), transparent 70%),
+    radial-gradient(36% 40% at 22% 88%, rgba(250, 230, 180, 0.6), transparent 70%);
+  animation: clay-liquid 38s ease-in-out infinite alternate;
+}
+html.dark .look-clay::before {
+  background:
+    radial-gradient(38% 42% at 12% 18%, rgba(47, 85, 196, 0.3), transparent 70%),
+    radial-gradient(32% 36% at 88% 12%, rgba(217, 165, 32, 0.12), transparent 70%),
+    radial-gradient(40% 44% at 78% 82%, rgba(47, 85, 196, 0.22), transparent 70%),
+    radial-gradient(36% 40% at 22% 88%, rgba(20, 48, 125, 0.35), transparent 70%);
+}
+@keyframes clay-liquid {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(2%, -2%, 0) scale(1.05); }
+  100% { transform: translate3d(-2%, 2%, 0) scale(1.02); }
+}
+
+/* ---- glass cards ---- */
+.look-clay .card,
+.look-clay .sd-card,
+.look-clay .usage-card,
+.look-clay :is(div, section, article, li, form, details, a, label).bg-white.border:is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]),
+.look-clay :is(div, section, article, li).bg-white:is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.shadow, .shadow-sm, .shadow-md) {
+  background-color: var(--neo-surface) !important;
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05)) !important;
+  border-color: var(--neo-border) !important;
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--neo-raised) !important;
+}
+html.dark .look-clay :is(.card, .sd-card, .usage-card),
+html.dark .look-clay :is(div, section, article, li, form, details, a, label).bg-white.border:is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]),
+html.dark .look-clay :is(div, section, article, li).dark\:bg-gray-800:is(.rounded-lg, .rounded-xl, .rounded-2xl) {
+  background-color: var(--neo-surface) !important;
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0)) !important;
+  border-color: var(--neo-border) !important;
+}
+.look-clay .card,
+.look-clay .sd-card,
+.look-clay .usage-card { border-radius: 1.25rem; }
+
+/* blur only where there is room and power for it; phones get a more solid card instead */
+@media (min-width: 768px) {
+  .look-clay :is(.card, .sd-card, .usage-card),
+  .look-clay :is(div, section, article, li, form, details, a, label).bg-white.border:is(.rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]) {
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+}
+@media (max-width: 767px) {
+  .look-clay { --neo-surface: rgba(255, 255, 255, 0.82); }
+  html.dark .look-clay { --neo-surface: rgba(24, 34, 56, 0.9); }
+}
+
+/* card title bars: a light cream glass strip with navy writing and a gold rule */
+html:not(.dark) .look-clay :is(.dash-bar, .sd-card-head) {
+  background: linear-gradient(180deg, rgba(250, 245, 232, 0.92), rgba(250, 245, 232, 0.7));
+  color: var(--clay-deep);
+  border-bottom: 1px solid rgba(217, 165, 32, 0.28);
+}
+html.dark .look-clay :is(.dash-bar, .sd-card-head) {
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+html:not(.dark) .look-clay :is(.dash-bar-link, .sd-card-link) { color: var(--clay-blue); }
+.look-clay .sd-card-icon { background: var(--clay-brand); box-shadow: var(--clay-brand-shadow); }
+.look-clay .sd-card-title { color: var(--clay-deep); }
+html.dark .look-clay .sd-card-title { color: #fff; }
+
+/* ---- clay tiles ---- */
+.look-clay :is(.sd-tile, .sd-jump) {
+  border-radius: 1.1rem;
+  box-shadow: var(--clay-tile-shadow);
+  transition: transform 180ms cubic-bezier(.34, 1.56, .64, 1), box-shadow 180ms ease;
+}
+.look-clay .sd-t-blue { background: linear-gradient(160deg, #eef2ff, #dde5fb); }
+.look-clay .sd-t-rose { background: linear-gradient(160deg, #fff1f2, #fde2e5); }
+.look-clay .sd-t-mint { background: linear-gradient(160deg, #effaf4, #dcf2e6); }
+.look-clay .sd-t-violet { background: linear-gradient(160deg, #f8f1dd, #f1e3bb); }
+.look-clay .sd-t-peach { background: linear-gradient(160deg, #fff6e8, #fbe6c6); }
+.look-clay .sd-i-blue { color: var(--clay-blue); }
+.look-clay .sd-i-violet { color: #a87a0c; }
+html.dark .look-clay :is(.sd-t-blue, .sd-t-rose, .sd-t-mint, .sd-t-violet, .sd-t-peach) {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+}
+html.dark .look-clay .sd-i-blue { color: #8fa9ef; }
+html.dark .look-clay .sd-i-violet { color: #e9c25a; }
+.look-clay a.sd-jump:hover, .look-clay a.sd-tile:hover, .look-clay button.sd-tile:hover { transform: translateY(-2px); }
+
+/* the round icon buttons on the teachers' "Jump in" card and the usage icons */
+.look-clay .usage-card-icon { border-radius: 0.55rem; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 3px 6px -3px rgba(20, 48, 125, 0.35); }
+.look-clay .usage-blue { background: #e6ecfb; color: var(--clay-blue); }
+.look-clay .usage-violet { background: #f6ecd0; color: #a87a0c; }
+
+/* ---- clay buttons in Tusome's royal blue ---- */
+.look-clay :is(button, a, input[type="submit"]):is(.bg-indigo-600, .bg-blue-600, .bg-indigo-700, .bg-indigo-800),
+.look-clay .btn-primary,
+.look-clay .sd-continue {
+  background: var(--clay-brand) !important;
+  color: #fff;
+  border-color: transparent;
+  box-shadow: var(--clay-brand-shadow);
+  transition: transform 160ms cubic-bezier(.34, 1.56, .64, 1), box-shadow 160ms ease, filter 160ms ease;
+}
+.look-clay :is(button, a):is(.bg-indigo-600, .bg-blue-600, .bg-indigo-700, .bg-indigo-800):hover:not(:disabled),
+.look-clay .btn-primary:hover:not(:disabled),
+.look-clay .sd-continue:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.look-clay :is(button, a):is(.bg-indigo-600, .bg-blue-600, .bg-indigo-700, .bg-indigo-800):active,
+.look-clay .btn-primary:active,
+.look-clay .sd-continue:active {
+  transform: translateY(1px);
+  box-shadow: var(--clay-brand-press);
+}
+.look-clay .bg-indigo-600:not(button, a) { background-color: var(--clay-blue); }
+html:not(.dark) .look-clay :is(.text-indigo-600, .text-indigo-700) { color: var(--clay-blue); }
+
+/* light clay for the secondary buttons */
+.look-clay .btn-secondary,
+.look-clay button.bg-white.border:not(.rounded-xl, .rounded-2xl, .rounded-full),
+.look-clay a.bg-white.border:not(.rounded-xl, .rounded-2xl, .rounded-full) {
+  background: var(--clay-light) !important;
+  border-color: rgba(255, 255, 255, 0.8) !important;
+  box-shadow: var(--clay-light-shadow) !important;
+}
+html.dark .look-clay .btn-secondary { border-color: rgba(255, 255, 255, 0.1) !important; }
+.look-clay .btn-secondary:active { box-shadow: var(--neo-inset) !important; }
+
+/* inputs sit pressed into the glass */
+.look-clay :is(.input-field, select.border, input.border:not([type="checkbox"], [type="radio"], [type="range"]), textarea.border) {
+  background-color: rgba(255, 255, 255, 0.55);
+  border-color: rgba(20, 48, 125, 0.1);
+  box-shadow: var(--neo-inset);
+}
+html.dark .look-clay :is(.input-field, select.border, input.border:not([type="checkbox"], [type="radio"], [type="range"]), textarea.border) {
+  background-color: rgba(0, 0, 0, 0.22);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.look-clay :is(.input-field, select.border, input.border, textarea.border):focus {
+  border-color: rgba(27, 63, 160, 0.45);
+  box-shadow: var(--neo-inset-focus), 0 0 0 3px rgba(27, 63, 160, 0.15);
+}
+
+/* the top bar and page tabs are glass too */
+html:not(.dark) .look-clay > div > header,
+html:not(.dark) .look-clay .hub-tabs {
+  background: rgba(250, 247, 240, 0.62) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.6) !important;
+}
+html.dark .look-clay > div > header,
+html.dark .look-clay .hub-tabs {
+  background: rgba(12, 19, 34, 0.62) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+.look-clay .hub-tab-on, .look-clay .hub-tab-on:hover { background: var(--clay-brand); box-shadow: var(--clay-brand-shadow); }
+@media (max-width: 767px) {
+  .look-clay .hub-tab-on, .look-clay .hub-tab-on:hover { background: #fff; box-shadow: var(--clay-light-shadow); }
+  .look-clay .hub-tabs-scroll { background: rgba(20, 48, 125, 0.08); box-shadow: var(--neo-inset); }
+}
+
+/* the side rail and the phone's bottom bar in Tusome's royal blue */
+.look-clay aside.app-frame-sidebar {
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(255, 255, 255, 0.12), transparent 60%),
+    linear-gradient(180deg, #1b3fa0 0%, #173792 50%, #14307d 100%) !important;
+}
+html.dark .look-clay aside.app-frame-sidebar {
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(255, 255, 255, 0.07), transparent 60%),
+    linear-gradient(180deg, #14307d 0%, #10276a 55%, #0c1f55 100%) !important;
+}
+.look-clay nav.fixed.bottom-0 {
+  background: rgba(20, 48, 125, 0.9) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+}
+
+/* tables inside glass cards: a faint row line instead of solid white */
+.look-clay table thead tr { background: rgba(250, 245, 232, 0.6); }
+html.dark .look-clay table thead tr { background: rgba(255, 255, 255, 0.04); }
+
+@media (prefers-reduced-motion: reduce) {
+  .look-clay::before { animation: none; }
+  .look-clay :is(.sd-tile, .sd-jump, .btn-primary, .sd-continue, button, a) { transition: none !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .look-clay { --neo-surface: #fffdf8; }
+  html.dark .look-clay { --neo-surface: #182238; }
+  .look-clay * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .look-clay { --neo-surface: rgba(255, 255, 255, 0.92); }
+  html.dark .look-clay { --neo-surface: rgba(24, 34, 56, 0.95); }
+}

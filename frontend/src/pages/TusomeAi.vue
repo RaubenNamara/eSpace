@@ -40,27 +40,42 @@ function frameLoaded() {
   fallback = window.setTimeout(() => (loaded.value = true), 8000)
 }
 
-// The frame fills the screen below Tusome's top bar, whatever its height.
+// The frame fills exactly the space between Tusome's top bar and, on a phone, the students' tab bar
+// along the bottom - which otherwise covered the message box. The page's own bottom padding (kept
+// for that tab bar) is taken back, so the page itself never scrolls. Measured again when the
+// screen turns, the window changes size or a phone's keyboard opens (visualViewport).
+const bottomPull = ref('0px')
 function fit() {
   if (!wrap.value) return
   const top = wrap.value.getBoundingClientRect().top + window.scrollY
-  height.value = `${Math.max(420, window.innerHeight - top)}px`
+  const tabs = document.querySelector<HTMLElement>('nav[aria-label="Main"]')
+  const tabsHeight = tabs && getComputedStyle(tabs).display !== 'none' && getComputedStyle(tabs).position === 'fixed' ? tabs.offsetHeight : 0
+  const viewHeight = window.visualViewport?.height ?? window.innerHeight
+  height.value = `${Math.max(360, Math.round(viewHeight - top - tabsHeight))}px`
+  const main = wrap.value.closest('main')
+  const mainPad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0
+  bottomPull.value = `-${mainPad}px`
 }
 
 onMounted(() => {
   nextTick(fit)
+  setTimeout(fit, 300) // after the top bar and tab bar have settled
   window.addEventListener('resize', fit)
+  window.addEventListener('orientationchange', fit)
+  window.visualViewport?.addEventListener('resize', fit)
   window.addEventListener('message', onMessage)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('resize', fit)
+  window.removeEventListener('orientationchange', fit)
+  window.visualViewport?.removeEventListener('resize', fit)
   window.removeEventListener('message', onMessage)
   clearTimeout(fallback)
 })
 </script>
 
 <template>
-  <div ref="wrap" class="relative -m-4 sm:-m-6 overflow-hidden bg-white dark:bg-gray-900" :style="{ height }">
+  <div ref="wrap" class="relative -mx-4 -mt-4 sm:-mx-6 sm:-mt-6 overflow-hidden bg-cream-100 dark:bg-gray-950" :style="{ height, marginBottom: bottomPull }">
     <div v-if="!loaded" class="absolute inset-0 flex items-center justify-center gap-3 text-gray-500 dark:text-gray-400 text-sm">
       <span class="w-4 h-4 rounded-full border-2 border-indigo-200 border-t-indigo-600 animate-spin" aria-hidden="true"></span>
       Opening {{ name }}...

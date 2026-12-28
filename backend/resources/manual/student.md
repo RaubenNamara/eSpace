@@ -86,14 +86,19 @@ Tip: All your summaries are kept together under My summaries, ready to download.
 Q: Where are my summaries?
 Q: How do I download my summaries?
 Q: Can I save my summaries as PDF?
-Keywords: my summaries, download, pdf, notebook, export
+Q: How do I change how my summaries look?
+Q: Can my notes look like a notebook, sticky notes or revision cards?
+Keywords: my summaries, download, pdf, notebook, export, page style, squared, graph paper, dotted, sticky notes, revision cards, notes style
 
 Every summary you write on an eNote page, a library book or a past paper is kept in one place.
 
 1. Open **Learn**, then the **My summaries** tab (or the Summaries tile on your dashboard).
 2. Pick a subject - your summaries are grouped by topic, each on its own page.
-3. Tap **Download PDF** to save them to your phone or computer, plain or as a notebook.
-4. Delete one you no longer need with the **Delete** button on its page.
+3. To change how they look, tap the page-style button next to **Download PDF** and pick one: **Plain**, **Notebook** (ruled lines and a red margin), **Squared** (maths graph paper), **Dotted** (a dot-grid journal), **Sticky notes** or **Revision cards**. Tusome remembers your choice on this device.
+4. Tap **Download PDF** to save them to your phone or computer in the style you picked.
+5. Delete one you no longer need with the **Delete** button on its page.
+
+Tip: While reading, the small paper button at the top of the summary box changes the style too, so you can write on the paper you like.
 
 Tip: Search or filter first to download just one subject. Your summaries are yours to keep, even after you finish school.
 
