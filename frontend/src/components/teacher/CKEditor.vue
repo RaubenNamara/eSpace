@@ -49,6 +49,14 @@
         </form>
       </div>
     </Teleport>
+    <Teleport to="body">
+      <MathEquationDialog
+        v-if="equationDialogOpen"
+        :initial-source="equationInitialSource"
+        @close="closeEquationDialog"
+        @insert="onEquationInsert"
+      />
+    </Teleport>
     <div v-if="!pageMode && (wordCount > 0 || characterCount > 0)" class="word-count-footer">
       <span class="word-count-item">{{ wordCount }} words</span>
       <span class="word-count-item">{{ characterCount }} characters</span>
@@ -169,6 +177,7 @@ import {
 import { ButtonView, createDropdown, addListToDropdown, UIModel, Collection, FindAndReplace, ShowBlocks } from 'ckeditor5'
 import { useToastStore } from '@/stores/toast'
 import { simEditorPreview } from '@/simulation/embed'
+import MathEquationDialog from '@/components/common/MathEquationDialog.vue'
 
 const toast = useToastStore()
 
@@ -749,7 +758,7 @@ const RIBBON_GROUPS: RibbonGroup[] = [
   { tab: 'insert', label: 'Illustrations', big: ['uploadImage'], items: [] },
   { tab: 'insert', label: 'Media', big: ['insertVideo', 'mediaEmbed'], items: [] },
   { tab: 'insert', label: 'Links', big: ['link'], items: [] },
-  { tab: 'insert', label: 'Symbols', big: ['specialCharacters'], items: ['horizontalLine'] },
+  { tab: 'insert', label: 'Symbols', big: ['specialCharacters', 'insertEquation'], items: ['horizontalLine'] },
   { tab: 'insert', label: 'Arrange', big: ['objectPosition'], items: [] },
   { tab: 'insert', label: 'Code', items: ['codeBlock', 'code', '-', 'htmlEmbed'] },
   { tab: 'view', label: 'Show', big: ['showBlocks', 'sourceEditing'], items: [] }
@@ -757,7 +766,7 @@ const RIBBON_GROUPS: RibbonGroup[] = [
 // the name under a big button
 const RIBBON_BIG_LABELS: Record<string, string> = {
   paste: 'Paste', findAndReplace: 'Find & Replace', insertTable: 'Table', uploadImage: 'Picture', insertVideo: 'Video',
-  mediaEmbed: 'Media', link: 'Link', objectPosition: 'Position', specialCharacters: 'Symbol', showBlocks: 'Show Blocks', sourceEditing: 'Source'
+  mediaEmbed: 'Media', link: 'Link', objectPosition: 'Position', specialCharacters: 'Symbol', insertEquation: 'Equation', showBlocks: 'Show Blocks', sourceEditing: 'Source'
 }
 // Page mode (the eNote builder): Insert > Pages, as in Word
 const PAGE_GROUP: RibbonGroup = { tab: 'insert', label: 'Pages', big: ['enoteBlankPage', 'enotePageBreak'], items: [] }
@@ -959,6 +968,28 @@ class InsertVideoPlugin {
   }
 }
 
+class EquationInsertPlugin {
+  constructor(editor: any) {
+    editor.ui.componentFactory.add('insertEquation', (locale: any) => {
+      const button = new ButtonView(locale)
+      button.set({
+        label: 'Insert or edit equation',
+        icon: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M4 3h12M4 10h12M4 17h12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8 1.5v3M12 8.5v3M8 15.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+        tooltip: true
+      })
+      button.on('execute', () => editor.fire('openEquationDialog'))
+      const sync = () => { button.isEnabled = !editor.isReadOnly }
+      editor.on('change:isReadOnly', sync)
+      sync()
+      return button
+    })
+  }
+
+  static get pluginName() {
+    return 'EquationInsert'
+  }
+}
+
 const configureEditor = () => {
   
   // Register the custom upload adapter plugin
@@ -1055,6 +1086,7 @@ const configureEditor = () => {
       SimpleUploadAdapterPlugin,
       RelativeMediaUrlPlugin,
       InsertVideoPlugin,
+      EquationInsertPlugin,
       NoNegativeIndentPlugin,
       CaseChangePlugin,
       ClipboardButtonsPlugin,
@@ -1326,6 +1358,9 @@ let detachTableResize: (() => void) | null = null
 let detachImageResize: (() => void) | null = null
 const tableDialog = ref<{ columns: number; rows: number; header: boolean } | null>(null)
 const openTableDialog = () => { tableDialog.value = { columns: 3, rows: 3, header: false } }
+const equationDialogOpen = ref(false)
+const equationInitialSource = ref('')
+let equationImageTarget: any = null
 const insertTableFromDialog = () => {
   const d = tableDialog.value
   if (!d || !editorInstance) return
@@ -1334,6 +1369,69 @@ const insertTableFromDialog = () => {
   editorInstance.execute('insertTable', { rows, columns, headingRows: d.header ? 1 : 0 })
   editorInstance.editing.view.focus()
   tableDialog.value = null
+}
+
+const closeEquationDialog = () => {
+  equationDialogOpen.value = false
+  equationInitialSource.value = ''
+  equationImageTarget = null
+}
+
+const onEquationInsert = async (payload: { dataUrl: string; source: string; width: number }) => {
+  if (!editorInstance) return
+
+  try {
+    toast.info('Uploading equation...')
+    const dataPrefix = 'data:image/png;base64,'
+    if (!payload.dataUrl.startsWith(dataPrefix)) throw new Error('Equation preview is not a PNG image')
+    const binary = atob(payload.dataUrl.slice(dataPrefix.length))
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+    const formData = new FormData()
+    formData.append('upload', new Blob([bytes.buffer], { type: 'image/png' }), 'equation.png')
+    const uploadUrl = import.meta.env.BASE_URL.replace(/\/$/, '') + '/api/teacher/enotes/upload-image'
+    const response = await fetch(uploadUrl, { method: 'POST', credentials: 'include', body: formData })
+    const result = await response.json() as { url?: unknown; error?: { message?: string } }
+
+    if (!response.ok) {
+      throw new Error(result.error?.message || `Equation upload failed (${response.status})`)
+    }
+    if (typeof result.url !== 'string') {
+      throw new Error('The server returned an invalid equation image URL')
+    }
+
+    const imageUrl = /^(https?:|data:|blob:)/i.test(result.url)
+      ? result.url
+      : import.meta.env.BASE_URL.replace(/\/$/, '') + (result.url.startsWith('/') ? result.url : `/${result.url}`)
+    const alt = `Equation: ${payload.source}`
+    const target = equationImageTarget
+    const model = editorInstance.model
+    const width = `${Math.max(1, Math.round(payload.width / 2))}px`
+
+    if (target?.parent && ['imageBlock', 'imageInline'].includes(target.name)) {
+      model.change((writer: any) => {
+        writer.setAttribute('src', imageUrl, target)
+        writer.setAttribute('alt', alt, target)
+        writer.setAttribute('width', width, target)
+        writer.setSelection(target, 'on')
+      })
+    } else {
+      editorInstance.execute('insertImage', { source: imageUrl })
+      const inserted = model.document.selection.getSelectedElement()
+      if (inserted && ['imageBlock', 'imageInline'].includes(inserted.name)) {
+        model.change((writer: any) => {
+          writer.setAttribute('alt', alt, inserted)
+          writer.setAttribute('width', width, inserted)
+        })
+      }
+    }
+
+    editorInstance.editing.view.focus()
+    closeEquationDialog()
+    toast.success('Equation added to the page')
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : 'Could not add the equation')
+  }
 }
 
 // Page mode: the ribbon goes where the page asked for it, and takes this wrapper's look with it
@@ -1355,6 +1453,14 @@ const placeToolbar = (editor: any) => {
 const onReady = (editor: any) => {
   emit('ready', editor)
   editorInstance = editor
+  editor.on('openEquationDialog', () => {
+    const selected = editor.model.document.selection.getSelectedElement()
+    const alt = selected?.getAttribute('alt')
+    const isEquation = ['imageBlock', 'imageInline'].includes(selected?.name) && typeof alt === 'string' && alt.startsWith('Equation: ')
+    equationImageTarget = isEquation ? selected : null
+    equationInitialSource.value = isEquation ? alt.slice('Equation: '.length) : ''
+    equationDialogOpen.value = true
+  })
   // Word-like corner handle: drag a table's bottom-right corner to size the whole table
   try { detachTableResize?.(); detachTableResize = attachTableCornerResize(editor) } catch (err) { console.warn('Table corner resize skipped', err) }
   // a bar on each side of a selected picture, video or online media: drag one to stretch or squeeze that side

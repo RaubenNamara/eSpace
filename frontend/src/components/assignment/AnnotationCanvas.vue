@@ -47,7 +47,7 @@
       @close="activeScoreDialog = null"
     />
 
-    <EquationDialog
+    <MathEquationDialog
       v-if="activeEquationDialog"
       :initial-source="activeEquationDialog.initialSource"
       @insert="onEquationInsert"
@@ -82,7 +82,7 @@ import type { AnnotationLayerJSON, AnnotationLayerMode, AnnotationTool } from '@
 import { EMPTY_ANNOTATION_LAYER, EMPTY_ANNOTATION_LAYERS } from '@/types'
 import CommentPopup from './CommentPopup.vue'
 import ScoreBoxDialog from './ScoreBoxDialog.vue'
-import EquationDialog from './EquationDialog.vue'
+import MathEquationDialog from '@/components/common/MathEquationDialog.vue'
 import SignaturePad from './SignaturePad.vue'
 import TextFormatToolbar, { type TextStyleSnapshot } from './TextFormatToolbar.vue'
 import { useAnnotationHistory } from '@/composables/useAnnotationHistory'

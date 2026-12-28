@@ -178,13 +178,27 @@
         isImmersiveReader ? '' : 'transition-all duration-300',
       ]"
     >
+      <button
+        v-if="writerChromeHidden && route.name === 'ENoteBuilder' && !shouldHideAppChrome && !isFullScreenChat"
+        type="button"
+        class="print:hidden fixed top-2 left-2 z-[60] rounded-lg border border-gray-200 dark:border-gray-700 bg-white/95 dark:bg-gray-800/95 p-2 shadow-md text-gray-700 dark:text-gray-200 hover:text-indigo-600 dark:hover:text-indigo-300"
+        aria-label="Show navigation bar"
+        title="Show navigation bar"
+        @click="showWriterNavigation"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+        </svg>
+      </button>
+
       <!-- Top Bar - hides on scroll-down and reappears on scroll-up (like the Landing header),
            so it doesn't permanently eat vertical space on long pages. -->
       <header
         ref="headerEl"
         v-if="!shouldHideAppChrome && !isFullScreenChat"
-        class="print:hidden bg-white dark:bg-gray-800 shadow-sm sticky top-0 z-40 transition-transform duration-300"
-        :class="[{ '-translate-y-full': headerHidden }, isImmersiveReader ? (readerChromeHidden ? 'hidden' : 'hidden lg:block') : '']"
+        class="print:hidden bg-white dark:bg-gray-800 shadow-sm sticky top-0 z-40 transition-[transform,margin-bottom] duration-300"
+        :class="[{ '-translate-y-full': headerIsHidden }, isImmersiveReader ? (readerChromeHidden ? 'hidden' : 'hidden lg:block') : '']"
+        :style="{ marginBottom: writerChromeHidden ? `-${headerHeight}px` : undefined }"
       >
         <div class="flex items-center justify-between px-3 sm:px-6 py-2.5 sm:py-3">
           <div class="flex items-center gap-2 flex-shrink-0">
@@ -547,7 +561,7 @@
         v-if="currentHub && hubTabs.length > 1 && !shouldHideAppChrome && !isFullScreenChat && !isImmersiveReader && !tabsInTopBar"
         ref="hubNavEl"
         class="hub-tabs print:hidden sticky z-30 border-b border-indigo-100 bg-white/95 backdrop-blur dark:bg-gray-900/95 dark:border-gray-800 transition-[top] duration-300"
-        :style="{ top: headerHidden ? '0px' : `${headerHeight}px` }"
+        :style="{ top: headerIsHidden ? '0px' : `${headerHeight}px` }"
         :aria-label="`${currentHub.label} pages`"
       >
         <div class="flex items-center">
@@ -794,6 +808,8 @@ watch(() => route.fullPath, () => { if (isFullScreenChat.value) sidebarOpen.valu
 // any scroll up or near the top - mirrors the Landing page header behaviour.
 const HEADER_SHOW_THRESHOLD_PX = 80
 const headerHidden = ref(false)
+const writerChromeHidden = ref(false)
+const headerIsHidden = computed(() => headerHidden.value || writerChromeHidden.value)
 let lastScrollY = typeof window !== 'undefined' ? window.scrollY : 0
 
 const handleHeaderScroll = () => {
@@ -806,6 +822,69 @@ const handleHeaderScroll = () => {
     headerHidden.value = false
   }
   lastScrollY = currentY
+}
+
+const WRITER_SIDEBAR_HIDE_DELAY_MS = 60_000
+let writerSidebarHideTimer: number | null = null
+let sidebarBeforeWriterMode: boolean | null = null
+let sidebarClosedByWriterMode = false
+let changingSidebarForWriterMode = false
+
+const isWriterPage = computed(() => route.name === 'ENoteBuilder')
+const clearWriterSidebarHideTimer = () => {
+  if (writerSidebarHideTimer !== null) {
+    window.clearTimeout(writerSidebarHideTimer)
+    writerSidebarHideTimer = null
+  }
+}
+
+const showWriterNavigation = () => {
+  writerChromeHidden.value = false
+  headerHidden.value = false
+}
+
+watch(isWriterPage, (isWriter, wasWriter) => {
+  if (isWriter && !wasWriter) {
+    writerChromeHidden.value = false
+    sidebarBeforeWriterMode = sidebarOpen.value
+    sidebarClosedByWriterMode = false
+    return
+  }
+
+  if (!isWriter && wasWriter) {
+    writerChromeHidden.value = false
+    clearWriterSidebarHideTimer()
+    if (sidebarClosedByWriterMode && !sidebarOpen.value && sidebarBeforeWriterMode !== null) {
+      changingSidebarForWriterMode = true
+      sidebarOpen.value = sidebarBeforeWriterMode
+      changingSidebarForWriterMode = false
+    }
+    sidebarBeforeWriterMode = null
+    sidebarClosedByWriterMode = false
+  }
+}, { immediate: true })
+
+watch(sidebarOpen, () => {
+  if (isWriterPage.value && !changingSidebarForWriterMode) sidebarClosedByWriterMode = false
+}, { flush: 'sync' })
+
+const handleWriterEditorInput = (event: Event) => {
+  if (!isWriterPage.value) return
+  const target = event.target
+  if (!(target instanceof HTMLElement) || !target.closest('.ck-editor__editable')) return
+
+  writerChromeHidden.value = true
+  if (writerSidebarHideTimer !== null) return
+
+  writerSidebarHideTimer = window.setTimeout(() => {
+    writerSidebarHideTimer = null
+    if (!isWriterPage.value || window.innerWidth < DESKTOP_BREAKPOINT || !sidebarOpen.value) return
+
+    changingSidebarForWriterMode = true
+    sidebarOpen.value = false
+    changingSidebarForWriterMode = false
+    sidebarClosedByWriterMode = true
+  }, WRITER_SIDEBAR_HIDE_DELAY_MS)
 }
 
 // Presence heartbeat: while any authenticated page (not just chat) is open, periodically tell
@@ -919,6 +998,7 @@ let messagesTimer: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
   window.addEventListener('resize', applyResponsiveSidebar)
   window.addEventListener('scroll', handleHeaderScroll, { passive: true })
+  document.addEventListener('input', handleWriterEditorInput, true)
   sendPresencePing()
   presenceTimer = setInterval(sendPresencePing, PRESENCE_PING_INTERVAL_MS)
 
@@ -1001,6 +1081,8 @@ onBeforeUnmount(() => {
   if (pushSupported()) navigator.serviceWorker.removeEventListener('message', onSwMessage)
   window.removeEventListener('resize', applyResponsiveSidebar)
   window.removeEventListener('scroll', handleHeaderScroll)
+  document.removeEventListener('input', handleWriterEditorInput, true)
+  clearWriterSidebarHideTimer()
   if (presenceTimer) clearInterval(presenceTimer)
   if (notificationsTimer) clearInterval(notificationsTimer)
   document.removeEventListener('mousedown', handleOutsideNotificationClick)

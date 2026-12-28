@@ -1,16 +1,40 @@
 <template>
   <div class="equation-dialog__overlay" @click.self="$emit('close')">
-    <div class="equation-dialog">
-      <h3 class="equation-dialog__title">{{ isEditing ? 'Edit Equation' : 'Insert Equation' }}</h3>
+    <div class="equation-dialog" role="dialog" aria-modal="true" aria-labelledby="math-equation-title">
+      <h3 id="math-equation-title" class="equation-dialog__title">{{ isEditing ? 'Edit Equation' : 'Insert Equation' }}</h3>
       <p class="equation-dialog__hint">Type LaTeX notation, e.g. <code>x^2 + 2x - 3 = 0</code></p>
 
       <textarea
+        ref="sourceInput"
         v-model="source"
         class="equation-dialog__input"
         rows="3"
         placeholder="x^2 + 2x - 3 = 0"
         autofocus
       ></textarea>
+
+      <div class="equation-dialog__tools">
+        <div class="equation-dialog__tool-group">
+          <span>Structures</span>
+          <button
+            v-for="item in EQUATION_TEMPLATES"
+            :key="item.label"
+            type="button"
+            @mousedown.prevent
+            @click="insertSnippet(item)"
+          >{{ item.label }}</button>
+        </div>
+        <div class="equation-dialog__tool-group">
+          <span>Symbols</span>
+          <button
+            v-for="item in EQUATION_SYMBOLS"
+            :key="item.label"
+            type="button"
+            @mousedown.prevent
+            @click="insertSnippet(item)"
+          >{{ item.label }}</button>
+        </div>
+      </div>
 
       <div class="equation-dialog__preview-wrap">
         <div v-if="!source.trim()" class="equation-dialog__preview-empty">Preview appears here</div>
@@ -34,6 +58,41 @@ import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import html2canvas from 'html2canvas'
 
+interface EquationSnippet {
+  label: string
+  tex: string
+  cursor?: number
+}
+
+const EQUATION_TEMPLATES: EquationSnippet[] = [
+  { label: 'Fraction', tex: '\\frac{}{}', cursor: 6 },
+  { label: 'Square root', tex: '\\sqrt{}', cursor: 6 },
+  { label: 'Power', tex: '^{}', cursor: 2 },
+  { label: 'Subscript', tex: '_{}', cursor: 2 },
+  { label: 'Integral', tex: '\\int_{}^{}', cursor: 6 },
+  { label: 'Summation', tex: '\\sum_{}^{}', cursor: 6 },
+  { label: 'Vector', tex: '\\vec{}', cursor: 5 }
+]
+
+const EQUATION_SYMBOLS: EquationSnippet[] = [
+  { label: 'π', tex: '\\pi' },
+  { label: 'θ', tex: '\\theta' },
+  { label: 'α', tex: '\\alpha' },
+  { label: 'Δ', tex: '\\Delta' },
+  { label: 'Ω', tex: '\\Omega' },
+  { label: '±', tex: '\\pm' },
+  { label: '×', tex: '\\times' },
+  { label: '÷', tex: '\\div' },
+  { label: '≤', tex: '\\leq' },
+  { label: '≥', tex: '\\geq' },
+  { label: '≈', tex: '\\approx' },
+  { label: '≠', tex: '\\neq' },
+  { label: '∝', tex: '\\propto' },
+  { label: '∠', tex: '\\angle' },
+  { label: '°', tex: '^\\circ' },
+  { label: '∞', tex: '\\infty' }
+]
+
 interface Props {
   initialSource?: string
 }
@@ -49,6 +108,7 @@ const emit = defineEmits<{
 
 const isEditing = computed(() => !!props.initialSource)
 const source = ref(props.initialSource)
+const sourceInput = ref<HTMLTextAreaElement | null>(null)
 const previewRef = ref<HTMLElement | null>(null)
 const renderError = ref('')
 const inserting = ref(false)
@@ -63,6 +123,18 @@ const renderedHtml = computed(() => {
     return ''
   }
 })
+
+function insertSnippet(item: EquationSnippet) {
+  const input = sourceInput.value
+  const start = input?.selectionStart ?? source.value.length
+  const end = input?.selectionEnd ?? start
+  source.value = `${source.value.slice(0, start)}${item.tex}${source.value.slice(end)}`
+  const cursor = start + (item.cursor ?? item.tex.length)
+  void nextTick(() => {
+    input?.focus()
+    input?.setSelectionRange(cursor, cursor)
+  })
+}
 
 async function onInsert() {
   if (!source.value.trim() || renderError.value) return
@@ -92,7 +164,7 @@ async function onInsert() {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 60;
+  z-index: 100;
 }
 
 .equation-dialog {
@@ -153,6 +225,56 @@ async function onInsert() {
   background-color: #111827;
   border-color: #374151;
   color: #e5e7eb;
+}
+
+.equation-dialog__tools {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.equation-dialog__tool-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0;
+}
+
+.equation-dialog__tool-group > span {
+  flex: none;
+  width: 66px;
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.equation-dialog__tool-group button {
+  flex: none;
+  padding: 5px 9px;
+  border: 1px solid #dbe3f1;
+  border-radius: 8px;
+  background: #f5f7fc;
+  color: #243b72;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.equation-dialog__tool-group button:hover {
+  border-color: #9eb4e8;
+  background: #eaf0ff;
+}
+
+.dark .equation-dialog__tool-group > span { color: #9ca3af; }
+.dark .equation-dialog__tool-group button {
+  border-color: #374151;
+  background: #243047;
+  color: #dbe7ff;
+}
+.dark .equation-dialog__tool-group button:hover {
+  border-color: #647db5;
+  background: #2e3e5b;
 }
 
 .equation-dialog__preview-wrap {
