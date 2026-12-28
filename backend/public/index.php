@@ -91,6 +91,17 @@ if ($tooBig !== null && empty($_POST) && empty($_FILES)) {
     exit;
 }
 
+// The developer portal's "Suspend Tusome" switch (Support\Maintenance): while the team updates the
+// system, every request gets 503 and the app shows its "being updated" screen. Sessions are kept,
+// so everyone carries on where they were once it is switched off.
+$maintenance = \eSpace\App\Support\Maintenance::blocks();
+if ($maintenance !== null) {
+    http_response_code(503);
+    header('Retry-After: 120');
+    echo json_encode(['success' => false, 'maintenance' => true] + \eSpace\App\Support\Maintenance::publicState($maintenance));
+    exit;
+}
+
 // A signed-in session whose school has been paused or removed is signed out before anything runs
 // (see Tenant - each school has its own database, chosen at login)
 $tenantBlocked = \eSpace\App\Support\Tenant::guardSession();

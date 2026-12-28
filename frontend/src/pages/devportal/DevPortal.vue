@@ -30,12 +30,50 @@
               {{ t.label }}<span v-if="t.key === 'learners' && newRequests" class="ml-1.5 px-1.5 rounded-full bg-rose-500 text-white text-[11px]">{{ newRequests }}</span>
             </button>
           </nav>
-          <span class="ml-auto text-sm text-gray-500 dark:text-gray-400">{{ admin.name }}</span>
+          <button type="button" class="ml-auto px-3 py-1.5 rounded-lg text-sm font-semibold"
+            :class="maint?.on ? 'bg-rose-600 text-white hover:bg-rose-700' : 'border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'"
+            @click="maint?.on ? (tab === 'ai' ? (tab = 'schools') : null) : openSuspend()">
+            {{ maint?.on ? 'Tusome is suspended' : 'Suspend Tusome' }}
+          </button>
+          <span class="text-sm text-gray-500 dark:text-gray-400">{{ admin.name }}</span>
           <button type="button" class="text-sm font-semibold text-gray-600 dark:text-gray-300 hover:underline" @click="logout">Log out</button>
         </div>
       </header>
 
       <main v-show="tab !== 'ai'" class="mx-auto max-w-6xl px-4 py-6 space-y-5">
+        <!-- Maintenance: suspend every school and learner while the team updates the system (Support\Maintenance) -->
+        <div v-if="maint?.on" class="rounded-2xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/20 p-4 flex flex-wrap items-start gap-3">
+          <div class="min-w-0 flex-1">
+            <p class="font-semibold text-rose-900 dark:text-rose-100">Tusome is suspended for every school and learner</p>
+            <p class="mt-1 text-sm text-rose-900 dark:text-rose-100">
+              Since {{ when(maint.started_at) }}<template v-if="maint.started_by"> · by {{ maint.started_by }}</template><template v-if="maint.until"> · expected back by {{ when(maint.until) }}</template>
+            </p>
+            <p v-if="maint.message" class="mt-1 text-sm text-rose-800 dark:text-rose-200 whitespace-pre-line">"{{ maint.message }}"</p>
+            <p class="mt-1 text-xs text-rose-800 dark:text-rose-200">Everyone sees a "Tusome is being updated" screen. You can still use Tusome in this browser to check your work. Nobody is signed out.</p>
+            <p v-if="maintError" class="mt-1 text-sm text-rose-700 dark:text-rose-300">{{ maintError }}</p>
+          </div>
+          <button type="button" :disabled="maintBusy" class="px-3 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" @click="resumeSystem">
+            {{ maintBusy ? 'Opening...' : 'Open Tusome again' }}
+          </button>
+        </div>
+        <form v-else-if="suspendOpen" class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 space-y-4" @submit.prevent="suspendSystem">
+          <div>
+            <h2 class="text-lg font-bold">Suspend Tusome</h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400">Every school and independent learner will see a "Tusome is being updated" screen until you open it again. Nobody is signed out, and the website's public pages stay up. Do this before an update or upgrade.</p>
+          </div>
+          <label class="block"><span :class="LABEL">Message for users (optional)</span>
+            <textarea v-model="suspendForm.message" rows="3" maxlength="500" :class="INPUT" placeholder="We are upgrading Tusome. It will be back shortly - nothing you have saved is lost."></textarea>
+          </label>
+          <label class="block sm:max-w-xs"><span :class="LABEL">Expected back by (optional)</span>
+            <input v-model="suspendForm.until" type="datetime-local" :min="nowLocal()" :class="INPUT">
+          </label>
+          <p v-if="maintError" class="text-sm text-rose-600">{{ maintError }}</p>
+          <div class="flex gap-2">
+            <button type="submit" :disabled="maintBusy" class="px-3 py-2 rounded-lg text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50">{{ maintBusy ? 'Suspending...' : 'Suspend Tusome now' }}</button>
+            <button type="button" class="px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 dark:text-gray-300" @click="suspendOpen = false">Cancel</button>
+          </div>
+        </form>
+
         <!-- Once-only credentials, after enrolling or activating -->
         <div v-if="shown" class="rounded-2xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/20 p-4">
           <p class="font-semibold text-emerald-900 dark:text-emerald-100">{{ shown.title }}</p>
@@ -543,7 +581,55 @@ const loadLoginSlides = async (clearError = false) => {
     loginSlideError.value = message(err, 'Could not load the login slideshow')
   }
 }
-const loadAll = () => Promise.all([loadSchools(), loadRequests()]).catch(() => {})
+// ---- Maintenance: the "Suspend Tusome" switch (DevPortalController::setMaintenance)
+interface Maint { on: boolean; message: string; until: string | null; started_at: string | null; started_by: string | null }
+const maint = ref<Maint | null>(null)
+const suspendOpen = ref(false)
+const suspendForm = ref({ message: '', until: '' })
+const maintBusy = ref(false)
+const maintError = ref('')
+const nowLocal = () => {
+  const d = new Date()
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
+  return d.toISOString().slice(0, 16)
+}
+const loadMaintenance = async () => {
+  maint.value = (await axios.get(`${API}/maintenance`)).data.data.maintenance
+}
+const openSuspend = () => {
+  tab.value = tab.value === 'ai' ? 'schools' : tab.value
+  maintError.value = ''
+  suspendOpen.value = true
+}
+const suspendSystem = async () => {
+  if (!window.confirm('Suspend Tusome for every school and learner now?')) return
+  maintBusy.value = true
+  maintError.value = ''
+  try {
+    const until = suspendForm.value.until ? new Date(suspendForm.value.until).toISOString() : ''
+    maint.value = (await axios.post(`${API}/maintenance`, { on: true, message: suspendForm.value.message, until })).data.data.maintenance
+    suspendOpen.value = false
+    suspendForm.value = { message: '', until: '' }
+  } catch (err: any) {
+    maintError.value = message(err, 'Tusome could not be suspended')
+  } finally {
+    maintBusy.value = false
+  }
+}
+const resumeSystem = async () => {
+  if (!window.confirm('Open Tusome again for everyone?')) return
+  maintBusy.value = true
+  maintError.value = ''
+  try {
+    maint.value = (await axios.post(`${API}/maintenance`, { on: false })).data.data.maintenance
+  } catch (err: any) {
+    maintError.value = message(err, 'Tusome could not be opened again')
+  } finally {
+    maintBusy.value = false
+  }
+}
+
+const loadAll = () => Promise.all([loadSchools(), loadRequests(), loadMaintenance()]).catch(() => {})
 watch(tab, t => {
   if (t === 'activity') loadAudit().catch(() => {})
   if (t === 'updates') loadUpdates().catch(() => {})

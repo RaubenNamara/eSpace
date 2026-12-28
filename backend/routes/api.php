@@ -56,6 +56,9 @@ Router::get('/api/devportal/audit', 'eSpace\App\Controllers\DevPortalController@
 Router::get('/api/devportal/updates', 'eSpace\App\Controllers\DevPortalController@updates');
 Router::post('/api/devportal/updates/run', 'eSpace\App\Controllers\DevPortalController@runUpdates');
 Router::post('/api/devportal/updates/baseline', 'eSpace\App\Controllers\DevPortalController@baselineUpdates');
+Router::get('/api/maintenance', 'eSpace\App\Controllers\DevPortalController@publicMaintenance');
+Router::get('/api/devportal/maintenance', 'eSpace\App\Controllers\DevPortalController@maintenance');
+Router::post('/api/devportal/maintenance', 'eSpace\App\Controllers\DevPortalController@setMaintenance');
 Router::get('/api/devportal/login-slides', 'eSpace\App\Controllers\DevPortalController@loginSlides');
 Router::post('/api/devportal/login-slides', 'eSpace\App\Controllers\DevPortalController@uploadLoginSlide');
 Router::post('/api/devportal/login-slides/reorder', 'eSpace\App\Controllers\DevPortalController@reorderLoginSlides');

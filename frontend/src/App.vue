@@ -4,19 +4,35 @@
     <ToastContainer />
     <ConfirmDialog />
     <UpdateBanner />
+    <!-- Suspended from the developer portal for an update (utils/maintenance.ts) -->
+    <MaintenanceScreen v-if="maintenanceBlocks" :state="maintenance!" />
+    <div v-else-if="maintenance?.on && maintenance.bypass && route.name !== 'DevPortal'" class="fixed top-0 inset-x-0 z-[11000] bg-amber-500 text-gray-950 text-center text-xs font-semibold py-1 print:hidden" role="status">
+      Tusome is suspended for everyone else - you can use it because you are signed in to the developer portal.
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useThemeStore } from './stores/theme'
 import { useAuthStore } from './stores/auth'
 import ToastContainer from './components/common/ToastContainer.vue'
 import ConfirmDialog from './components/common/ConfirmDialog.vue'
 import UpdateBanner from './components/common/UpdateBanner.vue'
+import MaintenanceScreen from './components/common/MaintenanceScreen.vue'
+import { maintenance, checkMaintenance } from './utils/maintenance'
 
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
+const route = useRoute()
+
+// While Tusome is suspended for an update, the public website pages and the developer portal stay
+// open; everything else (sign-in included) is covered by the "being updated" screen.
+const OPEN_DURING_MAINTENANCE = new Set(['Landing', 'Privacy', 'Guide', 'ForAudience', 'DevPortal'])
+const maintenanceBlocks = computed(() =>
+  !!maintenance.value?.on && !maintenance.value.bypass && !OPEN_DURING_MAINTENANCE.has(String(route.name ?? '')))
+onMounted(() => { checkMaintenance() })
 
 const preventContextMenu = (event: MouseEvent) => {
   event.preventDefault()

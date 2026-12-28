@@ -6,6 +6,7 @@ namespace eSpace\App\Controllers;
 
 use eSpace\App\Services\SchoolProvisioner;
 use eSpace\App\Support\IndependentStudentAccess;
+use eSpace\App\Support\Maintenance;
 use eSpace\App\Support\Tenant;
 use eSpace\App\Utils\MimeType;
 
@@ -155,6 +156,61 @@ class DevPortalController extends Controller
             return;
         }
         $this->success(['admin' => $this->adminOut($admin)]);
+    }
+
+    /**
+     * GET /api/maintenance - public: whether Tusome is suspended for an update (Support\Maintenance).
+     * The app asks this on start and while its "being updated" screen is up, to reopen by itself.
+     */
+    public function publicMaintenance(): void
+    {
+        $this->success(['maintenance' => Maintenance::publicState(Maintenance::current())]);
+    }
+
+    /** GET /api/devportal/maintenance - the switch's state, with who switched it on */
+    public function maintenance(): void
+    {
+        if (!$this->guard()) {
+            return;
+        }
+        $state = Maintenance::current();
+        $this->success(['maintenance' => Maintenance::publicState($state) + ['started_by' => $state['started_by'] ?? null]]);
+    }
+
+    /**
+     * POST /api/devportal/maintenance   { on: bool, message?: string, until?: ISO time }
+     * Suspends every school and learner while the team updates the system, or opens Tusome again.
+     */
+    public function setMaintenance(): void
+    {
+        if (!$this->guard()) {
+            return;
+        }
+        $admin = $this->signedInAdmin();
+        $on = filter_var($this->input('on', false), FILTER_VALIDATE_BOOLEAN);
+        try {
+            if ($on) {
+                $message = (string) $this->input('message', '');
+                $until = trim((string) $this->input('until', ''));
+                $untilTs = $until !== '' ? strtotime($until) : false;
+                if ($until !== '' && ($untilTs === false || $untilTs <= time())) {
+                    $this->error('The time you expect to be back must be in the future.', 422, ['until' => 'Must be in the future']);
+                    return;
+                }
+                $state = Maintenance::start($message, $untilTs ? gmdate('c', $untilTs) : null, $admin['name'] ?? null);
+                $this->audit('suspend_system', null, trim(($state['message'] ?: 'No message') . ($state['until'] ? ' · back by ' . $state['until'] : '')));
+                $this->success(['maintenance' => Maintenance::publicState($state) + ['started_by' => $state['started_by']]], 'Tusome is suspended. Only the team can use it until you open it again.');
+            } else {
+                $was = Maintenance::current();
+                Maintenance::stop();
+                if ($was !== null) {
+                    $this->audit('resume_system', null, $was['started_at'] ? 'Suspended since ' . $was['started_at'] : null);
+                }
+                $this->success(['maintenance' => Maintenance::publicState(null) + ['started_by' => null]], 'Tusome is open again.');
+            }
+        } catch (\RuntimeException $e) {
+            $this->error($e->getMessage(), 500);
+        }
     }
 
     /** POST /api/devportal/logout - ends the portal sign-in only (a school sign-in in the same browser stays) */

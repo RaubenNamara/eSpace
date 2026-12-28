@@ -60,6 +60,21 @@ Keywords: cannot login, locked, wrong password, blocked account, access denied, 
 
 Tip: A teacher whose account was suspended by the school cannot sign in until the school turns it back on - ask your administrator.
 
+## Tusome is being updated
+Q: It says Tusome is being updated
+Q: Why can't I use Tusome right now?
+Q: Is Tusome down?
+Q: When will Tusome be back?
+Keywords: maintenance, update, upgrade, down, offline, unavailable, being updated, suspended
+
+1. The Tusome team sometimes pauses Tusome for everyone while they update or upgrade it. You then see a screen that says **Tusome is being updated**.
+2. Read the message on the screen. If it shows **Expected back by**, that is when the team expects to finish.
+3. Wait on that screen. It checks every 30 seconds and opens Tusome again by itself when the update is done.
+4. To check straight away, press **Check now**.
+5. You do not need to sign in again, and nothing you saved before the update is lost.
+
+Tip: Work you had typed but not yet saved when the update started may not be saved. Copy long answers somewhere safe before you leave the page.
+
 ## Changing my password
 Q: How do I change my password?
 Q: Can I set a new password?
