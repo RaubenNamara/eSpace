@@ -496,6 +496,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         // eNotes Module (Professional - topics and pages)
         Router::get('/enotes/dashboard', 'eSpace\App\Controllers\Teacher\ENoteController@dashboard');
         Router::get('/enotes/assignments', 'eSpace\App\Controllers\Teacher\ENoteController@assignments');
+        Router::get('/enotes/word-import', 'eSpace\App\Controllers\Teacher\ENoteController@wordImport');
         Router::get('/enotes/topics', 'eSpace\App\Controllers\Teacher\ENoteController@index');
         // ICT Lab - linking an activity's steps to the teacher's eNotes
         Router::get('/ict-lab', 'eSpace\App\Controllers\IctLabController@teacherIndex');

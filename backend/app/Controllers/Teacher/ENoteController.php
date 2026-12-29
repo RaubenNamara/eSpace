@@ -367,6 +367,26 @@ class ENoteController extends Controller
         $this->success(['students' => $students]);
     }
 
+    /**
+     * GET /teacher/enotes/word-import
+     * Whether this school lets teachers start an eNote from a Word document (Admin > Settings,
+     * switched by the super admin; off by default). The document is read in the browser.
+     */
+    public function wordImport(): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $allowed = false;
+        try {
+            $allowed = (bool) $this->getDb()->query('SELECT enote_word_import FROM school_settings WHERE id = 1')->fetchColumn();
+        } catch (\PDOException $e) {
+            // the school's database has not had migration 191 yet: off
+        }
+        $this->success(['allowed' => $allowed]);
+    }
+
     public function index(): void
     {
         if (!$this->isAuthenticated()) {

@@ -329,3 +329,15 @@ Keywords: system logs, settings, admins, privacy reports, feedback, demo request
 2. **System > Settings**: school details, crest and options.
 3. **System > Admins** manages administrator accounts.
 4. **System > Demo requests**, **Privacy reports** and **Feedback** list what people sent from the website.
+
+## Letting teachers upload Word documents into eNotes
+Q: How do I let teachers upload Word documents for eNotes?
+Q: How do I turn off Word uploads in eNotes?
+Keywords: word, docx, upload, import notes, enotes, toggle, super admin
+
+Only the super admin can change this. It is off until switched on.
+
+1. Open **System**, then **Settings**.
+2. Find **Word documents in eNotes** and press the switch. It saves at once.
+3. When it is on, teachers creating an eNote topic can upload a Word document (.docx) once they have picked the subject, class and topic. Its notes open in the editor for that topic, ready to edit. Teachers also get an **Import Word** button in the editor.
+4. Press the switch again to turn it off. Notes already brought in stay as they are.

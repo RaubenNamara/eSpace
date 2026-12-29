@@ -88,6 +88,16 @@ class SettingsController extends Controller
             $params['student_voice_url'] = $url !== '' ? mb_substr($url, 0, 255) : null;
         }
 
+        // Teachers may start an eNote from a Word document (off by default): the super admin's call
+        if (array_key_exists('enote_word_import', $data)) {
+            if ($this->getCurrentUserRole() !== 'super_admin') {
+                $this->forbidden('Only the super admin can switch Word uploads for eNotes on or off.');
+                return;
+            }
+            $set[] = 'enote_word_import = :enote_word_import';
+            $params['enote_word_import'] = !empty($data['enote_word_import']) ? 1 : 0;
+        }
+
         if (empty($set)) {
             $this->validationError(['fields' => 'No valid fields provided']);
             return;

@@ -138,12 +138,38 @@
         {{ savingVoice ? 'Saving...' : 'Save Student Voice' }}
       </button>
     </div>
+
+    <!-- eNotes from Word: teachers upload notes they already wrote (the super admin decides) -->
+    <div class="mt-6 rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Word documents in eNotes</h2>
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            When on, teachers creating an eNote topic can upload a <strong>Word document (.docx)</strong> with notes they already wrote. Once they have chosen the class, subject and topic, the notes open in the editor for that topic, ready to edit. Off by default.
+          </p>
+          <p v-if="!isSuperAdmin" class="mt-2 text-xs text-gray-400 dark:text-gray-500">Only the super admin can change this.</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="!!settings.enote_word_import"
+          aria-label="Let teachers upload Word documents into eNotes"
+          class="relative mt-1 h-7 w-12 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-60"
+          :class="settings.enote_word_import ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'"
+          :disabled="!isSuperAdmin || savingWord"
+          @click="toggleWordImport"
+        >
+          <span class="absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all" :class="settings.enote_word_import ? 'left-6' : 'left-1'" />
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import PageHeader from '@/components/ui/PageHeader.vue'
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import apiService from '@/services/api'
 import { resolveAssetUrl } from '@/utils/url'
 import { useToastStore } from '@/stores/toast'
@@ -164,6 +190,7 @@ interface SchoolSettings {
   max_awards_on_report_card: number
   student_voice_enabled: number
   student_voice_url: string | null
+  enote_word_import: number
 }
 
 const settings = ref<SchoolSettings>({
@@ -177,8 +204,31 @@ const settings = ref<SchoolSettings>({
   address: null,
   max_awards_on_report_card: 2,
   student_voice_enabled: 0,
-  student_voice_url: null
+  student_voice_url: null,
+  enote_word_import: 0
 })
+
+const isSuperAdmin = computed(() => useAuthStore().userRole === 'super_admin')
+const savingWord = ref(false)
+/** Word uploads in eNotes: saved as soon as the super admin flips the switch */
+const toggleWordImport = async () => {
+  if (!isSuperAdmin.value) return
+  const next = settings.value.enote_word_import ? 0 : 1
+  savingWord.value = true
+  try {
+    const response = await apiService.put('/admin/settings', { enote_word_import: next })
+    if (response.data.success) {
+      settings.value.enote_word_import = next
+      showSuccess(next ? 'Teachers can now upload Word documents into eNotes' : 'Word uploads in eNotes are off')
+    } else {
+      toast.error(response.data.message || 'Failed to save')
+    }
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || 'Failed to save')
+  } finally {
+    savingWord.value = false
+  }
+}
 
 const savingVoice = ref(false)
 /** Student Voice switch and address, saved on their own */

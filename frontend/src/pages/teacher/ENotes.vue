@@ -513,6 +513,8 @@
                       <option value="archived">Archived</option>
                     </select>
                   </div>
+
+                  <WordUploadField v-if="wordAllowed" v-model="wordFile" />
                 </div>
               </div>
             </template>
@@ -655,6 +657,9 @@
                     <option value="archived">Archived</option>
                   </select>
                 </div>
+
+                <!-- once the topic, subject and class are chosen (new topics only) -->
+                <WordUploadField v-if="wordAllowed && !editingTopic && topicForm.title.trim() && topicForm.subject_id && (topicForm.classTarget.class_id || topicForm.classTarget.class_group_name)" v-model="wordFile" />
               </div>
             </div>
           </div>
@@ -847,6 +852,8 @@ import { useConfirmStore } from '@/stores/confirm'
 import { useBulkSelection } from '@/composables/useBulkSelection'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { downloadBlob } from '@/utils/downloadBlob'
+import WordUploadField from '@/components/enotes/WordUploadField.vue'
+import { wordImportAllowed, setPendingWordImport } from '@/utils/wordImport'
 
 const toast = useToastStore()
 const confirmDialog = useConfirmStore()
@@ -1327,7 +1334,12 @@ const loadAssignments = async () => {
   }
 }
 
+// Starting a topic from a Word document: only where the super admin allows it (Admin > Settings)
+const wordAllowed = ref(false)
+const wordFile = ref<File | null>(null)
+
 const openCreateModal = () => {
+  wordFile.value = null
   editingTopic.value = null
   learningOutcomeDraft.value = ''
   topicForm.value = {
@@ -1424,6 +1436,9 @@ const saveTopic = async () => {
       // so the teacher can start writing right away, instead of landing back on the list with no
       // obvious next step.
       if (isNewTopic && response.data?.data?.id) {
+        // the Word document's notes open in the builder, in this topic
+        if (wordFile.value && wordAllowed.value) setPendingWordImport(Number(response.data.data.id), wordFile.value)
+        wordFile.value = null
         closeTopicModal()
         openBuilder(response.data.data.id)
         return
@@ -1682,7 +1697,8 @@ onMounted(async () => {
   await Promise.all([
     loadDashboard(),
     loadTopics(),
-    loadAssignments()
+    loadAssignments(),
+    wordImportAllowed().then(v => { wordAllowed.value = v })
   ])
 })
 </script>

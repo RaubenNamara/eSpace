@@ -52,6 +52,24 @@ Keywords: create enote, new topic, write notes, make notes, add notes
 
 Tip: Linking the topic to its curriculum topic puts it in the right place on the shelf and on the Learning Map.
 
+## Bringing in notes from a Word document
+Q: Can I upload my notes from Word?
+Q: I already have my notes in a Word document, how do I put them in an eNote?
+Q: Why can't I see the Word upload?
+Keywords: word, docx, upload notes, import notes, word document, existing notes
+
+This works only if the super admin has switched on **Word documents in eNotes** in the school's settings. If you don't see it, ask the super admin.
+
+1. Open **Teaching**, then **eNotes**, and choose **New topic**.
+2. Pick the subject, the class stream(s) and the topic. The box **Already have these notes in Word?** appears once they are chosen.
+3. Press **Upload Word document** and choose your file. It must be a .docx: an old .doc file has to be opened in Word and saved as Word Document (.docx) first.
+4. Press **Create Topic**. The editor opens with your notes already in this topic, spread over as many pages as they need.
+5. Read through them and edit as you need, then press **Publish** when they are ready.
+
+To add a Word document to a topic you already made, open the topic in the editor and press **Import Word** at the top. The notes go into the page you are on if it is empty, otherwise onto a new page after it.
+
+Tip: Headings, bold, lists, tables and pictures come in. Word drawings, charts and equations made in Word may not: add them again with **Insert > Picture** or **Insert > Equation**.
+
 ## The eNote editor ribbon
 Q: How do I format my notes?
 Q: How do I put pictures side by side?

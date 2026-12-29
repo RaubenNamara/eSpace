@@ -23,6 +23,16 @@
       <span v-if="autosaveStatus === 'saving'" class="hidden sm:inline text-xs text-yellow-600 dark:text-yellow-400">Saving...</span>
       <span v-else-if="autosaveStatus === 'error'" class="hidden sm:inline text-xs text-red-600 dark:text-red-400">Not saved</span>
       <span v-else-if="hasUnsavedChanges" class="hidden sm:inline text-xs text-amber-600 dark:text-amber-400">Unsaved changes</span>
+      <label
+        v-if="topic && wordAllowed"
+        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-200 bg-white dark:bg-gray-800 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 whitespace-nowrap"
+        :class="importingWord ? 'opacity-60 pointer-events-none' : 'cursor-pointer'"
+        title="Bring in notes from a Word document (.docx): they go into this topic, ready to edit"
+      >
+        <svg class="w-4 h-4" :class="{ 'animate-pulse': importingWord }" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" /></svg>
+        <span class="hidden sm:inline">{{ importingWord ? 'Reading...' : 'Import Word' }}</span>
+        <input type="file" :accept="WORD_ACCEPT" class="sr-only" :disabled="importingWord" @change="onWordPicked">
+      </label>
       <button type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md ring-2 ring-indigo-200 dark:ring-indigo-800 whitespace-nowrap" title="Show the eNote's top bar (Save draft, Preview, Publish...)" :aria-expanded="false" @click="setHeaderHidden(false)">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
         Show bar
@@ -125,6 +135,19 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
           </svg>
         </button>
+
+        <!-- notes already written in Word, into this topic (where the super admin allows it) -->
+        <label
+          v-if="topic && wordAllowed"
+          class="px-2.5 sm:px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors flex items-center gap-1.5 sm:gap-2"
+          :class="importingWord ? 'opacity-60 pointer-events-none' : 'cursor-pointer'"
+          title="Bring in notes from a Word document (.docx): they go on a new page after this one, ready to edit"
+        >
+          <svg v-if="importingWord" class="animate-spin w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+          <svg v-else class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" /></svg>
+          <span class="hidden sm:inline">{{ importingWord ? 'Reading...' : 'Import Word' }}</span>
+          <input type="file" :accept="WORD_ACCEPT" class="sr-only" :disabled="importingWord" @change="onWordPicked">
+        </label>
 
         <button
           v-if="topic"
@@ -1078,6 +1101,7 @@ import {
 } from '@/utils/enoteFlow'
 import type { ENoteTopic, ENotePage, ENotePageForm, ENotePageNarration } from '@/types/enotes'
 import { useToastStore } from '@/stores/toast'
+import { WORD_ACCEPT, readWordDocument, takePendingWordImport, wordImportAllowed } from '@/utils/wordImport'
 import { useConfirmStore } from '@/stores/confirm'
 
 const toast = useToastStore()
@@ -1189,6 +1213,7 @@ const loadTopic = async () => {
       await loadLinkedCurriculumTopic()
       await nextTick()
       measurePageEnd()
+      importPendingWord()
     }
   } catch (error) {
     console.error('Failed to load topic:', error)
@@ -2539,7 +2564,59 @@ const onEditorReady = (editor: any) => {
     if (currentPage.value) noteLongPage(currentPage.value)
     measureLongSheets()
     repairSplitTables().catch(err => console.warn('Split table repair skipped', err))
+    importPendingWord()
   })
+}
+
+// ---- Notes from a Word document (only where the super admin allows it: Admin > Settings) ----
+// The document goes into the open page if it is still empty, otherwise onto a new page after it;
+// then it flows on over as many pages as it needs, exactly as if it had been typed.
+const wordAllowed = ref(false)
+const importingWord = ref(false)
+const importWordFile = async (file: File) => {
+  if (importingWord.value || !topic.value) return
+  importingWord.value = true
+  try {
+    const { html, picturesLeftOut, pictureProblem } = await readWordDocument(file)
+    await flushFlow()
+    syncFromEditor()
+    let page = currentPage.value
+    if (!page || hasContent(page.content || '')) {
+      page = insertLocalPage(page ? pages.value.indexOf(page) + 1 : pages.value.length, '', false)
+    }
+    await openPage(page, { atStart: true })
+    if (!editorInstance || editorPage !== page) throw new Error('The editor is not ready yet. Wait a moment and try again.')
+    setEditorData(html)
+    page.content = editorInstance.getData()
+    page._touched = true
+    legacyLong.delete(page._key)
+    markDirty(page)
+    await nextTick()
+    await runFlow()
+    const first = pages.value.indexOf(page) + 1
+    toast.success(`"${file.name}" is in, from page ${first}. Check it and edit as you need.`)
+    if (picturesLeftOut) {
+      const why = pictureProblem ? ` (${pictureProblem})` : ' (Word drawings and charts come in only as pictures)'
+      toast.warning(`${picturesLeftOut} picture${picturesLeftOut === 1 ? '' : 's'} could not be brought in${why}. Add ${picturesLeftOut === 1 ? 'it' : 'them'} with Insert > Picture.`, 9000)
+    }
+  } catch (error: any) {
+    console.error('Word import failed:', error)
+    toast.error(error?.message || 'That Word document could not be read.')
+  } finally {
+    importingWord.value = false
+  }
+}
+const onWordPicked = (e: Event) => {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) void importWordFile(file)
+}
+// A document chosen while the topic was being created comes in once the builder and editor are ready
+const importPendingWord = () => {
+  if (!topic.value || !currentPage.value || !editorInstance) return
+  const file = takePendingWordImport(topic.value.id)
+  if (file) void importWordFile(file)
 }
 
 const onEditorError = (error: any) => {
@@ -3045,6 +3122,7 @@ const createAoiAssessment = async () => {
 
 onMounted(() => {
   loadTopic()
+  wordImportAllowed().then(v => { wordAllowed.value = v })
   loadAcademicYears()
   loadCurrentTermInfo()
   window.addEventListener('resize', applyResponsivePanels)
