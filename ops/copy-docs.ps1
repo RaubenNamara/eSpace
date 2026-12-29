@@ -3,8 +3,9 @@
 #     .\ops\copy-docs.ps1
 #
 # Copies README.md, docs\ (guides, plans, mockups) and the user manual
-# (backend\resources\manual) and writes "00 - READ ME FIRST.md" listing them. Old copies of
-# files that still exist are replaced. Files no longer in the repo are left in place.
+# (backend\resources\manual), writes "00 - READ ME FIRST.md" listing them, and makes the PDFs
+# (ops\docs-pdf.mjs): "Tusome Documentation.pdf" with everything, and one PDF per document in PDF\.
+# Old copies of files that still exist are replaced. Files no longer in the repo are left in place.
 
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
@@ -30,6 +31,10 @@ developers who come after us. The repository is the original: when the two diffe
 
 Copied $(Get-Date -Format 'd MMM yyyy, HH:mm'), from commit $commit.
 
+## The PDFs
+- Tusome Documentation.pdf: everything below in one book, with a cover and contents
+- PDF\: the same documents, one PDF each
+
 ## Start here
 - README.md: what Tusome is, how to set it up, how to deploy, and where everything is
 
@@ -42,5 +47,9 @@ $($manuals -join "`n")
 
 The .md files open in VS Code (Ctrl+Shift+V for the formatted view), or in Notepad.
 "@ | Set-Content -Path (Join-Path $Out '00 - READ ME FIRST.md') -Encoding UTF8
+
+Write-Host 'Making the PDFs...'
+node (Join-Path $Repo 'ops\docs-pdf.mjs') $Out
+if ($LASTEXITCODE -ne 0) { throw 'Making the PDFs failed (the .md copies are in place).' }
 
 Write-Host "Documentation copied to $Out" -ForegroundColor Green
