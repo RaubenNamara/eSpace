@@ -57,6 +57,13 @@
         @insert="onEquationInsert"
       />
     </Teleport>
+    <Teleport to="body">
+      <div v-if="pasteProgress" class="fixed inset-0 z-[95] flex items-center justify-center bg-black/30 p-4" role="status">
+        <div class="rounded-xl bg-white dark:bg-gray-800 shadow-2xl px-5 py-4 text-sm font-medium text-gray-800 dark:text-gray-100">
+          Pasting pictures and equations<template v-if="pasteProgress.total">: {{ pasteProgress.done }} of {{ pasteProgress.total }}</template>…
+        </div>
+      </div>
+    </Teleport>
     <div v-if="!pageMode && (wordCount > 0 || characterCount > 0)" class="word-count-footer">
       <span class="word-count-item">{{ wordCount }} words</span>
       <span class="word-count-item">{{ characterCount }} characters</span>
@@ -178,6 +185,7 @@ import { ButtonView, createDropdown, addListToDropdown, UIModel, Collection, Fin
 import { useToastStore } from '@/stores/toast'
 import { simEditorPreview } from '@/simulation/embed'
 import MathEquationDialog from '@/components/common/MathEquationDialog.vue'
+import { needsSmartPaste, pasteProblem, smartPaste, type Clip } from '@/utils/smartPaste'
 
 const toast = useToastStore()
 
@@ -247,8 +255,9 @@ const sanitizedModelValue = computed(() => {
   
   // Ensure the content is valid HTML string
   try {
-    // If it looks like it might be malformed, return empty string
-    if (sanitized.includes('undefined') || sanitized.includes('null')) {
+    // A missing value that was turned into text. Only the whole value: a page that merely has the
+    // word in it ("null hypothesis", "the gradient is undefined") was emptied by this check
+    if (sanitized === 'undefined' || sanitized === 'null') {
       return ''
     }
     
@@ -596,6 +605,96 @@ const CLIP_ICONS: Record<string, string> = {
   copy: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M7 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 1.5a.5.5 0 0 0-.5.5v9a.5.5 0 0 0 .5.5h8a.5.5 0 0 0 .5-.5V4a.5.5 0 0 0-.5-.5H7zM3 6.5V16a2 2 0 0 0 2 2h7v-1.5H5a.5.5 0 0 1-.5-.5V6.5H3z"/></svg>',
   paste: '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M7.5 1.5h5a1 1 0 0 1 1 1V3H15a2 2 0 0 1 2 2v3h-1.5V5a.5.5 0 0 0-.5-.5h-1.5v.5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-.5H5a.5.5 0 0 0-.5.5v11a.5.5 0 0 0 .5.5h3V18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h1.5v-.5a1 1 0 0 1 1-1zM8 3v1.5h4V3H8zm2 6h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zm.5 1.5v6h6v-6h-6z"/></svg>'
 }
+
+// Hands content to the editor as if it had just been pasted, so it goes through the same steps
+// (Word clean-up and the rest) as Ctrl+V. `ready`: its pictures and equations are already dealt with.
+function firePaste(editor: any, clip: Clip, ready = false) {
+  const kinds: Record<string, string> = { 'text/html': clip.html, 'text/plain': clip.text, 'text/rtf': clip.rtf }
+  editor.editing.view.document.fire('clipboardInput', {
+    dataTransfer: {
+      files: clip.files,
+      types: Object.keys(kinds).filter(k => kinds[k]),
+      getData: (type: string) => kinds[type] || ''
+    },
+    content: clip.html || clip.text.split(/\r?\n/).map(l => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join(''),
+    method: 'paste',
+    targetRanges: null,
+    smartPasteReady: ready,
+    preventDefault: () => {},
+    stopPropagation: () => {}
+  })
+}
+
+// Pictures and equations copied from Word, web pages and AI chats: uploaded and drawn first
+// (utils/smartPaste.ts), then the finished content goes in. The editor takes no typing or page
+// change meanwhile, so it lands where the teacher pasted it.
+const pasteProgress = ref<{ done: number; total: number } | null>(null)
+
+const uploadPasted = async (file: File): Promise<string> => {
+  const refuse = (message: string) => Object.assign(new Error(message), { fromServer: true })
+  if (file.size > 15 * 1024 * 1024) throw refuse('a picture is over 15MB')
+  const data = new FormData()
+  data.append('upload', file)
+  let response: Response
+  try {
+    response = await fetch(import.meta.env.BASE_URL.replace(/\/$/, '') + '/api/teacher/enotes/upload-image', {
+      method: 'POST', credentials: 'include', body: data, signal: AbortSignal.timeout(120000)
+    })
+  } catch {
+    throw refuse('check your internet connection')
+  }
+  const result = await response.json().catch(() => null)
+  if (!response.ok || typeof result?.url !== 'string') throw refuse(result?.error?.message || result?.message || `the server answered ${response.status}`)
+  return /^https?:/i.test(result.url) ? result.url : import.meta.env.BASE_URL.replace(/\/$/, '') + (result.url.startsWith('/') ? result.url : `/${result.url}`)
+}
+
+class SmartPastePlugin {
+  constructor(editor: any) {
+    editor.editing.view.document.on('clipboardInput', (evt: any, data: any) => {
+      if (data.smartPasteReady || data.method !== 'paste' || editor.isReadOnly) return
+      if (editor.model.document.selection.getFirstPosition()?.parent?.name === 'codeBlock') return
+      const from = data.dataTransfer
+      const clip: Clip = {
+        html: from.getData('text/html') || '',
+        text: from.getData('text/plain') || '',
+        rtf: from.getData('text/rtf') || '',
+        files: Array.from(from.files || []) as File[]
+      }
+      if (!needsSmartPaste(clip)) return
+      evt.stop()
+      void this.run(editor, clip)
+    }, { priority: 'high' })
+  }
+
+  async run(editor: any, clip: Clip) {
+    const lock = 'smart-paste'
+    editor.enableReadOnlyMode(lock)
+    pasteProgress.value = { done: 0, total: 0 }
+    try {
+      const result = await smartPaste(clip, uploadPasted, (done, total) => { pasteProgress.value = { done, total } })
+      if (editor.state === 'destroyed') return
+      editor.disableReadOnlyMode(lock)
+      editor.editing.view.focus()
+      if (result.html.trim()) firePaste(editor, { html: result.html, text: '', rtf: '', files: [] }, true)
+      const problem = pasteProblem(result)
+      if (problem) toast.warning(problem, 12000)
+    } catch (error) {
+      console.error('Paste failed:', error)
+      if (editor.state === 'destroyed') return
+      // the writing at least, as the editor would have taken it
+      editor.disableReadOnlyMode(lock)
+      firePaste(editor, clip, true)
+      toast.warning('Check what you pasted: some pictures or equations may be missing.', 12000)
+    } finally {
+      pasteProgress.value = null
+    }
+  }
+
+  static get pluginName() {
+    return 'SmartPaste'
+  }
+}
+
 class ClipboardButtonsPlugin {
   constructor(editor: any) {
     const add = (name: string, label: string, run: () => void) => {
@@ -625,19 +724,24 @@ class ClipboardButtonsPlugin {
       try {
         let html = ''
         let text = ''
+        const files: File[] = []
         if ((navigator.clipboard as any)?.read) {
           for (const item of await navigator.clipboard.read()) {
             if (item.types.includes('text/html')) html = await (await item.getType('text/html')).text()
-            else if (item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text()
+            if (item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text()
+            const picture = item.types.find(t => t.startsWith('image/'))
+            if (picture) files.push(new File([await item.getType(picture)], 'pasted', { type: picture }))
           }
         } else {
           text = await navigator.clipboard.readText()
         }
-        if (!html && !text) return
-        const content = html
-          ? editor.data.toModel(editor.data.processor.toView(html))
-          : editor.data.toModel(editor.data.processor.toView(text.split(/\r?\n/).map((l: string) => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('')))
-        editor.model.insertContent(content)
+        if (!html && !text && !files.length) return
+        // A browser gives a button only part of what Word copied: not its pictures or equations
+        if (/src="?file:/i.test(html)) {
+          toast.info('Press Ctrl+V to paste this, so that its pictures and equations come too.')
+          return
+        }
+        firePaste(editor, { html, text, rtf: '', files })
       } catch {
         toast.info('Press Ctrl+V to paste - this browser doesn\'t let the button read the clipboard.')
       }
@@ -1089,6 +1193,7 @@ const configureEditor = () => {
       EquationInsertPlugin,
       NoNegativeIndentPlugin,
       CaseChangePlugin,
+      SmartPastePlugin,
       ClipboardButtonsPlugin,
       ObjectPositionPlugin,
       FindAndReplace,
@@ -1377,42 +1482,21 @@ const closeEquationDialog = () => {
   equationImageTarget = null
 }
 
-const onEquationInsert = async (payload: { dataUrl: string; source: string; width: number }) => {
+const onEquationInsert = async (payload: { blob: Blob; source: string; width: number; height: number }) => {
   if (!editorInstance) return
 
   try {
     toast.info('Uploading equation...')
-    const dataPrefix = 'data:image/png;base64,'
-    if (!payload.dataUrl.startsWith(dataPrefix)) throw new Error('Equation preview is not a PNG image')
-    const binary = atob(payload.dataUrl.slice(dataPrefix.length))
-    const bytes = new Uint8Array(binary.length)
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-    const formData = new FormData()
-    formData.append('upload', new Blob([bytes.buffer], { type: 'image/png' }), 'equation.png')
-    const uploadUrl = import.meta.env.BASE_URL.replace(/\/$/, '') + '/api/teacher/enotes/upload-image'
-    const response = await fetch(uploadUrl, { method: 'POST', credentials: 'include', body: formData })
-    const result = await response.json() as { url?: unknown; error?: { message?: string } }
-
-    if (!response.ok) {
-      throw new Error(result.error?.message || `Equation upload failed (${response.status})`)
-    }
-    if (typeof result.url !== 'string') {
-      throw new Error('The server returned an invalid equation image URL')
-    }
-
-    const imageUrl = /^(https?:|data:|blob:)/i.test(result.url)
-      ? result.url
-      : import.meta.env.BASE_URL.replace(/\/$/, '') + (result.url.startsWith('/') ? result.url : `/${result.url}`)
+    const imageUrl = await uploadPasted(new File([payload.blob], 'equation.png', { type: 'image/png' }))
     const alt = `Equation: ${payload.source}`
     const target = equationImageTarget
     const model = editorInstance.model
-    const width = `${Math.max(1, Math.round(payload.width / 2))}px`
 
     if (target?.parent && ['imageBlock', 'imageInline'].includes(target.name)) {
       model.change((writer: any) => {
         writer.setAttribute('src', imageUrl, target)
         writer.setAttribute('alt', alt, target)
-        writer.setAttribute('width', width, target)
+        writer.setAttributes({ width: payload.width, height: payload.height }, target)
         writer.setSelection(target, 'on')
       })
     } else {
@@ -1421,7 +1505,7 @@ const onEquationInsert = async (payload: { dataUrl: string; source: string; widt
       if (inserted && ['imageBlock', 'imageInline'].includes(inserted.name)) {
         model.change((writer: any) => {
           writer.setAttribute('alt', alt, inserted)
-          writer.setAttribute('width', width, inserted)
+          writer.setAttributes({ width: payload.width, height: payload.height }, inserted)
         })
       }
     }

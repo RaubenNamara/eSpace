@@ -39,7 +39,7 @@
       <div class="equation-dialog__preview-wrap">
         <div v-if="!source.trim()" class="equation-dialog__preview-empty">Preview appears here</div>
         <div v-else-if="renderError" class="equation-dialog__preview-error">{{ renderError }}</div>
-        <div v-else ref="previewRef" class="equation-dialog__preview" v-html="renderedHtml"></div>
+        <div v-else class="equation-dialog__preview" v-html="renderedHtml"></div>
       </div>
 
       <div class="equation-dialog__actions">
@@ -56,7 +56,7 @@
 import { ref, computed, nextTick } from 'vue'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
-import html2canvas from 'html2canvas'
+import { drawEquation } from '@/utils/equationImage'
 
 interface EquationSnippet {
   label: string
@@ -95,21 +95,23 @@ const EQUATION_SYMBOLS: EquationSnippet[] = [
 
 interface Props {
   initialSource?: string
+  /** for a drawing: a see-through picture */
+  overlay?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  initialSource: ''
+  initialSource: '',
+  overlay: false
 })
 
 const emit = defineEmits<{
-  (e: 'insert', payload: { dataUrl: string; source: string; width: number; height: number }): void
+  (e: 'insert', payload: { blob: Blob; source: string; width: number; height: number }): void
   (e: 'close'): void
 }>()
 
 const isEditing = computed(() => !!props.initialSource)
 const source = ref(props.initialSource)
 const sourceInput = ref<HTMLTextAreaElement | null>(null)
-const previewRef = ref<HTMLElement | null>(null)
 const renderError = ref('')
 const inserting = ref(false)
 
@@ -140,16 +142,9 @@ async function onInsert() {
   if (!source.value.trim() || renderError.value) return
   inserting.value = true
   try {
-    await nextTick()
-    const node = previewRef.value
-    if (!node) return
-    const canvas = await html2canvas(node, { backgroundColor: null, scale: 2 })
-    emit('insert', {
-      dataUrl: canvas.toDataURL('image/png'),
-      source: source.value,
-      width: canvas.width,
-      height: canvas.height
-    })
+    // drawn apart from the preview: that one is white writing when the teacher uses the dark theme
+    const { blob, width, height } = await drawEquation(source.value, true, props.overlay)
+    emit('insert', { blob, source: source.value, width, height })
   } finally {
     inserting.value = false
   }

@@ -1607,3 +1607,7 @@ html.dark .app-look .sd-tiles .sd-tile[class*="sd-t-"]:hover {
   border-color: rgba(27, 63, 160, 0.28);
   box-shadow: var(--neo-raised-hover);
 }
+
+/* Equations are pictures (utils/equationImage.ts): level with the line of writing they are in */
+.ck-content .image-inline:has(> img[alt^="Equation: "]),
+img[alt^="Equation: "] { display: inline-block; vertical-align: middle; }

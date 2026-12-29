@@ -48,6 +48,7 @@
     />
 
     <MathEquationDialog
+      overlay
       v-if="activeEquationDialog"
       :initial-source="activeEquationDialog.initialSource"
       @insert="onEquationInsert"
@@ -671,7 +672,7 @@ function onScoreSave(text: string) {
 }
 
 // --- Equation dialog insert/update ---
-async function onEquationInsert(payload: { dataUrl: string; source: string; width: number; height: number }) {
+async function onEquationInsert(payload: { blob: Blob; source: string; width: number; height: number }) {
   if (!activeEquationDialog.value || !interactiveCanvas) {
     activeEquationDialog.value = null
     return
@@ -680,7 +681,13 @@ async function onEquationInsert(payload: { dataUrl: string; source: string; widt
   if (editTarget) {
     interactiveCanvas.remove(editTarget as any)
   }
-  const img = await createImageObject(payload.dataUrl, canvasPoint, props.width, props.height, 'equation', { equationSource: payload.source })
+  const dataUrl = await new Promise<string>((ok, bad) => {
+    const reader = new FileReader()
+    reader.onload = () => ok(reader.result as string)
+    reader.onerror = () => bad(reader.error)
+    reader.readAsDataURL(payload.blob)
+  })
+  const img = await createImageObject(dataUrl, canvasPoint, props.width, props.height, 'equation', { equationSource: payload.source })
   interactiveCanvas.add(img)
   interactiveCanvas.setActiveObject(img)
   activeEquationDialog.value = null

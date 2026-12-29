@@ -3,6 +3,8 @@
 // editor, where the teacher edits it and the pages flow on as usual. Only when the school allows
 // it (Admin > Settings, switched by the super admin): GET /teacher/enotes/word-import.
 import axios from 'axios'
+import { ommlToTex } from './mathToTex'
+import { EQUATION_ALT, drawEquation } from './equationImage'
 
 export const WORD_ACCEPT = '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const MAX_DOCX = 30 * 1024 * 1024
@@ -60,14 +62,55 @@ const STYLE_MAP = [
 ]
 const WEB_PICTURES = /^image\/(png|jpe?g|gif|webp)$/i
 
+// mammoth leaves Word's equations out: each is swapped for a marker (⟦eq0⟧) before it reads the file
+const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+const M_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/math'
+async function takeEquations(file: ArrayBuffer): Promise<{ file: ArrayBuffer; equations: { tex: string; display: boolean }[] }> {
+  const { default: JSZip } = await import('jszip')
+  const zip = await JSZip.loadAsync(file)
+  const equations: { tex: string; display: boolean }[] = []
+  const xml = await zip.file('word/document.xml')?.async('string')
+  if (!xml || !xml.includes('oMath')) return { file, equations }
+  const doc = new DOMParser().parseFromString(xml, 'application/xml')
+  if (doc.getElementsByTagName('parsererror').length) return { file, equations }
+  for (const math of Array.from(doc.getElementsByTagNameNS(M_NS, 'oMath'))) {
+    const tex = ommlToTex(math)
+    if (!tex) continue
+    const block = math.parentElement?.localName === 'oMathPara' ? math.parentElement : null
+    const run = doc.createElementNS(W_NS, 'w:r')
+    const text = doc.createElementNS(W_NS, 'w:t')
+    text.textContent = `⟦eq${equations.push({ tex, display: !!block }) - 1}⟧`
+    run.appendChild(text)
+    if (block) block.parentNode!.insertBefore(run, block)
+    else math.replaceWith(run)
+  }
+  zip.file('word/document.xml', new XMLSerializer().serializeToString(doc))
+  return { file: await zip.generateAsync({ type: 'arraybuffer' }), equations }
+}
+
+async function putEquations(html: string, equations: { tex: string; display: boolean }[]): Promise<string> {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const drawn: string[] = []
+  for (const { tex, display } of equations) {
+    try {
+      const { blob, width, height } = await drawEquation(tex, display)
+      drawn.push(`<img src="${esc(await uploadPicture(blob, 'image/png'))}" alt="${esc(EQUATION_ALT + tex)}" width="${width}" height="${height}">`)
+    } catch {
+      drawn.push(esc(tex)) // still there to read
+    }
+  }
+  return html.replace(/⟦eq(\d+)⟧/g, (all, i) => drawn[Number(i)] ?? all)
+}
+
 export async function readWordDocument(file: File): Promise<WordImport> {
   const problem = wordFileProblem(file)
   if (problem) throw new Error(problem)
   const mammoth = await import('mammoth')
   let picturesLeftOut = 0
   let pictureProblem: string | null = null
+  const source = await takeEquations(await file.arrayBuffer())
   const { value } = await mammoth.convertToHtml(
-    { arrayBuffer: await file.arrayBuffer() },
+    { arrayBuffer: source.file },
     {
       styleMap: STYLE_MAP,
       convertImage: mammoth.images.imgElement(async (image: any) => {
@@ -83,7 +126,7 @@ export async function readWordDocument(file: File): Promise<WordImport> {
       })
     }
   )
-  const html = tidy(value)
+  const html = await putEquations(tidy(value), source.equations)
   if (!html.replace(/<[^>]+>/g, '').trim() && !/<img\s/i.test(html)) {
     throw new Error('That document has no writing in it that could be read.')
   }
