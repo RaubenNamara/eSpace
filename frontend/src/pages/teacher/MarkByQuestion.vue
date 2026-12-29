@@ -133,6 +133,8 @@
                 <p v-if="q.correct && q.correct.length" class="mt-2 text-xs text-emerald-700 dark:text-emerald-300"><b>Correct:</b> {{ q.correct.join(' · ') }}</p>
               </div>
 
+              <MarkingGuideBox class="mb-4" :guides="q.guides || []" />
+
               <!-- Objective: the option chosen, right or wrong -->
               <div v-if="isObjective || row.chosen !== null" class="ml-3 sm:ml-6 p-3 sm:p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
                 <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Student's answer</p>
@@ -187,6 +189,7 @@
                     <span v-else-if="saveState[row.submission_id] === 'error'" class="text-rose-500">!</span>
                   </span>
                 </div>
+                <p v-if="row.ai_marked && row.marks_awarded !== null" class="mt-1.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">{{ row.ai_marked === 2 ? 'AI mark, not sure: please check.' : 'AI mark: check it.' }} Next student confirms it.</p>
                 <div class="mt-1.5 flex flex-wrap gap-1">
                   <button v-for="v in quickMarks" :key="v" type="button" class="px-2 py-1 rounded-md text-xs font-semibold border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-40" :disabled="row.locked" @click="setMark(row, String(v))">{{ v }}</button>
                 </div>
@@ -205,6 +208,15 @@
                   {{ bulkSaving ? 'Marking…' : `Mark all ${unmarkedObjective.length} unmarked: right ${q.marks}, wrong 0` }}
                 </button>
               </div>
+
+              <AiMarkingCard
+                v-if="!isObjective"
+                :assignment-id="assignmentId"
+                :scripts="aiScripts"
+                :question-id="q.id"
+                :has-ai-marks="ordered.some(r => r.ai_marked)"
+                :label="`Mark Q${current?.number} for everyone`"
+              />
 
               <!-- The class, A-Z: who is marked on this question; any name opens that student -->
               <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
@@ -258,6 +270,8 @@ import axios from 'axios'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import CommentChips from '@/components/assignment/CommentChips.vue'
+import AiMarkingCard from '@/components/assignment/AiMarkingCard.vue'
+import MarkingGuideBox, { type Guide } from '@/components/assignment/MarkingGuideBox.vue'
 import TeacherMarkingCanvas from '@/components/assignment/TeacherMarkingCanvas.vue'
 import { niceName } from '@/components/dashboard/teacher/time'
 import { classLabel } from '@/utils/classLabel'
@@ -270,11 +284,13 @@ interface Row {
   answer_text: string | null; chosen: string | null; has_file: boolean; has_drawing: boolean
   auto_mark: number | null; marks_awarded: number | null; feedback: string | null; locked: boolean
   files?: { path: string; name: string }[]; drawing?: string | null
+  // given by the AI and not yet confirmed or changed by a teacher (2: it was not sure)
+  ai_marked?: number
 }
-interface Progress { submission_id: number; student: string; status: string; total: number; marked: number; complete: boolean }
+interface Progress { submission_id: number; student: string; status: string; total: number; marked: number; complete: boolean; ai_marks?: number }
 interface Marker { teacher_id: number; name: string; question_ids: number[] }
 interface Colleague { id: number; name: string; same_department: boolean }
-interface QuestionDetail { id: number; type: string; html: string; marks: number; correct: string[] | null; rows: Row[] }
+interface QuestionDetail { id: number; type: string; html: string; marks: number; correct: string[] | null; guides?: Guide[]; rows: Row[] }
 interface Payload {
   assignment: { id: number; title: string; total_marks: number }; questions: QuestionItem[]; scripts: number; question: QuestionDetail | null
   // owner: the teacher who set it; marker: a colleague given some of its questions
@@ -323,6 +339,7 @@ const STUDENTS_SHOWN = 5
 const showAllStudents = ref(false)
 const shownStudents = computed(() => (showAllStudents.value || pos.value >= STUDENTS_SHOWN ? ordered.value : ordered.value.slice(0, STUDENTS_SHOWN)))
 const row = computed(() => ordered.value[pos.value] ?? null)
+const aiScripts = computed(() => ordered.value.filter(r => !r.locked && (r.status === 'submitted' || r.status === 'marking')).map(r => r.submission_id))
 const allMarkedHere = computed(() => !!ordered.value.length && ordered.value.every(r => r.marks_awarded !== null || r.locked))
 
 // The student's script as the marking page shows it, for this question: the answer with the
@@ -370,7 +387,7 @@ const nextStudent = async () => {
   if (!r) return
   if (!r.locked) {
     if (r.marks_awarded === null) { toast.error('Give a mark first'); return }
-    await save(r)
+    await save(r, true)
     if (saveState[r.submission_id] === 'error') return
   }
   if (pos.value < ordered.value.length - 1) return goTo(pos.value + 1)
@@ -431,37 +448,41 @@ const bumpProgress = () => {
 }
 
 // a mark is saved: the script's running total and count of marked questions follow
-const afterSaved = (r: Row, feedback: string) => {
+const afterSaved = (r: Row, feedback: string, ai = 0) => {
   savedFeedback.set(r.submission_id, feedback)
+  const wasAi = r.ai_marked ? 1 : 0
+  r.ai_marked = ai
   const before = savedMark.get(r.submission_id) ?? null
   const p = data.value?.progress?.find(x => x.submission_id === r.submission_id)
   if (p) {
     p.total += (r.marks_awarded ?? 0) - (before ?? 0)
     if (before === null && r.marks_awarded !== null) p.marked++
     if (before !== null && r.marks_awarded === null) p.marked--
+    p.ai_marks = Math.max(0, (p.ai_marks || 0) - wasAi + (ai ? 1 : 0))
     p.complete = p.marked >= (data.value?.questions.length || 0)
   }
   savedMark.set(r.submission_id, r.marks_awarded)
   saveState[r.submission_id] = 'saved'
   bumpProgress()
 }
-// a practical marked in its viewer (TeacherMarkingCanvas)
+// a practical marked in its viewer (TeacherMarkingCanvas), or a question marked by the AI (AiMarkingCard)
 const onPracticalMarked = (e: Event) => {
   const d = (e as CustomEvent<QuestionMarked>).detail
   const r = q.value?.id === d.questionId ? q.value.rows.find(x => x.submission_id === d.submissionId) : null
   if (!r) return
   r.marks_awarded = d.marks
   r.feedback = d.feedback || null
-  afterSaved(r, d.feedback)
+  afterSaved(r, d.feedback, d.ai || 0)
 }
 window.addEventListener(QUESTION_MARKED, onPracticalMarked)
 onBeforeUnmount(() => window.removeEventListener(QUESTION_MARKED, onPracticalMarked))
 
-const save = async (r: Row) => {
+/** confirm: the teacher goes on with the AI's mark as it is, so it is saved as theirs */
+const save = async (r: Row, confirm = false) => {
   if (r.locked || !q.value) return
   const feedback = r.feedback || ''
   // nothing new since the last save
-  if (feedback === (savedFeedback.get(r.submission_id) || '') && (r.marks_awarded === null || r.marks_awarded === (savedMark.get(r.submission_id) ?? null))) return
+  if (!(confirm && r.ai_marked) && feedback === (savedFeedback.get(r.submission_id) || '') && (r.marks_awarded === null || r.marks_awarded === (savedMark.get(r.submission_id) ?? null))) return
   saveState[r.submission_id] = 'saving'
   try {
     await axios.put(`/api/teacher/assignments/${assignmentId.value}/submissions/${r.submission_id}/marks`, {
@@ -558,7 +579,8 @@ const finishing = ref(false)
 const toReturn = computed(() => (data.value?.progress || []).filter(p => p.complete && p.status !== 'returned').length)
 const finish = async () => {
   const n = toReturn.value
-  if (!window.confirm(`Total and return ${n} script${n === 1 ? '' : 's'} to the students? They will see their marks.`)) return
+  const ai = (data.value?.progress || []).filter(p => p.complete && p.status !== 'returned').reduce((sum, p) => sum + (p.ai_marks || 0), 0)
+  if (!window.confirm(`Total and return ${n} script${n === 1 ? '' : 's'} to the students? They will see their marks.${ai ? ` ${ai} ${ai === 1 ? 'mark is' : 'marks are'} from the AI and you have not checked ${ai === 1 ? 'it' : 'them'} yet.` : ''}`)) return
   finishing.value = true
   try {
     const res = await axios.post(`/api/teacher/assignments/${assignmentId.value}/finish-marked`, { return: true })

@@ -1004,8 +1004,9 @@ class ChatService
      * department, or a class conversation tagged with that department) are included. Unlike
      * listConversations(), the caller isn't a real participant, so every participant is listed
      * instead of resolving a single "other person" name, and there's no unread count.
+     * $classIds: only these streams' chats, for their class teacher (Support\StreamChatAccess).
      */
-    public function listConversationsInScope(?int $departmentId, ?int $viewerId = null, ?string $viewerRole = null): array
+    public function listConversationsInScope(?int $departmentId, ?int $viewerId = null, ?string $viewerRole = null, ?array $classIds = null): array
     {
         $db = $this->getDb();
 
@@ -1029,6 +1030,10 @@ class ChatService
             $params['dept_direct'] = $departmentId;
             $params['dept_teacher'] = $departmentId;
             $params['dept_student'] = $departmentId;
+        }
+
+        if ($classIds !== null) {
+            $where[] = \eSpace\App\Support\StreamChatAccess::conversationSql($classIds);
         }
 
         $sql = "SELECT c.id, c.type, c.name, c.class_id, c.department_id, c.updated_at

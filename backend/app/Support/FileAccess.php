@@ -33,7 +33,7 @@ final class FileAccess
      *  - a student's hand-in (answer_<question>_<student>_...) and practical work
      *    (work_<question>_<student>_...): only that student; staff may open any
      *  - a chat attachment: only people in a conversation it was sent in (admins too, who
-     *    oversee the school's chats)
+     *    oversee the school's chats, and a class teacher for their own stream's)
      *  - anything else (notes, books, videos, question papers...): any signed-in user
      * $teacherId: the teacher account behind an HOD, who may chat as either.
      */
@@ -43,9 +43,24 @@ final class FileAccess
             return (int) $m[1] === $userId;
         }
         if (str_starts_with($rel, 'chat/')) {
-            return in_array($role, ['admin', 'super_admin'], true) || self::inChatWith($rel, $role, $userId, $teacherId);
+            return in_array($role, ['admin', 'super_admin'], true) || self::inChatWith($rel, $role, $userId, $teacherId)
+                || self::inStreamOf($rel, $role === 'teacher' ? $userId : ($role === 'hod' ? (int) $teacherId : 0));
         }
         return true;
+    }
+
+    /** Was it sent in a chat of the stream this teacher is class teacher of? */
+    private static function inStreamOf(string $rel, int $teacherId): bool
+    {
+        if ($teacherId <= 0) {
+            return false;
+        }
+        try {
+            return StreamChatAccess::mayOpenAttachment(\eSpace\Config\Database::getInstance(), $teacherId, '/uploads/' . $rel);
+        } catch (\Throwable $e) {
+            error_log('Stream chat file check failed: ' . $e->getMessage());
+            return false;
+        }
     }
 
     /** Is the user in a conversation where this attachment was sent? */

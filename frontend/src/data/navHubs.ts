@@ -12,7 +12,7 @@ export interface HubTab {
   label: string
   icon: string
   /** shown only to some users of the role (see MainLayout's visible()) */
-  gate?: 'publications' | 'super_admin' | 'report_cards' | 'student_chat'
+  gate?: 'publications' | 'super_admin' | 'report_cards' | 'student_chat' | 'class_teacher'
 }
 
 export interface Hub {
@@ -115,7 +115,9 @@ export const HUBS: Record<string, Hub[]> = {
       also: ['/teacher/reports']
     },
     { key: 'cases', label: 'Cases', icon: 'ShieldIcon', tabs: [{ path: '/teacher/cases', label: 'Cases', icon: 'ShieldIcon' }] },
-    { key: 'chats', label: 'Chats', icon: 'ChatIcon', divider: true, tabs: [{ path: '/teacher/chat', label: 'Chats', icon: 'ChatIcon' }] }
+    { key: 'chats', label: 'Chats', icon: 'ChatIcon', divider: true, tabs: [{ path: '/teacher/chat', label: 'Chats', icon: 'ChatIcon' }] },
+    // a class teacher only: their own stream's chats, to read (its own item, as chat pages hide the tabs)
+    { key: 'stream-chats', label: 'Stream chats', icon: 'UsersIcon', tabs: [{ path: '/teacher/stream-chats', label: 'Stream chats', icon: 'UsersIcon', gate: 'class_teacher' }] }
   ],
 
   hod: [

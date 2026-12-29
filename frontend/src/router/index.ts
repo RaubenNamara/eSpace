@@ -367,6 +367,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'notes', name: 'TeacherNotes', component: TeacherNotes },
       { path: 'itembank', name: 'TeacherItemBank', component: TeacherItemBank },
       { path: 'chat', name: 'TeacherChat', component: TeacherChat, meta: { fullScreenChat: true } },
+      // a class teacher reads their own stream's chats: the admin's monitor page, limited to that stream
+      { path: 'stream-chats', name: 'TeacherStreamChats', component: AdminChat, meta: { fullScreenChat: true, streamChats: true } },
       // Tusome AI (separate service) inside Tusome: pages/TusomeAi.vue
       { path: 'ai', name: 'TeacherTusomeAi', component: () => import('../pages/TusomeAi.vue') },
       { path: 'reports', redirect: '/teacher/dashboard' },

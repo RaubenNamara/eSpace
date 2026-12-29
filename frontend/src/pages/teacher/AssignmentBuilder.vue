@@ -1203,6 +1203,7 @@
                     :class="!(Number(subQ.marks) >= 1) ? 'border-red-400 ring-1 ring-red-300 dark:border-red-500' : ''"
                   >
                 </div>
+                <MarkingGuideField v-model="subQ.marking_guide" class="mt-2" :rows="3" :label="`Marking guide for sub-question ${index + 1}`" />
               </div>
             </div>
             <p v-else class="text-sm text-gray-500 dark:text-gray-400 italic mb-4">No sub-questions added. Click "Add Sub-Question" to add questions to this scenario.</p>
@@ -1253,6 +1254,9 @@
               <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{{ remainingMarksBudget }} of 100 marks available across this assessment.</p>
             </div>
           </div>
+
+          <!-- What earns the marks (optional): multiple choice and true/false mark themselves -->
+          <MarkingGuideField v-if="!isObjectiveQuestion && !(questionForm.question_type === 'scenario' && questionForm.sub_questions?.length)" :key="`${editingQuestion?.id ?? 'new'}-${addedInRow}`" v-model="questionForm.marking_guide" />
 
           <!-- Options for Objective Questions -->
           <div v-if="isObjectiveQuestion">
@@ -1467,6 +1471,7 @@ import CKEditor from '@/components/teacher/CKEditor.vue'
 import PracticalWorkspace from '@/components/practical/PracticalWorkspace.vue'
 import { PRACTICAL_APPS, practicalInfo } from '@/components/practical/apps'
 import AoiScenarioSuggest from '@/components/assignment/AoiScenarioSuggest.vue'
+import MarkingGuideField from '@/components/assignment/MarkingGuideField.vue'
 import { scenarioHtml, markingGuideJson, type AoiSuggestion } from '@/utils/aoiDraft'
 import ItemPickerModal from '@/components/enotes/ItemPickerModal.vue'
 import McqBulkImport from '@/components/assignment/McqBulkImport.vue'
@@ -1492,6 +1497,7 @@ interface SubQuestion {
   question_text: string
   marks: number
   display_order: number
+  marking_guide?: string | null
 }
 
 interface QuestionForm {
@@ -1507,6 +1513,8 @@ interface QuestionForm {
   allow_drawing: boolean
   options: QuestionOption[]
   sub_questions?: SubQuestion[]
+  // what earns the marks, for teachers only (optional)
+  marking_guide?: string | null
   response_type: ResponseType
   attachment_path?: string
   attachment_type: AttachmentType
@@ -3001,7 +3009,8 @@ const saveQuestion = async (addAnother = false) => {
       scenario_image: '',
       scenario_text: '',
       options: (prev.options || []).map((o: any) => ({ ...o, id: 0, option_text: isTrueFalse ? o.option_text : '', is_correct: false })),
-      sub_questions: (prev.sub_questions || []).map((sq: any, i: number) => ({ ...sq, id: Date.now() + i, question_text: '' })),
+      sub_questions: (prev.sub_questions || []).map((sq: any, i: number) => ({ ...sq, id: Date.now() + i, question_text: '', marking_guide: '' })),
+      marking_guide: '',
       attachment_path: undefined,
       attachment_type: 'none',
       pdfFile: null,
@@ -3061,6 +3070,7 @@ const addImportedMcqs = (items: ImportedMcq[]) => {
       removeStarter: undefined,
       practical_starter_path: undefined,
       sub_questions: [],
+      marking_guide: undefined,
       options: q.options.map((o, idx) => ({ id: 0, question_id: 0, option_text: o.option_text, is_correct: o.is_correct, display_order: idx, created_at: now, updated_at: now })),
       display_order: questions.value.length,
     } as any)
@@ -3131,6 +3141,7 @@ const editQuestion = (question: AssignmentQuestion) => {
     // a copy: changing a part here must not change the question in the list until it is saved
     // (Cancel keeps it as it was)
     sub_questions: (qWithSubs.sub_questions || []).map((sq: SubQuestion) => ({ ...sq })),
+    marking_guide: qWithSubs.marking_guide ?? '',
     response_type: question.response_type || 'text',
     attachment_path: question.attachment_path,
     attachment_type: question.attachment_type || 'none',
@@ -3240,7 +3251,8 @@ const syncQuestions = async (assignmentId: number | string) => {
         ...(sq.id > 0 && sq.id <= 1000000 ? { id: sq.id } : {}),
         question_text: sq.question_text,
         marks: sq.marks,
-        display_order: sq.display_order ?? idx
+        display_order: sq.display_order ?? idx,
+        marking_guide: sq.marking_guide
       }))
     }
 

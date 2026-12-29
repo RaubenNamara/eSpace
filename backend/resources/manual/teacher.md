@@ -52,6 +52,17 @@ Keywords: create enote, new topic, write notes, make notes, add notes
 
 Tip: Linking the topic to its curriculum topic puts it in the right place on the shelf and on the Learning Map.
 
+## Changing the page colour of an eNote
+Q: How do I make my eNote pages pure white?
+Q: Why do my notes pages look cream?
+Keywords: page colour, page color, white, pure white, cream, page style, notebook, printed book, paper
+
+1. Open the topic in the eNote editor.
+2. In **Page Settings**, find **How students see the pages**.
+3. Pick **Printed book** (cream), **Pure white** or **Notebook** (ruled lines). It applies to every page of the topic and is saved at once.
+
+Tip: Students can still pick another paper for themselves while reading.
+
 ## Bringing in notes from a Word document
 Q: Can I upload my notes from Word?
 Q: I already have my notes in a Word document, how do I put them in an eNote?
@@ -259,6 +270,41 @@ Keywords: mark, marking, scripts, grade, correct work, submissions
 5. Add feedback, then **return** the script to the student.
 
 Tip: Returned results update the student's Learning Map straight away.
+
+## Marking guides on questions
+Q: How do I add a marking guide to a question?
+Q: Can students see my marking guide?
+Q: Where do I see the marking guide when marking?
+Keywords: marking guide, mark scheme, marking scheme, expected answer, rubric, model answer, points
+
+A marking guide says what earns the marks. It is optional, and only teachers see it.
+
+1. When you set a written question, open **Marking guide (optional)** under its marks. A question in parts has one under each part.
+2. Write one point on each line, with its marks, for example "Names two causes of soil erosion (2 marks)".
+3. Save the question as usual. You can add or change the guide later by editing the question.
+4. When you mark, the guide shows with each learner's answer, both on a script and in **Mark by question**.
+
+Tip: Multiple choice and true/false questions mark themselves, so they have no guide.
+Tip: Duplicating an assessment copies its marking guides too.
+
+## AI marking with your marking guide
+Q: Can the AI mark my students' work?
+Q: How do I allow the AI to mark an assessment?
+Q: How do I stop the AI from marking?
+Q: Why did the AI leave some answers?
+Keywords: ai marking, mark with ai, allow ai, automatic marking, ai mark, draft marks, artificial intelligence
+
+The AI can compare typed answers with your marking guide and give each a mark and a comment. It marks nothing until you allow it, and learners see nothing until you return the work.
+
+1. Write a marking guide on each question you want it to mark.
+2. Open the assessment's submissions. On the **AI marking** card, turn the switch on. It is off for every new assessment.
+3. Press **Mark the waiting scripts** for the whole class, or open one script and press **Mark this script**. In **Mark by question** you can have one question marked for everyone.
+4. Check the marks. Each one from the AI says **AI mark: check it**, and **not sure** where it wants you to look closely. Change any mark or comment as you like.
+5. Finish and return the work as usual.
+
+Tip: The AI never changes a mark you gave. After changing a guide, press **Redo the AI's marks**: only marks you have not touched are done again.
+Tip: Answers that are drawn, photographed or uploaded, and Word, Excel or PowerPoint practicals, are left for you to mark. So are questions without a guide.
+Tip: Questions, guides and answers are sent to the AI, but not learners' names. The AI can be wrong, so always check before you return the work.
 
 ## Own-work checks (pasted or copied answers)
 Q: What does Mostly pasted mean?
@@ -475,6 +521,21 @@ The Create page makes a finished file you can download and print.
 
 Tip: Choosing a kind of document fills in a sensible file type (a mark sheet becomes Excel, slides become PowerPoint). You can still change it.
 Tip: Press **Use the example** to see the kind of description that works well.
+
+## Reading my stream's chats as class teacher
+Q: How do I see my stream's chats?
+Q: Can a class teacher read students' chats?
+Q: Why can't I see Stream chats?
+Keywords: class teacher, stream chats, read chats, monitor, student chats, study groups, safeguarding
+
+Only the class teacher of a stream can do this, and only for that stream.
+
+1. Open **Stream chats** in the menu.
+2. Pick a chat: the stream's class groups, its learners' study groups, and direct chats between learners.
+3. Read it. You can't send anything from here, and nobody's messages are marked as read.
+
+Tip: A learner's private chat with a teacher, HOD or the super admin is not shown.
+Tip: No **Stream chats** in your menu? Ask an administrator to set you as the class teacher in **Classes**.
 
 ## Turning an AI question paper into a Tusome assessment
 Q: Can I put the AI's questions into an assessment?

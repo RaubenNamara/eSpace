@@ -400,7 +400,7 @@
               </div>
               <div
                 class="enote-desk-page enote-paper"
-                :class="{ 'is-current': page === currentPage, 'is-hidden-page': !page.is_active, 'is-long': longKeys.has(page._key) }"
+                :class="{ 'paper-white': topic?.page_style === 'white', 'is-current': page === currentPage, 'is-hidden-page': !page.is_active, 'is-long': longKeys.has(page._key) }"
                 @mousedown="onSheetMouseDown(page, $event)"
               >
                 <div :ref="el => setSheetRef(page._key, el)" class="enote-page-inner enote-sheet">
@@ -603,7 +603,7 @@
           <!-- How the pages look to students: the printed book, or a handwritten-style notebook -->
           <div class="pt-4 border-t border-gray-200 dark:border-gray-700">
             <h3 class="text-sm font-medium text-gray-900 dark:text-white mb-2">How students see the pages</h3>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-3 gap-2">
               <button
                 v-for="opt in PAGE_STYLES"
                 :key="opt.value"
@@ -613,7 +613,7 @@
                 :aria-pressed="(topic?.page_style || 'book') === opt.value"
                 @click="setPageStyle(opt.value)"
               >
-                <span class="block h-14 rounded-lg overflow-hidden text-[9px] leading-[0.7rem]" :class="opt.value === 'notebook' ? 'nb-swatch' : 'bg-[#fbf6ec] dark:bg-gray-900 p-1.5 font-serif text-gray-700 dark:text-gray-300'">
+                <span class="block h-14 rounded-lg overflow-hidden text-[9px] leading-[0.7rem]" :class="opt.value === 'notebook' ? 'nb-swatch' : [opt.value === 'white' ? 'bg-[#ffffff] ring-1 ring-inset ring-gray-200 dark:ring-gray-700' : 'bg-[#fbf6ec]', 'dark:bg-gray-900 p-1.5 font-serif text-gray-700 dark:text-gray-300']">
                   <span class="block" :class="opt.value === 'notebook' ? 'text-[#1d4ed8] dark:text-[#93c5fd]' : 'font-bold'">What is an array?</span>
                   <span class="block">A list of items in order.</span>
                   <span class="block">Each has an index.</span>
@@ -1456,18 +1456,19 @@ const resolveConflict = async (choice: 'mine' | 'theirs') => {
   if (await updatePage({ page: c.page, newVersion: true })) toast.success('Using the other version - yours is in History if you need it')
 }
 
-// ---- Page style (book or notebook) ----
+// ---- Page style (book, pure white or notebook) ----
 const PAGE_STYLES = [
   { value: 'book' as const, label: 'Printed book' },
+  { value: 'white' as const, label: 'Pure white' },
   { value: 'notebook' as const, label: 'Notebook' }
 ]
-const setPageStyle = async (style: 'book' | 'notebook') => {
+const setPageStyle = async (style: 'book' | 'white' | 'notebook') => {
   if (!topic.value || (topic.value.page_style || 'book') === style) return
   const previous = topic.value.page_style || 'book'
   topic.value.page_style = style
   try {
     await axios.put(`${API_BASE}/teacher/enotes/topics/${topic.value.id}`, { page_style: style })
-    toast.success(style === 'notebook' ? 'Students now see these pages as a notebook' : 'Students now see these pages as a printed book')
+    toast.success(style === 'notebook' ? 'Students now see these pages as a notebook' : style === 'white' ? 'Students now see these pages on pure white' : 'Students now see these pages as a printed book')
   } catch (err: any) {
     topic.value.page_style = previous
     toast.error(err?.response?.data?.message || 'Could not change the page style')

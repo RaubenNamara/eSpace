@@ -1620,7 +1620,8 @@ class AssignmentController extends Controller
                 'open_at' => null,
                 'academic_year_id' => $term ? $term['academic_year_id'] : $original['academic_year_id'],
                 'term_id' => $term ? $term['id'] : $original['term_id'],
-            ]);
+                // the marking guides come across; allowing the AI to mark is decided for each run
+            ], array_key_exists('ai_marking', $original) ? ['ai_marking' => 0] : []);
             $newAssignmentId = (int) $this->copyRow($db, 'assignments', $copy, ['id', 'created_at', 'updated_at', 'deleted_at']);
 
             // Which streams see it, the topics / learning outcomes it assesses, and its support files
@@ -1814,6 +1815,19 @@ class AssignmentController extends Controller
     }
 
     /**
+     * Keeps the marking guide sent for a question or one of its parts; an empty one removes it, and
+     * a request that doesn't mention it leaves it as it was.
+     */
+    private function saveMarkingGuide(\PDO $db, int $questionId, array $data, ?int $assignmentId = null): void
+    {
+        if (!array_key_exists('marking_guide', $data)) {
+            return;
+        }
+        $db->prepare('UPDATE assignment_questions SET marking_guide = ? WHERE id = ?' . ($assignmentId !== null ? ' AND assignment_id = ?' : ''))
+            ->execute(array_merge([\eSpace\App\Services\AiMarking::guideText($data['marking_guide']), $questionId], $assignmentId !== null ? [$assignmentId] : []));
+    }
+
+    /**
      * Add a question to an assignment
      * POST /teacher/assignments/{id}/questions
      */
@@ -1923,6 +1937,9 @@ class AssignmentController extends Controller
                 $attachmentType = 'none';
             }
 
+            // the marking guide (optional, for teachers only)
+            $hasGuide = \eSpace\App\Support\Schema::hasColumn($db, 'assignment_questions', 'marking_guide');
+
             $sql = "INSERT INTO assignment_questions (
                 assignment_id, parent_question_id, curriculum_topic_id, learning_outcome_id,
                 question_type, question_text, scenario_text,
@@ -1952,6 +1969,9 @@ class AssignmentController extends Controller
             ]);
 
             $questionId = Database::lastInsertId();
+            if ($hasGuide) {
+                $this->saveMarkingGuide($db, (int) $questionId, $data);
+            }
 
             // Add options if provided (for objective questions)
             if (isset($data['options']) && is_array($data['options']) && in_array($data['question_type'], ['multiple_choice_single', 'multiple_choice_multiple', 'true_false'])) {
@@ -1991,6 +2011,9 @@ class AssignmentController extends Controller
                         'display_order' => $subQuestion['display_order'] ?? $index
                     ]);
                     $subIds[] = (int) Database::lastInsertId();
+                    if ($hasGuide) {
+                        $this->saveMarkingGuide($db, end($subIds), $subQuestion);
+                    }
                 }
             }
 
@@ -2112,6 +2135,11 @@ class AssignmentController extends Controller
                 $stmt->execute($params);
             }
 
+            $hasGuide = \eSpace\App\Support\Schema::hasColumn($db, 'assignment_questions', 'marking_guide');
+            if ($hasGuide) {
+                $this->saveMarkingGuide($db, $questionId, $data, $assignmentId);
+            }
+
             // Update options if provided. The existing choices keep their ids (a learner's handed-in
             // answer is the id of the choice they picked): each incoming choice takes the id of an
             // existing one with the same words, else the one in the same place; only choices no longer
@@ -2201,6 +2229,9 @@ class AssignmentController extends Controller
                                 'id' => $sid,
                             ]);
                         $kept[] = $sid;
+                        if ($hasGuide) {
+                            $this->saveMarkingGuide($db, $sid, $subQuestion);
+                        }
                     } else {
                         $newParts[$index] = $subQuestion;
                     }
@@ -2228,6 +2259,9 @@ class AssignmentController extends Controller
                         'marks' => $subQuestion['marks'],
                         'display_order' => $subQuestion['display_order'] ?? $index
                     ]);
+                    if ($hasGuide) {
+                        $this->saveMarkingGuide($db, (int) Database::lastInsertId(), $subQuestion);
+                    }
                 }
             }
 

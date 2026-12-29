@@ -259,7 +259,7 @@ class AssignmentController extends Controller
             // the admin's "opened but not handed in" list
             \eSpace\App\Utils\AssignmentViews::record($this->pdo, (int) $assignmentId, (int) $studentId);
             // the marking rubric is for teachers
-            unset($assignment['rubric']);
+            unset($assignment['rubric'], $assignment['ai_marking']);
             // work deleted by the teacher to be done again: the redo date is this learner's deadline
             $redoUntil = \eSpace\App\Utils\AssignmentRedo::until($this->pdo, (int) $assignmentId, (int) $studentId);
             if ($redoUntil !== null) {
@@ -298,7 +298,7 @@ class AssignmentController extends Controller
             
             $stmt = $this->pdo->prepare($questionsSql);
             $stmt->execute(['assignment_id' => $assignmentId]);
-            $questions = $stmt->fetchAll();
+            $questions = $this->withoutGuides($stmt->fetchAll());
 
             // Get options for objective questions, and sub-questions for scenario questions
             foreach ($questions as &$question) {
@@ -319,7 +319,7 @@ class AssignmentController extends Controller
                                         ORDER BY display_order ASC";
                     $stmt = $this->pdo->prepare($subQuestionsSql);
                     $stmt->execute(['parent_question_id' => $question['id']]);
-                    $question['sub_questions'] = $stmt->fetchAll();
+                    $question['sub_questions'] = $this->withoutGuides($stmt->fetchAll());
                 }
 
                 // Teacher's authoring annotations (read-only layer) - relevant for any non-objective
@@ -849,7 +849,7 @@ class AssignmentController extends Controller
             "SELECT * FROM assignment_questions WHERE assignment_id = :assignment_id AND parent_question_id IS NULL AND deleted_at IS NULL ORDER BY display_order ASC"
         );
         $stmt->execute(['assignment_id' => $assignmentId]);
-        $questions = $stmt->fetchAll();
+        $questions = $this->withoutGuides($stmt->fetchAll());
 
         foreach ($questions as &$question) {
             $question = $this->questionWithLayers($question, $submissionId, $includeMarking);
@@ -861,6 +861,15 @@ class AssignmentController extends Controller
         }
         unset($question);
 
+        return $questions;
+    }
+
+    /** Questions as learners may have them: the teacher's marking guide never leaves the server */
+    private function withoutGuides(array $questions): array
+    {
+        foreach ($questions as &$q) {
+            unset($q['marking_guide']);
+        }
         return $questions;
     }
 
@@ -878,7 +887,7 @@ class AssignmentController extends Controller
         if ($question['question_type'] === 'scenario') {
             $subStmt = $this->pdo->prepare("SELECT * FROM assignment_questions WHERE parent_question_id = :parent_id AND deleted_at IS NULL ORDER BY display_order ASC");
             $subStmt->execute(['parent_id' => $questionId]);
-            $question['sub_questions'] = $subStmt->fetchAll();
+            $question['sub_questions'] = $this->withoutGuides($subStmt->fetchAll());
         }
 
         // Fetch this question's own answer row up front - exposed directly, and every

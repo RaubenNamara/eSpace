@@ -99,6 +99,7 @@
               <span>Comment</span>
             </button>
           </div>
+          <p v-if="aiMark[question.id] && isScored(question)" class="marking-panel__ai">{{ aiNote(question.id) }}</p>
           <p v-if="marksError[question.id]" class="marking-panel__float-missing" role="alert">{{ marksError[question.id] }}</p>
           <p v-else-if="showMissing && !isScored(question)" class="marking-panel__float-missing">Required: give a score (0 if nothing is right)</p>
         </template>
@@ -196,7 +197,8 @@ const practicalScore = (q: any): number | null => {
 const allPractical = computed(() => props.questions.length > 0 && props.questions.every(isPractical))
 
 interface MarkableQuestion extends AssignmentQuestion {
-  question_mark?: { marks_awarded: number | null; feedback?: string } | null
+  // ai_marked: given by the AI and not yet confirmed or changed by a teacher (2: it was not sure)
+  question_mark?: { marks_awarded: number | null; feedback?: string; ai_marked?: number | string } | null
   // Read-only curriculum context (see Teacher\MarkingController::getSubmissionForMarking()) -
   // absent for any question not linked to LOA/AOI/EOC curriculum data.
   curriculum_theme_branch?: string | null
@@ -247,6 +249,8 @@ const API_BASE = '/api'
 
 const marksInput = ref<Record<number, number | null>>({})
 const feedbackInput = ref<Record<number, string>>({})
+const aiMark = ref<Record<number, number>>({})
+const aiNote = (id: number) => (aiMark.value[id] === 2 ? 'AI mark, not sure: please check' : 'AI mark: check it')
 const generalFeedback = ref(props.initialFeedback)
 const saveStatus = ref('')
 
@@ -256,15 +260,21 @@ props.questions.forEach(q => {
   const awarded = q.question_mark?.marks_awarded
   marksInput.value[q.id] = awarded === null || awarded === undefined ? null : Number(awarded)
   feedbackInput.value[q.id] = q.question_mark?.feedback || ''
+  aiMark.value[q.id] = Number(q.question_mark?.ai_marked) || 0
 })
 props.questions.forEach(q => { commentOpen.value[q.id] = !!(q.question_mark?.feedback || '').trim() })
 
-// a practical marked in its viewer (TeacherMarkingCanvas)
+// a practical marked in its viewer (TeacherMarkingCanvas), or a question marked by the AI (AiMarkingCard)
 const onPracticalMarked = (e: Event) => {
   const d = (e as CustomEvent<QuestionMarked>).detail
   if (d.submissionId !== Number(props.submissionId)) return
+  // typed here while the AI was reading, and about to be saved: the teacher's stands
+  if (d.ai && pendingMarks.has(d.questionId)) return
   marksInput.value[d.questionId] = d.marks
+  marksError.value[d.questionId] = ''
   feedbackInput.value[d.questionId] = d.feedback
+  aiMark.value[d.questionId] = d.ai || 0
+  if (d.ai && d.feedback) commentOpen.value[d.questionId] = true
 }
 window.addEventListener(QUESTION_MARKED, onPracticalMarked)
 onBeforeUnmount(() => window.removeEventListener(QUESTION_MARKED, onPracticalMarked))
@@ -366,6 +376,7 @@ async function saveMarksNow(): Promise<boolean> {
 }
 
 function scheduleMarksSave(questionId: number) {
+  aiMark.value[questionId] = 0 // the teacher's now
   saveStatus.value = 'Unsaved changes'
   pendingMarks.add(questionId)
   if (marksTimeout) clearTimeout(marksTimeout)
@@ -459,6 +470,15 @@ watch(() => props.initialFeedback, (val) => {
 </script>
 
 <style scoped>
+.marking-panel__ai {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7c3aed;
+}
+.dark .marking-panel__ai {
+  color: #c4b5fd;
+}
 .marking-panel__overview {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));

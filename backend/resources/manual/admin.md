@@ -320,6 +320,16 @@ Keywords: chats monitor, read chats, conversations, safeguarding
 1. Open **Chats** - the read-only monitor of conversations across the school.
 2. Blocked chats stay visible here too.
 
+## Setting a stream's class teacher
+Q: How do I choose the class teacher of a class?
+Q: How do I change a class teacher?
+Keywords: class teacher, set class teacher, change class teacher, stream teacher, classes
+
+1. Open **Classes** and choose **Edit** on the class.
+2. Pick the **Class teacher** and press **Save**.
+
+Tip: The class teacher writes the stream's report comments and can read its learners' chats in **Stream chats**. Change the class teacher and the old one loses this at once.
+
 ## System logs and settings
 Q: Where are the sign-in logs?
 Q: How do I change school settings?

@@ -1176,10 +1176,10 @@ class ENoteController extends Controller
             }
         }
 
-        // How the pages look to students: the printed book, or a ruled notebook
+        // How the pages look to students: the printed book, pure white, or a ruled notebook
         if (array_key_exists('page_style', $data)) {
-            if (!in_array($data['page_style'], ['book', 'notebook'], true)) {
-                $this->validationError(['page_style' => 'Choose book or notebook']);
+            if (!in_array($data['page_style'], ['book', 'white', 'notebook'], true)) {
+                $this->validationError(['page_style' => 'Choose book, white or notebook']);
                 return;
             }
             $updates[] = 'page_style = :page_style';
@@ -2566,8 +2566,8 @@ class ENoteController extends Controller
                 }
 
                 $insertTopic = $db->prepare(
-                    "INSERT INTO enote_topics (teacher_id, content_group_id, class_id, class_group_name, subject_id, department_id, title, description, learning_outcomes, cover_design, status, total_pages, created_at, updated_at)
-                     VALUES (:teacher_id, :content_group_id, :class_id, :class_group_name, :subject_id, :department_id, :title, :description, :learning_outcomes, :cover_design, :status, :total_pages, NOW(), NOW())"
+                    "INSERT INTO enote_topics (teacher_id, content_group_id, class_id, class_group_name, subject_id, department_id, title, description, learning_outcomes, cover_design, page_style, status, total_pages, created_at, updated_at)
+                     VALUES (:teacher_id, :content_group_id, :class_id, :class_group_name, :subject_id, :department_id, :title, :description, :learning_outcomes, :cover_design, :page_style, :status, :total_pages, NOW(), NOW())"
                 );
                 $insertTopic->execute([
                     'status' => $copyStatus,
@@ -2581,6 +2581,7 @@ class ENoteController extends Controller
                     'description' => $topic['description'],
                     'learning_outcomes' => $topic['learning_outcomes'],
                     'cover_design' => $topic['cover_design'] ?? null,
+                    'page_style' => $topic['page_style'] ?? 'book',
                     'total_pages' => count($pages)
                 ]);
                 $newTopicId = (int) $db->lastInsertId();
@@ -2882,8 +2883,8 @@ class ENoteController extends Controller
             try {
                 $db->beginTransaction();
                 $db->prepare(
-                    "INSERT INTO enote_topics (teacher_id, class_id, class_group_name, subject_id, department_id, title, description, learning_outcomes, cover_design, status, total_pages, shared_from_id, created_at, updated_at)
-                     VALUES (:teacher_id, :class_id, :class_group_name, :subject_id, :department_id, :title, :description, :learning_outcomes, :cover_design, 'draft', :total_pages, :shared_from_id, NOW(), NOW())"
+                    "INSERT INTO enote_topics (teacher_id, class_id, class_group_name, subject_id, department_id, title, description, learning_outcomes, cover_design, page_style, status, total_pages, shared_from_id, created_at, updated_at)
+                     VALUES (:teacher_id, :class_id, :class_group_name, :subject_id, :department_id, :title, :description, :learning_outcomes, :cover_design, :page_style, 'draft', :total_pages, :shared_from_id, NOW(), NOW())"
                 )->execute([
                     'teacher_id' => $teacherId,
                     'class_id' => $classTarget['class_id'],
@@ -2894,6 +2895,7 @@ class ENoteController extends Controller
                     'description' => $topic['description'],
                     'learning_outcomes' => $topic['learning_outcomes'],
                     'cover_design' => $topic['cover_design'] ?? null,
+                    'page_style' => $topic['page_style'] ?? 'book',
                     'total_pages' => count($pages),
                     'shared_from_id' => (int) $id,
                 ]);

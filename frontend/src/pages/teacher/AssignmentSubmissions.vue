@@ -86,6 +86,16 @@
           </RouterLink>
         </div>
 
+        <!-- once the teacher allows it, the AI gives draft marks to the scripts waiting -->
+        <AiMarkingCard
+          v-if="listTab === 'tomark' && aiScripts.length"
+          class="mb-4"
+          :assignment-id="assignmentId"
+          :scripts="aiScripts"
+          :label="aiScripts.length === 1 ? 'Mark the 1 waiting script' : `Mark the ${aiScripts.length} waiting scripts`"
+          @marked="refreshSubmissions"
+        />
+
         <!-- Let learners who failed (or any ticked) do it again -->
         <div v-if="pickMode && listGroups.marked.length" class="mb-4 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-900/15 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
           <p class="flex-1 min-w-0 text-sm text-indigo-950 dark:text-indigo-100">
@@ -377,6 +387,8 @@
               </div>
             </div>
 
+            <MarkingGuideBox class="mb-4" :guides="[{ label: '', text: question.marking_guide }]" />
+
             <!-- How the typed answer got there (typed or pasted, time spent): the answer page's counts -->
             <p
               v-if="!isObjective(question) && typingFor(question)"
@@ -447,6 +459,15 @@
                 </div>
               </dl>
             </div>
+            <AiMarkingCard
+              v-if="markingData.submission.status === 'submitted' || markingData.submission.status === 'marking'"
+              class="mb-4"
+              :assignment-id="assignmentId"
+              :scripts="[Number(markingData.submission.id)]"
+              :has-ai-marks="hasAiMarks"
+              label="Mark this script"
+              @marked="hasAiMarks = true"
+            />
             <MarkingPanel
               :key="markingData.submission.id"
               :questions="markingData.questions"
@@ -565,6 +586,8 @@ import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
 import TeacherMarkingCanvas from '@/components/assignment/TeacherMarkingCanvas.vue'
 import MarkingPanel from '@/components/assignment/MarkingPanel.vue'
+import AiMarkingCard from '@/components/assignment/AiMarkingCard.vue'
+import MarkingGuideBox from '@/components/assignment/MarkingGuideBox.vue'
 import CompareScriptsDialog from '@/components/assignment/CompareScriptsDialog.vue'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
@@ -742,6 +765,19 @@ const loadAssignment = async () => {
   }
 }
 
+// ---- AI marking (AiMarkingCard): the scripts waiting, and whether the open one has marks from it
+const aiScripts = computed<number[]>(() => listGroups.value.tomark.filter(s => s.status === 'submitted' || s.status === 'marking').map(s => Number(s.id)))
+const hasAiMarks = ref(false)
+/** The list again without the loading screen, which would close the card and its summary */
+const refreshSubmissions = async () => {
+  try {
+    const response = await axios.get(`${API_BASE}/teacher/assignments/${assignmentId.value}/submissions`)
+    if (response.data.success) submissions.value = response.data.data
+  } catch {
+    // the marks are saved; the list catches up when it is next opened
+  }
+}
+
 const loadSubmissions = async () => {
   loading.value = true
   error.value = null
@@ -877,6 +913,7 @@ const selectSubmission = async (submission: any) => {
     const response = await axios.get(`${API_BASE}/teacher/assignments/${assignmentId.value}/submissions/${submission.id}/marking`)
     if (response.data.success) {
       markingData.value = response.data.data
+      hasAiMarks.value = (markingData.value?.questions || []).some((q: any) => Number(q.question_mark?.ai_marked) > 0)
       justMarked.value = false
     }
   } catch (err: any) {

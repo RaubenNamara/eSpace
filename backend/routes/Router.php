@@ -265,6 +265,8 @@ class Router
             }
         }
 
+        self::releaseSession($middleware, $pattern);
+
         // Execute handler
         try {
             if ($controller) {
@@ -302,6 +304,26 @@ class Router
             self::serverError($e, 'Handler execution failed');
         }
         
+    }
+
+    /**
+     * PHP locks a person's session for as long as a request has it open, so the several requests a
+     * page sends at once were answered one after another. A signed-in GET only reads the session:
+     * it is let go before the handler runs, and they are answered side by side. $_SESSION can still
+     * be read; anything a GET handler puts in it lasts for that request only.
+     * The sign-in and developer portal routes manage the session themselves and keep it.
+     */
+    private static function releaseSession(array $middleware, string $pattern): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET' || !in_array('auth', $middleware, true)) {
+            return;
+        }
+        if (str_starts_with($pattern, '/api/auth/') || str_starts_with($pattern, '/api/devportal/')) {
+            return;
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
     }
 
     /**

@@ -39,15 +39,16 @@ export const notesStyleOption = (id: NotesStyle) => NOTES_STYLES.find(s => s.id 
 // ---- How a student reads an eNote -------------------------------------------------------------
 // The teacher sets each topic's page (the printed book or the notebook); a student can keep that
 // or read it on any other paper. Remembered on this device, apart from their summaries' style.
-export type ReadStyle = 'teacher' | NotesStyle
+export type ReadStyle = 'teacher' | 'white' | NotesStyle
 
 export const READ_STYLES: { id: ReadStyle; label: string; hint: string; hand: boolean }[] = [
   { id: 'teacher', label: 'As your teacher set it', hint: 'The page your teacher chose', hand: false },
   { id: 'plain', label: 'Printed book', hint: 'Cream pages, like a textbook', hand: false },
+  { id: 'white', label: 'Pure white', hint: 'Plain white pages', hand: false },
   ...NOTES_STYLES.filter(s => s.id !== 'plain')
 ]
 
-const readIds: string[] = ['teacher', ...ids]
+const readIds: string[] = ['teacher', 'white', ...ids]
 let sharedRead: ReturnType<typeof usePersistedRef<ReadStyle>> | null = null
 
 export function useReadStyle() {

@@ -700,6 +700,7 @@ import { readerChromeHidden } from '@/composables/useReaderChrome'
 import { usePublicationsAccess } from '@/composables/usePublicationsAccess'
 import { tusomeAiEnabled } from '@/utils/tusomeAi'
 import { useReportCardAccess } from '@/composables/useReportCardAccess'
+import { useClassTeacherAccess } from '@/composables/useClassTeacherAccess'
 import Wordmark from '@/components/brand/Wordmark.vue'
 import { SUPPORT_EMAIL } from '@/data/site'
 import { ref, computed, onMounted, onBeforeUnmount, watch, watchEffect, nextTick } from 'vue'
@@ -934,7 +935,9 @@ const fetchNewAssessmentCount = () => {
 watch(() => route.path, fetchNewAssessmentCount)
 const badgeFor = (path: string) => (path === '/student/assignments' ? newAssessmentCount.value : path === '/admin/messages' ? chatBadge.unreadCount : 0)
 
+let notificationsCheckedAt = 0
 const fetchUnreadNotificationCount = () => {
+  notificationsCheckedAt = Date.now()
   fetchNewAssessmentCount()
   axios.get('/api/notifications/unread-count')
     .then(res => {
@@ -946,6 +949,14 @@ const fetchUnreadNotificationCount = () => {
     .catch(() => {
       // Best-effort - the badge just stays at its last known value.
     })
+}
+
+// Not asked while the tab is hidden (nobody sees the badge); asked again on coming back to it
+const pollNotifications = () => {
+  if (document.visibilityState === 'visible') fetchUnreadNotificationCount()
+}
+const onNotificationsVisible = () => {
+  if (Date.now() - notificationsCheckedAt > NOTIFICATIONS_POLL_INTERVAL_MS / 3) pollNotifications()
 }
 
 // Pop-up alert when a Virtual Lab practical is published to a student's class: each unread
@@ -1014,7 +1025,8 @@ onMounted(() => {
   presenceTimer = setInterval(sendPresencePing, PRESENCE_PING_INTERVAL_MS)
 
   fetchUnreadNotificationCount()
-  notificationsTimer = setInterval(fetchUnreadNotificationCount, NOTIFICATIONS_POLL_INTERVAL_MS)
+  notificationsTimer = setInterval(pollNotifications, NOTIFICATIONS_POLL_INTERVAL_MS)
+  document.addEventListener('visibilitychange', onNotificationsVisible)
   document.addEventListener('mousedown', handleOutsideNotificationClick)
   document.addEventListener('mousedown', handleOutsideProfileDropdownClick)
 
@@ -1096,6 +1108,7 @@ onBeforeUnmount(() => {
   clearWriterSidebarHideTimer()
   if (presenceTimer) clearInterval(presenceTimer)
   if (notificationsTimer) clearInterval(notificationsTimer)
+  document.removeEventListener('visibilitychange', onNotificationsVisible)
   document.removeEventListener('mousedown', handleOutsideNotificationClick)
   document.removeEventListener('mousedown', handleOutsideProfileDropdownClick)
   if (messagesTimer) clearInterval(messagesTimer)
@@ -1169,8 +1182,12 @@ watch(menuRole, r => publications.check(r), { immediate: true })
 // Report cards: students and teachers only when the super admin has opened them
 const reportCards = useReportCardAccess()
 watch(menuRole, r => reportCards.check(r), { immediate: true })
+// Stream chats: class teachers only
+const classTeacher = useClassTeacherAccess()
+watch([menuRole, () => authStore.userId], ([r, id]) => classTeacher.check(r, id), { immediate: true })
 const visible = (tab: HubTab) => !tab.gate || (tab.gate === 'publications' && publications.allowed.value)
   || (tab.gate === 'report_cards' && reportCards.allowed.value)
+  || (tab.gate === 'class_teacher' && classTeacher.allowed.value)
   || (tab.gate === 'super_admin' && authStore.userRole === 'super_admin')
   || (tab.gate === 'student_chat' && authStore.user?.can_use_chat !== false)
 const visibleAlso = (path: string) =>

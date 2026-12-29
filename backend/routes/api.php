@@ -429,6 +429,10 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::put('/assignments/{id}/submissions/{submissionId}/marking-annotations', 'eSpace\App\Controllers\Teacher\MarkingController@saveMarkingAnnotations');
         Router::post('/assignments/{id}/submissions/{submissionId}/rotate-answer-file', 'eSpace\App\Controllers\Teacher\MarkingController@rotateAnswerFile');
         Router::put('/assignments/{id}/submissions/{submissionId}/marks', 'eSpace\App\Controllers\Teacher\MarkingController@saveQuestionMarks');
+        // the AI marks against the teacher's marking guide, once the teacher allows it
+        Router::get('/assignments/{id}/ai-marking', 'eSpace\App\Controllers\Teacher\AiMarkingController@status');
+        Router::put('/assignments/{id}/ai-marking', 'eSpace\App\Controllers\Teacher\AiMarkingController@allow');
+        Router::post('/assignments/{id}/submissions/{submissionId}/ai-mark', 'eSpace\App\Controllers\Teacher\AiMarkingController@mark');
         Router::post('/assignments/{id}/submissions/{submissionId}/collect', 'eSpace\App\Controllers\Teacher\AssignmentController@collectSubmission');
         Router::put('/assignments/{id}/submissions/{submissionId}/general-feedback', 'eSpace\App\Controllers\Teacher\MarkingController@saveGeneralFeedback');
         Router::post('/assignments/{id}/submissions/{submissionId}/voice-feedback', 'eSpace\App\Controllers\Teacher\MarkingController@saveVoiceFeedback');
@@ -640,6 +644,10 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/chat/clear-all', 'eSpace\App\Controllers\Teacher\ChatController@clearAll');
         Router::get('/chat/classes', 'eSpace\App\Controllers\Teacher\ChatController@classes');
         Router::post('/chat/class-message', 'eSpace\App\Controllers\Teacher\ChatController@classMessage');
+        // a class teacher reads their own stream's chats (read only)
+        Router::get('/chat/streams', 'eSpace\App\Controllers\Teacher\StreamChatController@streams');
+        Router::get('/chat/streams/conversations', 'eSpace\App\Controllers\Teacher\StreamChatController@conversations');
+        Router::get('/chat/streams/conversations/{id}', 'eSpace\App\Controllers\Teacher\StreamChatController@messages');
 
         // Global search (shared eSpace\App\Controllers\SearchController - see notes there)
         Router::get('/search', 'eSpace\App\Controllers\SearchController@index');

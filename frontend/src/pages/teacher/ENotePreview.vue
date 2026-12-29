@@ -1173,14 +1173,15 @@ const isStudentMode = computed(() => route.meta.studentMode === true)
 // How the pages look: the teacher's choice (the printed book or the notebook), or - for a student -
 // any other paper they pick from the toolbar, remembered on their device
 const readStyle = useReadStyle()
-const pagePaper = computed<NotesStyle>(() => {
-  const teachers: NotesStyle = topic.value?.page_style === 'notebook' ? 'notebook' : 'plain'
+const pagePaper = computed<NotesStyle | 'white'>(() => {
+  const set = topic.value?.page_style
+  const teachers: NotesStyle | 'white' = set === 'notebook' || set === 'white' ? set : 'plain'
   return isStudentMode.value && readStyle.value !== 'teacher' ? readStyle.value : teachers
 })
 // The paper covers the whole page (pp-*, note-styles.css); the writing keeps its own lines where it
 // has them (notebook, revision cards), stretched to the foot of the page so they line up with it
-const docPaperClass = computed(() => pagePaper.value === 'plain' ? '' : pagePaper.value === 'notebook' ? 'notebook-paper' : `ns-read ns-read-${pagePaper.value}`)
-const pagePaperClass = computed(() => pagePaper.value === 'plain' ? '' : `pp pp-${pagePaper.value}`)
+const docPaperClass = computed(() => pagePaper.value === 'plain' || pagePaper.value === 'white' ? '' : pagePaper.value === 'notebook' ? 'notebook-paper' : `ns-read ns-read-${pagePaper.value}`)
+const pagePaperClass = computed(() => pagePaper.value === 'plain' ? '' : pagePaper.value === 'white' ? 'paper-white' : `pp pp-${pagePaper.value}`)
 
 // A page's Virtual Lab experiment: a student opens the one set for their class (the teacher's
 // experiment reaches a class as an assignment); a teacher, HOD or admin practises it

@@ -66,13 +66,13 @@ Tip: Only you see your highlights.
 Q: Can I read my notes in notebook style?
 Q: How do I change the page style of my eNotes?
 Q: Can I read eNotes on squared paper, sticky notes or revision cards?
-Keywords: page style, notebook, squared, graph paper, dotted, sticky notes, revision cards, printed book, look of notes, paper
+Keywords: page style, notebook, squared, graph paper, dotted, sticky notes, revision cards, printed book, white, look of notes, paper
 
 Your teacher chooses how each topic's pages look, but you can read them on the paper you like best.
 
 1. Open an eNote.
 2. In the bar at the top of the book, tap the small paper button (it shows the paper you are reading on).
-3. Pick one: **As your teacher set it**, **Printed book**, **Notebook**, **Squared**, **Dotted**, **Sticky notes** or **Revision cards**.
+3. Pick one: **As your teacher set it**, **Printed book**, **Pure white**, **Notebook**, **Squared**, **Dotted**, **Sticky notes** or **Revision cards**.
 4. The pages change straight away. Tusome remembers your choice on this device for every eNote you open.
 
 Tip: In Read Mode the same paper button sits at the top of the screen, over the middle of the book.
@@ -386,6 +386,7 @@ Keywords: chat teacher, message teacher, classmates, class group
 1. Open **Chats** (Chats in the menu or on the bottom bar of a phone).
 2. Tap the new chat button: you can message your classmates and the teachers of your subjects.
 3. Your class may also have a class group chat that your teacher started.
+4. To keep everyone safe, your class teacher and the school's administrators can read your class groups, study groups and chats with other students. Your class teacher can't see your private chats with other staff.
 
 Tip: Need the super admin? The round message button at the bottom left opens your chat with them.
 

@@ -58,7 +58,11 @@ export interface PracticalEditorApi {
 }
 
 /** A mark given inside a practical's viewer, for the marking page around it to show */
-export interface QuestionMarked { submissionId: number; questionId: number; marks: number | null; feedback: string }
+export interface QuestionMarked {
+  submissionId: number; questionId: number; marks: number | null; feedback: string
+  /** given by the AI (AiMarkingCard): 1, or 2 when it was not sure */
+  ai?: number
+}
 export const QUESTION_MARKED = 'tusome:question-marked'
 export const announceQuestionMarked = (detail: QuestionMarked) => window.dispatchEvent(new CustomEvent(QUESTION_MARKED, { detail }))
 

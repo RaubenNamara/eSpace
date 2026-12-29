@@ -18,7 +18,8 @@ class ClassModel extends Model
         'name',
         'level',
         'academic_year_id',
-        'stream_name'
+        'stream_name',
+        'class_teacher_id'
     ];
     protected array $hidden = [];
     protected bool $timestamps = true;

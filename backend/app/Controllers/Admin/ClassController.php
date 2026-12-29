@@ -73,6 +73,29 @@ class ClassController extends Controller
     }
 
     /**
+     * The class teacher sent with a class: a current teacher, or none (null or ''). Left out of
+     * the request, the class keeps the one it has. False after answering with the error.
+     */
+    private function readClassTeacher(array &$data): bool
+    {
+        if (!array_key_exists('class_teacher_id', $data)) {
+            return true;
+        }
+        $teacherId = (int) $data['class_teacher_id'];
+        $data['class_teacher_id'] = $teacherId > 0 ? $teacherId : null;
+        if ($teacherId <= 0) {
+            return true;
+        }
+        $stmt = \eSpace\Config\Database::getInstance()->prepare('SELECT 1 FROM teachers WHERE id = ? AND is_active = 1 AND deleted_at IS NULL');
+        $stmt->execute([$teacherId]);
+        if ($stmt->fetchColumn()) {
+            return true;
+        }
+        $this->validationError(['class_teacher_id' => 'Choose a teacher who is active in this school']);
+        return false;
+    }
+
+    /**
      * Create new class
      * POST /admin/classes
      */
@@ -107,6 +130,9 @@ class ClassController extends Controller
 
         // Sanitize input
         $data = $this->sanitize($this->input());
+        if (!$this->readClassTeacher($data)) {
+            return;
+        }
 
         try {
             $id = $this->classModel->create($data);
@@ -170,6 +196,9 @@ class ClassController extends Controller
 
         // Sanitize input
         $data = $this->sanitize($this->input());
+        if (!$this->readClassTeacher($data)) {
+            return;
+        }
 
         try {
             $success = $this->classModel->update($id, $data);

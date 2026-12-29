@@ -101,6 +101,18 @@
               class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
             >
           </div>
+          <div class="mb-4">
+            <label for="class-teacher" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Class teacher</label>
+            <select
+              id="class-teacher"
+              v-model="classForm.class_teacher_id"
+              class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
+            >
+              <option value="">None yet</option>
+              <option v-for="t in teacherChoices" :key="t.id" :value="String(t.id)">{{ niceName(`${t.first_name} ${t.last_name}`) }}</option>
+            </select>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Writes this stream's report comments, and can read its learners' chats.</p>
+          </div>
           <div class="flex justify-end space-x-3">
             <button
               type="button"
@@ -161,7 +173,7 @@ import ActionMenu from '@/components/ui/ActionMenu.vue'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { niceName } from '@/components/dashboard/teacher/time'
 
-type ClassRow = Class & { students_count?: number; subjects_count?: number; class_teacher_name?: string | null }
+type ClassRow = Class & { class_teacher_id?: number | null; students_count?: number; subjects_count?: number; class_teacher_name?: string | null }
 
 const toast = useToastStore()
 
@@ -198,13 +210,32 @@ const loading = ref(false)
 
 // Class Modal
 const showClassModal = ref(false)
-const editingClass = ref<Class | null>(null)
+const editingClass = ref<ClassRow | null>(null)
 const classForm = ref({
   name: '',
   level: '',
   academic_year_id: '',
-  stream_name: ''
+  stream_name: '',
+  class_teacher_id: ''
 })
+
+// Who can be a class teacher: the active teachers, by name
+interface TeacherChoice { id: number; first_name: string; last_name: string; is_active: number | boolean }
+const teachers = ref<TeacherChoice[]>([])
+const teacherChoices = computed(() => teachers.value
+  .filter(t => Number(t.is_active) === 1)
+  .sort((a, b) => `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`)))
+const teachersLoaded = ref(false)
+const fetchTeachers = async () => {
+  try {
+    const response = await apiService.get('/admin/teachers', { params: { limit: 2000 } })
+    teachers.value = response.data.data?.teachers || []
+    teachersLoaded.value = true
+  } catch (error) {
+    console.error('Failed to fetch teachers:', error)
+    toast.error('Failed to fetch teachers')
+  }
+}
 
 // Delete Modal
 const showDeleteModal = ref(false)
@@ -243,21 +274,24 @@ const fetchClasses = async () => {
 }
 
 
-const openClassModal = (classItem?: Class) => {
+const openClassModal = (classItem?: ClassRow) => {
   editingClass.value = classItem || null
   if (classItem) {
     classForm.value = {
       name: classItem.name,
       level: classItem.level,
       academic_year_id: classItem.academic_year_id.toString(),
-      stream_name: classItem.stream_name || ''
+      stream_name: classItem.stream_name || '',
+      // one who has since left is not on the list: shown as none yet
+      class_teacher_id: teacherChoices.value.some(t => t.id === Number(classItem.class_teacher_id)) ? String(classItem.class_teacher_id) : ''
     }
   } else {
     classForm.value = {
       name: '',
       level: '',
       academic_year_id: '',
-      stream_name: ''
+      stream_name: '',
+      class_teacher_id: ''
     }
   }
   showClassModal.value = true
@@ -270,7 +304,8 @@ const closeClassModal = () => {
     name: '',
     level: '',
     academic_year_id: '',
-    stream_name: ''
+    stream_name: '',
+    class_teacher_id: ''
   }
 }
 
@@ -281,7 +316,9 @@ const saveClass = async () => {
       name: classForm.value.name,
       level: classForm.value.level,
       academic_year_id: parseInt(classForm.value.academic_year_id.toString()),
-      stream_name: classForm.value.stream_name
+      stream_name: classForm.value.stream_name,
+      // the list did not load: leave the class teacher as it is
+      ...(teachersLoaded.value ? { class_teacher_id: classForm.value.class_teacher_id ? Number(classForm.value.class_teacher_id) : null } : {})
     }
 
 
@@ -349,5 +386,6 @@ const executeDelete = async () => {
 onMounted(() => {
   fetchAcademicYears()
   fetchClasses()
+  fetchTeachers()
 })
 </script>

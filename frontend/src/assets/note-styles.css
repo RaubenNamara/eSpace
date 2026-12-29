@@ -127,6 +127,8 @@
 }
 .ns-swatch-plain { background: linear-gradient(90deg, rgba(120, 90, 40, 0.07), transparent 20%), #fdfaf3; }
 .dark .ns-swatch-plain { background: #1f2937; }
+.ns-swatch-white { background: #ffffff; border-color: rgba(0, 0, 0, 0.2); }
+.dark .ns-swatch-white { background: #1f2937; }
 .ns-swatch-sticky { transform: rotate(-4deg); border-color: rgba(217, 165, 32, 0.4); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -217,6 +219,21 @@ html.dark .enote-doc.ns-read-sticky { --ns-ink: #fdf1c7; --ns-head: #f3d77a; bac
 html.dark .enote-doc.ns-read-card { background-color: #1a2234; border-top-color: #4166d6; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.55em - 1px), rgba(143, 169, 239, 0.1) calc(1.55em - 1px), rgba(143, 169, 239, 0.1) 1.55em); }
 html .enote-doc.ns-read :is(th, thead tr) { color: inherit; }
 html.dark .enote-doc.ns-read :is(th, thead tr) { background: rgba(255, 255, 255, 0.05) !important; }
+
+/* ---- Pure white pages (page_style 'white'), in the builder and the reader ----
+   Colours only: the sheet's size and spacing stay the book's, so pages break in the same places.
+   Dark mode keeps the book's dark page. */
+html:not(.dark) .enote-paper.paper-white {
+  background: #ffffff;
+  color: #111827;
+}
+/* the editor's page keeps its own shadow on the desk */
+html:not(.dark) .enote-paper.paper-white:not(.enote-desk-page) { box-shadow: inset 0 0 0 1px #e5e7eb; }
+html:not(.dark) .enote-paper.paper-white .enote-page-footer { background: #ffffff; border-top-color: #e5e7eb; }
+html:not(.dark) .enote-paper.paper-white .paper-title { color: #111827; border-bottom-color: #d1d5db; }
+html:not(.dark) .enote-paper.paper-white .enote-doc :is(h1, h2, h3) { color: #111827; }
+html:not(.dark) .enote-paper.paper-white .enote-doc :is(th, td) { border-color: #9ca3af !important; }
+html:not(.dark) .enote-paper.paper-white .enote-doc :is(th, table > thead td) { background: #f3f4f6 !important; color: #111827; }
 
 /* ---- The paper over the whole book page (ENotePreview: .enote-paper.pp-<style>) ----
    Each keeps the curve into the spine; the writing area stretches to the foot of the page and

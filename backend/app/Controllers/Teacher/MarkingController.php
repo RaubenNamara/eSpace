@@ -6,6 +6,7 @@ namespace eSpace\App\Controllers\Teacher;
 
 use eSpace\App\Controllers\Controller;
 use eSpace\App\Services\NotificationService;
+use eSpace\App\Support\Schema;
 use eSpace\Config\Database;
 use eSpace\App\Utils\Grading;
 use Exception;
@@ -442,6 +443,10 @@ class MarkingController extends Controller
                     'marked_by' => $teacherId,
                     'id' => $existing['id'],
                 ]);
+                // the teacher has now marked it themselves (or confirmed what the AI gave)
+                if (Schema::hasColumn($db, 'question_marks', 'ai_marked')) {
+                    $db->prepare('UPDATE question_marks SET ai_marked = 0 WHERE id = ?')->execute([$existing['id']]);
+                }
             } else {
                 $stmt = $db->prepare(
                     "INSERT INTO question_marks (submission_id, question_id, marks_awarded, feedback, marked_by, marked_at, created_at, updated_at)
@@ -886,6 +891,28 @@ class MarkingController extends Controller
         }
     }
 
+    /** A question's marking guides as the teacher wrote them: its own, then each part's */
+    private function markingGuides(PDO $db, int $questionId): array
+    {
+        if (!Schema::hasColumn($db, 'assignment_questions', 'marking_guide')) {
+            return [];
+        }
+        $stmt = $db->prepare(
+            'SELECT parent_question_id, marking_guide FROM assignment_questions
+              WHERE (id = ? OR parent_question_id = ?) AND deleted_at IS NULL ORDER BY parent_question_id IS NOT NULL, display_order, id'
+        );
+        $stmt->execute([$questionId, $questionId]);
+        $guides = [];
+        $part = 0;
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $label = $row['parent_question_id'] === null ? '' : '(' . chr(97 + $part++) . ')';
+            if (trim((string) $row['marking_guide']) !== '') {
+                $guides[] = ['label' => $label, 'text' => $row['marking_guide']];
+            }
+        }
+        return $guides;
+    }
+
     private function ownsAssignment(int $assignmentId, int $teacherId): bool
     {
         $stmt = $this->getDb()->prepare('SELECT 1 FROM assignments WHERE id = ? AND teacher_id = ? AND deleted_at IS NULL');
@@ -904,8 +931,9 @@ class MarkingController extends Controller
         $stmt->execute([$assignmentId]);
         $qids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
         $in = $qids ? implode(',', $qids) : '0';
+        $ai = Schema::hasColumn($db, 'question_marks', 'ai_marked') ? 'SUM(COALESCE(qm.ai_marked, 0) > 0)' : '0';
         $stmt = $db->prepare(
-            "SELECT sub.id, sub.status, s.first_name, s.last_name,
+            "SELECT sub.id, sub.status, s.first_name, s.last_name, {$ai} AS ai_marks,
                     COALESCE(SUM(qm.marks_awarded), 0) AS total,
                     COUNT(CASE WHEN qm.marks_awarded IS NOT NULL AND qm.question_id IN ({$in}) THEN 1 END) AS marked
                FROM assignment_submissions sub
@@ -923,6 +951,8 @@ class MarkingController extends Controller
             'total' => (float) $r['total'],
             'marked' => (int) $r['marked'],
             'complete' => $qids && (int) $r['marked'] >= count($qids),
+            // marks the AI gave that no teacher has confirmed or changed
+            'ai_marks' => (int) $r['ai_marks'],
         ], $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
@@ -1705,7 +1735,8 @@ class MarkingController extends Controller
                 foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $a) {
                     $answers[(int) $a['submission_id']] = $a;
                 }
-                $stmt = $db->prepare("SELECT submission_id, marks_awarded, feedback FROM question_marks WHERE question_id = ? AND submission_id IN ({$in})");
+                $aiMarked = Schema::hasColumn($db, 'question_marks', 'ai_marked') ? 'ai_marked' : '0 AS ai_marked';
+                $stmt = $db->prepare("SELECT submission_id, marks_awarded, feedback, {$aiMarked} FROM question_marks WHERE question_id = ? AND submission_id IN ({$in})");
                 $stmt->execute([$questionId]);
                 foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $m) {
                     $marks[(int) $m['submission_id']] = $m;
@@ -1754,6 +1785,7 @@ class MarkingController extends Controller
                     'auto_mark' => $a && $a['auto_mark'] !== null ? (float) $a['auto_mark'] : null,
                     'marks_awarded' => $m && $m['marks_awarded'] !== null ? (float) $m['marks_awarded'] : null,
                     'feedback' => $m['feedback'] ?? null,
+                    'ai_marked' => (int) ($m['ai_marked'] ?? 0),
                     'locked' => !$isOwner && in_array($s['status'], ['graded', 'returned'], true),
                 ];
             }
@@ -1765,6 +1797,7 @@ class MarkingController extends Controller
                 'html' => $question['question_text'],
                 'marks' => (float) $question['marks'],
                 'correct' => $question['question_type'] === 'true_false' ? null : $correct,
+                'guides' => $this->markingGuides($db, $questionId),
                 'rows' => $rows,
             ];
         }

@@ -1,5 +1,6 @@
 <template>
-  <!-- The admin's read-only view of the school's chats, in the same WhatsApp Web layout as the
+  <!-- Also a class teacher's read-only view of their own stream's chats (route meta streamChats).
+       The admin's read-only view of the school's chats, in the same WhatsApp Web layout as the
        teachers' and students' Chat (assets/whatsapp.css): an icon rail, the chat list, the chat on
        its doodle wallpaper. A class or group chat shows how many are in it and how many are online -
        never a list of its learners' names; a direct chat names its two people. Nothing can be sent
@@ -34,8 +35,8 @@
         <div class="flex items-center gap-2 min-w-0">
           <AppMenuButton class="md:hidden text-[var(--wa-icon)]" />
           <div class="min-w-0">
-            <h1 class="text-[20px] leading-6 font-bold text-[var(--wa-text)] truncate">Chat monitoring</h1>
-            <p class="text-[12px] leading-4 text-[var(--wa-muted)] truncate">Read only · {{ conversations.length }} {{ conversations.length === 1 ? 'chat' : 'chats' }} across the school</p>
+            <h1 class="text-[20px] leading-6 font-bold text-[var(--wa-text)] truncate">{{ pageTitle }}</h1>
+            <p class="text-[12px] leading-4 text-[var(--wa-muted)] truncate">Read only · {{ conversations.length }} {{ conversations.length === 1 ? 'chat' : 'chats' }} {{ scopeLabel }}</p>
           </div>
         </div>
         <button type="button" :class="ICON_BTN" class="ml-auto flex-shrink-0" :title="chatLook.sound ? 'Mute message sounds' : 'Turn on message sounds'" :aria-label="chatLook.sound ? 'Mute message sounds' : 'Turn on message sounds'" :aria-pressed="!chatLook.sound" @click="chatLook.sound = !chatLook.sound">
@@ -52,11 +53,11 @@
           <svg class="w-4 h-4 flex-shrink-0 text-[var(--wa-icon)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
           <input v-model="conversationSearch" type="text" placeholder="Search chats" class="flex-1 min-w-0 bg-transparent border-0 p-0 text-[15px] text-[var(--wa-text)] placeholder-[var(--wa-muted)] focus:ring-0 focus:outline-none">
         </label>
-        <!-- which department's chats -->
-        <label class="flex items-center gap-3 h-10 pl-4 pr-2 rounded-full bg-[var(--wa-search)] border border-transparent focus-within:border-[var(--wa-green)] transition-colors">
+        <!-- which department's chats (a class teacher: which of their streams, when there are several) -->
+        <label v-if="!isStream || departments.length > 1" class="flex items-center gap-3 h-10 pl-4 pr-2 rounded-full bg-[var(--wa-search)] border border-transparent focus-within:border-[var(--wa-green)] transition-colors">
           <svg class="w-4 h-4 flex-shrink-0 text-[var(--wa-icon)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></svg>
-          <select v-model="departmentFilter" class="cm-select flex-1 min-w-0 h-full bg-transparent border-0 p-0 pr-6 text-[14.5px] text-[var(--wa-text)] focus:ring-0 focus:outline-none cursor-pointer" aria-label="Department" @change="onDepartmentChange">
-            <option value="">All departments</option>
+          <select v-model="departmentFilter" class="cm-select flex-1 min-w-0 h-full bg-transparent border-0 p-0 pr-6 text-[14.5px] text-[var(--wa-text)] focus:ring-0 focus:outline-none cursor-pointer" :aria-label="isStream ? 'Stream' : 'Department'" @change="onDepartmentChange">
+            <option value="">{{ isStream ? 'All my streams' : 'All departments' }}</option>
             <option v-for="dept in departments" :key="dept.id" :value="dept.id">{{ dept.name }}</option>
           </select>
           <svg class="w-4 h-4 -ml-7 mr-2 flex-shrink-0 pointer-events-none text-[var(--wa-icon)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
@@ -80,7 +81,7 @@
         <div v-if="loading" class="space-y-1 px-1">
           <div v-for="i in 7" :key="i" class="h-[68px] rounded-xl bg-[var(--wa-hover)] animate-pulse"></div>
         </div>
-        <p v-else-if="conversations.length === 0" class="text-center py-16 px-6 text-sm text-[var(--wa-muted)]">No chats yet.</p>
+        <p v-else-if="conversations.length === 0" class="text-center py-16 px-6 text-sm text-[var(--wa-muted)]">{{ loadError || 'No chats yet.' }}</p>
         <p v-else-if="filteredConversations.length === 0" class="text-center py-16 px-6 text-sm text-[var(--wa-muted)]">{{ conversationSearch ? `No chats match "${conversationSearch}".` : 'No chats of this kind.' }}</p>
         <button
           v-for="conv in filteredConversations"
@@ -206,10 +207,10 @@
         <div class="w-24 h-24 rounded-full bg-[var(--wa-chip-on)] flex items-center justify-center mb-6">
           <svg class="w-12 h-12 text-[var(--wa-green)]" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></svg>
         </div>
-        <h2 class="text-[28px] font-light text-[var(--wa-text)]">Chat monitoring</h2>
+        <h2 class="text-[28px] font-light text-[var(--wa-text)]">{{ pageTitle }}</h2>
         <p class="mt-8 text-[13px] text-[var(--wa-muted)] flex items-center gap-1.5">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
-          Class and group chats show member counts, not names.
+          {{ isStream ? 'Learners\' private chats with staff are not shown here.' : 'Class and group chats show member counts, not names.' }}
         </p>
       </div>
     </section>
@@ -225,6 +226,7 @@
 import { niceName } from '@/components/dashboard/teacher/time'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import axios from 'axios'
+import { useRoute } from 'vue-router'
 import MessageBubble from '@/components/chat/MessageBubble.vue'
 import ChatLookPanel from '@/components/chat/ChatLookPanel.vue'
 import { useChatLook, chatSoundOn } from '@/composables/useChatLook'
@@ -237,7 +239,11 @@ import { chatText } from '@/utils/chatText'
 import '@/assets/whatsapp.css'
 import type { Conversation, ChatMessage } from '@/types/chat'
 
-const API_BASE = '/api/admin/chat'
+// The admin watches the whole school; a class teacher only their own stream (the server decides)
+const isStream = useRoute().meta.streamChats === true
+const API_BASE = isStream ? '/api/teacher/chat/streams' : '/api/admin/chat'
+const pageTitle = isStream ? 'Stream chats' : 'Chat monitoring'
+const loadError = ref('')
 
 // Chat look: colour theme, font, text size, bubbles, wallpaper (ChatLookPanel)
 const { rootAttrs: chatLookAttrs, look: chatLook } = useChatLook({ root: true })
@@ -252,6 +258,11 @@ const loadingMessages = ref(false)
 const previewImage = ref<string | null>(null)
 const departments = ref<{ id: number; name: string }[]>([])
 const departmentFilter = ref('')
+const scopeLabel = computed(() => {
+  if (!isStream) return 'across the school'
+  const picked = departments.value.find(d => String(d.id) === String(departmentFilter.value)) || (departments.value.length === 1 ? departments.value[0] : null)
+  return picked ? `in ${picked.name}` : 'in your streams'
+})
 
 // each message with a day chip when the day changes, and whether it starts a sender's run (tail):
 // the bubble names its sender only on the first message of a run
@@ -353,9 +364,9 @@ const formatTime = (dateString: string) => {
 
 const loadDepartments = async () => {
   try {
-    const response = await axios.get('/api/admin/departments')
+    const response = await axios.get(isStream ? API_BASE : '/api/admin/departments')
     if (response.data.success) {
-      departments.value = response.data.data || []
+      departments.value = (isStream ? response.data.data?.streams : response.data.data) || []
     }
   } catch (error) {
     console.error('Failed to load departments:', error)
@@ -366,13 +377,21 @@ const loadConversations = async () => {
   try {
     // a fresh number each time, so no cache in between can answer with an old list
     const params: Record<string, string> = { _: String(Date.now()) }
-    if (departmentFilter.value) params.department_id = departmentFilter.value
+    if (departmentFilter.value) params[isStream ? 'class_id' : 'department_id'] = String(departmentFilter.value)
     const response = await axios.get(`${API_BASE}/conversations`, { params })
     if (response.data.success) {
       conversations.value = response.data.data.conversations || []
+      loadError.value = ''
       chimeForNewMessages()
     }
-  } catch (error) {
+  } catch (error: any) {
+    // no longer this stream's class teacher: nothing of it stays on the screen
+    if (isStream && error?.response?.status === 403) {
+      conversations.value = []
+      activeConversation.value = null
+      messages.value = []
+      loadError.value = 'Only the class teacher of a stream can see its chats.'
+    }
     console.error('Failed to load conversations:', error)
   }
 }

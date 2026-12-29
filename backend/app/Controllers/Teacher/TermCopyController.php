@@ -197,6 +197,7 @@ class TermCopyController extends Controller
             'created_at' => $now,
             'updated_at' => $now,
             'deleted_at' => null,
+            'ai_marking' => 0, // allowing the AI to mark is decided for each run
         ]);
 
         foreach (['assignment_classes', 'assignment_curriculum_topics', 'assignment_learning_outcomes'] as $table) {
