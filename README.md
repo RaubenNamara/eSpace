@@ -107,6 +107,8 @@ npm run dev
 - `docs/database-scaling.md`: read replica, sharding, connection pooling
 - `backend/resources/manual/*.md`: the user manual (what the in-app Assistant answers from). Update it with every feature change.
 
+After changing any documentation, run `.\ops\copy-docs.ps1`. It keeps a copy of all of it in `Documents\Tusome Documentation` on the lead developer's computer.
+
 ## Security Features
 - Argon2id password hashing
 - CSRF protection
