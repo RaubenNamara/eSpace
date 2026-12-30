@@ -82,6 +82,8 @@ export interface ChatMessage {
   attachment_name: string | null
   attachment_size: number | null
   reply_to: ReplyPreview | null
+  /** the line a voice call leaves in the chat ("Voice call, 4 min"), not something typed */
+  is_call?: boolean
   created_at: string
 }
 

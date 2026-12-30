@@ -40,7 +40,8 @@ class SettingsController extends Controller
         $stmt = $this->getDb()->query('SELECT * FROM school_settings WHERE id = 1');
         $settings = $stmt->fetch();
 
-        $this->success($settings ?: []);
+        // without a relay (docs/voice-calls.md) many calls between two networks can't connect
+        $this->success(($settings ?: []) + ['chat_calls_relay' => \eSpace\App\Services\CallService::hasRelay()]);
     }
 
     /**
@@ -96,6 +97,25 @@ class SettingsController extends Controller
             }
             $set[] = 'enote_word_import = :enote_word_import';
             $params['enote_word_import'] = !empty($data['enote_word_import']) ? 1 : 0;
+        }
+
+        // Voice calls in Chats (Services\CallService)
+        if (array_key_exists('chat_calls_enabled', $data)) {
+            $from = \eSpace\App\Support\CallRules::hour($data['chat_calls_from'] ?? null);
+            $to = \eSpace\App\Support\CallRules::hour($data['chat_calls_to'] ?? null);
+            if ($from === null || $to === null || $from >= $to) {
+                $this->validationError(['chat_calls_from' => 'Choose a start time that is before the end time']);
+                return;
+            }
+            $set[] = 'chat_calls_enabled = :calls_on, chat_calls_from = :calls_from, chat_calls_to = :calls_to';
+            $params += ['calls_on' => !empty($data['chat_calls_enabled']) ? 1 : 0, 'calls_from' => $from, 'calls_to' => $to];
+            // students calling each other, and recording
+            foreach (['chat_calls_students', 'chat_calls_record'] as $switch) {
+                if (array_key_exists($switch, $data)) {
+                    $set[] = "{$switch} = :{$switch}";
+                    $params[$switch] = !empty($data[$switch]) ? 1 : 0;
+                }
+            }
         }
 
         if (empty($set)) {

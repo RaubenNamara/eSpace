@@ -120,6 +120,12 @@ backend/storage/cache/
 # light copies of learners' photos for showing on screen (App\Support\AnswerImages), made on the server
 backend/storage/answer-images/
 
+# who is being called just now (App\Support\RingFlag)
+backend/storage/rings/
+
+# recordings of voice calls, encrypted (App\Support\CallRecording): never in git
+backend/storage/call-recordings/
+
 # cron heartbeats and watchdog state (Support\Heartbeat), and the deploy manifest (Support\Health)
 backend/storage/heartbeats/
 backend/storage/deploy-manifest.txt

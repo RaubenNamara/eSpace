@@ -12,6 +12,16 @@ ini_set('zend.exception_ignore_args', '1');
  * It initializes the application and routes requests to appropriate controllers.
  */
 
+// "Is my Tusome ringing?" - asked every few seconds by every open tab where calls are on, so it is
+// answered here, before the session, the database and everything else (Support\RingFlag)
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && preg_match('#/api/ring/?$#', (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH))) {
+    require __DIR__ . '/../app/Support/RingFlag.php';
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    echo \eSpace\App\Support\RingFlag::isRinging(is_string($_GET['k'] ?? null) ? $_GET['k'] : '') ? '{"ringing":true}' : '{"ringing":false}';
+    exit;
+}
+
 // Set timezone
 date_default_timezone_set('UTC');
 

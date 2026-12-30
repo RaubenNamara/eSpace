@@ -87,9 +87,11 @@ class WebPushService
     // ------------------------------------------------------------------ sending
 
     /** Queues a push to every device of one user; sent at the end of the request. */
-    public static function queue(int $userId, string $role, string $title, string $body, string $url, ?string $tag = null): void
+    public static function queue(int $userId, string $role, string $title, string $body, string $url, ?string $tag = null, ?int $ttl = null): void
     {
         self::$queue[] = [
+            // a call: worth nothing once it stops ringing, so it is sent as urgent and never kept for later
+            'ttl' => $ttl,
             'user_id' => $userId,
             'role' => $role,
             'payload' => json_encode(['title' => $title, 'body' => $body, 'url' => $url, 'tag' => $tag], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -165,8 +167,8 @@ class WebPushService
                     CURLOPT_HTTPHEADER => [
                         'Content-Type: application/octet-stream',
                         'Content-Encoding: aes128gcm',
-                        'TTL: ' . self::TTL_SECONDS,
-                        'Urgency: normal',
+                        'TTL: ' . ($q['ttl'] ?? self::TTL_SECONDS),
+                        'Urgency: ' . ($q['ttl'] !== null ? 'high' : 'normal'),
                         'Authorization: vapid t=' . $jwtCache[$origin] . ', k=' . $keys['public'],
                     ],
                 ]);
@@ -350,6 +352,7 @@ class WebPushService
         $base = '/' . ($role === 'super_admin' ? 'admin' : $role);
         $data = $data ?? [];
         return match ($type) {
+            'chat_call', 'chat_call_request' => $base . '/chat?conversation=' . (int) ($data['conversation_id'] ?? 0),
             'new_live_class' => $base . '/live-classes?join=' . rawurlencode((string) ($data['live_class_id'] ?? '')),
             'new_assessment', 'assignment_redo' => $base . '/assignments/' . (int) ($data['assignment_id'] ?? 0) . '/answer',
             'assignment_graded' => $base . '/assignments/' . (int) ($data['assignment_id'] ?? 0) . '/result/' . (int) ($data['submission_id'] ?? 0),

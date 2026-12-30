@@ -139,6 +139,50 @@
       </button>
     </div>
 
+    <!-- Voice calls in Chats: who may call, when, and whether calls are recorded -->
+    <div id="voice-calls" class="mt-6 rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Voice calls in Chats</h2>
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            When on, teachers and their own students can call each other from a chat. A teacher who is busy can turn off <strong>Students can call me</strong>. Every call is listed in <router-link to="/admin/voice-calls" class="font-semibold text-indigo-600 hover:underline dark:text-indigo-300">Voice calls</router-link>.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="!!settings.chat_calls_enabled"
+          aria-label="Allow voice calls in Chats"
+          class="relative mt-1 h-7 w-12 shrink-0 rounded-full transition"
+          :class="settings.chat_calls_enabled ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'"
+          @click="settings.chat_calls_enabled = settings.chat_calls_enabled ? 0 : 1"
+        >
+          <span class="absolute top-1 h-5 w-5 rounded-full bg-white transition-all" :class="settings.chat_calls_enabled ? 'left-6' : 'left-1'" />
+        </button>
+      </div>
+      <div class="mt-4 flex flex-wrap items-end gap-4">
+        <label class="flex flex-col text-sm font-medium text-gray-700 dark:text-gray-300">From<input v-model="settings.chat_calls_from" type="time" class="input-field mt-1 w-36" /></label>
+        <label class="flex flex-col text-sm font-medium text-gray-700 dark:text-gray-300">To<input v-model="settings.chat_calls_to" type="time" class="input-field mt-1 w-36" /></label>
+        <p class="pb-2 text-xs text-gray-500 dark:text-gray-400">Nobody can start a call outside these hours.</p>
+      </div>
+      <div class="mt-5 space-y-3" :class="{ 'opacity-60': !settings.chat_calls_enabled }">
+        <label class="flex items-start gap-3">
+          <input v-model="settings.chat_calls_students" type="checkbox" :true-value="1" :false-value="0" :disabled="!settings.chat_calls_enabled" class="mt-0.5 h-5 w-5 rounded border-gray-300 text-indigo-600 dark:border-gray-600" />
+          <span class="text-sm"><span class="font-medium text-gray-900 dark:text-white">Students can call each other</span><span class="block text-gray-500 dark:text-gray-400">Only students who are in the same class. A student can block another in their chat.</span></span>
+        </label>
+        <label class="flex items-start gap-3">
+          <input v-model="settings.chat_calls_record" type="checkbox" :true-value="1" :false-value="0" :disabled="!settings.chat_calls_enabled" class="mt-0.5 h-5 w-5 rounded border-gray-300 text-indigo-600 dark:border-gray-600" />
+          <span class="text-sm"><span class="font-medium text-gray-900 dark:text-white">Record calls</span><span class="block text-gray-500 dark:text-gray-400">Both people are told on the screen. Only administrators can listen, and each recording is deleted after 30 days. Tell parents and staff before you turn this on.</span></span>
+        </label>
+      </div>
+      <p v-if="settings.chat_calls_enabled && settings.chat_calls_relay === false" class="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
+        The call relay is not set up on this server yet. Calls work between devices on the same school network, but most calls from mobile data will not connect. Whoever looks after the server can follow docs/voice-calls.md.
+      </p>
+      <button type="button" :disabled="savingCalls" class="mt-4 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="saveCalls">
+        {{ savingCalls ? 'Saving...' : 'Save voice calls' }}
+      </button>
+    </div>
+
     <!-- eNotes from Word: teachers upload notes they already wrote (the super admin decides) -->
     <div class="mt-6 rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
       <div class="flex items-start justify-between gap-4">
@@ -191,6 +235,13 @@ interface SchoolSettings {
   student_voice_enabled: number
   student_voice_url: string | null
   enote_word_import: number
+  chat_calls_enabled: number
+  chat_calls_from: string
+  chat_calls_to: string
+  chat_calls_students: number
+  chat_calls_record: number
+  /** false: no TURN relay in backend/.env, so calls between networks mostly fail */
+  chat_calls_relay?: boolean
 }
 
 const settings = ref<SchoolSettings>({
@@ -205,7 +256,12 @@ const settings = ref<SchoolSettings>({
   max_awards_on_report_card: 2,
   student_voice_enabled: 0,
   student_voice_url: null,
-  enote_word_import: 0
+  enote_word_import: 0,
+  chat_calls_enabled: 0,
+  chat_calls_from: '07:00',
+  chat_calls_to: '20:00',
+  chat_calls_students: 0,
+  chat_calls_record: 0
 })
 
 const isSuperAdmin = computed(() => useAuthStore().userRole === 'super_admin')
@@ -227,6 +283,26 @@ const toggleWordImport = async () => {
     toast.error(error.response?.data?.message || 'Failed to save')
   } finally {
     savingWord.value = false
+  }
+}
+
+const savingCalls = ref(false)
+const saveCalls = async () => {
+  savingCalls.value = true
+  try {
+    const response = await apiService.put('/admin/settings', {
+      chat_calls_enabled: settings.value.chat_calls_enabled ? 1 : 0,
+      chat_calls_from: settings.value.chat_calls_from.slice(0, 5),
+      chat_calls_to: settings.value.chat_calls_to.slice(0, 5),
+      chat_calls_students: settings.value.chat_calls_students ? 1 : 0,
+      chat_calls_record: settings.value.chat_calls_record ? 1 : 0
+    })
+    if (response.data.success) showSuccess(settings.value.chat_calls_enabled ? 'Voice calls are on' : 'Voice calls are off')
+    else toast.error(response.data.message || 'Failed to save')
+  } catch (error: any) {
+    toast.error(Object.values(error.response?.data?.errors ?? {}).flat()[0] as string || error.response?.data?.message || 'Failed to save')
+  } finally {
+    savingCalls.value = false
   }
 }
 

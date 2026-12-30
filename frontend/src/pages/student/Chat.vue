@@ -121,6 +121,7 @@
           </div>
 
           <div class="flex items-center gap-1 text-[var(--wa-icon)] flex-shrink-0">
+            <CallButton v-if="activeConversation.type === 'direct'" ref="callButton" :conversation-id="activeConversation.id" :name="niceName(activeConversation.name)" :blocked="!!(block?.blocked_by_me || block?.blocked_me)" @changed="refreshAfterCall" />
             <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/5" :class="threadSearchOpen ? 'bg-black/5 dark:bg-white/10' : ''" title="Search" @click="toggleThreadSearch">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
             </button>
@@ -173,6 +174,7 @@
                   @reply="replyingTo = $event"
                   @scroll-to="scrollToMessage"
                   @preview-image="previewImage = $event"
+                  @call="callButton?.press()"
                 />
               </template>
               <div v-if="messages.length === 0" class="flex justify-center mt-6">
@@ -254,6 +256,7 @@ import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import ConversationListItem from '@/components/chat/ConversationListItem.vue'
 import MessageBubble from '@/components/chat/MessageBubble.vue'
+import CallButton from '@/components/chat/CallButton.vue'
 import ChatLookPanel from '@/components/chat/ChatLookPanel.vue'
 import { useChatLook, chatSoundOn } from '@/composables/useChatLook'
 import { playChatSound, type ChatSound } from '@/utils/chatSound'
@@ -598,6 +601,21 @@ const onTabVisible = () => {
   if (activeConversation.value) loadMessages(activeConversation.value.id, false)
 }
 
+// Voice calls (composables/useCalls.ts): the button is in the header; a finished call leaves a line here
+const callButton = ref<InstanceType<typeof CallButton> | null>(null)
+const refreshAfterCall = () => {
+  if (activeConversation.value) loadMessages(activeConversation.value.id, false)
+  loadConversations()
+}
+// ?conversation=<id> (a study group, a call's notification) opens that conversation, also when
+// Chats is already open
+const openWanted = () => {
+  const wanted = Number(route.query.conversation)
+  const conv = wanted ? conversations.value.find(c => c.id === wanted) : null
+  if (conv && activeConversation.value?.id !== conv.id) openConversation(conv)
+}
+watch(() => route.query.conversation, openWanted)
+
 let messagePollTimer: number | null = null
 let conversationPollTimer: number | null = null
 
@@ -613,10 +631,7 @@ onMounted(() => {
       else toast.error('The super admin cannot be messaged right now')
       return
     }
-    // ?conversation=<id> (from Study groups) opens that conversation
-    const wanted = Number(route.query.conversation)
-    const conv = wanted ? conversations.value.find(c => c.id === wanted) : null
-    if (conv) openConversation(conv)
+    openWanted()
   })
 
   conversationPollTimer = window.setInterval(loadConversations, 8000)

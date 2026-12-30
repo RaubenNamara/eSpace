@@ -36,13 +36,15 @@ set -e
 cd ~/repositories/eSpace
 git pull --ff-only -q origin main < /dev/null
 D=$HOME/public_html/eSpace
-mkdir -p $D/backend/app $D/backend/routes $D/backend/config $D/backend/public $D/backend/scripts $D/database/migrations $D/assets
+mkdir -p $D/backend/app $D/backend/routes $D/backend/config $D/backend/public $D/backend/scripts $D/backend/resources $D/database/migrations $D/assets
 cp -rf frontend/dist/. $D/
 cp -rf backend/app/. $D/backend/app/
 cp -rf backend/routes/. $D/backend/routes/
 cp -rf backend/config/. $D/backend/config/
 cp -rf backend/public/. $D/backend/public/
 cp -rf backend/scripts/. $D/backend/scripts/
+# the user manual the Tusome Assistant answers from
+cp -rf backend/resources/. $D/backend/resources/
 cp -rf database/migrations/. $D/database/migrations/
 echo "LIVE: $(git log --oneline -1 | cut -c1-90)"
 # every school's database updates (database/migrations) - as the developer portal's Updates does

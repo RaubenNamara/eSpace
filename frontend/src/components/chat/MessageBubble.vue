@@ -55,10 +55,19 @@
         <!-- a formatted message (cleaned on the server and again here): its own block, the time under it -->
         <div v-if="richHtml" class="wa-rich" v-html="richHtml"></div>
 
+        <!-- a voice call: how it went, with a way to ring back one that was missed -->
+        <div v-if="message.is_call" class="flex items-center gap-2.5 py-0.5 min-w-[190px]">
+          <span class="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center text-white" :class="callMissed ? 'bg-rose-600' : 'bg-indigo-600'"><CallIcon name="phone" class="w-[18px] h-[18px]" /></span>
+          <span class="min-w-0">
+            <span class="block font-medium">{{ callLabel }}</span>
+            <button v-if="callMissed && !readOnly" type="button" class="text-[13px] font-semibold text-[var(--wa-green-dark)] dark:text-[var(--wa-green)] hover:underline" @click="$emit('call')">Call back</button>
+          </span>
+        </div>
+
         <!-- text, with the time and ticks floating into its last line like WhatsApp; web addresses
              in a plain message become links (built as elements - the text is never HTML) -->
         <p class="flow-root whitespace-pre-wrap break-words">
-          <span v-if="!richHtml && message.message"><template v-for="(part, i) in textParts" :key="i"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer nofollow" class="wa-link">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></span>
+          <span v-if="!richHtml && !message.is_call && message.message"><template v-for="(part, i) in textParts" :key="i"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer nofollow" class="wa-link">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></span>
           <span class="float-right ml-2.5 mt-1.5 -mb-0.5 flex items-center gap-0.5 text-[11px] leading-[15px] text-[var(--wa-muted)] select-none">
             {{ formatTime(message.created_at) }}
             <!-- one grey = sent, two grey = delivered, two blue = read -->
@@ -94,6 +103,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AudioPlayer from './AudioPlayer.vue'
+import CallIcon from './CallIcon.vue'
 import type { ChatMessage } from '@/types/chat'
 import { resolveAssetUrl } from '@/utils/url'
 import { chatText, linkParts } from '@/utils/chatText'
@@ -110,11 +120,15 @@ const props = defineProps<{
   /** group chats: undefined = no avatar column; true/false = show the sender's avatar / keep its space */
   showAvatar?: boolean
 }>()
-defineEmits<{ reply: [ChatMessage]; 'scroll-to': [number]; 'preview-image': [string] }>()
+defineEmits<{ reply: [ChatMessage]; 'scroll-to': [number]; 'preview-image': [string]; call: [] }>()
 
 // computed once per message, not on every render of a long conversation
 const richHtml = computed(() => safeChatHtml(props.message.message_html))
 const textParts = computed(() => linkParts(chatText(props.message.message)))
+
+// "Missed voice call" is what it was for the person called; the caller is told nobody answered
+const callMissed = computed(() => !!props.message.is_call && !props.message.is_mine && props.message.message.startsWith('Missed'))
+const callLabel = computed(() => (props.message.is_mine && props.message.message.startsWith('Missed') ? 'Voice call, no answer' : props.message.message))
 
 // a sent document: where it opens, where it downloads, and what it is
 const fileUrl = computed(() => resolveAssetUrl(props.message.attachment))

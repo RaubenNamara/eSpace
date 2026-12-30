@@ -42,12 +42,16 @@
             <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10" :class="showListMenu ? 'bg-black/5 dark:bg-white/10' : ''" title="Menu" aria-label="Menu" @click="showListMenu = !showListMenu">
               <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
             </button>
-            <div v-if="showListMenu" class="absolute right-0 top-full mt-1 w-56 rounded-xl shadow-xl bg-[var(--wa-menu)] py-2 z-30">
+            <div v-if="showListMenu" class="absolute right-0 top-full mt-1 w-60 rounded-xl shadow-xl bg-[var(--wa-menu)] py-2 z-30">
               <button v-if="!isAdmin" type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showNewChat = true">New chat</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; chatFilter = 'unread'">Unread chats</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showLook = true">Chat look</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; chatLook.sound = !chatLook.sound">{{ chatLook.sound ? 'Mute message sounds' : 'Turn on message sounds' }}</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="clearAllChats">Clear all chats</button>
+              <button v-if="calls.enabled && calls.studentsCanCall !== null" type="button" role="menuitemcheckbox" :aria-checked="calls.studentsCanCall" class="w-full flex items-center justify-between gap-2 whitespace-nowrap text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="toggleStudentsCanCall">
+                Students can call me
+                <span class="text-[12.5px] font-semibold" :class="calls.studentsCanCall ? 'text-[var(--wa-green)]' : 'text-[var(--wa-muted)]'">{{ calls.studentsCanCall ? 'On' : 'Off' }}</span>
+              </button>
               <router-link :to="homePath" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false">Tusome home</router-link>
             </div>
           </div>
@@ -127,6 +131,7 @@
           </div>
 
           <div class="flex items-center gap-1 text-[var(--wa-icon)] flex-shrink-0">
+            <CallButton v-if="activeConversation.type === 'direct' && !isAdmin" ref="callButton" :conversation-id="activeConversation.id" :name="niceName(activeConversation.name)" :blocked="!!(block?.blocked_by_me || block?.blocked_me)" @changed="refreshAfterCall" />
             <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/5" :class="threadSearchOpen ? 'bg-black/5 dark:bg-white/10' : ''" title="Search" @click="toggleThreadSearch">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
             </button>
@@ -175,6 +180,7 @@
                   @reply="replyingTo = $event"
                   @scroll-to="scrollToMessage"
                   @preview-image="previewImage = $event"
+                  @call="callButton?.press()"
                 />
               </template>
               <div v-if="messages.length === 0" class="flex justify-center mt-6">
@@ -265,9 +271,11 @@ import LoginHelpDetail from '@/components/chat/LoginHelpDetail.vue'
 import type { LoginHelpMessage } from '@/components/chat/loginHelp'
 import ConversationListItem from '@/components/chat/ConversationListItem.vue'
 import MessageBubble from '@/components/chat/MessageBubble.vue'
+import CallButton from '@/components/chat/CallButton.vue'
 import ChatLookPanel from '@/components/chat/ChatLookPanel.vue'
 import { useChatLook, chatSoundOn } from '@/composables/useChatLook'
 import { playChatSound, type ChatSound } from '@/utils/chatSound'
+import { calls, setStudentsCanCall } from '@/composables/useCalls'
 import AppMenuButton from '@/components/chat/AppMenuButton.vue'
 import MessageComposer from '@/components/chat/MessageComposer.vue'
 import NewChatModal, { type WholeClass } from '@/components/chat/NewChatModal.vue'
@@ -640,6 +648,30 @@ const onTabVisible = () => {
   if (activeConversation.value) loadMessages(activeConversation.value.id, false)
 }
 
+// Voice calls (composables/useCalls.ts): the button is in the header; a finished call leaves a line here
+const callButton = ref<InstanceType<typeof CallButton> | null>(null)
+const refreshAfterCall = () => {
+  if (activeConversation.value) loadMessages(activeConversation.value.id, false)
+  loadConversations()
+}
+const toggleStudentsCanCall = async () => {
+  const on = !calls.studentsCanCall
+  try {
+    await setStudentsCanCall(on)
+    toast.success(on ? 'Your students can now call you during school call hours' : 'Students can no longer call you. They can still send a call request.')
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || 'Could not save that')
+  }
+}
+// ?conversation=<id> (a study group, a call's notification) opens that conversation, also when
+// Chats is already open
+const openWanted = () => {
+  const wanted = Number(route.query.conversation)
+  const conv = wanted ? conversations.value.find(c => c.id === wanted) : null
+  if (conv && activeConversation.value?.id !== conv.id) openConversation(conv)
+}
+watch(() => route.query.conversation, openWanted)
+
 let messagePollTimer: number | null = null
 let conversationPollTimer: number | null = null
 
@@ -655,6 +687,7 @@ onMounted(() => {
       else toast.error('The super admin cannot be messaged right now')
       return
     }
+    openWanted()
     // ?student=<id> (e.g. "Message" on a class page) opens - or starts - that conversation
     const studentId = Number(route.query.student)
     if (!studentId) return

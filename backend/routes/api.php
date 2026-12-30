@@ -120,6 +120,18 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
     Router::post('/push/subscribe', 'eSpace\App\Controllers\PushController@subscribe');
     Router::post('/push/unsubscribe', 'eSpace\App\Controllers\PushController@unsubscribe');
 
+    // Voice calls in Chats (CallController; the rules are in CallService)
+    Router::get('/chat/calls/state', 'eSpace\App\Controllers\CallController@state');
+    Router::put('/chat/calls/preference', 'eSpace\App\Controllers\CallController@preference');
+    Router::get('/chat/calls/options/{id}', 'eSpace\App\Controllers\CallController@options');
+    Router::post('/chat/calls/request', 'eSpace\App\Controllers\CallController@request');
+    Router::post('/chat/calls', 'eSpace\App\Controllers\CallController@start');
+    Router::get('/chat/calls/{id}', 'eSpace\App\Controllers\CallController@poll');
+    Router::post('/chat/calls/{id}/answer', 'eSpace\App\Controllers\CallController@answer');
+    Router::post('/chat/calls/{id}/signal', 'eSpace\App\Controllers\CallController@signal');
+    Router::post('/chat/calls/{id}/recording', 'eSpace\App\Controllers\CallController@record');
+    Router::post('/chat/calls/{id}/end', 'eSpace\App\Controllers\CallController@end');
+
     // Student routes
     Router::group(['prefix' => '/student', 'middleware' => ['role:student']], function () {
         // Exam countdown and revision plan; my notes (to read and download)
@@ -970,6 +982,9 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::put('/live-classes/recordings/{recordingId}/publish', 'eSpace\App\Controllers\Admin\LiveClassController@publishRecording');
         Router::delete('/live-classes/recordings/{recordingId}', 'eSpace\App\Controllers\Admin\LiveClassController@deleteRecording');
 
+        // Voice calls: who called whom, when and for how long
+        Router::get('/calls', 'eSpace\App\Controllers\CallController@log');
+        Router::get('/calls/{id}/recording', 'eSpace\App\Controllers\CallController@listen');
         // Chat - read-only, school-wide monitoring
         Router::get('/chat/conversations', 'eSpace\App\Controllers\Admin\ChatController@conversations');
         Router::get('/chat/conversations/{id}', 'eSpace\App\Controllers\Admin\ChatController@messages');

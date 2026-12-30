@@ -103,6 +103,7 @@ npm run dev
 ## Documentation
 - `docs/security.md`: what protects Tusome, how each part was checked, and what is still to do
 - `docs/checks-and-monitoring.md`: health, deploy checks, cron jobs, backups, data checks, exam fairness, and the live status
+- `docs/voice-calls.md`: voice calls in Chats, their recordings, and the relay server they need
 - `docs/promotion.md`: end-of-year promotion, grayed learners and the SMIS sync
 - `docs/database-scaling.md`: read replica, sharding, connection pooling
 - `backend/resources/manual/*.md`: the user manual (what the in-app Assistant answers from). Update it with every feature change.

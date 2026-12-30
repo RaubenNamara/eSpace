@@ -335,6 +335,30 @@ Keywords: chats monitor, read chats, conversations, safeguarding
 1. Open **Chats** - the read-only monitor of conversations across the school.
 2. Blocked chats stay visible here too.
 
+## Voice calls between teachers and students
+Q: How do I turn on voice calls?
+Q: How do I see who called whom?
+Q: Can students call each other?
+Q: Are calls recorded?
+Q: How do I listen to a recorded call?
+Q: How do I stop calls at night?
+Keywords: voice calls, call, phone, recording, recordings, listen, calls log, call hours, safeguarding, record, call list, relay
+
+Calls are off until you turn them on. Then teachers and their own students can call each other. You also choose whether students can call each other, and whether calls are recorded.
+
+1. Open **Settings** and find **Voice calls in Chats**.
+2. Turn the switch on and choose the hours in **From** and **To**. Nobody can start a call outside those hours.
+3. Tick **Students can call each other** if you want to allow it. It works only between students in the same class.
+4. Tick **Record calls** if you want recordings. Both people are told on the screen before they talk.
+5. Press **Save voice calls**.
+6. To see the calls made, open **Voice calls** in the menu. Each line says who called whom, when, and how long they talked.
+7. To hear a recorded call, press **Listen** on its line. Tusome keeps a note of who listened.
+8. Search by a name, or choose other dates. **Download list** saves the calls as a file for Excel.
+
+Tip: A recording is deleted by itself 30 days after the call. The line in the list stays.
+Tip: Before you turn recording on, tell parents, students and staff, and follow your school's policy. Recordings of children's voices are personal data under Uganda's Data Protection and Privacy Act.
+Tip: If Settings says the call relay is not set up, calls will mostly work only inside the school's own network. Ask whoever looks after the Tusome server to set it up.
+
 ## Setting a stream's class teacher
 Q: How do I choose the class teacher of a class?
 Q: How do I change a class teacher?

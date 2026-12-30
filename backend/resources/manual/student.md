@@ -55,10 +55,13 @@ Keywords: voice, read aloud, audio, listen, narration
 ## Highlighting in eNotes
 Q: How do I highlight?
 Q: Can I mark important words?
-Keywords: highlight, colour, mark text
+Q: How do I remove a highlight?
+Keywords: highlight, colour, mark text, remove highlight, unhighlight
 
-1. Select the words on the page.
-2. Pick a highlight colour.
+1. Select the words on the page. On a computer, drag across them; on a phone, press and hold a word, then drag the ends.
+2. In the small box that appears, press a highlight colour.
+3. The box stays open, so you can press **Explain this** if you also want the words explained.
+4. To remove a highlight, tap the highlighted words, then press **Remove highlight**.
 
 Tip: Only you see your highlights.
 
@@ -154,8 +157,10 @@ Keywords: elibrary, library, textbook, book, slides, pdf
 3. Tap a book to open it in the reader.
 4. Each page on show has an **Add my note** tab - tap it to write as you read.
 5. Zoom in for small print - after a moment the page sharpens.
-6. Books your teacher allows can be downloaded.
+6. Don't understand a word or a statement? Double-click the word (press and hold it on a phone), or select the statement, then press **Explain this word** or **Explain this**. Akili AI explains it beside the book.
+7. Books your teacher allows can be downloaded.
 
+Tip: If words can't be selected, the book is a scanned picture or a slide file. Read the words yourself and type them to Akili AI instead.
 Tip: Find the page hard to read? The **Reading focus** colour button lays a soft colour over the page.
 
 ## Past papers (Item Bank)
@@ -390,6 +395,28 @@ Keywords: chat teacher, message teacher, classmates, class group
 
 Tip: Need the super admin? The round message button at the bottom left opens your chat with them.
 
+## Calling a teacher (voice calls)
+Q: How do I call my teacher on Tusome?
+Q: Can I call a teacher?
+Q: Why can't I call my teacher?
+Q: Can I call a classmate?
+Q: Who can see my calls?
+Keywords: call, voice call, phone, ring, call teacher, call request, missed call, call back, answer, decline, mute, microphone
+
+Your school decides whether calls are on, between which hours, and whether students can call each other. You can call the teachers of your subjects. Where your school allows it, you can call students in your class too.
+
+1. Open **Chats** and open your chat with the person.
+2. Tap the phone button at the top. The first time, your browser asks to use your microphone: tap **Allow**.
+3. If a teacher doesn't take calls right now, Tusome offers to send a call request. Tap **Send request** and the teacher is asked to call you.
+4. During a call, tap **Mute** so they can't hear you, and **End** to finish. The small arrows at the top make the call small, so you can open your notes while you talk.
+5. When someone calls you, tap **Answer** or **Decline**. If you missed it, open the chat and tap **Call back**.
+
+Tip: No phone button in the chat? Calls are off at your school, or that person can't be called.
+Tip: To be told about calls when Tusome is closed, allow notifications. On an iPhone, add Tusome to your Home Screen first.
+Tip: Your school can see who called whom, when, and for how long. If your school records calls, the call screen says so before you talk. Recordings are deleted after 30 days.
+Tip: Calls use the internet, about 1 MB a minute.
+Tip: If someone's calls worry you, open the menu in their chat, tap **Block**, and tell your class teacher.
+
 ## Study groups
 Q: How do I make a study group?
 Q: Can I chat with a group of classmates?
@@ -458,8 +485,24 @@ While you read eNotes, Akili AI can explain a page or a sentence to you, and rea
 
 1. Open an eNote and go to the page.
 2. Press **AI Explainer** in the top margin of the page to have the whole page explained, or **Listen** beside it to have the page read aloud.
-3. To ask about just part of a page, select the words, then press **Explain with Akili AI** in the small menu that pops up.
+3. To ask about just part of a page, select the words, then press **Explain this** in the small box that appears. **Simpler** explains it in easier words, and **Example** gives you an example.
 4. The explanation opens beside the book. Ask a follow-up question there if you need more.
+
+## What does this word mean? (Explain a word with Akili AI)
+Q: What does a word in my notes mean?
+Q: How do I get the meaning of a word?
+Q: Can the AI explain a word in a library book?
+Keywords: meaning, word, define, definition, dictionary, vocabulary, difficult word, explain word, highlight a word, statement
+
+This works in eNotes, eLibrary books, Item Bank papers and Publications.
+
+1. On a computer, double-click the word. On a phone, press and hold it.
+2. Press **Explain this word** in the small box that appears.
+3. Akili AI gives its meaning, what it means on that page, and an example.
+4. Press the speaker beside the word to hear how it is said.
+5. For a whole statement, select all of it, then press **Explain this**, **Simpler** or **Example**.
+
+Tip: Words can't be selected on scanned pages or in slide files, because those are pictures.
 
 ## Moving up a class, finishing, or leaving the school
 Q: Will I lose my notes when I move to the next class?

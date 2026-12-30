@@ -4,6 +4,8 @@
     <ToastContainer />
     <ConfirmDialog />
     <UpdateBanner />
+    <!-- Voice calls ring on every page; someone taking an assessment is not interrupted -->
+    <CallOverlay v-if="callsFor" :key="callsFor" :quiet="route.name === 'StudentAssignmentAnswer'" />
     <!-- Suspended from the developer portal for an update (utils/maintenance.ts) -->
     <MaintenanceScreen v-if="maintenanceBlocks" :state="maintenance!" />
     <div v-else-if="maintenance?.on && maintenance.bypass && route.name !== 'DevPortal'" class="fixed top-0 inset-x-0 z-[11000] bg-amber-500 text-gray-950 text-center text-xs font-semibold py-1 print:hidden" role="status">
@@ -20,6 +22,7 @@ import { useAuthStore } from './stores/auth'
 import ToastContainer from './components/common/ToastContainer.vue'
 import ConfirmDialog from './components/common/ConfirmDialog.vue'
 import UpdateBanner from './components/common/UpdateBanner.vue'
+import CallOverlay from './components/chat/CallOverlay.vue'
 import MaintenanceScreen from './components/common/MaintenanceScreen.vue'
 import { maintenance, checkMaintenance } from './utils/maintenance'
 
@@ -33,6 +36,11 @@ const OPEN_DURING_MAINTENANCE = new Set(['Landing', 'Privacy', 'Guide', 'ForAudi
 const maintenanceBlocks = computed(() =>
   !!maintenance.value?.on && !maintenance.value.bypass && !OPEN_DURING_MAINTENANCE.has(String(route.name ?? '')))
 onMounted(() => { checkMaintenance() })
+
+const callsFor = computed(() => {
+  const u = authStore.user
+  return authStore.isAuthenticated && u && ['student', 'teacher', 'hod'].includes(String(u.role)) ? `${u.role}:${u.id}` : ''
+})
 
 const preventContextMenu = (event: MouseEvent) => {
   event.preventDefault()

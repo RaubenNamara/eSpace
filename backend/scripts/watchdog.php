@@ -40,6 +40,9 @@ $stateFile = Heartbeat::dir() . '/watchdog_state.json';
 $state = is_file($stateFile) ? (json_decode((string) file_get_contents($stateFile), true) ?: []) : [];
 $alerts = [];
 
+// recordings of voice calls are kept 30 days (also done whenever Tusome is opened)
+\eSpace\App\Support\CallRecording::purge();
+
 // 1. error spike since the last run
 $errors = 0;
 if ($logFile !== '' && is_file($logFile)) {

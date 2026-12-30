@@ -96,6 +96,19 @@ To add a Word document to a topic you already made, open the topic in the editor
 
 Tip: Headings, bold, lists, tables and pictures come in. Word drawings, charts and equations made in Word may not: add them again with **Insert > Picture** or **Insert > Equation**.
 
+## Putting a GIF (moving picture) in an eNote
+Q: How do I add a GIF?
+Q: Why does my GIF not move?
+Keywords: gif, gifs, moving picture, animation, animated, gif not playing, gif not moving
+
+1. Save the GIF on your computer first: on the website, right-click it and choose **Save image as**.
+2. In the eNote editor, choose **Insert > Picture**, then the saved file.
+3. Open the eNote as a reader to see it move.
+
+Tip: A GIF must be under 5 MB.
+Tip: Right-click then **Copy image** may copy only one still frame. If your GIF does not move, save it as a file and insert the file instead.
+Tip: A screenshot of a GIF never moves.
+
 ## The eNote editor ribbon
 Q: How do I format my notes?
 Q: How do I put pictures side by side?
@@ -476,6 +489,26 @@ Keywords: class message, message class, group chat, message student, colleague
 
 Tip: Your HOD can message you, or every teacher in the department at once in the department's teachers group - you can reply there.
 
+## Calling a student (voice calls)
+Q: How do I call a student on Tusome?
+Q: How do I let students call me?
+Q: How do I stop students from calling me?
+Q: Why is there no call button?
+Q: Are calls recorded?
+Keywords: call, voice call, phone, ring, call student, students can call me, call request, missed call, call back, answer, decline, mute, microphone
+
+An administrator turns calls on for the school and sets the hours. You and the students of your subjects can then call each other. You can stop students from calling you at any time; they can then only send a request asking you to call.
+
+1. Open **Chats** and open your chat with the student.
+2. Press the phone button at the top. The first time, your browser asks to use your microphone: press **Allow**.
+3. During a call, press **Mute** so they can't hear you, and **End** to finish. The small arrows at the top make the call small, so you can open the notes or the student's work while you talk.
+4. When a student calls you, press **Answer** or **Decline**. For a missed call, open the chat and press **Call back**.
+5. To stop students from calling you, open the menu (three dots) at the top of the chat list and press **Students can call me** so it reads **Off**. Press it again to turn it back on.
+
+Tip: No phone button? Calls are off at your school, or the person isn't one of your students. A faint button tells you why when you press it.
+Tip: Administrators can see who called whom, when, and for how long. If your school records calls, the call screen says so before you talk, administrators can listen, and recordings are deleted after 30 days.
+Tip: To be told about calls when Tusome is closed, allow notifications. On an iPhone, add Tusome to your Home Screen first.
+
 ## Posting a notice to my class
 Q: How do I post a notice?
 Q: How do I announce something to my students?
@@ -521,6 +554,19 @@ Hekima AI is Tusome's teaching assistant. It drafts lesson plans, schemes of wor
 
 Tip: Always read what the AI writes before you use it with a class. It can make mistakes.
 Tip: Thumbs down under a poor answer lets you write a better one. The school's reviewers use these to improve the AI.
+
+## Explaining a word or statement while reading (Hekima AI)
+Q: Can the AI explain a word in a book or an eNote?
+Q: How do my students get the meaning of a word?
+Keywords: meaning, word, define, dictionary, vocabulary, explain, highlight, select, ai explainer, statement
+
+This works in eNotes, eLibrary books, Item Bank papers and Publications. Students can do the same with Akili AI.
+
+1. While reading, double-click a word (press and hold it on a phone), or select a whole statement.
+2. In the small box that appears, press **Explain this word** or **Explain this**. **Simpler** gives easier words and **Example** gives an example.
+3. The explanation opens beside the page. Ask a follow-up question there if you need more.
+
+Tip: Words can't be selected on scanned pages or in slide files, because those are pictures. Upload a PDF made from a Word file, not a scan, so that students can select its words.
 
 ## Making lesson plans, question papers and slides with Hekima AI (Create)
 Q: Can the AI make a lesson plan document?

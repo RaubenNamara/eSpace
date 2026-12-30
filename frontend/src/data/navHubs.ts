@@ -242,6 +242,7 @@ export const HUBS: Record<string, Hub[]> = {
     // a super admin's own messages (students and teachers write to them); Chats watches everyone's
     { key: 'messages', label: 'Messages', icon: 'ChatIcon', divider: true, tabs: [{ path: '/admin/messages', label: 'Messages', icon: 'ChatIcon', gate: 'super_admin' }] },
     { key: 'chats', label: 'Chats', icon: 'ChatIcon', tabs: [{ path: '/admin/chat', label: 'Chats', icon: 'ChatIcon' }] },
+    { key: 'voice-calls', label: 'Voice calls', icon: 'PhoneIcon', tabs: [{ path: '/admin/voice-calls', label: 'Voice calls', icon: 'PhoneIcon' }] },
     { key: 'notices', label: 'Notices', icon: 'MegaphoneIcon', tabs: [{ path: '/admin/notices', label: 'Noticeboard', icon: 'MegaphoneIcon' }] },
     {
       key: 'system', label: 'System', icon: 'CogIcon',

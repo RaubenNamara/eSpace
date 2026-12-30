@@ -7,7 +7,7 @@ import { SUPPORT_EMAIL } from '@/data/site'
 /** Where privacy questions and reports go by email */
 export const PRIVACY_EMAIL = SUPPORT_EMAIL
 
-export const PRIVACY_UPDATED = '29 October 2026'
+export const PRIVACY_UPDATED = '30 December 2026'
 
 export const PRIVACY_INTRO = 'Tusome holds the work and results of learners, many of them children. This page says what we keep, why, who can see it, and what you can do about it - and how to tell us at once if something is wrong.'
 
@@ -51,6 +51,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       { label: 'Account details', text: 'name, admission number, class and stream, username, and an email address, phone number or profile photo where one is given.' },
       { label: 'Learning', text: 'the notes and books opened and where you stopped, your highlights and page notes, answers, drawings and files handed in, marks and teachers\' comments, Learning Map progress, practicals, and attendance at live classes.' },
       { label: 'Messages', text: 'chats and study group messages, and noticeboard posts.' },
+      { label: 'Voice calls', text: 'where a school turns calls on: who called whom, when and for how long. Where the school also records calls, both people are told on the screen before they talk, and the recording is kept for 30 days.' },
       { label: 'Staff work', text: 'the classes and subjects a teacher has, the work they set and mark, and the activity a school\'s supervision reports are built from.' },
       { label: 'Sign-in and safety', text: 'when an account signs in and from what internet address, and a log of important changes, so misuse can be traced.' },
       { label: 'From this website', text: 'what you write in a demo request or a privacy report.' }
@@ -74,7 +75,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       { label: 'Learners', text: 'their own work, results and messages.' },
       { label: 'Teachers', text: 'the learners in the classes they teach.' },
       { label: 'Heads of department', text: 'their own department.' },
-      { label: 'School administrators', text: 'their school.' },
+      { label: 'School administrators', text: 'their school, including its list of voice calls and, where calls are recorded, the recordings. Tusome notes who listened to each one.' },
       { label: 'Parents', text: 'their own child\'s weekly update, through a private link the school sends.' },
       { label: 'The Tusome team', text: 'only when needed to run Tusome, help the school, or look into a report.' }
     ],
@@ -108,6 +109,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     items: [
       { text: 'Passwords are stored scrambled (hashed) - nobody, including us, can read them.' },
       { text: 'Tusome travels over an encrypted (HTTPS) connection.' },
+      { text: 'Recordings of voice calls are encrypted where they are stored.' },
       { text: 'A teacher given a temporary password must choose their own the first time they sign in.' },
       { text: 'Important changes are logged, so the school can see who did what.' }
     ]
@@ -117,6 +119,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     title: 'How long we keep it',
     paragraphs: [
       'We keep a school\'s data while the school uses Tusome, so learners\' records follow them from class to class. Something removed is hidden at once and can no longer be seen in Tusome.',
+      'Recordings of voice calls are deleted by themselves after 30 days.',
       'A school can have its data exported at any time. When a school stops using Tusome, we return its data if it asks, and then delete it.'
     ]
   },

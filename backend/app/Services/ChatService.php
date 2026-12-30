@@ -836,6 +836,8 @@ class ChatService
                     'message' => $row['reply_message'],
                     'sender_name' => $row['reply_sender_id'] !== null ? $this->getUserName((int) $row['reply_sender_id'], $row['reply_sender_role']) : null,
                 ] : null,
+                // the line a voice call left (CallService)
+                'is_call' => !empty($row['call_id']),
                 'created_at' => $row['created_at'],
             ];
         }, $rows);
@@ -1236,6 +1238,8 @@ class ChatService
                     'message' => $row['reply_message'],
                     'sender_name' => $row['reply_sender_id'] !== null ? $this->getUserName((int) $row['reply_sender_id'], $row['reply_sender_role']) : null,
                 ] : null,
+                // the line a voice call left (CallService)
+                'is_call' => !empty($row['call_id']),
                 'created_at' => $row['created_at'],
             ];
         }, $rows);

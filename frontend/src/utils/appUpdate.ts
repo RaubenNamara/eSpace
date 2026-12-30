@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import type { Router } from 'vue-router'
+import { calls } from '@/composables/useCalls'
 
 /**
  * Getting everyone onto a new deployment without a hard refresh.
@@ -8,7 +9,8 @@ import type { Router } from 'vue-router'
  * background and then waits; this module is told when it is ready (main.ts, onNeedRefresh) and
  * switches to it at a moment that loses nothing: the next time the person moves to another page
  * (that page then loads fresh, from the new version), or straight away when they press Refresh on
- * the small bar (UpdateBanner.vue). A learner in the middle of a test is never reloaded under them.
+ * the small bar (UpdateBanner.vue). A learner in the middle of a test is never reloaded under them,
+ * and a voice call is never cut off by an update: it waits until the call is over.
  *
  * And a page from the old version that asks for a piece of the app the deployment has replaced
  * (a lazy-loaded page) gets a fresh load of where it was going instead of breaking.
@@ -58,7 +60,7 @@ function reloadOnce(target: string) {
 export function installAppUpdate(router: Router) {
   // a waiting new version is picked up on the next page change: that page loads fresh
   router.beforeEach((to, from) => {
-    if (updateReady.value && from.matched.length) {
+    if (updateReady.value && from.matched.length && calls.phase === 'idle') {
       applyUpdate(to.fullPath)
       return false
     }

@@ -500,6 +500,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'reports', name: 'AdminReports', component: AdminReports },
       { path: 'audit-logs', redirect: '/admin/logs' },
       { path: 'demo-requests', name: 'AdminDemoRequests', component: AdminDemoRequests },
+      { path: 'voice-calls', name: 'AdminVoiceCalls', component: () => import('../pages/admin/VoiceCalls.vue') },
       { path: 'privacy-reports', name: 'AdminPrivacyReports', component: AdminPrivacyReports },
       { path: 'feedback', name: 'AdminFeedback', component: AdminFeedback },
       { path: 'parent-links', name: 'AdminParentLinks', component: () => import('../pages/admin/ParentLinks.vue') },
