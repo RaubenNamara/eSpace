@@ -52,6 +52,21 @@ Keywords: create enote, new topic, write notes, make notes, add notes
 
 Tip: Linking the topic to its curriculum topic puts it in the right place on the shelf and on the Learning Map.
 
+## Changing the whole eNote at once
+Q: How do I select all pages of my eNote?
+Q: Ctrl+A selects only one page, how do I select everything?
+Q: How do I change the font or size of the whole document?
+Q: How do I copy all my notes?
+Keywords: select all, ctrl a, ctrl+a, all pages, whole document, font size, font, bold, colour, copy everything
+
+1. Open the topic in the editor and click in any page.
+2. Press **Ctrl+A** (or **Select all** on the **Home** tab). Every page is marked, and the bottom of the screen says how many are selected.
+3. Choose what you want from the **Home** tab: font, size, colour, bold, alignment, lists, headings or change case. It changes every page.
+4. Press **Ctrl+C** to copy the writing on all the pages.
+5. Press **Ctrl+Z** straight away to undo it on every page.
+
+Tip: Pressing **Delete** asks first, then clears every page. Typing or pasting replaces only the page you are on. Click anywhere on a page to stop selecting them all.
+
 ## Changing the page colour of an eNote
 Q: How do I make my eNote pages pure white?
 Q: Why do my notes pages look cream?

@@ -72,7 +72,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, toRaw, onMounted, onBeforeUnmount } from 'vue'
 import { attachTableCornerResize } from '@/utils/tableCornerResize'
 import { attachImageSideResize } from '@/utils/imageSideResize'
 import { Ckeditor } from '@ckeditor/ckeditor5-vue'
@@ -181,7 +181,7 @@ import {
 // UI building block for the custom "Insert Video" toolbar button (see InsertVideoPlugin below) -
 // there's no built-in CKEditor video plugin, so this is hand-rolled the same lightweight way
 // SimpleUploadAdapterPlugin below wires in its own custom behavior.
-import { ButtonView, createDropdown, addListToDropdown, UIModel, Collection, FindAndReplace, ShowBlocks } from 'ckeditor5'
+import { ButtonView, Command, createDropdown, addListToDropdown, UIModel, Collection, FindAndReplace, ShowBlocks } from 'ckeditor5'
 import { useToastStore } from '@/stores/toast'
 import { simEditorPreview } from '@/simulation/embed'
 import MathEquationDialog from '@/components/common/MathEquationDialog.vue'
@@ -569,8 +569,13 @@ class CaseChangePlugin {
         }
         if (sameLength && ranges.length) writer.setSelection(ranges)
       })
-      editor.editing.view.focus()
     }
+    // a command, so it can be repeated on every page of an eNote (utils/enoteAllPages.ts)
+    class CaseCommand extends Command {
+      refresh() { this.isEnabled = true }
+      execute(options: { how: string }) { apply(options.how) }
+    }
+    editor.commands.add('changeCase', new CaseCommand(editor))
     editor.ui.componentFactory.add('changeCase', (locale: any) => {
       const dropdown = createDropdown(locale)
       dropdown.buttonView.set({
@@ -582,7 +587,10 @@ class CaseChangePlugin {
       const items = new Collection<any>()
       CASES.forEach(c => items.add({ type: 'button', model: new UIModel({ label: c.label, withText: true, commandValue: c.key }) }))
       addListToDropdown(dropdown, items as any)
-      dropdown.on('execute', (evt: any) => apply(evt.source.commandValue))
+      dropdown.on('execute', (evt: any) => {
+        editor.execute('changeCase', { how: evt.source.commandValue })
+        editor.editing.view.focus()
+      })
       // always usable (with nothing selected it changes the word the cursor is in); not when read-only
       const sync = () => { dropdown.isEnabled = !editor.isReadOnly }
       editor.model.document.selection.on('change:range', sync)
@@ -1648,6 +1656,14 @@ const onError = (error: any) => {
   
   emit('error', error)
 }
+
+// A second editor with the same set-up and no toolbar, never shown: the eNote builder uses it to
+// change pages other than the open one. The caller destroys it.
+const createTwin = (): Promise<any> => {
+  const config = toRaw(editorConfig.value)
+  return DecoupledEditor.create('', { ...config, toolbar: [], wordCount: {} })
+}
+defineExpose({ createTwin })
 
 onMounted(() => {
   configureEditor()

@@ -2085,6 +2085,21 @@ class ENoteController extends Controller
     }
 
     /**
+     * When a page deleted now is stamped: this moment, or a second after the last page deleted from
+     * the same place in the topic. Several pages can go within one second (writing that flows back,
+     * a topic being cleared), and the table allows one page per topic, place and deletion time.
+     */
+    private function pageDeletionTime(\PDO $db, int $topicId, int $order): string
+    {
+        $stmt = $db->prepare(
+            "SELECT GREATEST(NOW(), COALESCE(MAX(deleted_at) + INTERVAL 1 SECOND, NOW()))
+             FROM enote_pages WHERE topic_id = ? AND order_number = ? AND deleted_at IS NOT NULL"
+        );
+        $stmt->execute([$topicId, $order]);
+        return (string) $stmt->fetchColumn();
+    }
+
+    /**
      * Delete a page (soft delete)
      * DELETE /teacher/enotes/pages/{id}
      */
@@ -2124,9 +2139,9 @@ class ENoteController extends Controller
 
         try {
             // Soft delete page
-            $sql = "UPDATE enote_pages SET deleted_at = NOW() WHERE id = :id";
+            $sql = "UPDATE enote_pages SET deleted_at = :at WHERE id = :id";
             $stmt = $db->prepare($sql);
-            $stmt->execute(['id' => $id]);
+            $stmt->execute(['id' => $id, 'at' => $this->pageDeletionTime($db, $topicId, $deletedOrder)]);
 
             // Reorder remaining pages
             $sql = "UPDATE enote_pages SET order_number = order_number - 1
@@ -2153,8 +2168,8 @@ class ENoteController extends Controller
             $linkedIds = $this->getLinkedTopicIds($topicId, $page['content_group_id'] !== null ? (int) $page['content_group_id'] : null, $teacherId);
             foreach ($linkedIds as $linkedId) {
                 $db->prepare(
-                    "UPDATE enote_pages SET deleted_at = NOW() WHERE topic_id = :topic_id AND order_number = :order_number AND deleted_at IS NULL"
-                )->execute(['topic_id' => $linkedId, 'order_number' => $deletedOrder]);
+                    "UPDATE enote_pages SET deleted_at = :at WHERE topic_id = :topic_id AND order_number = :order_number AND deleted_at IS NULL"
+                )->execute(['topic_id' => $linkedId, 'order_number' => $deletedOrder, 'at' => $this->pageDeletionTime($db, $linkedId, $deletedOrder)]);
 
                 $db->prepare(
                     "UPDATE enote_pages SET order_number = order_number - 1 WHERE topic_id = :topic_id AND order_number > :deleted_order AND deleted_at IS NULL"

@@ -381,7 +381,7 @@
           </template>
         </div>
 
-        <div ref="deskRef" class="enote-desk flex-1 overflow-auto" :class="{ 'is-notebook': isNotebook }">
+        <div ref="deskRef" class="enote-desk flex-1 overflow-auto" :class="{ 'is-notebook': isNotebook, 'is-all-selected': allSelected }">
           <div v-if="currentPage" class="enote-desk-pages" :style="{ zoom: deskZoom }">
             <template v-for="(page, index) in pages" :key="page._key">
               <div class="enote-desk-gap" :class="{ 'is-first': index === 0 }">
@@ -506,7 +506,8 @@
 
         <!-- Status bar, as at the foot of Word's window: where you are, and the page zoom -->
         <div v-if="currentPage" class="enote-statusbar flex-shrink-0">
-          <span class="truncate">Page {{ currentIndex + 1 }} of {{ pages.length }}<span class="hidden sm:inline"> · {{ getPageWordCount(currentPage.content) }} words</span></span>
+          <span v-if="allSelected" class="truncate" role="status">All {{ pages.length }} pages selected</span>
+          <span v-else class="truncate">Page {{ currentIndex + 1 }} of {{ pages.length }}<span class="hidden sm:inline"> · {{ getPageWordCount(currentPage.content) }} words</span></span>
           <div class="flex items-center gap-1">
             <button type="button" class="enote-sb-btn" :disabled="currentIndex <= 0" title="Previous page (Page Up)" @click="previousPage">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg>
@@ -1011,6 +1012,7 @@
     <!-- The one editor, in the page being written; it moves (not re-made) when another page is opened -->
     <Teleport v-if="currentPage" defer :to="'#' + editSlotId(currentPage)">
       <CKEditor
+        ref="ckRef"
         page-mode
         :model-value="editorSeed"
         :toolbar-target="ribbonHostRef"
@@ -1081,6 +1083,7 @@ import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import axios from 'axios'
 import CKEditor from '@/components/teacher/CKEditor.vue'
+import { ALL_PAGES_COMMANDS, applyStep, selectWholePage, stepFor } from '@/utils/enoteAllPages'
 import SimPagePicker from '@/components/simulation/SimPagePicker.vue'
 import SimPageManager from '@/components/simulation/SimPageManager.vue'
 import { simIdsIn, simStaticHtml, updateSimInHtml, removeSimFromHtml } from '@/simulation/embed'
@@ -1183,6 +1186,7 @@ const toBuilderPage = (page: ENotePage): BuilderPage => {
 }
 const loadTopic = async () => {
   topicLoadFailed.value = false
+  forgetAllPages()
   const keepPageId = currentPage.value?.id ?? null
   try {
     const response = await axios.get(`${API_BASE}/teacher/enotes/topics/${topicId.value}`)
@@ -1241,6 +1245,7 @@ const onNarrationGenerated = (narration: ENotePageNarration) => {
 // The editor is put on a page (it moves into that page's sheet: see the Teleport)
 const showPage = (page: BuilderPage) => {
   const same = !!editorPage && editorPage.id === page.id
+  if (!same) allSelected.value = false
   currentPage.value = page
   if (!editorInstance) {
     editorSeed.value = page.content || ''
@@ -1342,6 +1347,7 @@ const removeLocalPage = (page: BuilderPage, fromFlow = false) => {
 const insertPageAfter = async (after: BuilderPage | null | undefined) => {
   if (!topic.value) return
   await flushFlow()
+  forgetAllPages()
   const at = after ? pages.value.indexOf(after) + 1 : 0
   const page = insertLocalPage(Math.max(0, at), '', false)
   await openPage(page, { atStart: true })
@@ -1350,10 +1356,17 @@ const addPage = () => insertPageAfter(pages.value[pages.value.length - 1] ?? nul
 
 // ---- Saving: every change goes to the server in the order it was made ----
 let writeQueue: Promise<unknown> = Promise.resolve()
+let writesLeft = 0
 function enqueue<T>(fn: () => Promise<T>): Promise<T> {
+  writesLeft++
   const run = writeQueue.then(fn, fn)
-  writeQueue = run.catch(() => undefined)
+  writeQueue = run.catch(() => undefined).finally(() => { writesLeft-- })
   return run
+}
+// Closing or reloading the tab while pages are still being saved: the browser asks first (a change to
+// every page of a long topic takes a while to save)
+const onBeforeUnload = (e: BeforeUnloadEvent) => {
+  if (writesLeft || dirty.size || allWorkCount) e.preventDefault()
 }
 const dirty = new Set<BuilderPage>()
 const markDirty = (page: BuilderPage | null) => {
@@ -1442,6 +1455,7 @@ const resolveConflict = async (choice: 'mine' | 'theirs') => {
   const c = staleConflict.value
   if (!c) return
   staleConflict.value = null
+  forgetAllPages()
   c.page.revision = c.server.revision
   // Either way, what's on this screen is saved as its own version first - so it is in History
   // even when the other version is the one kept (the other version is already there)
@@ -1492,6 +1506,7 @@ const lastEditedLabel = computed(() => {
 const restoreFromHistory = async (version: HistoryVersion, pageDeleted: boolean, done: (ok: boolean) => void) => {
   try {
     if (!await flushAutosave()) { done(false); return }
+    forgetAllPages()
     const content = version.content || ''
     const title = version.title || 'Page'
     if (pageDeleted || version.page_id === null) {
@@ -1934,6 +1949,8 @@ const runFlow = (): Promise<void> => {
       console.error('Page flow failed:', error)
     } finally {
       flowBusy = false
+      // writing that moved between pages is still all selected
+      if (allSelected.value && editorInstance) selectWholePage(editorInstance)
       if (flowAgain) {
         flowAgain = false
         scheduleFlow(150)
@@ -1944,6 +1961,7 @@ const runFlow = (): Promise<void> => {
 }
 // Writing still waiting to flow on is settled first (before another page opens, or a save)
 const flushFlow = async () => {
+  await allPagesSettled()
   if (flowTimer) {
     clearTimeout(flowTimer)
     flowTimer = null
@@ -2095,6 +2113,9 @@ const placeCaret = (c: CaretPlace) => {
 }
 
 const flowOnce = async () => {
+  // a change being made on every page finishes first (the pages would be laid out half changed)
+  flowWaiting = true
+  try { await allPagesSettled() } finally { flowWaiting = false }
   for (const key of [...refitKeys]) {
     refitKeys.delete(key)
     const at = pages.value.findIndex(p => p._key === key)
@@ -2389,6 +2410,7 @@ const pageBreakAtCaret = async () => {
   const page = currentPage.value
   if (!ed || !page) return
   await flushFlow()
+  forgetAllPages()
   const model = ed.model
   const root = model.document.getRoot()
   const range = model.createRange(model.document.selection.getFirstPosition(), model.createPositionAt(root, 'end'))
@@ -2438,6 +2460,23 @@ const caretAtEdge = (edge: 'start' | 'end'): boolean => {
 const onEditorKeydown = (evt: any, data: any) => {
   const e = data.domEvent as KeyboardEvent | undefined
   if (!e) return
+  // Ctrl+A: every page, as in Word
+  if (e.key.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+    data.preventDefault()
+    evt.stop()
+    selectAllPages()
+    return
+  }
+  if (allSelected.value) {
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      data.preventDefault()
+      evt.stop()
+      void clearAllPages()
+      return
+    }
+    // any other key that isn't a shortcut goes back to the open page alone
+    if (!e.ctrlKey && !e.metaKey && !['Control', 'Meta', 'Shift', 'Alt'].includes(e.key)) allSelected.value = false
+  }
   // Ctrl+Enter: a page break at the caret, as in Word
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
     data.preventDefault()
@@ -2463,6 +2502,7 @@ const onEditorKeydown = (evt: any, data: any) => {
 // margins puts the caret at the nearest writing
 const onSheetMouseDown = (page: BuilderPage, e: MouseEvent) => {
   if (e.button !== 0) return
+  allSelected.value = false
   const point = { x: e.clientX, y: e.clientY }
   if (page !== currentPage.value) {
     e.preventDefault()
@@ -2480,11 +2520,14 @@ const onSheetMouseDown = (page: BuilderPage, e: MouseEvent) => {
 const onEditorChange = () => {
   if (applyingFlow) return
   userEditSeq++
+  // typed or pasted: that was for the open page only
+  if (!liveStep) allSelected.value = false
   if (editorPage) {
     editorPage._touched = true
     // writing on a page that was already too long: it flows on like any other page now, as in Word
     // (only opening it to read leaves it as it is)
-    legacyLong.delete(editorPage._key)
+    // (a change to every page at once leaves the long ones as they are too)
+    if (!liveStep) legacyLong.delete(editorPage._key)
   }
   hasUnsavedChanges.value = true
   if (autosaveStatus.value !== 'saving') autosaveStatus.value = 'idle'
@@ -2553,6 +2596,242 @@ const onDragEnd = () => {
   draggedIndex.value = null
 }
 
+// ---- Ctrl+A: every page at once ----
+// The open page is selected in the editor and the others are drawn as selected. Formatting then used
+// runs on the open page as always and is repeated on each other page (utils/enoteAllPages.ts); the
+// pages are laid out again after. Undo puts back every page as it was, not only the open one.
+const ckRef = ref<{ createTwin: () => Promise<any> } | null>(null)
+const allSelected = ref(false)
+let twin: Promise<any> | null = null
+const getTwin = () => {
+  if (!twin) {
+    twin = ckRef.value ? ckRef.value.createTwin() : Promise.reject(new Error('The editor is not ready'))
+    twin.catch(() => { twin = null })
+  }
+  return twin
+}
+const selectAllPages = () => {
+  if (!editorInstance) return
+  selectWholePage(editorInstance)
+  allSelected.value = pages.value.length > 1
+  // made now, so the first change is quick
+  if (allSelected.value) getTwin().catch(error => console.error('All pages: second editor failed', error))
+}
+
+// The changes still being made on the other pages, one after another
+let allWork: Promise<unknown> = Promise.resolve()
+let allWorkCount = 0
+let flowWaiting = false
+const allPagesSettled = async () => { while (allWorkCount) await allWork }
+const queueAllWork = (fn: () => Promise<void>) => {
+  allWorkCount++
+  allWork = allWork.then(async () => {
+    try {
+      // pages being laid out are let finish (unless the layout is itself waiting for this)
+      if (flowBusy && !flowWaiting) await flowDone
+      await fn()
+    } catch (error) {
+      console.error('Changing every page failed:', error)
+      toast.error('Only the open page was changed. Please try again.')
+    } finally {
+      allWorkCount--
+    }
+  })
+}
+
+// Undo and redo of a change to every page: the whole topic's writing as it was. Only used while
+// nothing else has been written since (`seq`), so it can never take away later work.
+interface AllPagesShot { pages: { page: BuilderPage; content: string; flows_on: boolean; long: boolean; flowed: boolean }[] }
+interface AllPagesUndo { shot: AllPagesShot; seqBefore: number; seq: number }
+let undoAll: AllPagesUndo[] = []
+let redoAll: AllPagesUndo[] = []
+const forgetAllPages = () => {
+  allSelected.value = false
+  undoAll = []
+  redoAll = []
+}
+const takeShot = (): AllPagesShot => ({
+  pages: pages.value.map(page => ({
+    page,
+    content: page === editorPage && editorInstance ? editorInstance.getData() : page.content || '',
+    flows_on: !!page.flows_on,
+    long: legacyLong.has(page._key),
+    flowed: flowedKeys.has(page._key)
+  }))
+})
+const putBack = (shot: AllPagesShot) => {
+  const keep = new Set(shot.pages.map(s => s.page))
+  if (currentPage.value && !keep.has(currentPage.value)) {
+    const home = shot.pages.find(s => pages.value.includes(s.page))
+    if (!home) return
+    showPage(home.page)
+  }
+  for (const p of [...pages.value]) if (!keep.has(p)) removeLocalPage(p, true)
+  shot.pages.forEach((s, i) => {
+    if (!pages.value.includes(s.page)) {
+      // a page that emptied and went when the writing got smaller: made again
+      const gone = s.page
+      const back = insertLocalPage(i, s.content, s.flows_on)
+      back.title = gone.title
+      back.is_active = gone.is_active
+      for (const u of [...undoAll, ...redoAll]) for (const o of u.shot.pages) if (o.page === gone) o.page = back
+      s.page = back
+    }
+  })
+  for (const s of shot.pages) {
+    const p = s.page
+    // laid out as it was: a page from before pages flowed on keeps its length
+    if (s.long) legacyLong.add(p._key)
+    if (!s.flowed) flowedKeys.delete(p._key)
+    refitKeys.delete(p._key)
+    if ((p.content || '') !== s.content || !!p.flows_on !== s.flows_on) {
+      p.content = s.content
+      p.flows_on = s.flows_on
+      markDirty(p)
+    }
+    if (p === editorPage) setEditorData(s.content)
+  }
+}
+const stepBack = async (from: AllPagesUndo[], to: AllPagesUndo[]) => {
+  await flushFlow()
+  const top = from[from.length - 1]
+  if (!top || top.seq !== userEditSeq) return
+  from.pop()
+  const now = takeShot()
+  const wasAll = allSelected.value
+  putBack(top.shot)
+  // the change before this one can be undone next
+  to.push({ shot: now, seqBefore: top.seq, seq: top.seqBefore })
+  userEditSeq = top.seqBefore
+  allSelected.value = wasAll && pages.value.length > 1
+  editorInstance?.editing.view.focus()
+  if (allSelected.value) selectWholePage(editorInstance)
+  else placeCaret({ atStart: true })
+}
+
+// Pages whose writing changed are laid out again, from the first page of each run
+const layOutAllPages = (leave: Set<string>) => {
+  pages.value.forEach((p, i) => {
+    if (p === currentPage.value || leave.has(p._key)) return
+    if (!p.flows_on || p.linked_assignment || i === 0 || pages.value[i - 1] === currentPage.value) refitKeys.add(p._key)
+  })
+  scheduleFlow(0)
+}
+let liveStep: { name: string; value: unknown; shot: AllPagesShot; seq: number } | null = null
+const remember = (shot: AllPagesShot, seqBefore: number) => {
+  undoAll.push({ shot, seqBefore, seq: userEditSeq })
+  if (undoAll.length > 20) undoAll.shift()
+  redoAll = []
+}
+const watchAllPages = (editor: any) => {
+  for (const name of ALL_PAGES_COMMANDS) {
+    const command = editor.commands.get(name)
+    if (!command) continue
+    command.on('execute', () => {
+      // (a command that runs others, like Increase indent, counts once)
+      if (!allSelected.value || liveStep || !command.isEnabled) return
+      selectWholePage(editor)
+      liveStep = { name, value: command.value, shot: takeShot(), seq: userEditSeq }
+      queueMicrotask(() => { liveStep = null })
+    }, { priority: 'highest' })
+    command.on('execute', (_evt: any, args: any[]) => {
+      const live = liveStep
+      if (!live || live.name !== name) return
+      liveStep = null
+      const step = stepFor(name, args[0], live.value, command.value)
+      // counted as a change even when the open page had nothing to change
+      if (userEditSeq === live.seq) userEditSeq++
+      remember(live.shot, live.seq)
+      // pages longer than a page from before pages flowed on: not split because of this
+      const wasLong = new Set(longKeys.value)
+      queueAllWork(async () => {
+        const second = await getTwin()
+        let failed = 0
+        for (const page of [...pages.value]) {
+          if (page === editorPage || !hasContent(page.content || '')) continue
+          try {
+            const html = applyStep(second, page.content || '', step)
+            if (html === page.content) continue
+            page.content = html
+            markDirty(page)
+          } catch (error) {
+            failed++
+            console.error(`Page ${page.order_number} was not changed:`, error)
+          }
+        }
+        if (failed) toast.error(`${failed} page${failed === 1 ? ' was' : 's were'} not changed. Open ${failed === 1 ? 'it' : 'them'} and try again.`)
+        layOutAllPages(wasLong)
+      })
+    }, { priority: 'lowest' })
+  }
+  // the ribbon's Select All
+  editor.commands.get('selectAll')?.on('execute', (evt: any) => {
+    evt.stop()
+    selectAllPages()
+  }, { priority: 'highest' })
+  // ahead of the check that stops a command with nothing of its own to undo
+  const over = (name: string, from: () => AllPagesUndo[], to: () => AllPagesUndo[]) => editor.commands.get(name)?.on('execute', (evt: any) => {
+    const stack = from()
+    if (!stack.length || stack[stack.length - 1].seq !== userEditSeq) return
+    evt.stop()
+    void stepBack(stack, to())
+  }, { priority: 'highest' })
+  over('undo', () => undoAll, () => redoAll)
+  over('redo', () => redoAll, () => undoAll)
+
+  const view = editor.editing.view.document
+  // Copy takes every page's writing
+  view.on('clipboardOutput', (_evt: any, data: any) => {
+    if (allSelected.value) data.content = editor.data.processor.toView(allPagesHtml())
+  }, { priority: 'highest' })
+  view.on('cut', (evt: any, data: any) => {
+    if (!allSelected.value) return
+    evt.stop()
+    data.preventDefault()
+    view.fire('clipboardOutput', { dataTransfer: data.dataTransfer, content: editor.data.processor.toView(allPagesHtml()), method: 'copy' })
+    void clearAllPages()
+  }, { priority: 'highest' })
+}
+const allPagesHtml = (): string => {
+  syncFromEditor()
+  return pages.value.reduce((all, p, i) => (i && p.flows_on ? joinFlow(all, p.content || '') : all + (p.content || '')), '')
+}
+// Delete with every page selected: asked first, since it empties the whole topic
+const clearAllPages = async () => {
+  const n = pages.value.length
+  const yes = await confirmDialog.open({
+    title: `Clear all ${n} pages?`,
+    message: `This removes the writing on all ${n} pages of this topic, not only this one. You can undo it with Ctrl+Z, or bring pages back from History.`,
+    confirmLabel: 'Clear all pages', danger: true
+  })
+  const ed = editorInstance
+  if (!ed) return
+  if (!yes) {
+    allSelected.value = false
+    ed.editing.view.focus()
+    return
+  }
+  await flushFlow()
+  const shot = takeShot()
+  const seq = userEditSeq
+  allSelected.value = false
+  selectWholePage(ed)
+  ed.model.change(() => ed.model.deleteContent(ed.model.document.selection))
+  if (userEditSeq === seq) userEditSeq++
+  remember(shot, seq)
+  syncFromEditor()
+  for (const p of [...pages.value]) {
+    if (p === editorPage) continue
+    // a page that only carried on from another goes; one the teacher started stays, empty
+    if (p.flows_on && !p.linked_assignment && !p.lab_experiment && !p.narrations?.length) removeLocalPage(p)
+    else if (p.content) {
+      p.content = ''
+      markDirty(p)
+    }
+  }
+  ed.editing.view.focus()
+}
+
 const onEditorReady = (editor: any) => {
   editorInstance = editor
   editorPage = currentPage.value
@@ -2561,6 +2840,7 @@ const onEditorReady = (editor: any) => {
   editor.model.document.on('change:data', onEditorChange)
   // ahead of CKEditor's own handling (it stops Enter before lower priorities see it)
   editor.editing.view.document.on('keydown', onEditorKeydown, { priority: 'highest' })
+  watchAllPages(editor)
   nextTick(() => {
     if (currentPage.value) noteLongPage(currentPage.value)
     measureLongSheets()
@@ -2580,6 +2860,7 @@ const importWordFile = async (file: File) => {
   try {
     const { html, picturesLeftOut, pictureProblem } = await readWordDocument(file)
     await flushFlow()
+    forgetAllPages()
     syncFromEditor()
     let page = currentPage.value
     if (!page || hasContent(page.content || '')) {
@@ -2927,6 +3208,7 @@ const onSimInserted = async (v: { url: string; placementId: number; title: strin
 }
 // change the page's own copy (the open page through the editor, as an edit the teacher can undo)
 const changeSimInPage = (page: BuilderPage, change: (html: string) => string) => {
+  forgetAllPages()
   if (page === editorPage && editorInstance) {
     const next = change(editorInstance.getData())
     setEditorData(next)
@@ -3128,6 +3410,7 @@ onMounted(() => {
   loadCurrentTermInfo()
   window.addEventListener('resize', applyResponsivePanels)
   window.addEventListener('keydown', onSaveShortcut)
+  window.addEventListener('beforeunload', onBeforeUnload)
   document.addEventListener('fullscreenchange', onFullscreenChange)
 })
 
@@ -3155,9 +3438,12 @@ onUnmounted(() => {
   if (flowTimer) clearTimeout(flowTimer)
   if (contentSyncTimer) clearTimeout(contentSyncTimer)
   if (longTimer) clearTimeout(longTimer)
+  twin?.then(t => t.destroy()).catch(() => {})
+  twin = null
   deskObserver?.disconnect()
   window.removeEventListener('resize', applyResponsivePanels)
   window.removeEventListener('keydown', onSaveShortcut)
+  window.removeEventListener('beforeunload', onBeforeUnload)
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   if (maximized.value && document.fullscreenElement) document.exitFullscreen().catch(() => {})
   editorInstance = null
@@ -3214,6 +3500,10 @@ onUnmounted(() => {
 }
 .enote-desk-page.is-current {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 8px 22px rgba(0, 0, 0, 0.12);
+}
+/* Ctrl+A: the other pages' writing drawn as selected, like the open page's */
+.enote-desk.is-all-selected .enote-desk-page:not(.is-current) .enote-doc {
+  background: rgba(59, 63, 201, 0.2);
 }
 .enote-desk-page.is-hidden-page {
   opacity: 0.75;
