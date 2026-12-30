@@ -26,17 +26,15 @@ function collectTextNodes(container: Node): Text[] {
 // offsets relative to `container`, by summing the length of every text node before the range's
 // boundaries.
 export function rangeToOffsets(container: HTMLElement, range: Range): { start: number; end: number } | null {
-  const nodes = collectTextNodes(container)
-  let pos = 0
-  let start = -1
-  let end = -1
-  for (const node of nodes) {
-    if (start === -1 && node === range.startContainer) start = pos + range.startOffset
-    if (node === range.endContainer) end = pos + range.endOffset
-    pos += node.textContent?.length ?? 0
-  }
-  if (start === -1 || end === -1 || end <= start) return null
-  return { start, end }
+  // Measured with ranges, not by matching text nodes: a double or triple click often ends on an
+  // element (the start of the next paragraph), not inside a piece of text
+  if (!container.contains(range.startContainer) || !container.contains(range.endContainer)) return null
+  const before = document.createRange()
+  before.selectNodeContents(container)
+  before.setEnd(range.startContainer, range.startOffset)
+  const start = before.toString().length
+  const end = start + range.toString().length
+  return end > start ? { start, end } : null
 }
 
 // Wraps each [start_offset, end_offset) span in a <mark>, splitting text nodes as needed.
@@ -88,10 +86,10 @@ export function applyHighlights(container: HTMLElement, highlights: StoredHighli
   }
 }
 
-// Un-highlights a single mark by id, replacing it with its own plain text - used when a student
-// clicks an existing highlight to remove it, without needing to re-render the whole page.
+// Un-highlights by id, replacing each of its marks (one per piece of text it runs over: a bold word
+// inside it makes three) with plain text, without needing to re-render the whole page.
 export function removeHighlightMark(container: HTMLElement, highlightId: number): void {
-  const mark = container.querySelector(`mark[data-highlight-id="${highlightId}"]`)
-  if (!mark?.parentNode) return
-  mark.replaceWith(document.createTextNode(mark.textContent ?? ''))
+  for (const mark of container.querySelectorAll(`mark[data-highlight-id="${highlightId}"]`)) {
+    mark.replaceWith(document.createTextNode(mark.textContent ?? ''))
+  }
 }

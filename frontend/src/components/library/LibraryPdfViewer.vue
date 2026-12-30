@@ -238,7 +238,20 @@
               class="max-w-full max-h-full transition-shadow duration-300 hover:drop-shadow-2xl"
               @flip="onFlip"
               @orientation="bookOrientation = $event"
-            />
+            >
+              <!-- The page's own words, invisible over its picture, so a word can be selected and
+                   explained. Copying follows the book's download setting. -->
+              <template v-if="tusomeAiEnabled" #over-page="{ index, width, height }">
+                <PdfTextLayer
+                  :doc="pdfDoc"
+                  :page="index + 1"
+                  :width="width"
+                  :height="height"
+                  :trim="pageTrim"
+                  @copy="guardCopy"
+                />
+              </template>
+            </BookFlipbook>
           </div>
 
         </div>
@@ -366,15 +379,29 @@
         </button>
       </div>
     </template>
+
+    <!-- Words selected on a page: Tusome AI offers to explain them. In here, not on the page's
+         body, so both still show when the book is full screen. -->
+    <template v-if="tusomeAiEnabled">
+      <SelectionAiPopup
+        v-if="selected"
+        :rect="selected.rect"
+        :text="wordsOf(selected.text)"
+        :assistant="assistantName"
+        @explain="explainSelection"
+        @close="clearSelection"
+      />
+      <AiTutorDrawer ref="tutor" />
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { extractPrintedToc } from '@/utils/pdfPrintedToc'
-import { measurePageTrim } from '@/utils/pdfMargins'
+import { measurePageTrim, type PageTrim } from '@/utils/pdfMargins'
 import UnfoldingNote from '@/components/common/UnfoldingNote.vue'
 import { useSummaryColor, isSummaryColor, type SummaryColor } from '@/composables/useSummaryColor'
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { usePdfRenderer } from '@/composables/usePdfRenderer'
 import { useLibraryReadingTracker } from '@/composables/useLibraryReadingTracker'
 import type { LibraryBook } from '@/types/library'
@@ -384,6 +411,11 @@ import { useAuthStore } from '@/stores/auth'
 import { useReadModeStore } from '@/stores/readMode'
 import axios from 'axios'
 import BookFlipbook from '@/components/common/BookFlipbook.vue'
+import PdfTextLayer from '@/components/library/PdfTextLayer.vue'
+import SelectionAiPopup from '@/components/tusomeAi/SelectionAiPopup.vue'
+import AiTutorDrawer from '@/components/tusomeAi/AiTutorDrawer.vue'
+import { tusomeAiEnabled, tusomeAiName } from '@/utils/tusomeAi'
+import { textAround, useReadingSelection } from '@/composables/useReadingSelection'
 
 // withNotes: the student's private per-page notes. notesBase: where they're stored - the eLibrary's
 // by default; the Item Bank reader passes its own (/student/itembank/{id}).
@@ -426,6 +458,49 @@ useLibraryReadingTracker({
   page: currentPage,
   totalPages
 })
+
+// Tusome AI: explain the words selected on a page (PdfTextLayer makes them selectable). Only the
+// selection, the words around it and which book and page it is are sent.
+const pageTrim = shallowRef<PageTrim | null>(null)
+const tutor = ref<InstanceType<typeof AiTutorDrawer> | null>(null)
+const assistantName = computed(() => tusomeAiName(authStore.userRole))
+const { selected, clear: clearSelection } = useReadingSelection({
+  pageOf: node => {
+    const el = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>('.pdf-text')
+    return el && viewerRef.value?.contains(el) ? { page: Number(el.dataset.page), el } : null
+  },
+  enabled: () => tusomeAiEnabled,
+})
+// Printed lines: a word split by a hyphen at the end of a line is one word again
+const wordsOf = (text: string) => text.replace(/(\p{L})-\s*\n\s*(\p{Ll})/gu, '$1$2').replace(/\s+/g, ' ').trim()
+
+async function explainSelection(mode: 'explain' | 'simpler' | 'example') {
+  if (!selected.value) return
+  const { page, text } = selected.value
+  const words = wordsOf(text).slice(0, 3000)
+  clearSelection()
+  let around = words
+  try {
+    const content = await (await pdfDoc.value.getPage(page)).getTextContent()
+    around = textAround(wordsOf(content.items.map((i: any) => (i.str ?? '') + (i.hasEOL ? '\n' : '')).join('')), words)
+  } catch { /* the selection on its own still explains well */ }
+  tutor.value?.explain({
+    mode,
+    selection: words,
+    context: around,
+    meta: {
+      kind: 'library',
+      title: props.book.title,
+      subject: props.book.subject_name ?? null,
+      class_level: props.book.class_group_name ?? props.book.class_name ?? null,
+      page,
+    },
+  })
+}
+
+// A book whose teacher switched downloading off isn't copied out page by page either
+const guardCopy = (e: ClipboardEvent) => { if (!props.book.allow_download) e.preventDefault() }
+watch(currentPage, () => { if (selected.value) clearSelection() })
 
 const teacherName = computed(() => {
   if (!props.book.teacher_first_name) return ''
@@ -788,6 +863,7 @@ async function prepareBook() {
   // and then cut to the printed area, so the trimmed page keeps its sharpness.
   const trim = window.innerWidth < 768 ? await measurePageTrim(pdfDoc.value, totalPages.value).catch(() => null) : null
   if (trim) scale.value = Math.min(4, scale.value / (1 - trim.left - trim.right))
+  pageTrim.value = trim
   const fullPages = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
   const totalCount = totalPages.value
   const done = new Array<boolean>(totalCount).fill(false)

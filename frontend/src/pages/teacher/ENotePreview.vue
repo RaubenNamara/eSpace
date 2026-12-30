@@ -633,7 +633,6 @@
                           :ref="el => setPageContentRef(el, page.id)"
                           @mousedown.stop
                           @touchstart.stop
-                          @mouseup="onContentMouseUp(page.id)"
                           @click="onContentClick(page.id, $event)"
                           v-html="formatContent(page.content)"
                         ></div>
@@ -721,39 +720,6 @@
                 class="absolute inset-0 pointer-events-none z-10 mix-blend-multiply"
                 :class="READING_TINTS.find(t => t.value === readingTint)?.class"
               ></div>
-
-              <!-- Highlight color picker - appears near a text selection while in student mode. -->
-              <div
-                v-if="highlightPopup"
-                class="fixed z-50 flex items-center gap-1 bg-white dark:bg-gray-800 rounded-full shadow-xl border border-gray-200 dark:border-gray-700 px-2 py-1.5 -translate-x-1/2 -translate-y-[calc(100%+8px)]"
-                :style="{ left: `${highlightPopup.x}px`, top: `${highlightPopup.y}px` }"
-              >
-                <template v-if="isStudentMode">
-                  <button
-                    v-for="color in HIGHLIGHT_COLORS"
-                    :key="color"
-                    @click="pickHighlightColor(color)"
-                    class="w-6 h-6 rounded-full border-2 border-white dark:border-gray-800 shadow ring-1 ring-black/10 hover:scale-110 transition-transform"
-                    :class="HIGHLIGHT_SWATCH_CLASS[color]"
-                    :title="`Highlight ${color}`"
-                  ></button>
-                </template>
-                <!-- Ask Tusome AI's tutor about the selected text (components/tusomeAi/AiTutorDrawer) -->
-                <template v-if="tusomeAiEnabled">
-                  <span v-if="isStudentMode" class="w-px h-5 bg-gray-200 dark:bg-gray-600 mx-1" aria-hidden="true"></span>
-                  <button
-                    type="button"
-                    @click="explainSelection"
-                    class="flex items-center gap-1.5 h-7 pl-2 pr-3 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap"
-                    :title="`Explain the selected text with ${tusomeAiAssistant}`"
-                  >
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />
-                    </svg>
-                    Explain with {{ tusomeAiAssistant }}
-                  </button>
-                </template>
-              </div>
               </div>
             </div>
 
@@ -1115,7 +1081,22 @@
     @close="qaOpen = false"
     @count="n => (qaCount = n)"
   />
-  <!-- Tusome AI's tutor, opened by "Explain with ..." in the selection pop-up -->
+  <!-- Words selected on a page, or a highlight that was tapped: Tusome AI offers to explain them,
+       and a student can highlight them. Out here because the book is inside a zoom (a CSS
+       transform), which would put it in the wrong place. -->
+  <SelectionAiPopup
+    v-if="aiBox && (tusomeAiEnabled || isStudentMode)"
+    :rect="aiBox.rect"
+    :text="oneLine(aiBox.text)"
+    :assistant="tusomeAiEnabled ? tusomeAiAssistant : undefined"
+    :colors="isStudentMode && !aiBox.highlightId ? HIGHLIGHT_CHOICES : undefined"
+    :removable="isStudentMode && !!aiBox.highlightId"
+    @explain="explainSelection"
+    @color="pickHighlightColor"
+    @remove="removeHighlight"
+    @close="closeAiBox"
+  />
+  <!-- Tusome AI's tutor, opened from that box and by AI Explainer on each page -->
   <AiTutorDrawer v-if="tusomeAiEnabled" ref="tusomeTutor" />
 </template>
 
@@ -1126,7 +1107,7 @@ import AppIcon from '@/components/common/AppIcon.vue'
 import TopicQuestions from '@/components/enotes/TopicQuestions.vue'
 import ExplainItBack from '@/components/enotes/ExplainItBack.vue'
 import PagePractice from '@/components/enotes/PagePractice.vue'
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useToastStore } from '@/stores/toast'
 import { downloadENoteBookPdf } from '@/utils/enoteBookPdf'
@@ -1143,6 +1124,8 @@ import { READ_STYLES, useReadStyle, type NotesStyle } from '@/composables/useNot
 import { applyHighlights, rangeToOffsets, removeHighlightMark, type StoredHighlight } from '@/utils/textHighlight'
 import AITutorPlayer from '@/components/enotes/AITutorPlayer.vue'
 import AiTutorDrawer from '@/components/tusomeAi/AiTutorDrawer.vue'
+import SelectionAiPopup from '@/components/tusomeAi/SelectionAiPopup.vue'
+import { textAround, useReadingSelection } from '@/composables/useReadingSelection'
 import PageExplainButton from '@/components/tusomeAi/PageExplainButton.vue'
 import { tusomeAiEnabled, tusomeAiName } from '@/utils/tusomeAi'
 import { useAuthStore } from '@/stores/auth'
@@ -1498,7 +1481,7 @@ const HIGHLIGHT_SWATCH_CLASS: Record<string, string> = {
 }
 const pageHighlights = ref<Record<number, StoredHighlight[]>>({})
 const pageContentRefs: Record<number, HTMLElement> = {}
-const highlightPopup = ref<{ pageId: number; x: number; y: number; range: Range } | null>(null)
+const HIGHLIGHT_CHOICES = HIGHLIGHT_COLORS.map(value => ({ value, swatch: HIGHLIGHT_SWATCH_CLASS[value] }))
 
 const setPageContentRef = (el: Element | { $el?: Element } | null, pageId: number) => {
   const node = el && '$el' in el ? el.$el : el
@@ -1511,39 +1494,60 @@ const setPageContentRef = (el: Element | { $el?: Element } | null, pageId: numbe
   }
 }
 
-const onContentMouseUp = (pageId: number) => {
-  if (!isStudentMode.value && !tusomeAiEnabled) return
-  const selection = window.getSelection()
-  if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
-    highlightPopup.value = null
-    return
-  }
-  const range = selection.getRangeAt(0)
-  const container = pageContentRefs[pageId]
-  if (!container || !container.contains(range.commonAncestorContainer)) return
-  const rect = range.getBoundingClientRect()
-  if (rect.width === 0 && rect.height === 0) return
-  highlightPopup.value = { pageId, x: rect.left + rect.width / 2, y: rect.top, range: range.cloneRange() }
+// The words the reader has selected (mouse, finger or keyboard)
+const { selected, clear: clearSelection } = useReadingSelection({
+  pageOf: node => {
+    for (const [id, el] of Object.entries(pageContentRefs)) if (el.isConnected && el.contains(node)) return { page: Number(id), el }
+    return null
+  },
+  enabled: () => isStudentMode.value || tusomeAiEnabled,
+})
+// A highlight that was tapped or just made, which stays put when the selection goes
+interface OpenHighlight { page: number; text: string; rect: DOMRect; highlightId: number }
+const openHighlight = shallowRef<OpenHighlight | null>(null)
+const aiBox = computed(() => {
+  if (openHighlight.value) return openHighlight.value
+  return selected.value ? { ...selected.value, highlightId: 0 } : null
+})
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
+const closeAiBox = () => {
+  openHighlight.value = null
+  clearSelection()
 }
+watch(selected, s => { if (s) openHighlight.value = null })
+
+const showHighlight = (pageId: number, highlightId: number) => {
+  const marks = [...(pageContentRefs[pageId]?.querySelectorAll<HTMLElement>(`mark[data-highlight-id="${highlightId}"]`) ?? [])]
+  if (!marks.length) return
+  openHighlight.value = { page: pageId, text: marks.map(m => m.textContent ?? '').join(''), rect: marks[0].getBoundingClientRect(), highlightId }
+}
+// Pressing anywhere else, scrolling or turning the page puts a tapped highlight's box away
+const dismissHighlight = (e: Event) => {
+  if (openHighlight.value && !(e.target instanceof Element && e.target.closest('[role="dialog"]'))) openHighlight.value = null
+}
+onMounted(() => {
+  window.addEventListener('pointerdown', dismissHighlight, true)
+  window.addEventListener('scroll', dismissHighlight, true)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('pointerdown', dismissHighlight, true)
+  window.removeEventListener('scroll', dismissHighlight, true)
+})
 
 // Tusome AI's tutor beside the reader: the selected text, the text around it on its page, and
 // which eNote and page it is from. Nothing else is sent.
 const tusomeTutor = ref<InstanceType<typeof AiTutorDrawer> | null>(null)
 const tusomeAiAssistant = computed(() => tusomeAiName(useAuthStore().userRole))
-const explainSelection = () => {
-  if (!highlightPopup.value) return
-  const { pageId, range } = highlightPopup.value
-  const selection = range.toString().replace(/\s+/g, ' ').trim()
-  highlightPopup.value = null
-  window.getSelection()?.removeAllRanges()
+const explainSelection = (mode: 'explain' | 'simpler' | 'example') => {
+  if (!aiBox.value) return
+  const { page: pageId, text } = aiBox.value
+  const selection = oneLine(text)
+  closeAiBox()
   if (!selection) return
-  const full = (pageContentRefs[pageId]?.innerText ?? selection).replace(/\s+/g, ' ')
-  const at = Math.max(0, full.indexOf(selection.slice(0, 60)))
-  const context = full.slice(Math.max(0, at - 1500), at + selection.length + 1500)
   tusomeTutor.value?.explain({
-    mode: 'explain',
+    mode,
     selection: selection.slice(0, 3000),
-    context,
+    context: textAround(pageContentRefs[pageId]?.innerText ?? selection, selection),
     meta: {
       kind: 'enote',
       title: topic.value?.title ?? '',
@@ -1580,11 +1584,10 @@ const explainPage = (page: { id: number; content?: string | null }, number: numb
 }
 
 const pickHighlightColor = async (color: string) => {
-  if (!highlightPopup.value) return
-  const { pageId, range } = highlightPopup.value
+  if (!selected.value) return
+  const { page: pageId, range } = selected.value
   const container = pageContentRefs[pageId]
-  highlightPopup.value = null
-  window.getSelection()?.removeAllRanges()
+  clearSelection()
   if (!container) return
   const offsets = rangeToOffsets(container, range)
   if (!offsets) return
@@ -1598,24 +1601,34 @@ const pickHighlightColor = async (color: string) => {
       const newHighlight: StoredHighlight = { id: response.data.data.id, start_offset: offsets.start, end_offset: offsets.end, color }
       pageHighlights.value[pageId] = [...(pageHighlights.value[pageId] || []), newHighlight]
       applyHighlights(container, [newHighlight])
+      // the box stays, now offering to explain what was highlighted
+      if (tusomeAiEnabled && newHighlight.id) showHighlight(pageId, newHighlight.id)
     }
   } catch {
     // best-effort - losing one highlight isn't worth surfacing an error over
   }
 }
 
-const onContentClick = async (pageId: number, event: MouseEvent) => {
+// A tapped highlight opens the box: explain it, or take it off
+const onContentClick = (pageId: number, event: MouseEvent) => {
   const target = event.target as HTMLElement
   if (!target.classList?.contains('student-highlight')) return
+  if (!window.getSelection()?.isCollapsed) return // the end of a drag over it
   const highlightId = Number(target.dataset.highlightId)
-  if (!highlightId) return
-  const container = pageContentRefs[pageId]
+  if (highlightId) showHighlight(pageId, highlightId)
+}
+
+const removeHighlight = async () => {
+  if (!openHighlight.value) return
+  const { page: pageId, highlightId } = openHighlight.value
+  openHighlight.value = null
   try {
     await axios.delete(`${API_BASE}/student/enotes/highlights/${highlightId}`)
   } catch {
     return
   }
   pageHighlights.value[pageId] = (pageHighlights.value[pageId] || []).filter(h => h.id !== highlightId)
+  const container = pageContentRefs[pageId]
   if (container) removeHighlightMark(container, highlightId)
 }
 
@@ -2438,6 +2451,7 @@ const hideBrokenImages = (e: Event) => {
 }
 
 watch(currentPage, (page) => {
+  if (aiBox.value) closeAiBox()
   if (page) visitedPageIds.value.add(page.id)
   showTutorPanel.value = false
 }, { immediate: true })

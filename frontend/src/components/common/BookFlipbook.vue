@@ -34,6 +34,21 @@
       :style="{ left: `${box.left + box.width / 2 - 28}px`, top: `${box.top}px`, height: `${box.height}px` }"
     ></div>
 
+    <!-- Image mode: something laid exactly over each page on show (the eLibrary's selectable
+         words). Gone while a page is turning. -->
+    <template v-if="mode === 'image' && $slots['over-page'] && !turning && !bundle">
+      <div
+        v-for="slot in pagesOnShow"
+        :key="slot.index"
+        class="book-over-page"
+        :style="{ left: `${slot.left}px`, top: `${slot.top}px`, width: `${slot.width}px`, height: `${slot.height}px` }"
+        @mousedown.capture="passEdgePress"
+        @touchstart.capture.passive="passEdgePress"
+      >
+        <slot name="over-page" :index="slot.index" :width="slot.width" :height="slot.height" />
+      </div>
+    </template>
+
     <!-- A far jump turns a whole bundle of pages at once: several sheets hinged at the spine swing
          over together, slightly fanned, instead of the new page just appearing. -->
     <div v-if="bundle" class="page-bundle" :style="bundle.frame">
@@ -198,9 +213,11 @@ function bookBounds(): DOMRect | null {
     const base = el.getBoundingClientRect()
     const r = (flip as any).getRender().getRect()
     const portrait = flip.getOrientation() === 'portrait'
-    const left = base.left + r.left + (portrait ? r.pageWidth : 0)
-    const width = portrait ? r.pageWidth : r.pageWidth * 2
-    return new DOMRect(left, base.top + r.top, width, r.height)
+    // page-flip measures without the reader's zoom (a CSS transform); the screen has it
+    const zoomed = el.offsetWidth ? base.width / el.offsetWidth : 1
+    const left = base.left + (r.left + (portrait ? r.pageWidth : 0)) * zoomed
+    const width = (portrait ? r.pageWidth : r.pageWidth * 2) * zoomed
+    return new DOMRect(left, base.top + r.top * zoomed, width, r.height * zoomed)
   } catch {
     return el.getBoundingClientRect()
   }
@@ -251,7 +268,9 @@ function measure() {
     return
   }
   const rr = root.getBoundingClientRect()
-  box.value = { left: b.left - rr.left, top: b.top - rr.top, width: b.width, height: b.height }
+  // in this component's own pixels: what is placed with it is zoomed along with the book
+  const z = root.offsetWidth ? rr.width / root.offsetWidth : 1
+  box.value = { left: (b.left - rr.left) / z, top: (b.top - rr.top) / z, width: b.width / z, height: b.height / z }
   try {
     pageTotal.value = flip?.getPageCount() ?? 0
     pageCurrent.value = flip?.getCurrentPageIndex() ?? 0
@@ -259,6 +278,44 @@ function measure() {
     // not ready yet
   }
 }
+// A page is being turned (or folded by its corner)
+const turning = ref(false)
+
+// The pages in view and where each one lies. In a spread the cover stands alone on the right, and
+// a lone last page on the left; page-flip reports a spread by its left page.
+const pagesOnShow = computed(() => {
+  const b = box.value
+  const total = pageTotal.value
+  if (!b || !total) return []
+  const at = pageCurrent.value
+  if (!spread.value) return [{ index: at, left: b.left, top: b.top, width: b.width, height: b.height }]
+  const half = b.width / 2
+  const on = (index: number, right: boolean) => ({ index, left: b.left + (right ? half : 0), top: b.top, width: half, height: b.height })
+  if (props.showCover && at === 0) return [on(0, true)]
+  return at + 1 < total ? [on(at, false), on(at + 1, true)] : [on(at, false)]
+})
+
+// What lies over a page must not take the presses that turn it: one on a corner (or a finger at
+// the outer edge) is passed on to the book underneath.
+function passEdgePress(e: MouseEvent | TouchEvent) {
+  const canvas = hostRef.value?.querySelector('.stf__canvas')
+  const r = bookBounds()
+  const x = pointX(e)
+  if (!canvas || !r || x === null) return
+  if ('touches' in e) {
+    const zone = edgeZone(r.width)
+    if (x - r.left > zone && r.right - x > zone) return
+    try {
+      canvas.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [...e.touches], targetTouches: [...e.targetTouches], changedTouches: [...e.changedTouches] }))
+    } catch { /* a browser that can't make one: the Next button still turns the page */ }
+    return
+  }
+  if (e.button !== 0 || !inCorner(x, e.clientY, r.left, r.top, r.width, r.height)) return
+  e.preventDefault()
+  e.stopPropagation()
+  canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: x, clientY: e.clientY, button: 0 }))
+}
+
 const measureSoon = () => requestAnimationFrame(() => requestAnimationFrame(measure))
 
 const stackWidth = (share: number) => (!box.value || share <= 0 ? 0 : Math.max(2, Math.round(share * MAX_STACK)))
@@ -508,6 +565,11 @@ function build() {
     spread.value = e.data !== 'portrait'
     emit('orientation', e.data === 'portrait' ? 'portrait' : 'landscape')
     measureSoon()
+  })
+  turning.value = false
+  flip.on('changeState', (e) => {
+    // resting on a corner only lifts it (fold_corner)
+    turning.value = (e.data as unknown as string) === 'flipping' || (e.data as unknown as string) === 'user_fold'
   })
   measureSoon()
   setTimeout(measure, 400)
@@ -792,6 +854,12 @@ defineExpose({ flipNext, flipPrev, turnToPage, getCurrentPageIndex, rebuild, set
 .dark .book-board {
   background: #141b33;
   border-color: #0b1024;
+}
+
+.book-over-page {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
 }
 
 /* The fold at the spine: the pages darken as they curve into the binding */

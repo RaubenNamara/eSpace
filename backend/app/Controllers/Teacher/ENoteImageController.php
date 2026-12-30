@@ -230,7 +230,7 @@ class ENoteImageController extends Controller
     // the move_uploaded_file() comment above) and already-small images are left untouched.
     private function resizeAndCompress(string $filepath, string $mimeType): void
     {
-        if (!extension_loaded('gd') || $mimeType === 'image/gif') {
+        if (!extension_loaded('gd') || $mimeType === 'image/gif' || \eSpace\App\Support\ENoteImages::isAnimated($filepath)) {
             return;
         }
 

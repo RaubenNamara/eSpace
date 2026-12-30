@@ -153,15 +153,23 @@ export function watchPictureVideos(root: HTMLElement, io: IntersectionObserver):
   root.querySelectorAll<HTMLVideoElement>('video.enote-gif').forEach(v => io.observe(v))
 }
 export function pictureVideoObserver(): IntersectionObserver {
-  return new IntersectionObserver((entries) => {
+  const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       const v = e.target as HTMLVideoElement
       if (e.isIntersecting) {
         if (v.preload === 'none') v.preload = 'auto'
-        v.play().catch(() => {})
+        v.muted = true
+        v.play().catch((err: unknown) => {
+          // Phones saving battery or data refuse to start videos, which left the GIF standing still.
+          // A GIF itself always plays. (AbortError only means its page was turned first.)
+          if ((err as DOMException | null)?.name === 'AbortError') return
+          io.unobserve(v)
+          onPictureError({ target: v } as unknown as Event)
+        })
       } else {
         v.pause()
       }
     }
   })
+  return io
 }

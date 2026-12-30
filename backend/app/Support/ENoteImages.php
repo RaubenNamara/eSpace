@@ -70,7 +70,13 @@ final class ENoteImages
         $json = self::fastDir() . '/' . self::flat($rel) . '.json';
         if (is_file($json) && filemtime($json) >= filemtime($src)) {
             $m = json_decode((string) file_get_contents($json), true);
-            if (is_array($m)) {
+            // facts from before 'anim' was kept: a moving picture taken for a still one is made again
+            if (is_array($m) && (isset($m['anim']) || !empty($m['video']) || empty($m['widths']))) {
+                return $m;
+            }
+            if (is_array($m) && !self::isAnimated($src)) {
+                $m['anim'] = false;
+                @file_put_contents($json, json_encode($m), LOCK_EX);
                 return $m;
             }
         }
@@ -113,12 +119,12 @@ final class ENoteImages
         imagesavealpha($img, true);
 
         $base = self::fastDir() . '/' . self::flat($rel);
-        $animated = $mime === 'image/gif' && self::isAnimatedGif($src);
-        $meta = ['w' => $w, 'h' => $h, 'alpha' => $mime !== 'image/jpeg', 'ph' => self::preview($img, $w, $h), 'widths' => [], 'video' => false];
+        $animated = $mime !== 'image/jpeg' && self::isAnimated($src);
+        $meta = ['w' => $w, 'h' => $h, 'alpha' => $mime !== 'image/jpeg', 'ph' => self::preview($img, $w, $h), 'widths' => [], 'video' => false, 'anim' => $animated];
 
         if ($animated) {
             // the moving picture as a looping video, and its first frame to show until it plays
-            if (self::gifToMp4($src, $base . '.mp4')) {
+            if ($mime === 'image/gif' && self::gifToMp4($src, $base . '.mp4')) {
                 $meta['video'] = true;
                 imagewebp($img, $base . '.poster.webp', self::WEBP_QUALITY);
             }
@@ -175,11 +181,52 @@ final class ENoteImages
         return $bytes !== '' ? 'data:image/webp;base64,' . base64_encode($bytes) : null;
     }
 
-    private static function isAnimatedGif(string $file): bool
+    /**
+     * Whether a picture moves: a GIF of more than one frame, or an animated WebP or PNG (what many
+     * websites really give for a "GIF"). A copy of one would be its first frame, standing still.
+     */
+    public static function isAnimated(string $file): bool
     {
-        $data = (string) @file_get_contents($file);
-        // more than one graphic-control block followed by an image = more than one frame
-        return preg_match_all('#\x00\x21\xF9\x04.{4}\x00(\x2C|\x21)#s', $data) > 1;
+        $d = (string) @file_get_contents($file);
+        if (str_starts_with($d, 'RIFF') && substr($d, 8, 4) === 'WEBP') {
+            return substr($d, 12, 4) === 'VP8X' && (ord($d[20] ?? "\0") & 0x02) !== 0;
+        }
+        if (str_starts_with($d, "\x89PNG")) {
+            $at = strpos($d, 'acTL');
+            return $at !== false && $at < (strpos($d, 'IDAT') ?: 0);
+        }
+        return str_starts_with($d, 'GIF8') && self::gifFrames($d) > 1;
+    }
+
+    /** Frames in a GIF, counted block by block (stops at the second) */
+    private static function gifFrames(string $d): int
+    {
+        $n = strlen($d);
+        $palette = fn (int $flags): int => $flags & 0x80 ? 3 * (2 << ($flags & 7)) : 0;
+        if ($n < 13) {
+            return 0;
+        }
+        $i = 13 + $palette(ord($d[10]));
+        $frames = 0;
+        while ($i < $n && $frames < 2) {
+            $block = ord($d[$i]);
+            if ($block === 0x2C) { // a picture: its place, its colours, then its data
+                if ($i + 10 >= $n) {
+                    break;
+                }
+                $frames++;
+                $i += 11 + $palette(ord($d[$i + 9]));
+            } elseif ($block === 0x21) { // an extension (delay, loop, comment)
+                $i += 2;
+            } else {
+                break; // the end
+            }
+            while ($i < $n && ($size = ord($d[$i])) > 0) {
+                $i += $size + 1;
+            }
+            $i++;
+        }
+        return $frames;
     }
 
     public static function ffmpeg(): ?string
