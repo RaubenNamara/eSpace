@@ -1281,14 +1281,8 @@ class ENoteController extends Controller
         }
 
         try {
-            $sql = "UPDATE enote_topics SET deleted_at = NOW() WHERE id = :id";
-            $stmt = $db->prepare($sql);
-            $stmt->execute(['id' => $id]);
-
-            // Also soft delete pages
-            $sql = "UPDATE enote_pages SET deleted_at = NOW() WHERE topic_id = :topic_id";
-            $stmt = $db->prepare($sql);
-            $stmt->execute(['topic_id' => $id]);
+            // the topic and the pages still in it, together
+            \eSpace\App\Support\ENotePages::deleteTopics($db, [(int) $id]);
 
             // a deleted copy's stream(s) lose the group's LOA/AOI
             ENoteAssessmentReach::trySync($db, $id);
@@ -1633,14 +1627,9 @@ class ENoteController extends Controller
         }
 
         $db = $this->getDb();
-        $placeholders = implode(',', array_fill(0, count($ids), '?'));
 
         try {
-            $stmt = $db->prepare("UPDATE enote_topics SET deleted_at = NOW() WHERE id IN ($placeholders)");
-            $stmt->execute($ids);
-
-            $stmt = $db->prepare("UPDATE enote_pages SET deleted_at = NOW() WHERE topic_id IN ($placeholders)");
-            $stmt->execute($ids);
+            \eSpace\App\Support\ENotePages::deleteTopics($db, $ids);
 
             foreach ($ids as $topicId) {
                 ENoteAssessmentReach::trySync($db, (int) $topicId);

@@ -126,7 +126,7 @@ class TeacherRemovalService
                     // their pages, so nothing of the topic can be reached by id either
                     $pageIds = array_map('intval', $db->query("SELECT id FROM enote_pages WHERE topic_id IN ({$in}) AND deleted_at IS NULL")->fetchAll(PDO::FETCH_COLUMN));
                     if ($pageIds) {
-                        $db->exec('UPDATE enote_pages SET deleted_at = NOW() WHERE id IN (' . implode(',', $pageIds) . ')');
+                        \eSpace\App\Support\ENotePages::deletePagesOf($db, $ids);
                         $items['enote_pages'] = $pageIds;
                     }
                 }

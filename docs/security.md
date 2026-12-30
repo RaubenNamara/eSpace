@@ -162,17 +162,11 @@ If a secret is ever committed:
 - **New:** CI runs `composer audit` (PHP) and `npm audit --omit=dev` (the site's packages) on every push. It fails on critical issues and prints the rest.
 - **New:** `frontend/package-lock.json` is now committed. It was ignored before, so installs weren't pinned to exact, checksummed versions.
 - **New (28 Dec):** updated DOMPurify 3.5.2 (it had a sanitizer bypass, and it's our XSS defence), CKEditor 48.5.3, and es-toolkit 1.54 inside CKEditor (an `overrides` entry in package.json; it had a code-injection bug). Also axios 1.23.0, ws, follow-redirects, markdown-it and others. Known problems in the packages the site ships went from **81 to 14**.
-- The 14 left, and why they can wait:
-  - `jsdom`/`parse5` (inside fabric), `unzipper`/`uuid` (inside exceljs) and `image-size` (inside pptxgenjs) only matter when those libraries run under Node.js on a server; in the browser those parts never run.
-  - `htmlparser2`/`domutils`/`css-select` (inside the Word export) can be slowed down by a crafted document, but they only ever read the teacher's own page.
-  - `xlsx` is the one worth fixing (below).
-- **To do: `xlsx` (SheetJS 0.18.5)** has known prototype-pollution and ReDoS bugs, and the npm copy is abandoned. SheetJS publishes fixed versions from its own site:
-
-  ```
-  npm install https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
-  ```
-
-  Then test learner/teacher import, marksheets and the practical Sheet/Database editors.
+- **New (30 Dec):** `xlsx` (SheetJS) moved from the abandoned npm copy, 0.18.5, to the fixed 0.20.3 from SheetJS's own site (prototype pollution and ReDoS). `unzipper`, `uuid` and `image-size` were raised with `overrides`, and the offline-page builder (workbox) was updated. Known problems in the packages the site ships went from **15 to 9**.
+- The 9 left, and why they can wait:
+  - `jsdom`/`parse5` (inside fabric) only run under Node.js on a server; in the browser those parts never run.
+  - `htmlparser2`/`domutils`/`css-select`/`html-minifier-terser` (inside the Word export) can be slowed down by a crafted document, but they only ever read the teacher's own page. The export pins these versions, so the fix has to come from its makers.
+- The build tools (`vite`, `vitest`) also have warnings. They never reach the live site, and the development server only listens on the developer's own computer. **Never run it with `--host`** until Vite is updated to 6.4.6 or later.
 - Tusome AI's frontend: 0 known problems (checked 28 Dec).
 
 ### XSS

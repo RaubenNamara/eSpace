@@ -53,7 +53,8 @@ if ! php $D/backend/scripts/update_schools.php run < /dev/null; then
 fi
 # what git has, so the health check can name files left behind on the server (cp never deletes)
 mkdir -p $D/backend/storage
-git ls-files backend/app backend/config backend/public backend/routes backend/scripts > $D/backend/storage/deploy-manifest.txt
+git ls-files backend/app backend/config backend/public backend/routes backend/scripts > $D/backend/storage/deploy-manifest.new
+mv -f $D/backend/storage/deploy-manifest.new $D/backend/storage/deploy-manifest.txt
 echo "HEALTH CHECK:"
 if ! php $D/backend/scripts/health.php < /dev/null; then
   echo "HEALTH NEEDS A LOOK - read the lines above."

@@ -333,11 +333,7 @@ class ENoteController extends Controller
         }
 
         try {
-            $stmt = $this->db->prepare("UPDATE enote_topics SET deleted_at = NOW() WHERE id = :id");
-            $stmt->execute(['id' => $id]);
-
-            $stmt = $this->db->prepare("UPDATE enote_pages SET deleted_at = NOW() WHERE topic_id = :topic_id");
-            $stmt->execute(['topic_id' => $id]);
+            \eSpace\App\Support\ENotePages::deleteTopics($this->db, [$id]);
 
             ENoteAssessmentReach::trySync($this->db, (int) $id);
 

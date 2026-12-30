@@ -42,7 +42,7 @@ No route pointed at any of them. The error log stayed clean after the move.
 
 **Why the files check matters.** A deploy copies files with `cp`, which never deletes anything. A file
 renamed or removed in git stays on the server. That is how the old lowercase `config.php` broke
-sign-in in December 2026. Each deploy writes `backend/storage/deploy-manifest.txt` (what git has).
+sign-in in December 2026. Each deploy, from cPanel or `deploy-live.ps1`, writes `backend/storage/deploy-manifest.txt` (what git has).
 The check names any PHP file on the server that is not in it. Delete such files by hand, after
 checking nothing uses them.
 

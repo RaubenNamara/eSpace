@@ -22,3 +22,7 @@ deployment:
     # every school's database updates (database/migrations), as the developer portal's Updates tab does;
     # a school that stops is recorded there. "|| true" so a stopped update never undoes the deploy.
     - php $DEPLOYPATH/backend/scripts/update_schools.php run || true
+    # what git has, so the health check can name files left behind on the server (cp never deletes);
+    # swapped in only when it was written whole, as deploy-live.ps1 also does
+    - /bin/mkdir -p $DEPLOYPATH/backend/storage
+    - git ls-files backend/app backend/config backend/public backend/routes backend/scripts > $DEPLOYPATH/backend/storage/deploy-manifest.new && test -s $DEPLOYPATH/backend/storage/deploy-manifest.new && /bin/mv -f $DEPLOYPATH/backend/storage/deploy-manifest.new $DEPLOYPATH/backend/storage/deploy-manifest.txt || true
