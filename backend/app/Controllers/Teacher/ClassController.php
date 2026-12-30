@@ -588,15 +588,17 @@ class ClassController extends Controller
             }
 
             // The subject, for the Class Learning Map link: the one the admin assigned this teacher
-            // to this stream, else the department's only subject
+            // to this stream in the department they are working in (they may teach others), else the
+            // department's only subject
             $subjectId = null;
             if ($teacherId) {
                 $stmt = $db->prepare(
                     "SELECT cs.subject_id FROM class_subjects cs
                      INNER JOIN terms t ON t.id = cs.term_id AND t.is_current = 1 AND t.deleted_at IS NULL
+                     INNER JOIN subjects s ON s.id = cs.subject_id AND s.department_id = ?
                      WHERE cs.class_id = ? AND cs.teacher_id = ? LIMIT 1"
                 );
-                $stmt->execute([$classId, $teacherId]);
+                $stmt->execute([$departmentId, $classId, $teacherId]);
                 $subjectId = $stmt->fetchColumn() ?: null;
             }
             if (!$subjectId && count($subjectIds) === 1) {

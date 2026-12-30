@@ -55,8 +55,23 @@ Q: How do I make someone an HOD?
 Keywords: add teacher, import teachers, spreadsheet, hod, head of department
 
 1. **People > Teachers**: add a teacher, or import teachers from a spreadsheet.
-2. **People > Assign Teachers**: assign teachers to departments, subjects and classes.
+2. **People > Assign Teachers**: choose the subjects and classes each teacher teaches. A teacher can have more than one subject.
 3. **People > HODs**: choose the HOD who leads each department.
+
+## Giving a teacher more than one subject
+Q: Can a teacher teach more than one subject?
+Q: How do I assign subjects to a teacher?
+Q: How do I add a second subject to a teacher?
+Q: How do I stop a teacher teaching a subject?
+Keywords: assign teachers, two subjects, many subjects, second subject, subject from another department, teaching assignment
+
+1. Open **People**, then **Assign Teachers**, and pick the teacher. The subjects they already teach show, each with its classes.
+2. Under **Add another subject**, choose the subject. It can be from any department.
+3. Tick the class streams they teach it in. Repeat for every subject they teach.
+4. Press **Save**. All the subjects are saved together.
+5. To take a subject away, press **Remove** on it, then **Save**.
+
+Tip: A subject from another department also adds the teacher to that department; their primary department stays the same. The teacher changes department at the top of their dashboard to work on the other subject. A class can have one teacher for each subject, so ticking a class another teacher has moves it to this one.
 
 ## Resetting someone's password
 Q: How do I reset a password?

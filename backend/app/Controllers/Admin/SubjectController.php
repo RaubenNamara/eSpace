@@ -52,6 +52,7 @@ class SubjectController extends Controller
             $db = \eSpace\Config\Database::getInstance();
             $rows = $db->query(
                 "SELECT s.id,
+                        (SELECT d.name FROM departments d WHERE d.id = s.department_id AND d.deleted_at IS NULL) AS department_name,
                         (SELECT COUNT(DISTINCT cs.class_id) FROM class_subjects cs WHERE cs.subject_id = s.id) AS classes_count,
                         (SELECT COUNT(DISTINCT cs.teacher_id) FROM class_subjects cs WHERE cs.subject_id = s.id AND cs.teacher_id IS NOT NULL) AS teachers_count,
                         (SELECT COUNT(*) FROM enote_topics t WHERE t.subject_id = s.id AND t.deleted_at IS NULL) AS enotes_count,
@@ -61,6 +62,7 @@ class SubjectController extends Controller
             $byId = array_column($rows, null, 'id');
             foreach ($subjects as &$subject) {
                 $r = $byId[$subject['id']] ?? [];
+                $subject['department_name'] = $r['department_name'] ?? null;
                 foreach (['classes_count', 'teachers_count', 'enotes_count', 'assessments_count'] as $k) {
                     $subject[$k] = (int) ($r[$k] ?? 0);
                 }

@@ -1,7 +1,7 @@
 <template>
   <div class="w-full">
     <div>
-      <PageHeader title="Assign teachers" description="Pick a teacher and a subject, then check every class stream they should teach it in. A teacher can only be assigned a subject that belongs to their own department." icon="teacher" accent="indigo">
+      <PageHeader title="Assign teachers" description="Pick a teacher, add every subject they teach, and tick the class streams for each. A teacher can teach more than one subject." icon="teacher" accent="indigo">
       </PageHeader>
 
       <!-- Toast Notification -->
@@ -62,54 +62,76 @@
             >
               {{ d.name }}<span v-if="d.is_primary" class="ml-1 opacity-70">(primary)</span>
             </span>
-            <span v-if="!selectedTeacher.departments?.length" class="text-sm text-red-600 dark:text-red-400">
-              No department assigned - assign one first under Teachers.
+            <span v-if="!selectedTeacher.departments?.length" class="text-sm text-gray-500 dark:text-gray-400">
+              None yet - they join the department of the first subject you give them.
             </span>
           </div>
         </div>
 
-        <!-- Step 2: Subject -->
-        <div v-if="selectedTeacher">
-          <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">2. Subject</label>
-          <select
-            v-model="selectedSubjectId"
-            @change="onSubjectChange"
-            :disabled="!eligibleSubjects.length"
-            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white disabled:opacity-50"
-          >
-            <option value="">Select a subject...</option>
-            <option v-for="s in eligibleSubjects" :key="s.id" :value="s.id">{{ s.name }}</option>
-          </select>
-          <p v-if="!eligibleSubjects.length" class="text-sm text-amber-600 dark:text-amber-400 mt-1">
-            None of this teacher's departments have a subject set up yet. Add one under Admin &rarr; Subjects.
-          </p>
-        </div>
+        <!-- Step 2: Subjects, each with its own classes -->
+        <div v-if="selectedTeacher && !assignmentsLoaded" class="text-sm text-gray-500 dark:text-gray-400">Loading what they teach...</div>
+        <div v-else-if="selectedTeacher" class="space-y-4">
+          <div>
+            <p class="text-sm font-semibold text-gray-700 dark:text-gray-300">2. Subjects and classes</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Ticking a class that another teacher has for the subject moves it to this teacher.</p>
+          </div>
 
-        <!-- Step 3: Classes -->
-        <div v-if="selectedSubjectId">
-          <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
-            3. Class streams ({{ selectedClassIds.length }} selected)
-          </label>
-          <div v-if="!groupedClasses.length" class="text-sm text-gray-500 dark:text-gray-400">No classes found.</div>
-          <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 max-h-96 overflow-y-auto pr-1">
-            <div v-for="group in groupedClasses" :key="group.key">
-              <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">
-                {{ group.name }} &middot; {{ group.level }}
-              </p>
-              <div class="flex flex-wrap gap-2">
-                <label
-                  v-for="cls in group.classes"
-                  :key="cls.id"
-                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border cursor-pointer text-sm transition-colors"
-                  :class="selectedClassIds.includes(cls.id)
-                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300'
-                    : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'"
-                >
-                  <input type="checkbox" :value="cls.id" v-model="selectedClassIds" class="rounded text-indigo-600 focus:ring-indigo-500" />
-                  {{ cls.stream_name || cls.name }}
-                </label>
+          <section v-for="d in drafts" :key="d.subjectId" class="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+            <div class="flex items-start justify-between gap-3 mb-3">
+              <div class="min-w-0">
+                <h3 class="font-semibold text-gray-900 dark:text-white">{{ subjectName(d.subjectId) }}</h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                  <template v-if="d.classIds.length">{{ d.classIds.length }} {{ d.classIds.length === 1 ? 'class' : 'classes' }} ticked</template>
+                  <template v-else-if="savedClassIds(d.subjectId).length">No classes ticked - they stop teaching it when you save</template>
+                  <template v-else>Tick the classes they teach it in</template>
+                </p>
+                <p v-if="joinsDepartment(d)" class="text-xs text-gray-500 dark:text-gray-400">Saving also adds them to the {{ joinsDepartment(d) }} department.</p>
+              </div>
+              <button
+                v-if="d.classIds.length || !savedClassIds(d.subjectId).length"
+                type="button"
+                class="text-sm font-semibold text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+                :aria-label="`Remove ${subjectName(d.subjectId)}`"
+                @click="removeSubject(d)"
+              >Remove</button>
+            </div>
+            <div v-if="!groupedClasses.length" class="text-sm text-gray-500 dark:text-gray-400">No classes found.</div>
+            <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+              <div v-for="group in groupedClasses" :key="group.key">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">{{ group.name }} &middot; {{ group.level }}</p>
+                <div class="flex flex-wrap gap-2">
+                  <label
+                    v-for="cls in group.classes"
+                    :key="cls.id"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border cursor-pointer text-sm transition-colors"
+                    :class="d.classIds.includes(cls.id)
+                      ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300'
+                      : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'"
+                  >
+                    <input type="checkbox" :value="cls.id" v-model="d.classIds" class="rounded text-indigo-600 focus:ring-indigo-500" />
+                    {{ cls.stream_name || cls.name }}
+                  </label>
+                </div>
               </div>
             </div>
+          </section>
+
+          <div>
+            <label for="add-subject" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">{{ drafts.length ? 'Add another subject' : 'Add a subject' }}</label>
+            <select
+              id="add-subject"
+              v-model="subjectToAdd"
+              @change="addSubject"
+              class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
+            >
+              <option value="">Select a subject...</option>
+              <optgroup v-if="subjectChoices.own.length" label="In their departments">
+                <option v-for="s in subjectChoices.own" :key="s.id" :value="s.id">{{ s.name }}</option>
+              </optgroup>
+              <optgroup v-if="subjectChoices.other.length" label="Other departments">
+                <option v-for="s in subjectChoices.other" :key="s.id" :value="s.id">{{ s.name }}</option>
+              </optgroup>
+            </select>
           </div>
         </div>
 
@@ -122,7 +144,7 @@
             :disabled="!canSave || saving"
             class="btn-primary"
           >
-            {{ saving ? 'Saving...' : 'Save Teaching Assignment' }}
+            {{ saving ? 'Saving...' : 'Save' }}
           </button>
         </div>
       </div>
@@ -198,6 +220,7 @@ interface SubjectRow {
   name: string
   code: string
   department_id: number | null
+  department_name?: string | null
 }
 
 interface ClassRow {
@@ -231,8 +254,11 @@ const terms = ref<TermRow[]>([])
 const currentAssignments = ref<AssignmentRow[]>([])
 
 const selectedTeacherId = ref<number | ''>('')
-const selectedSubjectId = ref<number | ''>('')
-const selectedClassIds = ref<number[]>([])
+// What the teacher teaches, as ticked on the page: one entry per subject
+interface SubjectDraft { subjectId: number; classIds: number[] }
+const drafts = ref<SubjectDraft[]>([])
+const subjectToAdd = ref<number | ''>('')
+const assignmentsLoaded = ref(false)
 
 const loading = ref(false)
 const saving = ref(false)
@@ -242,14 +268,36 @@ const errorMessage = ref('')
 
 const selectedTeacher = computed(() => teachers.value.find(t => t.id === selectedTeacherId.value) || null)
 
-const eligibleSubjects = computed(() => {
-  if (!selectedTeacher.value) return []
-  const deptIds = new Set((selectedTeacher.value.departments || []).map(d => d.id))
-  if (deptIds.size === 0 && selectedTeacher.value.department_id) {
-    deptIds.add(selectedTeacher.value.department_id)
-  }
-  return subjects.value.filter(s => s.department_id != null && deptIds.has(s.department_id))
+const teacherDepartmentIds = computed(() => {
+  const ids = new Set((selectedTeacher.value?.departments || []).map(d => d.id))
+  if (ids.size === 0 && selectedTeacher.value?.department_id) ids.add(selectedTeacher.value.department_id)
+  return ids
 })
+
+// The subjects still to add: the teacher's own departments first. One without a department can't be taught yet.
+const subjectChoices = computed(() => {
+  const left = subjects.value
+    .filter(s => s.department_id != null && !drafts.value.some(d => d.subjectId === s.id))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  return {
+    own: left.filter(s => teacherDepartmentIds.value.has(s.department_id!)),
+    other: left.filter(s => !teacherDepartmentIds.value.has(s.department_id!))
+  }
+})
+
+const subjectName = (id: number) =>
+  subjects.value.find(s => s.id === id)?.name || currentAssignments.value.find(a => a.subject_id === id)?.subject_name || 'Subject'
+
+const savedClassIds = (subjectId: number) => currentAssignments.value
+  .filter(a => a.subject_id === subjectId && a.term_id === currentTermId.value)
+  .map(a => a.class_id)
+
+// The department a subject would add this teacher to, '' when they are in it already
+const joinsDepartment = (d: SubjectDraft) => {
+  const s = subjects.value.find(x => x.id === d.subjectId)
+  if (!s?.department_id || !d.classIds.length || teacherDepartmentIds.value.has(s.department_id)) return ''
+  return s.department_name || s.name
+}
 
 const groupedClasses = computed(() => {
   const groups = new Map<string, { key: string; name: string; level: string; classes: ClassRow[] }>()
@@ -263,7 +311,12 @@ const groupedClasses = computed(() => {
   return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
 })
 
-const canSave = computed(() => !!selectedTeacherId.value && !!selectedSubjectId.value)
+// Only what was changed is sent, so subjects left alone are never touched
+const changed = computed(() => drafts.value.filter(d => {
+  const saved = savedClassIds(d.subjectId)
+  return saved.length !== d.classIds.length || saved.some(id => !d.classIds.includes(id))
+}))
+const canSave = computed(() => !!selectedTeacherId.value && assignmentsLoaded.value && changed.value.length > 0)
 
 // Terms aren't shown in this UI at all - assignments are always kept on the current term
 // behind the scenes (the backend defaults to it), so admins never have to think about terms.
@@ -274,7 +327,7 @@ async function fetchInitialData() {
   errorMessage.value = ''
   try {
     const [teachersRes, subjectsRes, classesRes, termsRes] = await Promise.all([
-      apiService.get('/admin/teachers', { params: { limit: 500 } }),
+      apiService.get('/admin/teachers', { limit: 2000 }),
       apiService.get('/admin/subjects'),
       apiService.get('/admin/classes'),
       apiService.get('/admin/terms')
@@ -293,33 +346,48 @@ async function fetchInitialData() {
 }
 
 async function fetchTeacherAssignments() {
-  if (!selectedTeacherId.value) return
+  const teacherId = selectedTeacherId.value
+  if (!teacherId) return false
   try {
-    const response = await apiService.get(`/admin/teachers/${selectedTeacherId.value}/teaching-assignments`)
+    const response = await apiService.get(`/admin/teachers/${teacherId}/teaching-assignments`)
+    // another teacher was picked while this loaded
+    if (selectedTeacherId.value !== teacherId) return false
     currentAssignments.value = response.data.data?.assignments || []
+    return true
   } catch (error) {
     console.error('Failed to load teaching assignments:', error)
+    if (selectedTeacherId.value === teacherId) errorMessage.value = 'Failed to load what this teacher teaches. Pick them again to retry.'
+    return false
   }
+}
+
+// The cards as saved: one for each subject taught this term
+function resetDrafts() {
+  const ids = [...new Set(currentAssignments.value.filter(a => a.term_id === currentTermId.value).map(a => a.subject_id))]
+  drafts.value = ids.map(subjectId => ({ subjectId, classIds: savedClassIds(subjectId) }))
 }
 
 async function onTeacherChange() {
-  selectedSubjectId.value = ''
-  selectedClassIds.value = []
+  drafts.value = []
+  subjectToAdd.value = ''
   currentAssignments.value = []
+  assignmentsLoaded.value = false
   errorMessage.value = ''
-  if (selectedTeacherId.value) {
-    await fetchTeacherAssignments()
+  if (await fetchTeacherAssignments()) {
+    resetDrafts()
+    assignmentsLoaded.value = true
   }
 }
 
-function onSubjectChange() {
-  if (!selectedSubjectId.value) {
-    selectedClassIds.value = []
-    return
-  }
-  selectedClassIds.value = currentAssignments.value
-    .filter(a => a.subject_id === selectedSubjectId.value && a.term_id === currentTermId.value)
-    .map(a => a.class_id)
+function addSubject() {
+  if (subjectToAdd.value) drafts.value.push({ subjectId: subjectToAdd.value, classIds: [] })
+  subjectToAdd.value = ''
+}
+
+// A saved subject stays on the page with nothing ticked until Save; a new one just goes
+function removeSubject(d: SubjectDraft) {
+  if (savedClassIds(d.subjectId).length) d.classIds = []
+  else drafts.value = drafts.value.filter(x => x !== d)
 }
 
 async function saveAssignment() {
@@ -329,14 +397,15 @@ async function saveAssignment() {
   errorMessage.value = ''
   try {
     const response = await apiService.put(`/admin/teachers/${selectedTeacherId.value}/teaching-assignments`, {
-      subject_id: selectedSubjectId.value,
-      class_ids: selectedClassIds.value,
+      assignments: changed.value.map(d => ({ subject_id: d.subjectId, class_ids: d.classIds })),
       term_id: currentTermId.value
     })
 
     if (response.data.success) {
       successMessage.value = 'Teaching assignment saved successfully!'
-      await fetchTeacherAssignments()
+      const teacher = selectedTeacher.value
+      if (teacher && response.data.data?.departments) teacher.departments = response.data.data.departments
+      if (await fetchTeacherAssignments()) resetDrafts()
       setTimeout(() => {
         successMessage.value = ''
       }, 5000)
@@ -365,8 +434,13 @@ async function removeAssignment(assignment: AssignmentRow) {
 
     if (response.data.success) {
       successMessage.value = 'Teacher de-assigned from that class successfully!'
+      // off its card too, keeping anything else ticked but not saved yet
+      if (assignment.term_id === currentTermId.value) {
+        const d = drafts.value.find(x => x.subjectId === assignment.subject_id)
+        if (d) d.classIds = d.classIds.filter(id => id !== assignment.class_id)
+      }
       await fetchTeacherAssignments()
-      onSubjectChange()
+      drafts.value = drafts.value.filter(d => d.classIds.length || savedClassIds(d.subjectId).length)
       setTimeout(() => {
         successMessage.value = ''
       }, 5000)

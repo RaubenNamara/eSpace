@@ -1300,14 +1300,16 @@ class TeacherController extends Controller
     }
 
     /**
-     * Assign a teacher to teach one subject across a set of class streams (checkbox multi-
-     * select). The subject must belong to one of the teacher's own departments - a teacher
-     * can be assigned to many classes, but never outside their department. Re-running this
-     * for the same teacher/subject/term replaces their previous class list for that subject,
-     * and also takes over any of the checked classes from a different teacher who was
-     * previously assigned that subject there.
+     * Set which class streams a teacher teaches, for one subject or several at once - a teacher
+     * may teach any number of subjects, in any department. A subject from a department the
+     * teacher is not in yet adds them to it (their primary department stays), since everything
+     * they do for the subject - notes, marking, class lists - goes through that department.
+     * For each subject sent, the class list replaces the teacher's previous one for the term, and
+     * takes over any of those classes from another teacher who had the subject there. Subjects
+     * not sent are left as they are. All of it is saved, or none.
      * PUT /admin/teachers/{id}/teaching-assignments
-     * Body: { subject_id: number, class_ids: number[], term_id?: number }
+     * Body: { assignments: [{ subject_id: number, class_ids: number[] }], term_id?: number }
+     *   or, for one subject: { subject_id: number, class_ids: number[], term_id?: number }
      */
     public function assignTeachingAssignments($id): void
     {
@@ -1319,20 +1321,31 @@ class TeacherController extends Controller
         $id = (int) $id;
         $data = $this->input();
 
-        $subjectId = isset($data['subject_id']) ? (int) $data['subject_id'] : 0;
-        $classIds = $data['class_ids'] ?? [];
-
-        if ($subjectId <= 0) {
-            $this->validationError(['subject_id' => 'Subject is required']);
+        $items = $data['assignments'] ?? [['subject_id' => $data['subject_id'] ?? 0, 'class_ids' => $data['class_ids'] ?? []]];
+        if (!is_array($items) || empty($items)) {
+            $this->validationError(['subject_id' => 'Choose at least one subject']);
             return;
         }
 
-        if (!is_array($classIds)) {
-            $this->validationError(['class_ids' => 'Class IDs array is required']);
-            return;
+        /** @var array<int, int[]> $wanted subject id => class ids */
+        $wanted = [];
+        foreach ($items as $item) {
+            $subjectId = is_array($item) ? (int) ($item['subject_id'] ?? 0) : 0;
+            if ($subjectId <= 0) {
+                $this->validationError(['subject_id' => 'Subject is required']);
+                return;
+            }
+            $classIds = $item['class_ids'] ?? [];
+            if (!is_array($classIds)) {
+                $this->validationError(['class_ids' => 'Class IDs array is required']);
+                return;
+            }
+            if (isset($wanted[$subjectId])) {
+                $this->validationError(['subject_id' => 'The same subject was sent twice']);
+                return;
+            }
+            $wanted[$subjectId] = array_values(array_unique(array_map('intval', $classIds)));
         }
-
-        $classIds = array_values(array_unique(array_map('intval', $classIds)));
 
         $db = $this->getDb();
 
@@ -1344,23 +1357,30 @@ class TeacherController extends Controller
             return;
         }
 
-        $stmt = $db->prepare("SELECT id, department_id FROM subjects WHERE id = :id AND deleted_at IS NULL");
-        $stmt->execute(['id' => $subjectId]);
-        $subject = $stmt->fetch();
-        if (!$subject) {
-            $this->validationError(['subject_id' => 'Subject not found']);
-            return;
-        }
+        $subjectIds = array_keys($wanted);
+        $placeholders = implode(',', array_fill(0, count($subjectIds), '?'));
+        $stmt = $db->prepare(
+            "SELECT s.id, s.name, d.id AS department_id
+             FROM subjects s LEFT JOIN departments d ON d.id = s.department_id AND d.deleted_at IS NULL
+             WHERE s.id IN ({$placeholders}) AND s.deleted_at IS NULL"
+        );
+        $stmt->execute($subjectIds);
+        $subjects = array_column($stmt->fetchAll(), null, 'id');
 
-        $teacherDepartmentIds = $this->getTeacherDepartmentIds($db, $id);
-        if (empty($teacherDepartmentIds)) {
-            $this->validationError(['subject_id' => 'This teacher has no department assigned yet. Assign a department first.']);
-            return;
-        }
-
-        if ($subject['department_id'] === null || !in_array((int) $subject['department_id'], $teacherDepartmentIds, true)) {
-            $this->validationError(['subject_id' => "This subject does not belong to the teacher's department"]);
-            return;
+        $neededDepartmentIds = [];
+        foreach ($wanted as $subjectId => $classIds) {
+            if (!isset($subjects[$subjectId])) {
+                $this->validationError(['subject_id' => 'Subject not found']);
+                return;
+            }
+            if (empty($classIds)) {
+                continue; // being taken off the subject: no department needed
+            }
+            if ($subjects[$subjectId]['department_id'] === null) {
+                $this->validationError(['subject_id' => "{$subjects[$subjectId]['name']} is not in a department yet. Set its department under Subjects first."]);
+                return;
+            }
+            $neededDepartmentIds[] = (int) $subjects[$subjectId]['department_id'];
         }
 
         $termId = isset($data['term_id']) && $data['term_id'] !== '' ? (int) $data['term_id'] : null;
@@ -1376,12 +1396,13 @@ class TeacherController extends Controller
             return;
         }
 
-        if (!empty($classIds)) {
-            $placeholders = implode(',', array_fill(0, count($classIds), '?'));
+        $allClassIds = array_values(array_unique(array_merge(...array_values($wanted))));
+        if (!empty($allClassIds)) {
+            $placeholders = implode(',', array_fill(0, count($allClassIds), '?'));
             $stmt = $db->prepare("SELECT id FROM classes WHERE id IN ({$placeholders}) AND deleted_at IS NULL");
-            $stmt->execute($classIds);
+            $stmt->execute($allClassIds);
             $foundIds = array_map('intval', array_column($stmt->fetchAll(), 'id'));
-            $missing = array_diff($classIds, $foundIds);
+            $missing = array_diff($allClassIds, $foundIds);
             if (!empty($missing)) {
                 $this->validationError(['class_ids' => 'One or more classes were not found: ' . implode(', ', $missing)]);
                 return;
@@ -1391,18 +1412,23 @@ class TeacherController extends Controller
         try {
             $db->beginTransaction();
 
-            // Clear this teacher's previous class list for this subject/term (handles boxes
-            // that were unchecked), then free up any checked classes from whichever other
-            // teacher previously held this subject there, before re-inserting the new set.
-            $deleteMineStmt = $db->prepare("DELETE FROM class_subjects WHERE teacher_id = :teacher_id AND subject_id = :subject_id AND term_id = :term_id");
-            $deleteMineStmt->execute(['teacher_id' => $id, 'subject_id' => $subjectId, 'term_id' => $termId]);
+            $this->addDepartmentMemberships($db, $id, $teacher['department_id'] !== null ? (int) $teacher['department_id'] : null, $neededDepartmentIds);
 
-            if (!empty($classIds)) {
+            $deleteMineStmt = $db->prepare("DELETE FROM class_subjects WHERE teacher_id = :teacher_id AND subject_id = :subject_id AND term_id = :term_id");
+            $insertStmt = $db->prepare("INSERT INTO class_subjects (class_id, subject_id, teacher_id, term_id, created_at, updated_at) VALUES (:class_id, :subject_id, :teacher_id, :term_id, NOW(), NOW())");
+            foreach ($wanted as $subjectId => $classIds) {
+                // Clear this teacher's previous class list for this subject/term (handles boxes
+                // that were unchecked), then free up any checked classes from whichever other
+                // teacher previously held this subject there, before re-inserting the new set.
+                $deleteMineStmt->execute(['teacher_id' => $id, 'subject_id' => $subjectId, 'term_id' => $termId]);
+                if (empty($classIds)) {
+                    continue;
+                }
+
                 $placeholders = implode(',', array_fill(0, count($classIds), '?'));
                 $deleteOthersStmt = $db->prepare("DELETE FROM class_subjects WHERE subject_id = ? AND term_id = ? AND class_id IN ({$placeholders})");
                 $deleteOthersStmt->execute(array_merge([$subjectId, $termId], $classIds));
 
-                $insertStmt = $db->prepare("INSERT INTO class_subjects (class_id, subject_id, teacher_id, term_id, created_at, updated_at) VALUES (:class_id, :subject_id, :teacher_id, :term_id, NOW(), NOW())");
                 foreach ($classIds as $classId) {
                     $insertStmt->execute([
                         'class_id' => $classId,
@@ -1420,22 +1446,50 @@ class TeacherController extends Controller
             return;
         }
 
-        $this->success([
-            'subject_id' => $subjectId,
-            'term_id' => $termId,
-            'class_ids' => $classIds,
-        ], 'Teaching assignment updated successfully');
+        $saved = [];
+        foreach ($wanted as $subjectId => $classIds) {
+            $saved[] = ['subject_id' => $subjectId, 'class_ids' => $classIds];
+        }
 
-        $this->auditLog->logAction(
-            $this->getCurrentUserId(),
-            $this->getCurrentUserRole(),
-            'teacher_teaching_assignment_updated',
-            'teacher',
-            $id,
-            $id,
-            null,
-            json_encode(['subject_id' => $subjectId, 'term_id' => $termId, 'class_ids' => $classIds])
-        );
+        $teachers = [['id' => $id]];
+        $this->attachDepartmentMemberships($db, $teachers);
+
+        $this->success([
+            'term_id' => $termId,
+            'assignments' => $saved,
+            'departments' => $teachers[0]['departments'],
+        ], 'Teaching assignment updated successfully');
+    }
+
+    /**
+     * Put a teacher in these departments too, without removing any or changing their primary one.
+     * A teacher with no department at all gets the first of them as primary.
+     *
+     * @param int[] $departmentIds
+     */
+    private function addDepartmentMemberships($db, int $teacherId, ?int $primaryId, array $departmentIds): void
+    {
+        $missing = array_values(array_diff(array_unique($departmentIds), $this->getTeacherDepartmentIds($db, $teacherId)));
+        if (empty($missing)) {
+            return;
+        }
+
+        if ($primaryId === null) {
+            $primaryId = $missing[0];
+            $db->prepare("UPDATE teachers SET department_id = ?, updated_at = NOW() WHERE id = ?")->execute([$primaryId, $teacherId]);
+        }
+        // the primary needs its own row once there are others: without one, only the others count
+        $this->syncTeacherPrimaryDepartment($teacherId, $primaryId);
+
+        $find = $db->prepare("SELECT id FROM teacher_department_assignments WHERE teacher_id = ? AND department_id = ?");
+        $revive = $db->prepare("UPDATE teacher_department_assignments SET deleted_at = NULL, updated_at = NOW() WHERE teacher_id = ? AND department_id = ?");
+        $insert = $db->prepare("INSERT INTO teacher_department_assignments (teacher_id, department_id, is_primary, created_at, updated_at) VALUES (?, ?, 0, NOW(), NOW())");
+        foreach (array_unique([$primaryId, ...$missing]) as $departmentId) {
+            $find->execute([$teacherId, $departmentId]);
+            $exists = $find->fetchColumn() !== false;
+            $find->closeCursor();
+            ($exists ? $revive : $insert)->execute([$teacherId, $departmentId]);
+        }
     }
 
     /**
