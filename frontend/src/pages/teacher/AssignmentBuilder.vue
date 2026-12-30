@@ -197,7 +197,7 @@
                 >
                   <option value="">Select subject</option>
                   <option v-for="subject in subjects" :key="subject.id" :value="subject.id">
-                    {{ subject.name }}
+                    {{ subjectLabel(subject) }}
                   </option>
                 </select>
               </div>
@@ -205,7 +205,7 @@
               <div ref="classDropdownRef" class="relative">
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Class-Stream(s) *</label>
                 <div v-if="loadingClasses" class="text-sm text-gray-500 dark:text-gray-400">Loading classes...</div>
-                <div v-else-if="classGroups.length === 0" class="text-sm text-gray-500 dark:text-gray-400">No classes found in your department.</div>
+                <div v-else-if="classGroups.length === 0" class="text-sm text-gray-500 dark:text-gray-400">No classes found for this subject.</div>
                 <template v-else>
                   <button
                     type="button"
@@ -1593,7 +1593,11 @@ const deletedQuestionIds = ref<number[]>([])
 const saving = ref(false)
 const publishing = ref(false)
 
-const subjects = ref<Subject[]>([])
+// Every subject the teacher has, in all their departments
+const subjects = ref<(Subject & { department_name?: string | null; is_ict?: boolean })[]>([])
+const subjectLabel = (s: (typeof subjects.value)[number]) =>
+  s.department_name && s.department_name !== s.name && subjects.value.some(o => o.department_id !== s.department_id)
+    ? `${s.name} (${s.department_name})` : s.name
 const academicYears = ref<any[]>([])
 const loadingSubjects = ref(false)
 const loadingAcademicYears = ref(false)
@@ -1699,11 +1703,26 @@ const toggleAllStreamsInGroup = (group: { streams: ClassStreamOption[] }, checke
   if (checked) classDropdownOpen.value = false
 }
 
-const loadClasses = async () => {
+// The classes are the ones taking the chosen subject. A teacher of several subjects is in the
+// department of each, so choosing a subject of another department brings that one's classes.
+const subjectDepartment = computed(() => subjects.value.find(s => s.id === Number(form.value.subject_id))?.department_id ?? null)
+let classesRequest: { department: number | null; done: Promise<void> } | null = null
+
+const loadClasses = (): Promise<void> => {
+  const department = subjectDepartment.value
+  if (!classesRequest || classesRequest.department !== department) {
+    classesRequest = { department, done: fetchClasses(department) }
+  }
+  return classesRequest.done
+}
+
+const fetchClasses = async (department: number | null) => {
   loadingClasses.value = true
+  // another subject may be chosen before this answers
+  const current = () => !classesRequest || classesRequest.department === department
   try {
-    const response = await axios.get(`${API_BASE}/teacher/classes`)
-    if (response.data.success) {
+    const response = await axios.get(`${API_BASE}/teacher/classes`, { params: department ? { subject_id: form.value.subject_id } : {} })
+    if (response.data.success && current()) {
       availableClasses.value = response.data.data
       // ...nor a teacher with one class-stream
       if (!isEdit.value && !selectedClassIds.value.length && availableClasses.value.length === 1) {
@@ -1712,10 +1731,20 @@ const loadClasses = async () => {
     }
   } catch (err) {
     console.error('Failed to load classes:', err)
+    if (current()) classesRequest = null
   } finally {
-    loadingClasses.value = false
+    if (current()) loadingClasses.value = false
   }
 }
+
+watch(subjectDepartment, async (department) => {
+  if (!department) return
+  await loadClasses()
+  if (subjectDepartment.value !== department || !classesRequest) return
+  // a stream ticked before that doesn't take this subject can't be given its work
+  const taking = new Set(availableClasses.value.map(c => Number(c.id)))
+  for (const id of selectedClassIds.value) if (!taking.has(id)) delete classChecked.value[id]
+})
 
 // Keeps the legacy single-value classTarget (still used by curriculum lookups and the
 // create/update/publish payloads) pointed at the first checked stream.
@@ -1884,7 +1913,10 @@ onUnmounted(() => window.removeEventListener('resize', onViewportResize))
 const questionEditorHeight = computed(() => Math.round(Math.min(560, Math.max(160, viewportHeight.value * 0.32))))
 
 // ---- ICT practicals (components/practical) ----
-const isIct = ref(false)
+const isIct = computed(() => {
+  const chosen = subjects.value.find(s => s.id === Number(form.value.subject_id))
+  return chosen ? !!chosen.is_ict : subjects.value.some(s => s.is_ict)
+})
 const PRACTICAL_APP_LIST = Object.values(PRACTICAL_APPS)
 const questionKind = computed({
   // one "Multiple Choice" kind: one or several correct answers is chosen with the answers (mcqMode)
@@ -2166,10 +2198,9 @@ const loadDropdownData = async () => {
 
 const loadAssignments = async () => {
   try {
-    const response = await axios.get(`${API_BASE}/teacher/enotes/assignments`)
+    const response = await axios.get(`${API_BASE}/teacher/enotes/assignments`, { params: { scope: 'all' } })
     if (response.data.success) {
       subjects.value = response.data.data.subjects
-      isIct.value = !!response.data.data.is_ict
       // A teacher with one subject doesn't need to choose it
       if (!isEdit.value && !form.value.subject_id && subjects.value.length === 1) form.value.subject_id = subjects.value[0].id
     }
@@ -2226,6 +2257,8 @@ const loadAssignment = async () => {
       // Pre-check whichever Class-Stream(s) this assignment is already visible to: the new
       // multi-class list if any rows exist there, else fall back to the legacy single class_id /
       // class_group_name ("All Streams" - check every stream of that class level).
+      await nextTick()
+      await loadClasses()
       classChecked.value = {}
       try {
         const classesResponse = await axios.get(`${API_BASE}/teacher/assignments/${route.params.id}/classes`)
@@ -2312,7 +2345,7 @@ const loadAssignment = async () => {
 const loadAcademicYears = async () => {
   try {
     loadingAcademicYears.value = true
-    const response = await axios.get(`${API_BASE}/teacher/classes/academic-years`)
+    const response = await axios.get(`${API_BASE}/teacher/classes/academic-years`, { params: { scope: 'all' } })
     if (response.data.success) {
       academicYears.value = response.data.data
       // Set default to current year if available
@@ -2468,7 +2501,7 @@ const toggleAoiTopic = async (topicId: number, checked: boolean) => {
   delete selectedTopicIds.value[topicId]
 }
 
-// EOC picks exactly one admin-defined Construct - scoped to the teacher's own department
+// EOC picks exactly one admin-defined Construct - scoped to the chosen subject's department
 // (enforced server-side), the chosen Subject, and the Level implied by the chosen class-stream -
 // instead of raw theme/topic checkboxes. See Admin\ConstructController / Teacher\ConstructController.
 const selectedClassLevel = computed(() => availableClasses.value.find(c => c.id === form.value.classTarget.class_id)?.level || '')

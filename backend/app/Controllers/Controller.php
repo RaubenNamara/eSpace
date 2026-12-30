@@ -464,6 +464,48 @@ abstract class Controller
     }
 
     /**
+     * Every department the signed-in teacher belongs to: the active one first, then their
+     * primary and the others (teacher_department_assignments). A teacher of several subjects is
+     * in the department of each. For any other user, only what getActiveDepartmentId() gives.
+     *
+     * @return int[]
+     */
+    protected function teacherDepartmentIds(): array
+    {
+        $active = $this->getActiveDepartmentId();
+        $ids = $active ? [$active] : [];
+        $teacherId = in_array($_SESSION['role'] ?? null, ['teacher', 'hod'], true) ? $this->resolveActiveTeacherId() : null;
+        if ($teacherId) {
+            $stmt = \eSpace\Config\Database::getInstance()->prepare(
+                'SELECT department_id FROM teachers WHERE id = ? AND department_id IS NOT NULL AND deleted_at IS NULL
+                 UNION
+                 SELECT department_id FROM teacher_department_assignments WHERE teacher_id = ? AND deleted_at IS NULL'
+            );
+            $stmt->execute([$teacherId, $teacherId]);
+            $ids = array_merge($ids, array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN)));
+        }
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * The department to check work against when its subject is known: the subject's own, when the
+     * teacher belongs to it - so a teacher of several subjects needn't switch department first.
+     * Otherwise the active one (and the subject then fails the caller's own check).
+     */
+    protected function departmentForSubject(?int $subjectId): ?int
+    {
+        if ($subjectId) {
+            $stmt = \eSpace\Config\Database::getInstance()->prepare('SELECT department_id FROM subjects WHERE id = ? AND deleted_at IS NULL');
+            $stmt->execute([$subjectId]);
+            $departmentId = (int) $stmt->fetchColumn();
+            if ($departmentId && in_array($departmentId, $this->teacherDepartmentIds(), true)) {
+                return $departmentId;
+            }
+        }
+        return $this->getActiveDepartmentId();
+    }
+
+    /**
      * True if the given class (one specific stream row) has at least one actively-enrolled
      * student in the given department - the same check every content module (Live Class, eNotes,
      * eLibrary, Videos, Item Bank) already ran inline at create-time, extracted so "All Streams"

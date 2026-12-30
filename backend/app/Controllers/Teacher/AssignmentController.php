@@ -585,7 +585,8 @@ class AssignmentController extends Controller
             return;
         }
 
-        $departmentId = $this->getActiveDepartmentId();
+        $db = $this->getDb();
+        $departmentId = $this->departmentForSubject($this->getAssignmentSubjectId($db, $assignmentId));
         if (!$departmentId) {
             $this->error('Teacher must be assigned to a department', 403);
             return;
@@ -601,7 +602,6 @@ class AssignmentController extends Controller
             }
         }
 
-        $db = $this->getDb();
         try {
             Database::beginTransaction();
 
@@ -873,15 +873,15 @@ class AssignmentController extends Controller
         // Subject and class were previously trusted straight from client input with zero
         // verification, unlike every other content module - a teacher could set any subject_id
         // (any department) or class_id (any class) on their own assignment. Both are now
-        // re-validated against the teacher's own active department, matching the rule everywhere
-        // else: "a teacher cannot target another department."
-        $departmentId = $this->getActiveDepartmentId();
+        // re-validated against the teacher's own departments (the chosen subject's, when they
+        // teach several): "a teacher cannot target another department."
+        $subjectId = (isset($data['subject_id']) && $data['subject_id'] !== '') ? (int) $data['subject_id'] : null;
+        $departmentId = $this->departmentForSubject($subjectId);
         if (!$departmentId) {
             $this->error('Teacher must be assigned to a department to create assignments', 403);
             return;
         }
 
-        $subjectId = (isset($data['subject_id']) && $data['subject_id'] !== '') ? (int) $data['subject_id'] : null;
         if ($subjectId !== null) {
             $stmt = $db->prepare('SELECT id FROM subjects WHERE id = :subject_id AND department_id = :department_id');
             $stmt->execute(['subject_id' => $subjectId, 'department_id' => $departmentId]);
@@ -1092,7 +1092,9 @@ class AssignmentController extends Controller
             // subject_id/class_id/class_group_name are re-validated against the teacher's own
             // department before this generic loop even runs - see create()'s comment on why this
             // was previously trusted raw from the client.
-            $departmentId = $this->getActiveDepartmentId();
+            $departmentId = $this->departmentForSubject(
+                isset($data['subject_id']) && $data['subject_id'] !== '' ? (int) $data['subject_id'] : $this->getAssignmentSubjectId($db, $assignmentId)
+            );
             if (isset($data['subject_id']) && $data['subject_id'] !== '') {
                 if (!$departmentId) {
                     $this->error('Teacher must be assigned to a department', 403);
@@ -1585,7 +1587,7 @@ class AssignmentController extends Controller
                 ? array_values(array_unique(array_filter(array_map('intval', $data['class_ids']))))
                 : [];
             if ($targetIds) {
-                $departmentId = $this->getActiveDepartmentId();
+                $departmentId = $this->departmentForSubject($original['subject_id'] !== null ? (int) $original['subject_id'] : null);
                 foreach ($targetIds as $classId) {
                     if (!$departmentId || !$this->classBelongsToDepartment($classId, $departmentId)) {
                         Database::rollback();

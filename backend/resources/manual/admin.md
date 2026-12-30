@@ -71,7 +71,7 @@ Keywords: assign teachers, two subjects, many subjects, second subject, subject 
 4. Press **Save**. All the subjects are saved together.
 5. To take a subject away, press **Remove** on it, then **Save**.
 
-Tip: A subject from another department also adds the teacher to that department; their primary department stays the same. The teacher changes department at the top of their dashboard to work on the other subject. A class can have one teacher for each subject, so ticking a class another teacher has moves it to this one.
+Tip: A subject from another department also adds the teacher to that department; their primary department stays the same. When setting an assessment the teacher simply picks the subject; for eNotes, books, papers, videos and live classes they first change department at the top of their dashboard. A class can have one teacher for each subject, so ticking a class another teacher has moves it to this one.
 
 ## Resetting someone's password
 Q: How do I reset a password?

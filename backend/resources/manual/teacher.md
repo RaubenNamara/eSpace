@@ -212,16 +212,18 @@ Keywords: live class, schedule, online lesson, start lesson, attendance, record
 Q: How do I set an assessment?
 Q: How do I create an assignment?
 Q: How do I give my class a test?
-Keywords: new assessment, create assignment, set test, quiz, homework
+Q: Why is my other subject not in the list when I set an assessment?
+Keywords: new assessment, create assignment, set test, quiz, homework, second subject, subject missing
 
 1. Open **Assessments** and choose **New assessment**.
-2. **Who it is for**: the subject and class.
+2. **Who it is for**: the subject and class. If you teach more than one subject, all of them are in the list; the classes shown are the ones taking the subject you pick.
 3. **What it covers**: pick LOA, AOI or EOC, then the learning outcomes, topics or construct. The term is filled in for you.
 4. **When it is due**: a deadline if you want one - leave it empty and it stays open until you close it.
 5. **Questions**: multiple choice, typed, drawn, annotated PDFs or file uploads - type the marks for every question.
 6. The **To publish** list beside the form ticks off what is done. Press **Publish** to send it to the class.
 
 Tip: A new question starts at 0 marks - type its marks.
+Tip: If a subject you teach is missing from the list, ask the administrator to add it to you in **People > Assign Teachers**, then open the form again.
 Tip: Linking assessments to the curriculum fills in the Learning Map and report cards.
 
 ## Assessment options: time limit, attempts, pass mark

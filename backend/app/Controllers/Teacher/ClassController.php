@@ -66,7 +66,8 @@ class ClassController extends Controller
     /**
      * Every class with students taking the teacher's subject (department) - all of them, not
      * only the streams the admin assigned, so work can be set for any class. A class's students
-     * are still only the ones taking the subject.
+     * are still only the ones taking the subject. ?subject_id= gives that subject's classes, for
+     * a teacher of several subjects; without it, the active department's.
      * GET /teacher/classes
      */
     public function index(): void
@@ -76,7 +77,7 @@ class ClassController extends Controller
             return;
         }
 
-        $departmentId = $this->getTeacherDepartmentId();
+        $departmentId = $this->departmentForSubject((int) $this->query('subject_id', 0) ?: null);
 
         if (!$departmentId) {
             $this->error('Teacher not assigned to a department', 403);
@@ -115,7 +116,7 @@ class ClassController extends Controller
 
     /**
      * Get available academic years in teacher's department
-     * GET /teacher/classes/academic-years
+     * GET /teacher/classes/academic-years   (?scope=all: in every department the teacher belongs to)
      */
     public function academicYears(): void
     {
@@ -131,15 +132,16 @@ class ClassController extends Controller
             return;
         }
 
+        $departmentIds = $this->query('scope', '') === 'all' ? $this->teacherDepartmentIds() : [$departmentId];
+
         try {
             $sql = "SELECT DISTINCT academic_year
                     FROM student_department_enrollments
-                    WHERE department_id = :department_id
+                    WHERE department_id IN (" . implode(',', $departmentIds) . ")
                     AND deleted_at IS NULL
                     ORDER BY academic_year DESC";
             
-            $stmt = $this->getDb()->prepare($sql);
-            $stmt->execute(['department_id' => $departmentId]);
+            $stmt = $this->getDb()->query($sql);
             $years = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
             $this->success($years, 'Academic years retrieved successfully');

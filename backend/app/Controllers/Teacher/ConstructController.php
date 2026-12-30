@@ -30,7 +30,7 @@ class ConstructController extends Controller
     }
 
     /**
-     * List constructs in the teacher's active department, optionally filtered by level/subject/search.
+     * List constructs in the teacher's department (the subject's, when given), optionally filtered by level/subject/search.
      * GET /teacher/constructs?level=&subject_id=&search=
      */
     public function index(): void
@@ -40,7 +40,7 @@ class ConstructController extends Controller
             return;
         }
 
-        $departmentId = $this->getActiveDepartmentId();
+        $departmentId = $this->departmentForSubject((int) $this->query('subject_id', 0) ?: null);
         if (!$departmentId) {
             $this->error('Teacher must be assigned to a department', 403);
             return;
@@ -105,8 +105,8 @@ class ConstructController extends Controller
             return;
         }
 
-        $departmentId = $this->getActiveDepartmentId();
-        if (!$departmentId) {
+        $departmentIds = $this->teacherDepartmentIds();
+        if (!$departmentIds) {
             $this->error('Teacher must be assigned to a department', 403);
             return;
         }
@@ -119,9 +119,9 @@ class ConstructController extends Controller
                     s.name AS subject_name
              FROM constructs c
              LEFT JOIN subjects s ON c.subject_id = s.id
-             WHERE c.id = :id AND c.department_id = :department_id AND c.deleted_at IS NULL"
+             WHERE c.id = :id AND c.department_id IN (" . implode(',', $departmentIds) . ") AND c.deleted_at IS NULL"
         );
-        $stmt->execute(['id' => $id, 'department_id' => $departmentId]);
+        $stmt->execute(['id' => $id]);
         $construct = $stmt->fetch();
 
         if (!$construct) {

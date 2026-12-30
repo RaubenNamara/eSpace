@@ -2717,6 +2717,8 @@ class ENoteController extends Controller
     /**
      * Get assigned classes and subjects for the teacher
      * GET /teacher/enotes/assignments
+     * ?scope=all (the assessment form): the subjects of every department the teacher belongs to,
+     * not only the active one - a teacher of several subjects picks the subject in the form.
      */
     public function assignments(): void
     {
@@ -2740,12 +2742,24 @@ class ENoteController extends Controller
             return;
         }
 
+        $departmentIds = $this->query('scope', '') === 'all' ? $this->teacherDepartmentIds() : [$departmentId];
+
         try {
-            // Get subjects from teacher's department
-            $sql = "SELECT id, name, code FROM subjects WHERE department_id = :department_id AND deleted_at IS NULL ORDER BY name ASC";
-            $stmt = $db->prepare($sql);
-            $stmt->execute(['department_id' => $departmentId]);
+            // Get subjects from teacher's department(s)
+            $stmt = $db->query(
+                "SELECT s.id, s.name, s.code, s.department_id, d.name AS department_name
+                 FROM subjects s LEFT JOIN departments d ON d.id = s.department_id
+                 WHERE s.department_id IN (" . implode(',', $departmentIds) . ") AND s.deleted_at IS NULL ORDER BY s.name ASC"
+            );
             $subjects = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+            $ict = [];
+            foreach ($departmentIds as $id) {
+                $ict[$id] = \eSpace\App\Utils\FileKinds::isIct($db, $id);
+            }
+            foreach ($subjects as &$subject) {
+                $subject['is_ict'] = $ict[(int) $subject['department_id']];
+            }
+            unset($subject);
 
             // Get enrolled classes (like TeacherClasses - using student_department_enrollments)
             $sql = "SELECT DISTINCT c.id, c.name, c.level, c.stream_name
@@ -2767,7 +2781,7 @@ class ENoteController extends Controller
                 'classes' => $classes,
                 'department_id' => $departmentId,
                 // ICT can set practicals worked in Tusome's Word, Excel, PowerPoint and Access
-                'is_ict' => \eSpace\App\Utils\FileKinds::isIct($db, (int) $departmentId),
+                'is_ict' => $ict[$departmentId],
             ]);
         } catch (\PDOException $e) {
             error_log("ENote assignments error: " . $e->getMessage());

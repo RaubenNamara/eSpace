@@ -450,9 +450,10 @@ const duplicateAssignment = async (id: number) => {
   try {
     const [targets, classes] = await Promise.all([
       axios.get(`${API_BASE}/teacher/assignments/${id}/duplicate-targets`),
-      dup.classes.length ? Promise.resolve(null) : axios.get(`${API_BASE}/teacher/classes`)
+      // the classes taking this assessment's subject
+      axios.get(`${API_BASE}/teacher/classes`, { params: { subject_id: assignments.value.find(a => a.id === id)?.subject_id || undefined } })
     ])
-    if (classes?.data?.success) dup.classes = (classes.data.data || []).map((c: any) => ({ ...c, id: Number(c.id) }))
+    if (classes.data?.success) dup.classes = (classes.data.data || []).map((c: any) => ({ ...c, id: Number(c.id) }))
     const t = targets.data.data
     dup.title = t.title
     dup.level = t.level

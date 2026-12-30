@@ -31,11 +31,6 @@ class ENoteCurriculumController extends Controller
         return $_SESSION['user_id'] ?? null;
     }
 
-    private function getTeacherDepartmentId(): ?int
-    {
-        return $this->getActiveDepartmentId();
-    }
-
     /**
      * Every curriculum-topic query is gated behind this: the topic's subject must belong to the
      * teacher's own department (never gated on live student enrollment - see class docblock).
@@ -87,7 +82,7 @@ class ENoteCurriculumController extends Controller
             return;
         }
 
-        $departmentId = $this->getTeacherDepartmentId();
+        $departmentId = $this->departmentForSubject((int) $this->query('subject_id', 0) ?: null);
         if (!$departmentId) {
             $this->error('Teacher must be assigned to a department', 403);
             return;
@@ -194,8 +189,8 @@ class ENoteCurriculumController extends Controller
             return;
         }
 
-        $departmentId = $this->getTeacherDepartmentId();
-        if (!$departmentId) {
+        $departmentIds = $this->teacherDepartmentIds();
+        if (!$departmentIds) {
             $this->error('Teacher must be assigned to a department', 403);
             return;
         }
@@ -213,10 +208,10 @@ class ENoteCurriculumController extends Controller
              WHERE ct.id = :id AND ct.deleted_at IS NULL
                AND EXISTS (
                  SELECT 1 FROM subjects sub
-                 WHERE sub.id = ct.subject_id AND sub.department_id = :dept AND sub.deleted_at IS NULL
+                 WHERE sub.id = ct.subject_id AND sub.department_id IN (" . implode(',', $departmentIds) . ") AND sub.deleted_at IS NULL
                )"
         );
-        $stmt->execute(['id' => $id, 'dept' => $departmentId]);
+        $stmt->execute(['id' => $id]);
         $topic = $stmt->fetch();
 
         if (!$topic) {
