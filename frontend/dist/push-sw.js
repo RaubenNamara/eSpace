@@ -12,6 +12,14 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' }
   }
   const title = data.title || 'Tusome'
+  const isCall = data.tag === 'chat_call'
+  if (isCall) {
+    // an open Tusome checks who is ringing at once (composables/useCalls.ts)
+    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then((windows) => windows.forEach((w) => w.postMessage({ type: 'tusome-call' }))))
+  }
+  // "... is calling you" stays up and sounds again; the missed call that replaces it does not
+  const ringing = isCall && !/^missed/i.test(title)
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '',
@@ -20,6 +28,7 @@ self.addEventListener('push', (event) => {
       // Same kind + same page replaces the earlier one instead of stacking duplicates
       tag: data.tag ? `${data.tag}:${data.url || ''}` : undefined,
       data: { url: data.url || '/' },
+      ...(ringing ? { requireInteraction: true, renotify: true, vibrate: [600, 400, 600, 400, 600] } : {}),
     })
   )
 })
