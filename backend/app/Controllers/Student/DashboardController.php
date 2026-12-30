@@ -280,7 +280,7 @@ class DashboardController extends Controller
                 $where .= " AND created_at > :last_read_at";
                 $params['last_read_at'] = $p['last_read_at'];
             }
-            $stmt = $db->prepare("SELECT COUNT(*) as cnt FROM chat_messages WHERE {$where}");
+            $stmt = $db->prepare("SELECT COUNT(*) as cnt FROM chat_messages WHERE {$where}" . \eSpace\App\Services\ChatService::notDeleted($db));
             $stmt->execute($params);
             $unreadMessages += (int) $stmt->fetch()['cnt'];
         }

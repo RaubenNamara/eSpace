@@ -25,7 +25,7 @@
       empty-message="Voice calls made in Chats show here. They are switched on in Settings."
     >
       <template #toolbar>
-        <input v-model.trim="search" type="search" placeholder="Teacher or student name" aria-label="Search by name" class="voice-field w-full sm:w-56" />
+        <input v-model.trim="search" type="search" placeholder="Search a name" aria-label="Search by name" class="voice-field w-full sm:w-56" />
         <label class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">From<input v-model="from" type="date" :max="to" class="voice-field" /></label>
         <label class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">To<input v-model="to" type="date" :min="from" class="voice-field" /></label>
         <a :href="csv" class="rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">Download list</a>
@@ -35,7 +35,8 @@
       </template>
       <template #cell-recording="{ row }">
         <button v-if="row.has_recording" type="button" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="opening === row.id" @click="listen(row)">{{ opening === row.id ? 'Opening...' : 'Listen' }}</button>
-        <span v-else class="text-gray-500 dark:text-gray-400">{{ row.recorded && row.outcome === 'answered' ? 'None' : '-' }}</span>
+        <button v-if="row.has_recording && isSuperAdmin" type="button" class="ml-2 rounded-lg border border-red-300 dark:border-red-500/60 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10 disabled:opacity-50" :disabled="deleting === row.id" :aria-label="`Delete the recording: ${row.by} called ${row.called}`" @click="remove(row)">{{ deleting === row.id ? 'Deleting...' : 'Delete' }}</button>
+        <span v-if="!row.has_recording" class="text-gray-500 dark:text-gray-400">{{ row.recording_deleted ? 'Deleted' : row.recorded && row.outcome === 'answered' ? 'None' : '-' }}</span>
       </template>
     </DataTable>
 
@@ -56,12 +57,14 @@ import DataTable, { type Column } from '@/components/ui/DataTable.vue'
 import { niceName } from '@/components/dashboard/teacher/time'
 import { clockText } from '@/composables/useCalls'
 import { useToastStore } from '@/stores/toast'
+import { useConfirmStore } from '@/stores/confirm'
+import { useAuthStore } from '@/stores/auth'
 
 interface CallRow {
   id: number
   seconds: number
-  caller_role: 'teacher' | 'student'
-  callee_role: 'teacher' | 'student'
+  caller_role: keyof typeof KIND
+  callee_role: keyof typeof KIND
   status: string
   outcome: string | null
   started: string
@@ -72,12 +75,17 @@ interface CallRow {
   recorded: boolean
   /** and the recording is still kept */
   has_recording: boolean
+  /** the super admin deleted it */
+  recording_deleted: boolean
 }
 /** as many as the server sends at a time */
 const PER_PAGE = 50
+const KIND = { student: 'student', teacher: 'teacher', hod: 'HOD', admin: 'super admin' }
 const OUTCOME: Record<string, string> = { missed: 'Not answered', declined: 'Declined', cancelled: 'Caller hung up', failed: 'Could not connect' }
 
 const toast = useToastStore()
+const confirmDialog = useConfirmStore()
+const auth = useAuthStore()
 const day = (ago: number) => new Date(Date.now() - ago * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Kampala' })
 const from = ref(day(30))
 const to = ref(day(0))
@@ -105,8 +113,8 @@ const rows = computed(() => list.value.map(c => {
   return {
     ...c,
     when: new Date(c.started.replace(' ', 'T')).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }),
-    by: `${niceName(c.caller || 'Removed account')} (${c.caller_role})`,
-    called: `${niceName(c.callee || 'Removed account')} (${c.callee_role})`,
+    by: `${niceName(c.caller || 'Removed account')} (${KIND[c.caller_role]})`,
+    called: `${niceName(c.callee || 'Removed account')} (${KIND[c.callee_role]})`,
     class_name: c.class_name || '-',
     result: c.status !== 'ended' ? 'Going on now' : c.outcome === 'answered' ? `Talked for ${clockText(c.seconds)}` : OUTCOME[c.outcome || ''] || '-',
   }
@@ -115,7 +123,7 @@ const query = computed(() => ({ from: from.value, to: to.value, search: search.v
 const csv = computed(() => `/api/admin/calls?${new URLSearchParams({ ...query.value, format: 'csv' })}`)
 
 // ---- listening to a recording ----
-const playing = ref<{ url: string; title: string; when: string } | null>(null)
+const playing = ref<{ id: number; url: string; title: string; when: string } | null>(null)
 const player = ref<HTMLAudioElement | null>(null)
 const opening = ref<number | null>(null)
 const closePlayer = () => {
@@ -127,7 +135,7 @@ const listen = async (row: Record<string, any>) => {
   try {
     const sound = (await axios.get(`/api/admin/calls/${row.id}/recording`, { responseType: 'blob' })).data as Blob
     closePlayer()
-    playing.value = { url: URL.createObjectURL(sound), title: `${row.by} called ${row.called}`, when: row.when }
+    playing.value = { id: row.id, url: URL.createObjectURL(sound), title: `${row.by} called ${row.called}`, when: row.when }
     await nextTick()
     player.value?.closest('section')?.scrollIntoView({ block: 'nearest' })
     void player.value?.play().catch(() => {})
@@ -136,6 +144,28 @@ const listen = async (row: Record<string, any>) => {
   } finally {
     opening.value = null
   }
+}
+// ---- deleting one: the super admin only, at once and for good; the call stays in the list ----
+const isSuperAdmin = computed(() => auth.userRole === 'super_admin')
+const deleting = ref<number | null>(null)
+const remove = async (row: Record<string, any>) => {
+  if (!await confirmDialog.open({
+    title: 'Delete this recording?',
+    message: `${row.by} called ${row.called}, ${row.when}. The recording is deleted now and can't be brought back. The call stays in this list.`,
+    confirmLabel: 'Delete',
+    danger: true
+  })) return
+  deleting.value = row.id
+  try {
+    await axios.delete(`/api/admin/calls/${row.id}/recording`)
+    if (playing.value?.id === row.id) closePlayer()
+    toast.success('Recording deleted')
+  } catch (e: any) {
+    toast.error(e.response?.data?.message || 'Could not delete the recording')
+  } finally {
+    deleting.value = null
+  }
+  load()
 }
 /** a recording made live doesn't say how long it is; going to its end makes the browser work it out */
 const fixLength = () => {

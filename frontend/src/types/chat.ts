@@ -31,6 +31,8 @@ export interface ConversationLastMessage {
   attachment_type: AttachmentType | null
   sender_name: string
   is_mine?: boolean
+  /** the super admin's monitor: a student deleted it */
+  deleted?: boolean
   /** my last message: sent / delivered / read (ticks in the chat list) */
   status?: 'sent' | 'delivered' | 'read' | null
   created_at: string
@@ -84,6 +86,10 @@ export interface ChatMessage {
   reply_to: ReplyPreview | null
   /** the line a voice call leaves in the chat ("Voice call, 4 min"), not something typed */
   is_call?: boolean
+  /** a student's own message that nobody else has seen yet */
+  can_delete?: boolean
+  /** sent to the super admin only: when its student deleted it */
+  deleted_at?: string | null
   created_at: string
 }
 

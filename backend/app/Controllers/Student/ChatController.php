@@ -431,6 +431,41 @@ class ChatController extends Controller
     }
 
     /**
+     * Delete my own messages that nobody else has seen yet. Only the super admin can still see them.
+     * POST /student/chat/conversations/{id}/delete-messages   { ids: [1, 2] }
+     */
+    public function deleteMessages($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        $studentId = $this->getStudentId();
+        if (!$studentId) {
+            $this->error('Student not found', 403);
+            return;
+        }
+        if (!$this->requireChatAccess($studentId)) {
+            return;
+        }
+        $ids = $this->input('ids');
+        if (!is_array($ids) || !$ids || count($ids) > 100) {
+            $this->validationError(['ids' => 'Choose the messages to delete']);
+            return;
+        }
+        if (!$this->chat->isParticipant((int) $id, $studentId, 'student')) {
+            $this->notFound('Conversation not found');
+            return;
+        }
+        $deleted = $this->chat->deleteUnseen((int) $id, $studentId, 'student', array_filter($ids, 'is_scalar'));
+        if ($deleted === 0) {
+            $this->error('This message has already been seen, so it can\'t be deleted.', 409);
+            return;
+        }
+        $this->success(['deleted' => $deleted], 'Message deleted');
+    }
+
+    /**
      * Block or unblock the other person in a direct chat - they can't message you, nor you them,
      * until you unblock. POST /student/chat/conversations/{id}/block  {blocked: true|false}
      */

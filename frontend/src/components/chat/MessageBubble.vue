@@ -1,7 +1,17 @@
 <template>
   <!-- One message, WhatsApp Web style (assets/whatsapp.css): light-green when mine, white when
        theirs, a tail on the first of a run, time and ticks tucked into the bottom-right corner. -->
-  <div class="flex px-[4%] sm:px-[7%]" :class="[message.is_mine ? 'justify-end' : 'justify-start', tail ? 'mt-2' : 'mt-0.5']">
+  <div
+    class="flex px-[4%] sm:px-[7%]"
+    :class="[message.is_mine ? 'justify-end' : 'justify-start', tail ? 'mt-2' : 'mt-0.5', selectable ? 'wa-hold' : '', selected ? 'wa-selected' : '']"
+    :aria-selected="selecting && selectable ? !!selected : undefined"
+    @pointerdown="press"
+    @pointermove="moved"
+    @pointerup="letGo"
+    @pointercancel="letGo"
+    @contextmenu="onContextMenu"
+    @click.capture="onClick"
+  >
     <!-- group chats: who sent it, as a small avatar on the first of their run -->
     <div v-if="showAvatar !== undefined && !message.is_mine" class="w-8 flex-shrink-0 mr-1.5">
       <div v-if="showAvatar" class="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold text-white" :style="{ background: nameColor }">{{ initials }}</div>
@@ -12,6 +22,11 @@
         class="wa-bubble px-2 pt-1.5 pb-1.5"
         :class="[message.is_mine ? 'wa-bubble-out' : 'wa-bubble-in', tail ? (message.is_mine ? 'wa-tail-out' : 'wa-tail-in') : '']"
       >
+        <!-- only the super admin is sent these: gone from the chat for everyone else -->
+        <p v-if="message.deleted_at" class="flex items-center gap-1.5 mb-1 text-[12.5px] font-semibold text-red-600 dark:text-red-400">
+          <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M5 5l14 14M19 5L5 19" /></svg>
+          Deleted by the student at {{ formatTime(message.deleted_at) }}
+        </p>
         <p v-if="showSenderName && tail" class="wa-sender text-[0.88em] font-semibold leading-5 -mt-0.5 mb-0.5" :style="{ '--wa-name': nameColor }">
           {{ niceName(message.sender_name || '') }}
         </p>
@@ -85,7 +100,7 @@
 
       <!-- reply, on hover (like WhatsApp's message menu) -->
       <button
-        v-if="!readOnly"
+        v-if="!readOnly && !selecting && !message.deleted_at"
         @click="$emit('reply', message)"
         class="absolute top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity w-8 h-8 rounded-full bg-[var(--wa-panel)] shadow flex items-center justify-center text-[var(--wa-icon)]"
         :class="message.is_mine ? '-left-10' : '-right-10'"
@@ -96,12 +111,23 @@
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l-7 7 7 7m-7-7h13a5 5 0 015 5v1"></path>
         </svg>
       </button>
+      <!-- with a mouse: delete, beside reply (on a phone, press and hold the message) -->
+      <button
+        v-if="message.can_delete && !selecting"
+        type="button"
+        class="hidden [@media(hover:hover)]:flex absolute top-1/2 -translate-y-1/2 -left-[76px] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity w-8 h-8 rounded-full bg-[var(--wa-panel)] shadow items-center justify-center text-red-600 dark:text-red-400"
+        title="Delete"
+        aria-label="Delete message"
+        @click="$emit('delete', message)"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" /></svg>
+      </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount } from 'vue'
 import AudioPlayer from './AudioPlayer.vue'
 import CallIcon from './CallIcon.vue'
 import type { ChatMessage } from '@/types/chat'
@@ -119,8 +145,44 @@ const props = defineProps<{
   tail?: boolean
   /** group chats: undefined = no avatar column; true/false = show the sender's avatar / keep its space */
   showAvatar?: boolean
+  /** press and hold selects it (and a tap, once something is selected) */
+  selectable?: boolean
+  selected?: boolean
+  selecting?: boolean
 }>()
-defineEmits<{ reply: [ChatMessage]; 'scroll-to': [number]; 'preview-image': [string]; call: [] }>()
+const emit = defineEmits<{ reply: [ChatMessage]; 'scroll-to': [number]; 'preview-image': [string]; call: []; select: [ChatMessage]; delete: [ChatMessage] }>()
+
+// ---- press and hold (touch or pen) selects the message, as on WhatsApp ----
+const HOLD_MS = 450
+let holding = 0
+let held = false
+let from = { x: 0, y: 0 }
+const letGo = () => { window.clearTimeout(holding); holding = 0 }
+const press = (e: PointerEvent) => {
+  held = false
+  letGo()
+  if (!props.selectable || props.selecting || e.pointerType === 'mouse') return
+  from = { x: e.clientX, y: e.clientY }
+  holding = window.setTimeout(() => {
+    holding = 0
+    held = true
+    navigator.vibrate?.(15)
+    emit('select', props.message)
+  }, HOLD_MS)
+}
+// the finger is scrolling, not holding
+const moved = (e: PointerEvent) => { if (holding && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) letGo() }
+// the phone's own menu would open on top
+const onContextMenu = (e: Event) => { if (holding || held) e.preventDefault() }
+const onClick = (e: Event) => {
+  // the click that ends a hold does nothing more; while selecting, a tap adds or takes away
+  if (held) held = false
+  else if (props.selecting) { if (props.selectable) emit('select', props.message) }
+  else return
+  e.preventDefault()
+  e.stopPropagation()
+}
+onBeforeUnmount(letGo)
 
 // computed once per message, not on every render of a long conversation
 const richHtml = computed(() => safeChatHtml(props.message.message_html))

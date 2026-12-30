@@ -444,7 +444,7 @@ class DashboardOverviewController extends Controller
              INNER JOIN chat_participants p ON p.conversation_id = m.conversation_id AND p.user_id = ? AND p.user_role IN ('teacher', 'hod')
              LEFT JOIN students s ON m.sender_role = 'student' AND s.id = m.sender_id
              LEFT JOIN teachers t ON m.sender_role IN ('teacher', 'hod') AND t.id = m.sender_id
-             WHERE NOT (m.sender_id = ? AND m.sender_role IN ('teacher', 'hod'))
+             WHERE NOT (m.sender_id = ? AND m.sender_role IN ('teacher', 'hod'))" . \eSpace\App\Services\ChatService::notDeleted($db, 'm') . "
              ORDER BY m.created_at DESC LIMIT 4"
         );
         $stmt->execute([$teacherId, $teacherId]);

@@ -316,35 +316,41 @@ Keywords: noticeboard, notice, announcement, pin
 Q: Where are login help messages?
 Q: How do I answer people who can't sign in?
 Q: How do I reply to students who message me?
-Keywords: messages, login help, inbox, super admin messages, can't sign in
+Q: How do I message or call a teacher or student as super admin?
+Keywords: super admin call, call a teacher, call a student, messages, login help, inbox, super admin messages, can't sign in
 
 1. Open **Messages** in the menu. A number shows what is unread, login help included.
-2. Chats with students and teachers work like any chat - answer them there.
+2. Chats with students and teachers work like any chat - answer them there. To write to someone first, tap the new chat button and choose a teacher or a student.
 3. Tap the **Login help** chip for messages from the sign-in page, grouped **Waiting for you** and **Sorted out**.
 4. Tap one: their message, the account their username matches (with class), and their phone or email with **Call** or **Send an email**.
 5. **Answer in Tusome** opens a chat with that account. Reset their password first if that is the problem.
 6. **Mark sorted out** when it is done.
+7. To call someone, open your chat with them and press the phone button at the top. Voice calls must be on in **Settings**, and it must be within the call hours. Students can't call you, but they can send you a call request.
 
 Tip: A learner or teacher who only greets you gets an automatic reply asking how you can help.
 
 ## Reading chats across the school
 Q: How do I see students' chats?
 Q: Can I monitor conversations?
-Keywords: chats monitor, read chats, conversations, safeguarding
+Q: Can I see messages that students deleted?
+Q: What does the red cross on a message mean?
+Keywords: deleted message, red cross, red x, chats monitor, read chats, conversations, safeguarding
 
 1. Open **Chats** - the read-only monitor of conversations across the school.
 2. Blocked chats stay visible here too.
+3. A student can delete a message they sent if nobody has seen it yet. It leaves the chat for everyone, but the super admin still sees it here, with a red cross and the time it was deleted. Other administrators and class teachers don't see it.
 
-## Voice calls between teachers and students
+## Voice calls
 Q: How do I turn on voice calls?
 Q: How do I see who called whom?
 Q: Can students call each other?
 Q: Are calls recorded?
 Q: How do I listen to a recorded call?
+Q: How do I delete a recorded call?
 Q: How do I stop calls at night?
-Keywords: voice calls, call, phone, recording, recordings, listen, calls log, call hours, safeguarding, record, call list, relay
+Keywords: delete recording, voice calls, call, phone, recording, recordings, listen, calls log, call hours, safeguarding, record, call list, relay
 
-Calls are off until you turn them on. Then teachers and their own students can call each other. You also choose whether students can call each other, and whether calls are recorded.
+Calls are off until you turn them on. Then teachers, HODs and the super admin can call each other, the super admin can call any student, and teachers and their own students can call each other. You also choose whether students can call each other, and whether calls are recorded.
 
 1. Open **Settings** and find **Voice calls in Chats**.
 2. Turn the switch on and choose the hours in **From** and **To**. Nobody can start a call outside those hours.
@@ -353,7 +359,8 @@ Calls are off until you turn them on. Then teachers and their own students can c
 5. Press **Save voice calls**.
 6. To see the calls made, open **Voice calls** in the menu. Each line says who called whom, when, and how long they talked.
 7. To hear a recorded call, press **Listen** on its line. Tusome keeps a note of who listened.
-8. Search by a name, or choose other dates. **Download list** saves the calls as a file for Excel.
+8. To delete a recording, press **Delete** on its line and confirm. Only the super admin has this button. The recording is deleted at once and can't be brought back; the line in the list stays and says **Deleted**.
+9. Search by a name, or choose other dates. **Download list** saves the calls as a file for Excel.
 
 Tip: A recording is deleted by itself 30 days after the call. The line in the list stays.
 Tip: Before you turn recording on, tell parents, students and staff, and follow your school's policy. Recordings of children's voices are personal data under Uganda's Data Protection and Privacy Act.

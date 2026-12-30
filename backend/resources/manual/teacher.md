@@ -489,7 +489,9 @@ Keywords: class message, message class, group chat, message student, colleague
 
 Tip: Your HOD can message you, or every teacher in the department at once in the department's teachers group - you can reply there.
 
-## Calling a student (voice calls)
+## Calling a student, another teacher or the super admin (voice calls)
+Q: How do I call another teacher on Tusome?
+Q: How do I call the super admin?
 Q: How do I call a student on Tusome?
 Q: How do I let students call me?
 Q: How do I stop students from calling me?
@@ -497,15 +499,15 @@ Q: Why is there no call button?
 Q: Are calls recorded?
 Keywords: call, voice call, phone, ring, call student, students can call me, call request, missed call, call back, answer, decline, mute, microphone
 
-An administrator turns calls on for the school and sets the hours. You and the students of your subjects can then call each other. You can stop students from calling you at any time; they can then only send a request asking you to call.
+An administrator turns calls on for the school and sets the hours. You can then call other teachers, your HOD, the super admin and the students of your subjects, and they can call you. You can stop students from calling you at any time; they can then only send a request asking you to call.
 
-1. Open **Chats** and open your chat with the student.
+1. Open **Chats** and open your chat with the person. If you have no chat yet, tap the new chat button and choose them.
 2. Press the phone button at the top. The first time, your browser asks to use your microphone: press **Allow**.
 3. During a call, press **Mute** so they can't hear you, and **End** to finish. The small arrows at the top make the call small, so you can open the notes or the student's work while you talk.
-4. When a student calls you, press **Answer** or **Decline**. For a missed call, open the chat and press **Call back**.
+4. When someone calls you, press **Answer** or **Decline**. For a missed call, open the chat and press **Call back**.
 5. To stop students from calling you, open the menu (three dots) at the top of the chat list and press **Students can call me** so it reads **Off**. Press it again to turn it back on.
 
-Tip: No phone button? Calls are off at your school, or the person isn't one of your students. A faint button tells you why when you press it.
+Tip: No phone button? Calls are off at your school, or the student isn't in one of your subjects. A faint button tells you why when you press it.
 Tip: Administrators can see who called whom, when, and for how long. If your school records calls, the call screen says so before you talk, administrators can listen, and recordings are deleted after 30 days.
 Tip: To be told about calls when Tusome is closed, allow notifications. On an iPhone, add Tusome to your Home Screen first.
 

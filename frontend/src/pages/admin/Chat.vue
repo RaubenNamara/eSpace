@@ -104,7 +104,7 @@
             </span>
             <span class="mt-0.5 flex items-center gap-2 min-h-[20px]">
               <span class="text-[14px] leading-5 text-[var(--wa-muted)] truncate flex-1 min-w-0">
-                <template v-if="conv.last_message">{{ firstName(conv.last_message.sender_name) }}: {{ chatText(conv.last_message.message) || previewAttachment(conv.last_message.attachment_type) }}</template>
+                <template v-if="conv.last_message"><span v-if="conv.last_message.deleted" class="font-bold text-red-600 dark:text-red-400" title="Deleted by the student">✕ </span>{{ firstName(conv.last_message.sender_name) }}: {{ chatText(conv.last_message.message) || previewAttachment(conv.last_message.attachment_type) }}</template>
                 <span v-else class="italic">No messages yet</span>
               </span>
               <span class="cm-badge flex-shrink-0" :class="`cm-badge-${conv.type}`">{{ typeLabel(conv.type) }}</span>

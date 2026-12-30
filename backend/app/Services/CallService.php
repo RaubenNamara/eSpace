@@ -15,8 +15,10 @@ use PDO;
 /**
  * Voice calls in a direct chat. The school's rules, all set by its administrators:
  *   - off until switched on, and only between the hours set there;
- *   - then a teacher and the students of their department(s) may ring each other. A teacher can
- *     turn "Students can call me" off; a student then sends a call request in the chat instead;
+ *   - then staff (teachers, HODs, the super admin) may ring each other, the super admin may ring
+ *     students, and a teacher and the students of their department(s) may ring each other. A teacher can
+ *     turn "Students can call me" off; a student then sends a call request in the chat instead,
+ *     as they do to the super admin;
  *   - two students who share a class may ring each other only where the school allows that too;
  *   - blocking someone in the chat blocks calls;
  *   - every call is logged for the administrators. Where the school records calls, both people are
@@ -25,7 +27,9 @@ use PDO;
  * call's state, passes the two browsers' connection messages between them, and keeps the recording
  * one of them sends.
  *
- * The two sides of a call are 'caller' and 'callee'; $me is always ['id' => , 'role' => ].
+ * The two sides of a call are 'caller' and 'callee'; $me is always ['id' => , 'role' => ], where the
+ * role is student, teacher, hod (one who doesn't also teach) or ChatService::SUPER_ADMIN_ROLE. An
+ * HOD who also teaches is that teacher here, whichever of the two they chat as (people()).
  */
 final class CallService
 {
@@ -113,55 +117,102 @@ final class CallService
     // ------------------------------------------------------------------ who may ring whom
 
     /**
-     * The other person of a direct chat between a teacher and a student or two students, when $me
-     * is one of its people; null for any other chat (two teachers, a group, the super admin).
+     * The two people of a direct chat, or [] for any other chat. chat_id and chat_role are who they
+     * are in the chat; id and role who they are in a call.
      *
-     * @param array{id: int, role: string} $me
-     * @return array{id: int, role: string}|null
+     * @return list<array{id: int, role: string, chat_id: int, chat_role: string}>
      */
-    private function other(int $conversationId, array $me): ?array
+    private function people(int $conversationId): array
     {
         $stmt = $this->db->prepare(
-            "SELECT p.user_id, p.user_role FROM chat_participants p
+            "SELECT p.user_id, p.user_role, h.teacher_id FROM chat_participants p
              JOIN chat_conversations c ON c.id = p.conversation_id AND c.type = 'direct' AND c.deleted_at IS NULL
+             LEFT JOIN hods h ON h.id = p.user_id AND p.user_role = 'hod'
              WHERE p.conversation_id = ?"
         );
         $stmt->execute([$conversationId]);
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        $others = array_values(array_filter($rows, fn ($r) => !((int) $r['user_id'] === $me['id'] && $r['user_role'] === $me['role'])));
-        if (count($rows) !== 2 || count($others) !== 1) {
+        $rows = array_map(fn ($r) => [
+            'id' => (int) ($r['teacher_id'] ?: $r['user_id']),
+            'role' => $r['teacher_id'] ? 'teacher' : $r['user_role'],
+            'chat_id' => (int) $r['user_id'],
+            'chat_role' => $r['user_role'],
+        ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+        return count($rows) === 2 ? $rows : [];
+    }
+
+    private static function same(array $a, array $b): bool
+    {
+        return $a['id'] === $b['id'] && $a['role'] === $b['role'];
+    }
+
+    /** This person as they are in the chat, for its messages, blocks and notifications */
+    private function inChat(int $conversationId, int $id, string $role): array
+    {
+        foreach ($this->people($conversationId) as $p) {
+            if (self::same($p, ['id' => $id, 'role' => $role])) {
+                return ['id' => $p['chat_id'], 'role' => $p['chat_role']];
+            }
+        }
+        return ['id' => $id, 'role' => $role];
+    }
+
+    /** The role notifications and web push know someone by: the super admin is only 'admin' in chats */
+    private static function noticeRole(string $chatRole): string
+    {
+        return $chatRole === ChatService::SUPER_ADMIN_ROLE ? 'super_admin' : $chatRole;
+    }
+
+    /**
+     * The other person of a direct chat, when $me is one of its two people; null otherwise.
+     *
+     * @param array{id: int, role: string} $me
+     * @return array{id: int, role: string, chat_id: int, chat_role: string}|null
+     */
+    private function other(int $conversationId, array $me): ?array
+    {
+        $people = $this->people($conversationId);
+        if (!$people || self::same($people[0], $people[1])) {
             return null;
         }
-        $roles = [$me['role'], $others[0]['user_role']];
-        return in_array('student', $roles, true) && !array_diff($roles, ['teacher', 'student'])
-            ? ['id' => (int) $others[0]['user_id'], 'role' => $others[0]['user_role']] : null;
+        return self::same($people[0], $me) ? $people[1] : (self::same($people[1], $me) ? $people[0] : null);
     }
 
-    /** These two may ring each other in this school: teacher and own student, or students who share a class */
+    /**
+     * Whether calls exist at all between these two in this school: staff with staff, the super
+     * admin with anyone, a teacher with their own students, and students who share a class.
+     */
     private function mayTalk(array $a, array $b, bool $studentsAllowed): bool
     {
-        if ($a['role'] === 'teacher') {
-            return $this->teaches($a['id'], $b['id']);
+        if ($a['role'] === 'student' && $b['role'] === 'student') {
+            return $studentsAllowed && $this->classmates($a['id'], $b['id']);
         }
-        if ($b['role'] === 'teacher') {
-            return $this->teaches($b['id'], $a['id']);
+        if ($a['role'] !== 'student' && $b['role'] !== 'student') {
+            return $this->inUse($a) && $this->inUse($b);
         }
-        return $studentsAllowed && $this->classmates($a['id'], $b['id']);
+        [$staff, $student] = $a['role'] === 'student' ? [$b, $a] : [$a, $b];
+        return match ($staff['role']) {
+            'teacher' => $this->teaches($staff['id'], $student['id']),
+            ChatService::SUPER_ADMIN_ROLE => $this->inUse($staff) && $this->inUse($student),
+            default => false,
+        };
     }
 
-    /** Both are in the same class of a department now, and neither has chats turned off */
-    private function classmates(int $a, int $b): bool
+    /** The account is in use; as 'admin', only a super admin's is */
+    private function inUse(array $who): bool
     {
-        $stmt = $this->db->prepare(
-            "SELECT 1 FROM student_department_enrollments x
-             JOIN student_department_enrollments y ON y.class_id = x.class_id AND y.department_id = x.department_id
-                  AND y.student_id = :b AND y.deleted_at IS NULL AND y.status = 'active'
-             JOIN students s ON s.id = y.student_id AND s.deleted_at IS NULL
-             WHERE x.student_id = :a AND x.deleted_at IS NULL AND x.status = 'active' LIMIT 1"
-        );
-        $stmt->execute(['a' => $a, 'b' => $b]);
-        return (bool) $stmt->fetchColumn()
-            && StudentAccess::allows($this->db, $a, 'can_use_chat', true) && StudentAccess::allows($this->db, $b, 'can_use_chat', true);
+        $sql = match ($who['role']) {
+            'teacher' => 'SELECT 1 FROM teachers WHERE id = ? AND deleted_at IS NULL AND is_active = 1',
+            'hod' => 'SELECT 1 FROM hods WHERE id = ? AND deleted_at IS NULL AND is_active = 1',
+            'student' => 'SELECT 1 FROM students WHERE id = ? AND deleted_at IS NULL',
+            ChatService::SUPER_ADMIN_ROLE => "SELECT 1 FROM users WHERE id = ? AND role = 'super_admin' AND deleted_at IS NULL AND is_active = 1",
+            default => null,
+        };
+        if ($sql === null) {
+            return false;
+        }
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([$who['id']]);
+        return (bool) $stmt->fetchColumn();
     }
 
     /** The student is in one of the teacher's departments now, and both accounts are in use */
@@ -179,6 +230,21 @@ final class CallService
         );
         $stmt->execute(['s' => $studentId, 't' => $teacherId]);
         return (bool) $stmt->fetchColumn() && StudentAccess::allows($this->db, $studentId, 'can_use_chat', true);
+    }
+
+    /** Both are in the same class of a department now, and neither has chats turned off */
+    private function classmates(int $a, int $b): bool
+    {
+        $stmt = $this->db->prepare(
+            "SELECT 1 FROM student_department_enrollments x
+             JOIN student_department_enrollments y ON y.class_id = x.class_id AND y.department_id = x.department_id
+                  AND y.student_id = :b AND y.deleted_at IS NULL AND y.status = 'active'
+             JOIN students s ON s.id = y.student_id AND s.deleted_at IS NULL
+             WHERE x.student_id = :a AND x.deleted_at IS NULL AND x.status = 'active' LIMIT 1"
+        );
+        $stmt->execute(['a' => $a, 'b' => $b]);
+        return (bool) $stmt->fetchColumn()
+            && StudentAccess::allows($this->db, $a, 'can_use_chat', true) && StudentAccess::allows($this->db, $b, 'can_use_chat', true);
     }
 
     /**
@@ -199,7 +265,8 @@ final class CallService
             return $none;
         }
         $no = fn (string $why, bool $request = false): array => ['show' => true, 'can_call' => false, 'can_request' => $request, 'reason' => $why];
-        $block = $this->chat->blockState($conversationId, $me['id'], $me['role']);
+        $here = $this->inChat($conversationId, $me['id'], $me['role']);
+        $block = $this->chat->blockState($conversationId, $here['id'], $here['role']);
         if ($block['blocked_by_me']) {
             return $no('You blocked this person. Unblock them to call.');
         }
@@ -209,7 +276,10 @@ final class CallService
         if (!CallRules::withinHours($s['from'], $s['to'])) {
             return $no('Calls are allowed from ' . CallRules::spoken($s['from']) . ' to ' . CallRules::spoken($s['to']) . '.');
         }
-        if ($other['role'] === 'teacher' && !$this->studentsCanCall($other['id'])) {
+        if ($me['role'] === 'student' && $other['role'] === ChatService::SUPER_ADMIN_ROLE) {
+            return $no('Students can ask the super admin to call them. You can send a call request.', true);
+        }
+        if ($me['role'] === 'student' && $other['role'] === 'teacher' && !$this->studentsCanCall($other['id'])) {
             return $no('This teacher does not take calls from students right now. You can send a call request.', true);
         }
         return ['show' => true, 'can_call' => true, 'can_request' => false, 'reason' => null];
@@ -264,8 +334,8 @@ final class CallService
         RingFlag::set($this->ringKey($callee['id'], $callee['role']));
         try {
             WebPushService::queue(
-                $callee['id'], $callee['role'], 'Voice call', $this->chat->getUserName($me['id'], $me['role']) . ' is calling you on Tusome',
-                WebPushService::urlFor('chat_call', ['conversation_id' => $conversationId], $callee['role']), 'chat_call', self::RING_SECONDS
+                $callee['chat_id'], self::noticeRole($callee['chat_role']), 'Voice call', $this->chat->getUserName($me['id'], $me['role']) . ' is calling you on Tusome',
+                WebPushService::urlFor('chat_call', ['conversation_id' => $conversationId], self::noticeRole($callee['chat_role'])), 'chat_call', self::RING_SECONDS
             );
         } catch (\Throwable $e) {
             error_log('Call push: ' . $e->getMessage());
@@ -395,8 +465,11 @@ final class CallService
         [$calleeId, $calleeRole, $callerId] = [(int) $call['callee_id'], $call['callee_role'], (int) $call['caller_id']];
         RingFlag::clear($this->ringKey($calleeId, $calleeRole));
 
+        // as they are in the chat
+        $from = $this->inChat((int) $call['conversation_id'], $callerId, $call['caller_role']);
+        $to = $this->inChat((int) $call['conversation_id'], $calleeId, $calleeRole);
         $this->db->prepare('INSERT INTO chat_messages (conversation_id, sender_id, sender_role, message, call_id, created_at) VALUES (?, ?, ?, ?, ?, NOW())')
-            ->execute([(int) $call['conversation_id'], $callerId, $call['caller_role'], CallRules::summary($outcome, (int) $call['seconds']), $id]);
+            ->execute([(int) $call['conversation_id'], $from['id'], $from['role'], CallRules::summary($outcome, (int) $call['seconds']), $id]);
         $this->db->prepare('UPDATE chat_conversations SET updated_at = NOW() WHERE id = ?')->execute([(int) $call['conversation_id']]);
 
         if (in_array($outcome, ['answered', 'declined'], true)) {
@@ -406,14 +479,14 @@ final class CallService
                  WHERE p.conversation_id = :c AND p.user_id = :u AND p.user_role = :r AND NOT EXISTS (
                     SELECT 1 FROM chat_messages m WHERE m.conversation_id = p.conversation_id AND (m.call_id IS NULL OR m.call_id <> :id)
                       AND NOT (m.sender_id = p.user_id AND m.sender_role = p.user_role)
-                      AND m.created_at > COALESCE(p.last_read_at, '2000-01-01'))"
-            )->execute(['c' => (int) $call['conversation_id'], 'u' => $calleeId, 'r' => $calleeRole, 'id' => $id]);
+                      AND m.created_at > COALESCE(p.last_read_at, '2000-01-01')" . ChatService::notDeleted($this->db, 'm') . ')'
+            )->execute(['c' => (int) $call['conversation_id'], 'u' => $to['id'], 'r' => $to['role'], 'id' => $id]);
         }
 
         if (in_array($outcome, ['missed', 'cancelled'], true)) {
             // takes the place of the "is calling you" notification on their phone (same kind, same page)
             (new NotificationService())->notify(
-                $calleeId, $calleeRole, 'chat_call', 'Missed voice call',
+                $to['id'], self::noticeRole($to['role']), 'chat_call', 'Missed voice call',
                 $this->chat->getUserName($callerId, $call['caller_role']) . ' called you. Open the chat to reply.',
                 ['conversation_id' => (int) $call['conversation_id']]
             );
@@ -421,24 +494,25 @@ final class CallService
     }
 
     /**
-     * A student asks a teacher who takes no calls to ring them: a message in the chat, and a
+     * A student asks someone they can't ring (a teacher who takes no calls, the super admin) to ring them: a message in the chat, and a
      * notification. Once an hour. Returns what to tell the student if it was not sent.
      */
     public function request(int $conversationId, array $me): ?string
     {
         $can = $this->options($conversationId, $me);
         if (!$can['can_request']) {
-            return $can['can_call'] ? 'You can call this teacher now.' : ($can['reason'] ?? 'Calls are not available in this chat.');
+            return $can['can_call'] ? 'You can call them now.' : ($can['reason'] ?? 'Calls are not available in this chat.');
         }
-        $stmt = $this->db->prepare("SELECT 1 FROM notifications WHERE user_id = ? AND user_role = 'teacher' AND type = 'chat_call_request' AND created_at > NOW() - INTERVAL 1 HOUR AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.conversation_id')) = ? LIMIT 1");
-        $teacherId = $this->other($conversationId, $me)['id'];
-        $stmt->execute([$teacherId, (string) $conversationId]);
+        $stmt = $this->db->prepare("SELECT 1 FROM notifications WHERE user_id = ? AND user_role = ? AND type = 'chat_call_request' AND created_at > NOW() - INTERVAL 1 HOUR AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.conversation_id')) = ? LIMIT 1");
+        $to = $this->other($conversationId, $me);
+        $toRole = self::noticeRole($to['chat_role']);
+        $stmt->execute([$to['chat_id'], $toRole, (string) $conversationId]);
         if ($stmt->fetchColumn()) {
-            return 'You already sent a call request. Please wait for your teacher to reply.';
+            return 'You already sent a call request. Please wait for a reply.';
         }
         $this->chat->sendMessage($conversationId, $me['id'], $me['role'], 'Please call me when you have time. (Call request)', null, null);
         (new NotificationService())->notify(
-            $teacherId, 'teacher', 'chat_call_request', 'Call request',
+            $to['chat_id'], $toRole, 'chat_call_request', 'Call request',
             $this->chat->getUserName($me['id'], $me['role']) . ' asks you to call when you have time.',
             ['conversation_id' => $conversationId]
         );
@@ -455,14 +529,20 @@ final class CallService
         $shift = "CONVERT_TZ(c.created_at, @@session.time_zone, '+03:00')";
         $where = "DATE({$shift}) BETWEEN :from AND :to";
         $params = ['from' => $from, 'to' => $to];
+        // each side is one of four kinds of person
+        $name = [];
+        foreach ([1, 2] as $n) {
+            $name[$n] = "CONCAT_WS(' ', s{$n}.first_name, s{$n}.last_name, t{$n}.first_name, t{$n}.last_name, u{$n}.username, h{$n}.first_name, h{$n}.last_name)";
+        }
         if ($search !== '') {
-            $where .= " AND (CONCAT_WS(' ', t1.first_name, t1.last_name, s1.first_name, s1.last_name) LIKE :q1 OR CONCAT_WS(' ', t2.first_name, t2.last_name, s2.first_name, s2.last_name) LIKE :q2)";
+            $where .= " AND ({$name[1]} LIKE :q1 OR {$name[2]} LIKE :q2)";
             $params['q1'] = $params['q2'] = '%' . addcslashes($search, '%_\\') . '%';
         }
-        // each side is a teacher or a student
         $join = "FROM chat_calls c
-                 LEFT JOIN teachers t1 ON t1.id = c.caller_id AND c.caller_role = 'teacher' LEFT JOIN students s1 ON s1.id = c.caller_id AND c.caller_role = 'student'
-                 LEFT JOIN teachers t2 ON t2.id = c.callee_id AND c.callee_role = 'teacher' LEFT JOIN students s2 ON s2.id = c.callee_id AND c.callee_role = 'student'
+                 LEFT JOIN students s1 ON s1.id = c.caller_id AND c.caller_role = 'student' LEFT JOIN teachers t1 ON t1.id = c.caller_id AND c.caller_role = 'teacher'
+                 LEFT JOIN users u1 ON u1.id = c.caller_id AND c.caller_role = 'admin' LEFT JOIN hods h1 ON h1.id = c.caller_id AND c.caller_role = 'hod'
+                 LEFT JOIN students s2 ON s2.id = c.callee_id AND c.callee_role = 'student' LEFT JOIN teachers t2 ON t2.id = c.callee_id AND c.callee_role = 'teacher'
+                 LEFT JOIN users u2 ON u2.id = c.callee_id AND c.callee_role = 'admin' LEFT JOIN hods h2 ON h2.id = c.callee_id AND c.callee_role = 'hod'
                  WHERE {$where}";
         $seconds = "IF(c.outcome = 'answered', GREATEST(0, TIMESTAMPDIFF(SECOND, c.answered_at, c.ended_at)), 0)";
         $sum = $this->db->prepare("SELECT COUNT(*) AS total, COALESCE(SUM(c.outcome = 'answered'), 0) AS answered, COALESCE(SUM({$seconds}), 0) AS seconds {$join}");
@@ -470,26 +550,26 @@ final class CallService
         $sum = $sum->fetch(PDO::FETCH_ASSOC);
         $stmt = $this->db->prepare(
             "SELECT c.id, c.caller_role, c.callee_role, c.status, c.outcome, {$seconds} AS seconds, DATE_FORMAT({$shift}, '%Y-%m-%d %H:%i') AS started,
-                    CONCAT_WS(' ', t1.first_name, t1.last_name, s1.first_name, s1.last_name) AS caller,
-                    CONCAT_WS(' ', t2.first_name, t2.last_name, s2.first_name, s2.last_name) AS callee,
+                    {$name[1]} AS caller,
+                    {$name[2]} AS callee,
                     (SELECT CONCAT_WS(' ', k.name, k.stream_name) FROM student_department_enrollments e JOIN classes k ON k.id = e.class_id
                       WHERE e.student_id = COALESCE(s1.id, s2.id) AND e.deleted_at IS NULL AND e.status = 'active' ORDER BY e.id DESC LIMIT 1) AS class_name,
-                    c.recorded, (c.recording_parts > 0 AND c.status = 'ended' AND " . self::KEPT . ") AS has_recording
+                    c.recorded, " . ($this->canDeleteRecordings() ? 'c.recording_deleted_at IS NOT NULL' : '0') . " AS recording_deleted, (c.recording_parts > 0 AND c.status = 'ended' AND " . self::KEPT . ") AS has_recording
              {$join} ORDER BY c.id DESC LIMIT " . max(1, min(5000, $limit)) . ' OFFSET ' . max(0, $offset)
         );
         $stmt->execute($params);
         return [
-            'calls' => array_map(fn ($r) => ['id' => (int) $r['id'], 'seconds' => (int) $r['seconds'], 'recorded' => (bool) $r['recorded'], 'has_recording' => (bool) $r['has_recording']] + $r, $stmt->fetchAll(PDO::FETCH_ASSOC)),
+            'calls' => array_map(fn ($r) => ['id' => (int) $r['id'], 'seconds' => (int) $r['seconds'], 'recorded' => (bool) $r['recorded'], 'has_recording' => (bool) $r['has_recording'], 'recording_deleted' => (bool) $r['recording_deleted']] + $r, $stmt->fetchAll(PDO::FETCH_ASSOC)),
             'total' => (int) $sum['total'], 'answered' => (int) $sum['answered'], 'minutes' => (int) round($sum['seconds'] / 60),
         ];
     }
 
     // ------------------------------------------------------------------ recordings
 
-    /** Whose browser sends the recording: the teacher's, or the caller's between two students */
+    /** Whose browser sends the recording: the staff member's in a call with a student, otherwise the caller's */
     private static function recorder(array $call): string
     {
-        return $call['callee_role'] === 'teacher' ? 'callee' : 'caller';
+        return $call['caller_role'] === 'student' && $call['callee_role'] !== 'student' ? 'callee' : 'caller';
     }
 
     /**
@@ -502,6 +582,9 @@ final class CallService
         if (!$call || !$call['recorded'] || $call['answered_at'] === null || self::side($call, $me) !== self::recorder($call)
             || !$this->isDevice($call, $me, $device)) {
             return 'This call is not recorded from here.';
+        }
+        if (!empty($call['recording_deleted_at'])) {
+            return 'This recording was deleted.';
         }
         // the last part arrives just after the call ends
         if ($call['ended_at'] !== null) {
@@ -549,6 +632,34 @@ final class CallService
         }
         $this->db->prepare('INSERT INTO chat_call_listens (call_id, user_id, user_role, created_at) VALUES (?, ?, ?, NOW())')->execute([$id, $userId, $role]);
         return ['type' => (string) $type, 'sound' => $sound];
+    }
+
+    private function canDeleteRecordings(): bool
+    {
+        return Schema::hasColumn($this->db, 'chat_calls', 'recording_deleted_at');
+    }
+
+    /**
+     * The super admin deletes a finished call's recording, at once and for good. The call stays in
+     * the list, and who deleted it, and when, is kept with it.
+     *
+     * @return bool|null true when deleted, false when the file could not be, null when there is none
+     */
+    public function deleteRecording(int $id, int $userId): ?bool
+    {
+        $call = $this->find($id);
+        if (!$call || $call['status'] !== 'ended' || (int) $call['recording_parts'] === 0 || !$this->canDeleteRecordings()) {
+            return null;
+        }
+        // marked first, so a last part still on its way can't start the file again
+        $this->db->prepare('UPDATE chat_calls SET recording_deleted_at = NOW(), recording_deleted_by = ? WHERE id = ?')->execute([$userId, $id]);
+        if (!$this->recordings()->delete($id)) {
+            $this->db->prepare('UPDATE chat_calls SET recording_deleted_at = NULL, recording_deleted_by = NULL WHERE id = ?')->execute([$id]);
+            error_log("Call recording {$id} could not be deleted");
+            return false;
+        }
+        $this->db->prepare('UPDATE chat_calls SET recording_parts = 0, recording_bytes = 0, recording_type = NULL WHERE id = ?')->execute([$id]);
+        return true;
     }
 
     // ------------------------------------------------------------------ helpers

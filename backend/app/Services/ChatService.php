@@ -636,6 +636,42 @@ class ChatService
         return $deliveredUpTo !== null && $createdAt <= $deliveredUpTo ? 'delivered' : 'sent';
     }
 
+    // ---- Deleting a message ----
+    // A student can delete their own message until someone else in the chat has seen it. It is marked,
+    // not removed: it leaves the chat, the previews and the counts for everyone, and only the super
+    // admin still sees it, with a red cross (in the monitor, and in their own messages).
+
+    /** SQL that leaves out deleted messages; empty on a database without migration 194 yet */
+    public static function notDeleted(PDO $db, string $alias = 'chat_messages'): string
+    {
+        return \eSpace\App\Support\Schema::hasColumn($db, 'chat_messages', 'deleted_at') ? " AND {$alias}.deleted_at IS NULL" : '';
+    }
+
+    /**
+     * Delete those of these messages that are this person's own and that nobody else has seen.
+     *
+     * @param list<int> $ids
+     * @return int how many were deleted
+     */
+    public function deleteUnseen(int $conversationId, int $userId, string $userRole, array $ids): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        $live = self::notDeleted($this->getDb(), 'm');
+        if (!$ids || $live === '') {
+            return 0;
+        }
+        $in = implode(',', $ids);
+        $stmt = $this->getDb()->prepare(
+            "UPDATE chat_messages m SET m.deleted_at = NOW()
+             WHERE m.id IN ({$in}) AND m.conversation_id = ? AND m.sender_id = ? AND m.sender_role = ? AND m.call_id IS NULL{$live}
+               AND NOT EXISTS (
+                    SELECT 1 FROM chat_participants p WHERE p.conversation_id = m.conversation_id
+                      AND NOT (p.user_id = m.sender_id AND p.user_role = m.sender_role) AND p.last_read_at >= m.created_at)"
+        );
+        $stmt->execute([$conversationId, $userId, $userRole]);
+        return $stmt->rowCount();
+    }
+
     public function listConversations(int $userId, string $userRole, bool $hideClearedEmpty = false): array
     {
         $db = $this->getDb();
@@ -671,7 +707,7 @@ class ChatService
             }
 
             $lastMessageSql = "SELECT message, attachment_type, attachment_name, sender_id, sender_role, created_at
-                 FROM chat_messages WHERE conversation_id = :cid";
+                 FROM chat_messages WHERE conversation_id = :cid" . self::notDeleted($db);
             $lastMessageParams = ['cid' => $conv['id']];
             if ($conv['cleared_at']) {
                 $lastMessageSql .= " AND created_at > :cleared_at";
@@ -699,7 +735,7 @@ class ChatService
                 $lastStatus = self::tickStatus($lastMessage['created_at'], $readUpTo, $deliveredUpTo);
             }
 
-            $unreadWhere = "conversation_id = :cid AND NOT (sender_id = :uid AND sender_role = :role)";
+            $unreadWhere = "conversation_id = :cid AND NOT (sender_id = :uid AND sender_role = :role)" . self::notDeleted($db);
             $params = ['cid' => $conv['id'], 'uid' => $userId, 'role' => $userRole];
             if ($conv['last_read_at']) {
                 $unreadWhere .= " AND created_at > :last_read_at";
@@ -757,7 +793,7 @@ class ChatService
                  AND cp.user_id = :uid AND cp.user_role = :role
              WHERE NOT (m.sender_id = :uid2 AND m.sender_role = :role2)
                AND (cp.last_read_at IS NULL OR m.created_at > cp.last_read_at)
-               AND (cp.cleared_at IS NULL OR m.created_at > cp.cleared_at)"
+               AND (cp.cleared_at IS NULL OR m.created_at > cp.cleared_at)" . self::notDeleted($this->getDb(), 'm')
         );
         $stmt->execute(['uid' => $userId, 'role' => $userRole, 'uid2' => $userId, 'role2' => $userRole]);
         return (int) $stmt->fetch()['cnt'];
@@ -792,11 +828,16 @@ class ChatService
             }
         }
         [$readUpTo, $deliveredUpTo] = $this->othersProgress($others);
+        // a student may delete what nobody else has seen; the super admin still sees what was deleted
+        $live = self::notDeleted($db, 'm');
+        $mayDelete = $live !== '' && $userRole === 'student';
+        $anyoneReadUpTo = max(array_map(fn ($o) => (string) $o['last_read_at'], $others) ?: ['']);
+        $hide = $userRole !== self::SUPER_ADMIN_ROLE;
 
         $sql = "SELECT m.*, r.message as reply_message, r.sender_id as reply_sender_id, r.sender_role as reply_sender_role
              FROM chat_messages m
-             LEFT JOIN chat_messages r ON m.reply_to_id = r.id
-             WHERE m.conversation_id = :cid";
+             LEFT JOIN chat_messages r ON m.reply_to_id = r.id" . ($hide ? self::notDeleted($db, 'r') : '') . "
+             WHERE m.conversation_id = :cid" . ($hide ? $live : '');
         if ($selfClearedAt !== null) {
             $sql .= " AND m.created_at > :cleared_at";
         }
@@ -812,7 +853,7 @@ class ChatService
         $rows = array_reverse($stmt->fetchAll());
         $this->preloadSenders($rows);
 
-        $messages = array_map(function ($row) use ($userId, $userRole, $readUpTo, $deliveredUpTo) {
+        $messages = array_map(function ($row) use ($userId, $userRole, $readUpTo, $deliveredUpTo, $mayDelete, $anyoneReadUpTo) {
             $isMine = (int) $row['sender_id'] === $userId && $row['sender_role'] === $userRole;
             $status = $isMine ? self::tickStatus($row['created_at'], $readUpTo, $deliveredUpTo) : null;
 
@@ -824,6 +865,8 @@ class ChatService
                 'is_mine' => $isMine,
                 'is_read' => $status === 'read',
                 'status' => $status,
+                'can_delete' => $isMine && $mayDelete && empty($row['call_id']) && $row['created_at'] > $anyoneReadUpTo,
+                'deleted_at' => $row['deleted_at'] ?? null,
                 'message' => $row['message'],
                 // the formatted version (cleaned when it was sent), or null for a plain message
                 'message_html' => $row['message_html'] ?? null,
@@ -833,7 +876,7 @@ class ChatService
                 'attachment_size' => $row['attachment_size'] ? (int) $row['attachment_size'] : null,
                 'reply_to' => $row['reply_to_id'] ? [
                     'id' => (int) $row['reply_to_id'],
-                    'message' => $row['reply_message'],
+                    'message' => $row['reply_message'] ?? 'Deleted message',
                     'sender_name' => $row['reply_sender_id'] !== null ? $this->getUserName((int) $row['reply_sender_id'], $row['reply_sender_role']) : null,
                 ] : null,
                 // the line a voice call left (CallService)
@@ -1053,6 +1096,7 @@ class ChatService
         // Everything the list needs, in a handful of queries for all the chats together (this list is
         // polled every few seconds and can hold hundreds of chats with a whole class in each):
         // every chat's members, their names and online status, and every chat's last message.
+        $seesDeleted = $viewerRole === 'super_admin';
         $membersOf = [];
         $lastOf = [];
         $people = [];
@@ -1063,9 +1107,9 @@ class ChatService
                 $people[] = [(int) $p['user_id'], $p['user_role']];
             }
             $last = $db->query(
-                "SELECT m.conversation_id, m.message, m.attachment_type, m.sender_id, m.sender_role, m.created_at
+                "SELECT m.*
                  FROM chat_messages m
-                 INNER JOIN (SELECT conversation_id, MAX(id) AS id FROM chat_messages WHERE conversation_id IN ({$in}) GROUP BY conversation_id) x ON x.id = m.id"
+                 INNER JOIN (SELECT conversation_id, MAX(id) AS id FROM chat_messages WHERE conversation_id IN ({$in})" . ($seesDeleted ? '' : self::notDeleted($db)) . " GROUP BY conversation_id) x ON x.id = m.id"
             )->fetchAll();
             foreach ($last as $m) {
                 $lastOf[(int) $m['conversation_id']] = $m;
@@ -1114,6 +1158,7 @@ class ChatService
                     'message' => $last['message'],
                     'attachment_type' => $last['attachment_type'],
                     'sender_name' => $this->getUserName((int) $last['sender_id'], $last['sender_role']),
+                    'deleted' => !empty($last['deleted_at']),
                     'created_at' => $last['created_at'],
                 ] : null,
             ];
@@ -1176,7 +1221,7 @@ class ChatService
                 "SELECT m.conversation_id, COUNT(*) AS n
                  FROM chat_messages m
                  LEFT JOIN chat_monitor_reads r ON r.conversation_id = m.conversation_id AND r.viewer_id = ? AND r.viewer_role = ?
-                 WHERE m.conversation_id IN ({$in}) AND (r.last_read_at IS NULL OR m.created_at > r.last_read_at)
+                 WHERE m.conversation_id IN ({$in}) AND (r.last_read_at IS NULL OR m.created_at > r.last_read_at)" . ($viewerRole === 'super_admin' ? '' : self::notDeleted($db, 'm')) . "
                  GROUP BY m.conversation_id"
             );
             $stmt->execute([$viewerId, $viewerRole]);
@@ -1202,15 +1247,17 @@ class ChatService
     /**
      * Get messages in a conversation for the admin's read-only monitor - same shape as
      * getMessages() but never marks anything read since the monitor isn't a real participant.
+     * $withDeleted: also what students deleted, for the super admin.
      */
-    public function getMessagesReadOnly(int $conversationId, int $limit = 300): array
+    public function getMessagesReadOnly(int $conversationId, bool $withDeleted = false, int $limit = 300): array
     {
+        $db = $this->getDb();
         // the latest messages (re-read every few seconds while the admin watches), oldest first
-        $stmt = $this->getDb()->prepare(
+        $stmt = $db->prepare(
             "SELECT m.*, r.message as reply_message, r.sender_id as reply_sender_id, r.sender_role as reply_sender_role
              FROM chat_messages m
-             LEFT JOIN chat_messages r ON m.reply_to_id = r.id
-             WHERE m.conversation_id = :cid
+             LEFT JOIN chat_messages r ON m.reply_to_id = r.id" . ($withDeleted ? '' : self::notDeleted($db, 'r')) . "
+             WHERE m.conversation_id = :cid" . ($withDeleted ? '' : self::notDeleted($db, 'm')) . "
              ORDER BY m.created_at DESC, m.id DESC
              LIMIT :limit"
         );
@@ -1226,6 +1273,7 @@ class ChatService
                 'sender_id' => (int) $row['sender_id'],
                 'sender_role' => $row['sender_role'],
                 'sender_name' => $this->getUserName((int) $row['sender_id'], $row['sender_role']),
+                'deleted_at' => $row['deleted_at'] ?? null,
                 'message' => $row['message'],
                 // the formatted version (cleaned when it was sent), or null for a plain message
                 'message_html' => $row['message_html'] ?? null,
@@ -1235,7 +1283,7 @@ class ChatService
                 'attachment_size' => $row['attachment_size'] ? (int) $row['attachment_size'] : null,
                 'reply_to' => $row['reply_to_id'] ? [
                     'id' => (int) $row['reply_to_id'],
-                    'message' => $row['reply_message'],
+                    'message' => $row['reply_message'] ?? 'Deleted message',
                     'sender_name' => $row['reply_sender_id'] !== null ? $this->getUserName((int) $row['reply_sender_id'], $row['reply_sender_role']) : null,
                 ] : null,
                 // the line a voice call left (CallService)

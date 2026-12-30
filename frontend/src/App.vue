@@ -39,7 +39,7 @@ onMounted(() => { checkMaintenance() })
 
 const callsFor = computed(() => {
   const u = authStore.user
-  return authStore.isAuthenticated && u && ['student', 'teacher', 'hod'].includes(String(u.role)) ? `${u.role}:${u.id}` : ''
+  return authStore.isAuthenticated && u && ['student', 'teacher', 'hod', 'super_admin'].includes(String(u.role)) ? `${u.role}:${u.id}` : ''
 })
 
 const preventContextMenu = (event: MouseEvent) => {

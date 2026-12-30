@@ -44,6 +44,13 @@ final class CallRecording
         return is_file($this->file($callId));
     }
 
+    /** Delete it now. True when it is gone (also when there was none). */
+    public function delete(int $callId): bool
+    {
+        $file = $this->file($callId);
+        return !is_file($file) || @unlink($file);
+    }
+
     /** Add the next part to the end. False when it could not be written. */
     public function append(int $callId, int $part, string $sound): bool
     {

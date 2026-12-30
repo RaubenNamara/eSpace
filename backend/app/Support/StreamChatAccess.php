@@ -79,7 +79,7 @@ final class StreamChatAccess
         }
         $stmt = $db->prepare(
             'SELECT 1 FROM chat_messages m INNER JOIN chat_conversations c ON c.id = m.conversation_id
-              WHERE m.attachment = ? AND c.deleted_at IS NULL AND ' . self::conversationSql($ids) . ' LIMIT 1'
+              WHERE m.attachment = ? AND c.deleted_at IS NULL AND ' . self::conversationSql($ids) . \eSpace\App\Services\ChatService::notDeleted($db, 'm') . ' LIMIT 1'
         );
         $stmt->execute([$attachment]);
         return (bool) $stmt->fetchColumn();

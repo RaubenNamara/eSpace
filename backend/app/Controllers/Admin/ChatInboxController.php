@@ -9,7 +9,8 @@ use eSpace\App\Services\ChatService;
 
 /**
  * The super admin's own messages ("Messages" in the admin menu): direct chats that students and
- * teachers start with a super admin ("Super admin" in their New chat), answered here. Separate
+ * teachers start with a super admin ("Super admin" in their New chat), and those the super admin
+ * starts with any teacher or student. Separate
  * from Admin\ChatController, the read-only monitor of everyone's chats. A super admin takes part
  * as ChatService::SUPER_ADMIN_ROLE with their users.id. Plain admins have no inbox.
  */
@@ -52,13 +53,54 @@ class ChatInboxController extends Controller
         return [$me, $cid];
     }
 
-    /** GET /admin/chat/inbox/contacts - people come to the super admin; nobody to start with here */
+    /** GET /admin/chat/inbox/contacts - every teacher and student in the school, to write to or call */
     public function contacts(): void
     {
         if ($this->me() === null) {
             return;
         }
-        $this->success(['colleagues' => [], 'students' => [], 'classes' => []]);
+        $db = $this->chat->getDb();
+        $teachers = $db->query(
+            "SELECT t.id, t.first_name, t.last_name, 'teacher' AS role, d.name AS department_name
+             FROM teachers t LEFT JOIN departments d ON d.id = t.department_id
+             WHERE t.deleted_at IS NULL AND t.is_active = 1 ORDER BY t.first_name, t.last_name"
+        )->fetchAll(\PDO::FETCH_ASSOC);
+        // a student's class shows where a teacher's department does
+        $students = $db->query(
+            "SELECT s.id, s.first_name, s.last_name, 'student' AS role, MAX(TRIM(CONCAT(k.name, ' ', COALESCE(k.stream_name, '')))) AS department_name
+             FROM students s
+             JOIN student_department_enrollments e ON e.student_id = s.id AND e.deleted_at IS NULL AND e.status = 'active'
+             JOIN classes k ON k.id = e.class_id
+             WHERE s.deleted_at IS NULL GROUP BY s.id, s.first_name, s.last_name ORDER BY s.first_name, s.last_name"
+        )->fetchAll(\PDO::FETCH_ASSOC);
+        $this->success(['colleagues' => $this->chat->attachPresence($teachers), 'students' => $students, 'classes' => []]);
+    }
+
+    /** POST /admin/chat/inbox/conversations   { contact_id, contact_role: teacher | student } */
+    public function createConversation(): void
+    {
+        $me = $this->me();
+        if ($me === null) {
+            return;
+        }
+        $id = (int) $this->input('contact_id');
+        $role = $this->input('contact_role');
+        $sql = match ($role) {
+            'teacher' => 'SELECT 1 FROM teachers WHERE id = ? AND deleted_at IS NULL AND is_active = 1',
+            'student' => 'SELECT 1 FROM students WHERE id = ? AND deleted_at IS NULL',
+            default => null,
+        };
+        $found = false;
+        if ($id && $sql) {
+            $stmt = $this->chat->getDb()->prepare($sql);
+            $stmt->execute([$id]);
+            $found = (bool) $stmt->fetchColumn();
+        }
+        if (!$found) {
+            $this->validationError(['contact_id' => 'A valid contact is required']);
+            return;
+        }
+        $this->success(['id' => $this->chat->findOrCreateDirectConversation($me, ChatService::SUPER_ADMIN_ROLE, $id, $role)]);
     }
 
     /** GET /admin/chat/inbox/conversations */

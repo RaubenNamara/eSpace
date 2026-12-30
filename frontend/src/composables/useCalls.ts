@@ -4,8 +4,8 @@ import { callTone } from '@/utils/callTone'
 import { recordCall, type CallRecorder } from '@/utils/callRecorder'
 
 /**
- * Voice calls in Chats: teachers with their students, and students with classmates where the school
- * allows it. The server (backend Services\CallService)
+ * Voice calls in Chats: staff with each other, teachers with their students, the super admin with
+ * anyone, and students with classmates where the school allows it. The server (backend Services\CallService)
  * decides who may ring whom and passes the two browsers' connection messages; the sound itself goes
  * from browser to browser (WebRTC). Where the school records calls, both people are told, and one of
  * the two browsers sends the recording (utils/callRecorder.ts).
@@ -22,7 +22,8 @@ export interface CallInfo {
   outcome: 'answered' | 'missed' | 'declined' | 'cancelled' | 'failed' | null
   seconds: number
   name: string
-  role: 'teacher' | 'student'
+  /** who the other person is ('admin' is the super admin) */
+  role: 'student' | 'teacher' | 'hod' | 'admin'
   /** the school records this call; both people are told */
   recorded: boolean
   /** and this browser is the one that sends the recording */

@@ -145,7 +145,7 @@
         <div>
           <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Voice calls in Chats</h2>
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            When on, teachers and their own students can call each other from a chat. A teacher who is busy can turn off <strong>Students can call me</strong>. Every call is listed in <router-link to="/admin/voice-calls" class="font-semibold text-indigo-600 hover:underline dark:text-indigo-300">Voice calls</router-link>.
+            When on, staff can call each other, and teachers and their own students can call each other. The super admin can call anyone. A teacher who is busy can turn off <strong>Students can call me</strong>. Every call is listed in <router-link to="/admin/voice-calls" class="font-semibold text-indigo-600 hover:underline dark:text-indigo-300">Voice calls</router-link>.
           </p>
         </div>
         <button

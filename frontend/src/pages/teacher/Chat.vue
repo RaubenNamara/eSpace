@@ -15,7 +15,7 @@
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
           <span v-if="totalUnread" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--wa-green)] text-[var(--wa-on-accent)] text-[10px] font-bold leading-[18px] text-center">{{ totalUnread > 99 ? '99+' : totalUnread }}</span>
         </button>
-        <button v-if="!isAdmin" type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5" title="New chat" @click="showNewChat = true">
+        <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5" title="New chat" @click="showNewChat = true">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8.5v7M8.5 12h7" /></svg>
         </button>
       </div>
@@ -35,7 +35,7 @@
       <header class="h-16 flex-shrink-0 pl-4 pr-3 flex items-center justify-between">
         <div class="flex items-center gap-2"><AppMenuButton class="md:hidden text-[var(--wa-icon)]" /><h1 class="text-[22px] font-bold text-[var(--wa-text)]">{{ isAdmin ? 'Messages' : 'Chats' }}</h1></div>
         <div class="flex items-center gap-0.5">
-          <button v-if="!isAdmin" type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10" title="New chat" aria-label="New chat" @click="showNewChat = true">
+          <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/10" title="New chat" aria-label="New chat" @click="showNewChat = true">
             <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke-width="1.8" /><path stroke-linecap="round" stroke-width="1.8" d="M12 8.5v7M8.5 12h7" /></svg>
           </button>
           <div class="relative" ref="listMenuRef">
@@ -43,7 +43,7 @@
               <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
             </button>
             <div v-if="showListMenu" class="absolute right-0 top-full mt-1 w-60 rounded-xl shadow-xl bg-[var(--wa-menu)] py-2 z-30">
-              <button v-if="!isAdmin" type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showNewChat = true">New chat</button>
+              <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showNewChat = true">New chat</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; chatFilter = 'unread'">Unread chats</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; showLook = true">Chat look</button>
               <button type="button" class="w-full flex items-center gap-3 text-left px-5 py-2.5 text-[14.5px] text-[var(--wa-text)] hover:bg-[var(--wa-hover)]" @click="showListMenu = false; chatLook.sound = !chatLook.sound">{{ chatLook.sound ? 'Mute message sounds' : 'Turn on message sounds' }}</button>
@@ -88,7 +88,7 @@
         <LoginHelpList v-if="isAdmin && showLoginHelp" ref="loginHelpList" :selected-id="openHelp?.id" @changed="loginHelpOpen = $event" @select="pickLoginHelp" />
         <div v-else-if="loadingConversations" class="text-center py-12 text-[var(--wa-muted)] text-sm">Loading…</div>
         <div v-else-if="conversations.length === 0" class="text-center py-16 px-6">
-          <p class="text-sm text-[var(--wa-muted)]">{{ isAdmin ? 'No messages yet. When a student or a teacher writes to you, it shows here.' : isHod ? 'No chats yet. Tap the new chat button to message a teacher, or all your teachers at once.' : 'No chats yet. Tap the new chat button to message a colleague or a student.' }}</p>
+          <p class="text-sm text-[var(--wa-muted)]">{{ isAdmin ? 'No messages yet. When a student or a teacher writes to you, it shows here. Tap the new chat button to write to or call someone.' : isHod ? 'No chats yet. Tap the new chat button to message a teacher, or all your teachers at once.' : 'No chats yet. Tap the new chat button to message a colleague or a student.' }}</p>
         </div>
         <div v-else-if="filteredConversations.length === 0" class="text-center py-16 px-6">
           <p class="text-sm text-[var(--wa-muted)]">{{ conversationSearch ? `No chats match "${conversationSearch}".` : 'No chats here yet.' }}</p>
@@ -131,7 +131,7 @@
           </div>
 
           <div class="flex items-center gap-1 text-[var(--wa-icon)] flex-shrink-0">
-            <CallButton v-if="activeConversation.type === 'direct' && !isAdmin" ref="callButton" :conversation-id="activeConversation.id" :name="niceName(activeConversation.name)" :blocked="!!(block?.blocked_by_me || block?.blocked_me)" @changed="refreshAfterCall" />
+            <CallButton v-if="activeConversation.type === 'direct'" ref="callButton" :conversation-id="activeConversation.id" :name="niceName(activeConversation.name)" :blocked="!!(block?.blocked_by_me || block?.blocked_me)" @changed="refreshAfterCall" />
             <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/5" :class="threadSearchOpen ? 'bg-black/5 dark:bg-white/10' : ''" title="Search" @click="toggleThreadSearch">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
             </button>
@@ -335,7 +335,9 @@ const threadMenuRef = ref<HTMLElement | null>(null)
 // an HOD messages their department's teachers only
 // the school's super admins - a teacher can message them
 const admins = ref<ChatContact[]>([])
-const contactTabs = computed(() => isAdmin ? [] : isHod
+const contactTabs = computed(() => isAdmin
+  ? [{ key: 'teachers', label: 'Teachers', contacts: colleagues.value }, { key: 'students', label: 'Students', contacts: students.value }]
+  : isHod
   ? [{ key: 'colleagues', label: 'Teachers', contacts: colleagues.value }]
   : [
       { key: 'colleagues', label: 'Colleagues', contacts: colleagues.value },

@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace eSpace\App\Controllers;
 
 use eSpace\App\Services\CallService;
+use eSpace\App\Services\ChatService;
 use eSpace\App\Support\CallRecording;
 use eSpace\App\Support\CallRules;
 use eSpace\Config\Config;
 
 /**
  * Voice calls in Chats (see Services\CallService for the rules).
- * /api/chat/calls/... for teachers and students, /api/admin/calls for the log
+ * /api/chat/calls/... for the people calling, /api/admin/calls for the log
  * and the recordings.
  */
 class CallController extends Controller
@@ -24,7 +25,8 @@ class CallController extends Controller
     }
 
     /**
-     * The teacher or student asking; an HOD who also teaches is that teacher. Null (with the answer
+     * The student, teacher, HOD or super admin asking; an HOD who also teaches is that teacher
+     * (CallService::people). Null (with the answer
      * sent) for anyone else. The session is let go at once, as calls ask every second.
      *
      * @return array{id: int, role: string}|null
@@ -36,21 +38,22 @@ class CallController extends Controller
             return null;
         }
         $role = (string) ($_SESSION['role'] ?? '');
-        $id = (int) ($role === 'hod' ? ($_SESSION['teacher_id'] ?? 0) : ($_SESSION['user_id'] ?? 0));
+        $teaches = $role === 'hod' && !empty($_SESSION['teacher_id']);
+        $id = (int) ($teaches ? $_SESSION['teacher_id'] : ($_SESSION['user_id'] ?? 0));
         // an administrator signed in "as" someone must not speak as them
         $pretending = !empty($_SESSION['impersonator']);
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
-        if (!$id || !in_array($role, ['teacher', 'student', 'hod'], true) || $pretending) {
+        if (!$id || !in_array($role, ['teacher', 'student', 'hod', 'super_admin'], true) || $pretending) {
             if ($change) {
-                $this->forbidden($pretending ? 'Calls are off while you are logged in as someone else.' : 'Calls are for teachers and students.');
+                $this->forbidden($pretending ? 'Calls are off while you are logged in as someone else.' : 'Calls are for students, teachers, HODs and the super admin.');
             } else {
                 $this->success(['enabled' => false]);
             }
             return null;
         }
-        return ['id' => $id, 'role' => $role === 'student' ? 'student' : 'teacher'];
+        return ['id' => $id, 'role' => $teaches ? 'teacher' : ($role === 'super_admin' ? ChatService::SUPER_ADMIN_ROLE : $role)];
     }
 
     private function device(): ?string
@@ -212,6 +215,25 @@ class CallController extends Controller
         header('X-Content-Type-Options: nosniff');
         echo $found['sound'];
         exit;
+    }
+
+    /** DELETE /admin/calls/{id}/recording - the super admin only */
+    public function deleteRecording($id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->unauthorized();
+            return;
+        }
+        if (!$this->hasAnyRole(['super_admin'])) {
+            $this->forbidden('Only the super admin can delete a recording');
+            return;
+        }
+        $done = $this->calls()->deleteRecording((int) $id, (int) $_SESSION['user_id']);
+        match ($done) {
+            true => $this->success([], 'Recording deleted'),
+            false => $this->error('The recording could not be deleted. Please try again.', 500),
+            null => $this->notFound('There is no recording of this call any more.'),
+        };
     }
 
     /** POST /chat/calls/request { conversation_id } - a student asks to be called */

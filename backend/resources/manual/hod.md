@@ -112,6 +112,7 @@ Keywords: message teachers, department group, all teachers
 3. A new teacher in the department joins the group the next time you open it.
 
 Tip: You only see the chats you are in - other people's chats stay private.
+Tip: If your school has voice calls on, press the phone button at the top of a chat to call that teacher.
 
 ## Discipline cases in my department
 Q: How do I see all discipline cases?

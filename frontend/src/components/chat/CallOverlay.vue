@@ -71,6 +71,7 @@ const props = defineProps<{ quiet?: boolean }>()
 watch(() => props.quiet, q => setQuiet(!!q), { immediate: true })
 
 const toast = useToastStore()
+const CALLER = { student: 'a student', teacher: 'a teacher', hod: 'an HOD', admin: 'the super admin' }
 const small = ref(false)
 const card = ref<HTMLElement | null>(null)
 const outputs = ref<{ id: string; label: string }[]>([])
@@ -83,7 +84,7 @@ const ringing = computed(() => calls.phase === 'incoming' || (calls.phase === 'c
 const talking = computed(() => calls.phase === 'connected' || calls.phase === 'reconnecting')
 const title = computed(() => {
   switch (calls.phase) {
-    case 'incoming': return calls.call?.role === 'teacher' ? 'Voice call from your teacher' : 'Voice call from a student'
+    case 'incoming': return `Voice call from ${CALLER[calls.call?.role ?? 'student']}`
     case 'calling': return calls.note || 'Calling...'
     case 'connecting': return 'Connecting...'
     case 'connected': return clockText(calls.seconds)

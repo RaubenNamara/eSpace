@@ -352,7 +352,8 @@ class WebPushService
         $base = '/' . ($role === 'super_admin' ? 'admin' : $role);
         $data = $data ?? [];
         return match ($type) {
-            'chat_call', 'chat_call_request' => $base . '/chat?conversation=' . (int) ($data['conversation_id'] ?? 0),
+            // a super admin's own chats are Messages; /admin/chat is the monitor of everyone's
+            'chat_call', 'chat_call_request' => $base . ($role === 'super_admin' ? '/messages' : '/chat') . '?conversation=' . (int) ($data['conversation_id'] ?? 0),
             'new_live_class' => $base . '/live-classes?join=' . rawurlencode((string) ($data['live_class_id'] ?? '')),
             'new_assessment', 'assignment_redo' => $base . '/assignments/' . (int) ($data['assignment_id'] ?? 0) . '/answer',
             'assignment_graded' => $base . '/assignments/' . (int) ($data['assignment_id'] ?? 0) . '/result/' . (int) ($data['submission_id'] ?? 0),

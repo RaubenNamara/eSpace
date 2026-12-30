@@ -32,7 +32,7 @@ final class FileAccess
      * Whether this signed-in user may open the file:
      *  - a student's hand-in (answer_<question>_<student>_...) and practical work
      *    (work_<question>_<student>_...): only that student; staff may open any
-     *  - a chat attachment: only people in a conversation it was sent in (admins too, who
+     *  - a chat attachment: only people in a conversation it was sent in, until it is deleted (admins too, who
      *    oversee the school's chats, and a class teacher for their own stream's)
      *  - anything else (notes, books, videos, question papers...): any signed-in user
      * $teacherId: the teacher account behind an HOD, who may chat as either.
@@ -81,7 +81,7 @@ final class FileAccess
             $who = implode(' OR ', array_fill(0, count($as), '(p.user_role = ? AND p.user_id = ?)'));
             $stmt = $db->prepare(
                 "SELECT 1 FROM chat_messages m INNER JOIN chat_participants p ON p.conversation_id = m.conversation_id
-                 WHERE m.attachment = ? AND ($who) LIMIT 1"
+                 WHERE m.attachment = ? AND ($who)" . \eSpace\App\Services\ChatService::notDeleted($db, 'm') . ' LIMIT 1'
             );
             $stmt->execute(['/uploads/' . $rel, ...array_merge(...$as)]);
             return (bool) $stmt->fetchColumn();

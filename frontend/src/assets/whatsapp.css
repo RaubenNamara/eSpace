@@ -433,3 +433,9 @@
 .wa-unread-time { color: #1fae59; font-weight: 500; }
 html.dark .wa-unread-badge { background: #21c063; color: #0b141a; }
 html.dark .wa-unread-time { color: #21c063; }
+
+/* a message that press and hold selects (MessageBubble): the phone must not select its text instead */
+@media (pointer: coarse) {
+  .wa .wa-hold { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
+.wa .wa-selected { background: color-mix(in srgb, var(--wa-green) 22%, transparent); }

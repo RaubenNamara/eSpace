@@ -105,7 +105,19 @@
     <!-- Open conversation -->
     <section class="flex-1 flex flex-col min-w-0" :class="activeConversation ? 'flex' : 'hidden md:flex'">
       <template v-if="activeConversation">
-        <header class="h-16 flex-shrink-0 px-2 sm:px-4 flex items-center gap-3 bg-[var(--wa-panel)] border-b border-[var(--wa-border)] z-10">
+        <!-- messages selected (press and hold): what can be done with them, in place of the chat's header -->
+        <div v-if="selectedMessages.length" class="h-16 flex-shrink-0 px-2 sm:px-4 flex items-center gap-2 bg-[var(--wa-panel)] border-b border-[var(--wa-border)] z-10" role="toolbar" aria-label="Selected messages">
+          <button type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-[var(--wa-icon)] hover:bg-black/5 dark:hover:bg-white/5" title="Cancel" aria-label="Cancel" @click="selectedIds = []">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+          <div class="min-w-0 flex-1">
+            <p class="text-[16px] leading-[21px] text-[var(--wa-text)]" aria-live="polite">{{ selectedMessages.length }} selected</p>
+            <p v-if="!canDeleteSelected" class="text-[13px] leading-5 text-[var(--wa-muted)] truncate">{{ selectedMessages.length === 1 ? 'Already seen' : 'Some are already seen' }}, so can't be deleted</p>
+          </div>
+          <button v-if="selectedText" type="button" class="px-3 h-10 rounded-full text-[14.5px] font-medium text-[var(--wa-text)] hover:bg-black/5 dark:hover:bg-white/5" @click="copySelected">Copy</button>
+          <button v-if="canDeleteSelected" type="button" class="px-3 h-10 rounded-full text-[14.5px] font-semibold text-red-600 dark:text-red-400 hover:bg-black/5 dark:hover:bg-white/5" @click="deleteMessages(selectedMessages)">Delete</button>
+        </div>
+        <header v-show="!selectedMessages.length" class="h-16 flex-shrink-0 px-2 sm:px-4 flex items-center gap-3 bg-[var(--wa-panel)] border-b border-[var(--wa-border)] z-10">
           <button @click="activeConversation = null" class="md:hidden p-1 text-[var(--wa-icon)]" aria-label="Back to chats">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
           </button>
@@ -171,6 +183,11 @@
                   :tail="row.tail"
                   :show-avatar="isGroup ? row.tail : undefined"
                   :show-sender-name="isGroup && !row.msg.is_mine"
+                  :selectable="!!row.msg.is_mine && !row.msg.is_call"
+                  :selected="selectedIds.includes(row.msg.id)"
+                  :selecting="selectedMessages.length > 0"
+                  @select="toggleSelected"
+                  @delete="deleteMessages([$event])"
                   @reply="replyingTo = $event"
                   @scroll-to="scrollToMessage"
                   @preview-image="previewImage = $event"
@@ -269,6 +286,7 @@ import { useChatLive } from '@/composables/useChatLive'
 import { useAuthStore } from '@/stores/auth'
 import { openAppSidebar } from '@/utils/appSidebar'
 import { resolveAssetUrl } from '@/utils/url'
+import { chatText } from '@/utils/chatText'
 import '@/assets/whatsapp.css'
 import type { Conversation, ChatMessage, ChatContact, ChatClassGroup } from '@/types/chat'
 import { useToastStore } from '@/stores/toast'
@@ -526,6 +544,49 @@ const clearActiveChat = async () => {
   } catch (error: any) {
     toast.error(error.response?.data?.message || 'Failed to clear chat')
   }
+}
+
+// ---- Selecting my messages (press and hold) to copy or delete them. Only a message that nobody else
+// has seen can be deleted: the server decides (ChatService::deleteUnseen), can_delete only shows it ----
+const selectedIds = ref<number[]>([])
+const selectedMessages = computed(() => messages.value.filter(m => selectedIds.value.includes(m.id)))
+const canDeleteSelected = computed(() => selectedMessages.value.every(m => m.can_delete))
+const selectedText = computed(() => selectedMessages.value.map(m => chatText(m.message)).filter(Boolean).join('\n'))
+const toggleSelected = (msg: ChatMessage) => {
+  selectedIds.value = selectedIds.value.includes(msg.id) ? selectedIds.value.filter(id => id !== msg.id) : [...selectedIds.value, msg.id]
+}
+watch(() => activeConversation.value?.id, () => { selectedIds.value = [] })
+const copySelected = async () => {
+  try {
+    await navigator.clipboard.writeText(selectedText.value)
+    toast.success('Copied')
+    selectedIds.value = []
+  } catch {
+    toast.error('Could not copy')
+  }
+}
+const deleteMessages = async (list: ChatMessage[]) => {
+  const conv = activeConversation.value
+  if (!conv || !list.length) return
+  const one = list.length === 1
+  if (!await confirmDialog.open({
+    title: one ? 'Delete message?' : `Delete ${list.length} messages?`,
+    message: `Nobody has seen ${one ? 'it' : 'them'} yet, so ${one ? 'it' : 'they'} will be removed from this chat for everyone. The super admin can still see ${one ? 'it' : 'them'}.`,
+    confirmLabel: 'Delete',
+    danger: true
+  })) return
+  try {
+    const response = await axios.post(`${API_BASE}/conversations/${conv.id}/delete-messages`, { ids: list.map(m => m.id) })
+    const n = response.data.data.deleted
+    if (n < list.length) toast.error(`${n} deleted. The rest had just been seen.`)
+    else toast.success(one ? 'Message deleted' : 'Messages deleted')
+    if (replyingTo.value && list.some(m => m.id === replyingTo.value?.id)) replyingTo.value = null
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || 'Could not delete the message')
+  }
+  selectedIds.value = []
+  if (activeConversation.value?.id === conv.id) await loadMessages(conv.id, false)
+  loadConversations()
 }
 
 const handleThreadMenuClickOutside = (event: MouseEvent) => {

@@ -117,7 +117,7 @@
 
           <template v-else>
             <button
-              v-for="contact in filteredContacts"
+              v-for="contact in filteredContacts.slice(0, MOST)"
               :key="`${contact.role}-${contact.id}`"
               @click="$emit('select-contact', contact)"
               class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-50 dark:hover:bg-[rgb(55_65_81)] transition-colors text-left"
@@ -138,6 +138,7 @@
                 <p v-else-if="contact.is_online" class="text-xs text-emerald-600 dark:text-emerald-400">Online</p>
               </div>
             </button>
+            <p v-if="filteredContacts.length > MOST" class="text-center text-sm text-gray-500 dark:text-gray-400 py-4">{{ filteredContacts.length - MOST }} more. Type a name{{ activeTab === 'students' ? ' or a class' : '' }} to find someone.</p>
             <p v-if="filteredContacts.length === 0" class="text-center text-sm text-gray-400 py-8">No contacts found</p>
           </template>
         </div>
@@ -195,12 +196,18 @@ const groupAccentPalette: Record<string, string> = {
 }
 const groupAccent = (key: string) => groupAccentPalette[key] || 'bg-indigo-600'
 
+/** a whole school's students are too many to draw at once */
+const MOST = 200
 const filteredContacts = computed(() => {
   const tab = props.contactTabs.find(t => t.key === activeTab.value)
   if (!tab) return []
-  const q = search.value.trim().toLowerCase()
-  if (!q) return tab.contacts
-  return tab.contacts.filter(c => `${c.first_name} ${c.last_name}`.toLowerCase().includes(q))
+  // every word typed, in any order: people write the surname first as often as last
+  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return tab.contacts
+  return tab.contacts.filter(c => {
+    const text = `${c.first_name} ${c.last_name} ${c.department_name ?? ''}`.toLowerCase()
+    return words.every(w => text.includes(w))
+  })
 })
 
 /** Each class with all its streams, for "All of S.3" (only the classes the search matches) */

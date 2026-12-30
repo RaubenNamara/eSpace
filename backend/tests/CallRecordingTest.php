@@ -42,6 +42,17 @@ final class CallRecordingTest extends TestCase
         $this->assertNull($r->read(6));
     }
 
+    public function testDeletedAtOnce(): void
+    {
+        $r = new CallRecording('school_a', 'secret', $this->root);
+        $r->append(1, 0, 'one');
+        $r->append(2, 0, 'two');
+        $this->assertTrue($r->delete(1));
+        $this->assertNull($r->read(1));
+        $this->assertSame('two', $r->read(2));
+        $this->assertTrue($r->delete(1), 'none left counts as deleted');
+    }
+
     public function testDeletedAfterThirtyDays(): void
     {
         $r = new CallRecording('school_a', 'secret', $this->root);

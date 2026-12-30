@@ -259,6 +259,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/chat/conversations/{id}', 'eSpace\App\Controllers\Student\ChatController@messages');
         Router::post('/chat/conversations/{id}/send', 'eSpace\App\Controllers\Student\ChatController@sendMessage');
         Router::post('/chat/conversations/{id}/clear', 'eSpace\App\Controllers\Student\ChatController@clearChat');
+        Router::post('/chat/conversations/{id}/delete-messages', 'eSpace\App\Controllers\Student\ChatController@deleteMessages');
         Router::post('/chat/conversations/{id}/block', 'eSpace\App\Controllers\Student\ChatController@block');
         Router::post('/chat/conversations/{id}/activity', 'eSpace\App\Controllers\Student\ChatController@activity');
         Router::post('/chat/conversations', 'eSpace\App\Controllers\Student\ChatController@createConversation');
@@ -985,11 +986,13 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         // Voice calls: who called whom, when and for how long
         Router::get('/calls', 'eSpace\App\Controllers\CallController@log');
         Router::get('/calls/{id}/recording', 'eSpace\App\Controllers\CallController@listen');
+        Router::delete('/calls/{id}/recording', 'eSpace\App\Controllers\CallController@deleteRecording');
         // Chat - read-only, school-wide monitoring
         Router::get('/chat/conversations', 'eSpace\App\Controllers\Admin\ChatController@conversations');
         Router::get('/chat/conversations/{id}', 'eSpace\App\Controllers\Admin\ChatController@messages');
         // the super admin's own messages (students and teachers write to them)
         Router::get('/chat/inbox/contacts', 'eSpace\App\Controllers\Admin\ChatInboxController@contacts');
+        Router::post('/chat/inbox/conversations', 'eSpace\App\Controllers\Admin\ChatInboxController@createConversation');
         Router::get('/chat/inbox/conversations', 'eSpace\App\Controllers\Admin\ChatInboxController@conversations');
         Router::get('/chat/inbox/unread-count', 'eSpace\App\Controllers\Admin\ChatInboxController@unreadCount');
         Router::get('/chat/inbox/conversations/{id}', 'eSpace\App\Controllers\Admin\ChatInboxController@messages');

@@ -395,6 +395,23 @@ Keywords: chat teacher, message teacher, classmates, class group
 
 Tip: Need the super admin? The round message button at the bottom left opens your chat with them.
 
+## Deleting a message you sent
+Q: How do I delete a message in Chats?
+Q: I sent a message by mistake, can I remove it?
+Q: Why can't I delete my message?
+Q: Can someone still see a message I deleted?
+Keywords: delete message, remove message, unsend, sent by mistake, wrong chat, copy message, select message
+
+You can delete a message you sent as long as nobody has seen it yet. It then disappears from the chat for everyone.
+
+1. Open **Chats** and open the chat.
+2. On a phone, press and hold your message until it is marked. Tap more of your messages to add them. On a computer, move the mouse over your message and click the red bin beside it.
+3. Tap **Delete** at the top, then **Delete** again to confirm.
+
+Tip: Two blue ticks mean everyone has seen the message. A message that has been seen can't be deleted. In a group, it can't be deleted once any one person has seen it.
+Tip: The super admin can still read a message you deleted, to keep everyone safe.
+Tip: Press and hold also lets you **Copy** your message.
+
 ## Calling a teacher (voice calls)
 Q: How do I call my teacher on Tusome?
 Q: Can I call a teacher?
@@ -403,11 +420,11 @@ Q: Can I call a classmate?
 Q: Who can see my calls?
 Keywords: call, voice call, phone, ring, call teacher, call request, missed call, call back, answer, decline, mute, microphone
 
-Your school decides whether calls are on, between which hours, and whether students can call each other. You can call the teachers of your subjects. Where your school allows it, you can call students in your class too.
+Your school decides whether calls are on, between which hours, and whether students can call each other. You can call the teachers of your subjects. The super admin can call you, and you can send them a call request. Where your school allows it, you can call students in your class too.
 
 1. Open **Chats** and open your chat with the person.
 2. Tap the phone button at the top. The first time, your browser asks to use your microphone: tap **Allow**.
-3. If a teacher doesn't take calls right now, Tusome offers to send a call request. Tap **Send request** and the teacher is asked to call you.
+3. If you can't call them right now, Tusome may offer to send a call request. Tap **Send request** and they are asked to call you.
 4. During a call, tap **Mute** so they can't hear you, and **End** to finish. The small arrows at the top make the call small, so you can open your notes while you talk.
 5. When someone calls you, tap **Answer** or **Decline**. If you missed it, open the chat and tap **Call back**.
 

@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS `chat_calls` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `conversation_id` INT UNSIGNED NOT NULL,
   `caller_id` INT UNSIGNED NOT NULL,
-  `caller_role` VARCHAR(10) NOT NULL,          -- 'teacher' or 'student'
+  `caller_role` VARCHAR(10) NOT NULL,          -- student, teacher, hod, or admin (the super admin)
   `callee_id` INT UNSIGNED NOT NULL,
   `callee_role` VARCHAR(10) NOT NULL,
   `status` VARCHAR(10) NOT NULL DEFAULT 'ringing', -- ringing, active, ended

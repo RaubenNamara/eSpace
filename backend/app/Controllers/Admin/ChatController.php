@@ -62,7 +62,7 @@ class ChatController extends Controller
             return;
         }
 
-        $messages = $this->chat->getMessagesReadOnly($conversationId);
+        $messages = $this->chat->getMessagesReadOnly($conversationId, $this->hasAnyRole(['super_admin']));
         // opened: its light-green count goes (this admin's own record - the chat itself is untouched)
         if (!empty($_SESSION['user_id'])) {
             $this->chat->markMonitorRead($conversationId, (int) $_SESSION['user_id'], (string) ($_SESSION['role'] ?? 'admin'));
