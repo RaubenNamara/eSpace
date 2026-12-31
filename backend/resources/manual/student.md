@@ -84,10 +84,15 @@ Tip: Pick **As your teacher set it** to go back to the page your teacher chose.
 ## Read Mode (full screen)
 Q: How do I read in full screen?
 Q: What is Read Mode?
-Keywords: full screen, read mode, bigger, immersive
+Q: How do I make the page bigger in full screen?
+Keywords: full screen, read mode, bigger, immersive, zoom, zoom in, zoom out
 
-1. In an eNote, tap **Read Mode**. The book fills the whole screen.
-2. The bars tuck away as you scroll down and come back when you scroll up.
+1. In an eNote or an eLibrary book, tap **Read**. The book fills the whole screen.
+2. To make the page bigger or smaller, tap **+** or **-** at the right side of the screen, under **Exit**. Drag or scroll to move around the bigger page.
+3. Tap the percentage between them (for example **150%**) to go back to normal size.
+4. To leave, tap **Exit** (the **X**) at the top right.
+
+Tip: On a computer you can also press the **+**, **-** and **0** keys.
 
 ## Summarising a page
 Q: How do I write a summary?

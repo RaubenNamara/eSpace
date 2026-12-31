@@ -6,6 +6,7 @@ namespace eSpace\App\Controllers;
 
 use eSpace\App\Services\ParentDigestService;
 use eSpace\App\Services\ReportCardView;
+use eSpace\App\Support\Tenant;
 
 /**
  * The parent page: a learner's weekly update, opened with the private token from a parent link
@@ -18,18 +19,25 @@ use eSpace\App\Services\ReportCardView;
  */
 class ParentViewController extends Controller
 {
-    /** The demo school's parent page says so (?school=demo); every other link is the session's school */
-    private function demoSchool(): void
+    /**
+     * A parent has no session, so the link says which school it belongs to (?school=kings; none
+     * means the home school). The token is still the key. False when that school is not open.
+     */
+    private function openSchool(): bool
     {
-        $code = (string) $this->query('school', '');
-        if ($code !== '' && $code === \eSpace\App\Services\DemoSchool::code()) {
-            \eSpace\App\Support\Tenant::useForRequest($code);
+        $code = $this->query('school', '');
+        if (is_string($code) && $code !== '' && $code !== Tenant::homeCode()) {
+            return Tenant::useForRequest($code);
         }
+        return true;
     }
 
     public function show(): void
     {
-        $this->demoSchool();
+        if (!$this->openSchool()) {
+            $this->notFound('This link is not active. Ask the school for a new one.');
+            return;
+        }
         $db = \eSpace\Config\Database::getInstance();
         $link = ParentDigestService::linkByToken($db, (string) $this->routeParam('token'));
         $summary = $link ? ParentDigestService::summary($db, (int) $link['student_id']) : null;
@@ -37,7 +45,10 @@ class ParentViewController extends Controller
             $this->notFound('This link is not active. Ask the school for a new one.');
             return;
         }
-        $db->prepare("UPDATE parent_links SET last_viewed_at = NOW() WHERE id = ?")->execute([(int) $link['id']]);
+        // "Opened" means the parent opened it, not the office looking at a preview
+        if ($this->getCurrentUserRole() === null) {
+            $db->prepare("UPDATE parent_links SET last_viewed_at = NOW() WHERE id = ?")->execute([(int) $link['id']]);
+        }
         $this->privateHeaders();
         $terms = ReportCardView::allowed('parents') ? ReportCardView::termsFor((int) $link['student_id']) : [];
         $this->success($summary + ['guardian_name' => $link['guardian_name'], 'report_terms' => $terms]);
@@ -45,7 +56,10 @@ class ParentViewController extends Controller
 
     public function reportCard(): void
     {
-        $this->demoSchool();
+        if (!$this->openSchool()) {
+            $this->notFound('This report card is not available. Ask the school.');
+            return;
+        }
         $db = \eSpace\Config\Database::getInstance();
         $link = ParentDigestService::linkByToken($db, (string) $this->routeParam('token'));
         if (!$link || !ReportCardView::allowed('parents')) {

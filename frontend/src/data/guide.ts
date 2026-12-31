@@ -351,7 +351,7 @@ export const GUIDE: GuidePart[] = [
       {
         id: 'a-parents', title: 'Parents and the weekly update', icon: 'users',
         intro: 'Give a parent or guardian a private, read-only link to their child\'s week - no account or password.',
-        steps: ['Open Parents and tap Add a parent. Find the learner, then type the parent\'s name - and their email for the weekly email.', 'The link is copied for you: send it to the parent by SMS or email.', 'The page shows what was read and handed in this week, results, outcomes achieved and what is due next.', 'Turn off a link at any time - it stops working at once, and the email stops too.'],
+        steps: ['Open Parents (super admin only). Import the school\'s Excel list of parents\' numbers and emails, or tap Add a parent.', 'Send the emails in one go, or open the WhatsApp list: each tap opens WhatsApp with the message already written, and you press send.', 'When report cards are finished and parents may see them, choose Report card to tell parents it is ready.', 'The page shows what was read and handed in this week, results, outcomes achieved and what is due next.', 'Turn off a link at any time - it stops working at once, and nothing more is sent.'],
         tips: ['Send this week\'s now emails every parent who hasn\'t had one today. For a weekly email on its own, ask whoever runs the server to add the weekly job.']
       },
       {

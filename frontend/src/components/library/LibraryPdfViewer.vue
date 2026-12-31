@@ -195,6 +195,7 @@
              scrolls to - inside the scrolling area it scrolled away with the top of the page. -->
         <div ref="noteFrameRef" class="relative flex-1 min-w-0 flex">
         <div
+          ref="bookScrollRef"
           class="relative flex-1 min-w-0 p-0"
           :class="[
             zoomLevel > MIN_ZOOM ? 'overflow-auto' : 'overflow-hidden flex justify-center items-center',
@@ -222,8 +223,8 @@
           <div
             v-else
             ref="bookAreaRef"
-            class="w-full h-full flex justify-center items-center px-3 py-3 sm:px-4 sm:py-4 transition-transform duration-200"
-            :style="{ transform: `scale(${zoomLevel})`, transformOrigin: zoomLevel > MIN_ZOOM ? 'top center' : 'center' }"
+            class="w-full h-full flex justify-center items-center px-3 py-3 sm:px-4 sm:py-4"
+            :style="{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }"
           >
             <BookFlipbook
               ref="flipbookRef"
@@ -336,6 +337,7 @@
 
     <!-- Read Mode overlay controls - back/next/exit float over the book itself. -->
     <template v-if="readMode">
+      <ReadModeZoom :zoom="zoomLevel" @in="zoomIn" @out="zoomOut" @reset="resetZoom" />
       <button
         @click="goPrev"
         :disabled="currentPage <= 1"
@@ -409,6 +411,8 @@ import { resolveAssetUrl } from '@/utils/url'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { useAuthStore } from '@/stores/auth'
 import { useReadModeStore } from '@/stores/readMode'
+import { MAX_ZOOM, MIN_ZOOM, useBookZoom } from '@/composables/useBookZoom'
+import ReadModeZoom from '@/components/common/ReadModeZoom.vue'
 import axios from 'axios'
 import BookFlipbook from '@/components/common/BookFlipbook.vue'
 import PdfTextLayer from '@/components/library/PdfTextLayer.vue'
@@ -540,12 +544,8 @@ const flipbookRef = ref<InstanceType<typeof BookFlipbook> | null>(null)
 // Zoom: a plain CSS transform on the wrapper around BookFlipbook (see the template) - StPageFlip
 // itself has no notion of zoom, so this scales the whole rendered book visually and lets the
 // wrapper's own scroll (enabled once zoomed past 1x) pan around the enlarged result.
-const MIN_ZOOM = 1
-const MAX_ZOOM = 2.5
-const ZOOM_STEP = 0.25
-const zoomLevel = ref(MIN_ZOOM)
-const zoomIn = () => { zoomLevel.value = Math.min(MAX_ZOOM, Math.round((zoomLevel.value + ZOOM_STEP) * 100) / 100) }
-const zoomOut = () => { zoomLevel.value = Math.max(MIN_ZOOM, Math.round((zoomLevel.value - ZOOM_STEP) * 100) / 100) }
+const bookScrollRef = ref<HTMLElement | null>(null)
+const { zoomLevel, zoomIn, zoomOut, resetZoom, zoomKey } = useBookZoom(bookScrollRef, () => currentPage.value)
 
 // Zoomed in, the pages on show are drawn again from the PDF at the zoomed size, so the text is as
 // sharp as at normal size instead of the normal picture stretched up. Only the pages around the
@@ -1155,6 +1155,8 @@ const toggleFullscreen = async () => {
 // reliably, and Read Mode's own layout already maximizes the book regardless.
 const readMode = ref(false)
 const readModeStore = useReadModeStore()
+// Phones have no zoom buttons outside Read Mode, so the book goes back to normal size on leaving it
+watch(readMode, on => { if (!on && window.innerWidth < 640) resetZoom() })
 
 const enterReadMode = () => {
   readMode.value = true
@@ -1184,6 +1186,7 @@ const onFullscreenChange = () => {
 
 const onReadModeKeydown = (e: KeyboardEvent) => {
   if (!readMode.value) return
+  if (zoomKey(e)) return
   if (e.key === 'Escape') exitReadMode()
   else if (e.key === 'ArrowLeft') goPrev()
   else if (e.key === 'ArrowRight') goNext()

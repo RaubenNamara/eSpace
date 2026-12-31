@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace eSpace\App\Services;
 
+use eSpace\App\Support\ParentContact;
+use eSpace\App\Support\Tenant;
+
 /**
  * The weekly summary of one learner for their parent or guardian - shown on the private parent
  * page (/parent/{token}) and sent as the weekly digest email. Read-only, and only what a parent
@@ -176,7 +179,7 @@ class ParentDigestService
             return false;
         }
         $first = $sum['student']['first_name'];
-        $url = rtrim($siteUrl, '/') . '/parent/' . $link['token'];
+        $url = ParentContact::url($siteUrl, (string) $link['token'], Tenant::sessionCode());
         $subject = "{$first}'s week on Tusome";
         $html = self::emailHtml($sum, (string) $link['guardian_name'], $url);
 
@@ -187,15 +190,86 @@ class ParentDigestService
         return $ok;
     }
 
-    private static function encode(string $s): string
+    /**
+     * The newest term with finished report cards that parents may open, and who has one - or null.
+     * Only cards the school has made: one still filling in is not announced to anybody.
+     *
+     * @return array{id: int, name: string, student_ids: int[]}|null
+     */
+    public static function reportTerm($db): ?array
     {
-        return '=?UTF-8?B?' . base64_encode($s) . '?=';
+        if (!ReportCardView::allowed('parents')) {
+            return null;
+        }
+        $made = "FROM report_cards rc WHERE rc.term_id = %s AND EXISTS (SELECT 1 FROM report_card_subjects s WHERE s.report_card_id = rc.id)";
+        $term = $db->query(
+            "SELECT t.id, t.name, ay.name AS academic_year FROM terms t LEFT JOIN academic_years ay ON ay.id = t.academic_year_id
+             WHERE t.deleted_at IS NULL AND t.start_date <= CURDATE() AND EXISTS (SELECT 1 " . sprintf($made, 't.id') . ")
+             ORDER BY t.start_date DESC LIMIT 1"
+        )->fetch();
+        if (!$term) {
+            return null;
+        }
+        $stmt = $db->prepare('SELECT DISTINCT rc.student_id ' . sprintf($made, '?'));
+        $stmt->execute([(int) $term['id']]);
+        return [
+            'id' => (int) $term['id'],
+            'name' => trim($term['name'] . ' ' . ($term['academic_year'] ?? '')),
+            'student_ids' => array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN)),
+        ];
+    }
+
+    /** "The report card is ready", by email, to every parent who hasn't been told for this term */
+    public static function sendReportsDue($db, array $term, string $siteUrl, int $after, int $limit): array
+    {
+        $stmt = $db->prepare(
+            "SELECT pl.*, st.first_name FROM parent_links pl INNER JOIN students st ON st.id = pl.student_id AND st.deleted_at IS NULL
+             WHERE pl.revoked_at IS NULL AND pl.guardian_email IS NOT NULL AND pl.guardian_email <> '' AND pl.id > ?
+               AND (pl.report_term_id IS NULL OR pl.report_term_id <> ?)
+               AND EXISTS (SELECT 1 FROM report_cards rc INNER JOIN report_card_subjects s ON s.report_card_id = rc.id WHERE rc.student_id = pl.student_id AND rc.term_id = ?)
+             ORDER BY pl.id LIMIT $limit"
+        );
+        $stmt->execute([$after, $term['id'], $term['id']]);
+        $school = (string) ($db->query('SELECT school_name FROM school_settings ORDER BY id LIMIT 1')->fetchColumn() ?: '');
+        return self::sendEach($stmt->fetchAll(), $limit, function (array $link) use ($db, $term, $siteUrl, $school) {
+            $to = trim((string) $link['guardian_email']);
+            if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+                return false;
+            }
+            $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+            $first = mb_convert_case((string) $link['first_name'], MB_CASE_TITLE, 'UTF-8');
+            $html = self::shell(
+                ($school !== '' ? $school . ' · ' : '') . 'Report card',
+                "{$first}'s report card",
+                "<p style=\"margin:0;color:#475569\">Dear {$e($link['guardian_name'])}, {$e($first)}'s report card for {$e($term['name'])} is ready. Open the page below and choose the term to read it or download it.</p>",
+                ParentContact::url($siteUrl, (string) $link['token'], Tenant::sessionCode()),
+                'Open the report card',
+                $first
+            );
+            $ok = \eSpace\App\Support\BrandedMail::deliver($to, "{$first}'s report card is ready", $html);
+            if ($ok) {
+                $db->prepare('UPDATE parent_links SET report_term_id = ?, report_sent_at = NOW() WHERE id = ?')->execute([$term['id'], (int) $link['id']]);
+            }
+            return $ok;
+        });
+    }
+
+    /** Sends to each link; `next` is the link to carry on after when the batch was full */
+    public static function sendEach(array $links, ?int $limit, callable $send): array
+    {
+        $out = ['sent' => 0, 'failed' => 0, 'next' => null];
+        foreach ($links as $link) {
+            $send($link) ? $out['sent']++ : $out['failed']++;
+        }
+        if ($limit && count($links) === $limit) {
+            $out['next'] = (int) $links[$limit - 1]['id'];
+        }
+        return $out;
     }
 
     private static function emailHtml(array $sum, string $guardian, string $url): string
     {
         $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-        $support = (string) \eSpace\Config\Config::get('SUPPORT_EMAIL', 'support@tusome.ug');
         $w = $sum['week'];
         $first = $e($sum['student']['first_name']);
         $rows = '';
@@ -223,22 +297,31 @@ class ParentDigestService
         }
         $o = $sum['outcomes'];
         $outcomes = $o['assessed'] ? "{$o['achieved']} of {$o['assessed']} learning outcomes achieved so far." : 'No outcomes assessed yet this year.';
-        $school = $sum['school']['name'] ? $e($sum['school']['name']) . ' · ' : '';
-        return "<!doctype html><html><body style=\"margin:0;background:#f8fafc;font-family:Segoe UI,Arial,sans-serif\">
-<div style=\"max-width:560px;margin:0 auto;padding:24px\">
-  <p style=\"font-size:22px;font-weight:800;margin:0 0 16px\">Tusome<span style=\"color:#d9a520\">.</span></p>
-  <div style=\"background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px\">
-    <p style=\"margin:0;color:#64748b;font-size:13px\">{$school}Weekly update</p>
-    <h1 style=\"margin:6px 0 4px;font-size:22px;color:#0f172a\">{$first}'s week</h1>
-    <p style=\"margin:0 0 16px;color:#475569\">Dear {$e($guardian)}, here is how {$first} got on this week.</p>
+        $inner = "<p style=\"margin:0 0 16px;color:#475569\">Dear {$e($guardian)}, here is how {$first} got on this week.</p>
     <table style=\"width:100%;border-collapse:collapse;font-size:14px\">{$rows}</table>
     <p style=\"margin:16px 0 0;color:#0f172a;font-size:14px\">{$e($outcomes)}</p>
     " . ($results ? "<h2 style=\"font-size:15px;margin:20px 0 6px\">Results this week</h2><ul style=\"padding-left:18px;margin:0;font-size:14px;color:#334155\">{$results}</ul>" : '') . "
     " . ($missed ? "<h2 style=\"font-size:15px;margin:20px 0 6px;color:#b45309\">Not handed in this week</h2><ul style=\"padding-left:18px;margin:0;font-size:14px;color:#334155\">{$missed}</ul>" : '') . "
-    " . ($due ? "<h2 style=\"font-size:15px;margin:20px 0 6px\">Coming up</h2><ul style=\"padding-left:18px;margin:0;font-size:14px;color:#334155\">{$due}</ul>" : '') . "
-    <p style=\"margin:24px 0 0\"><a href=\"{$e($url)}\" style=\"display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:700;font-size:14px\">See the full update</a></p>
+    " . ($due ? "<h2 style=\"font-size:15px;margin:20px 0 6px\">Coming up</h2><ul style=\"padding-left:18px;margin:0;font-size:14px;color:#334155\">{$due}</ul>" : '');
+        $name = (string) $sum['student']['first_name'];
+        return self::shell(($sum['school']['name'] ? $sum['school']['name'] . ' · ' : '') . 'Weekly update', "{$name}'s week", $inner, $url, 'See the full update', $name);
+    }
+
+    /** The email around a message to a parent. $inner is HTML; everything else is plain text. */
+    private static function shell(string $label, string $title, string $inner, string $url, string $button, string $child): string
+    {
+        $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $support = (string) \eSpace\Config\Config::get('SUPPORT_EMAIL', 'support@tusome.ug');
+        return "<!doctype html><html><body style=\"margin:0;background:#f8fafc;font-family:Segoe UI,Arial,sans-serif\">
+<div style=\"max-width:560px;margin:0 auto;padding:24px\">
+  <p style=\"font-size:22px;font-weight:800;margin:0 0 16px\">Tusome<span style=\"color:#d9a520\">.</span></p>
+  <div style=\"background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px\">
+    <p style=\"margin:0;color:#64748b;font-size:13px\">{$e($label)}</p>
+    <h1 style=\"margin:6px 0 4px;font-size:22px;color:#0f172a\">{$e($title)}</h1>
+    {$inner}
+    <p style=\"margin:24px 0 0\"><a href=\"{$e($url)}\" style=\"display:inline-block;background:#14307d;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:700;font-size:14px\">{$e($button)}</a></p>
   </div>
-  <p style=\"color:#94a3b8;font-size:12px;margin:16px 4px\">You get this because the school added you as {$first}'s parent or guardian on Tusome. To stop it, ask the school. Trouble opening the update? Write to <a href=\"mailto:{$e($support)}\" style=\"color:#64748b\">{$e($support)}</a>.</p>
+  <p style=\"color:#94a3b8;font-size:12px;margin:16px 4px\">You get this because the school added you as {$e($child)}'s parent or guardian on Tusome. To stop it, ask the school. Trouble opening the page? Write to <a href=\"mailto:{$e($support)}\" style=\"color:#64748b\">{$e($support)}</a>.</p>
 </div></body></html>";
     }
 }

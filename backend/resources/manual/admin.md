@@ -205,12 +205,41 @@ Q: How do I give a parent access?
 Q: How do parents see their child's progress?
 Keywords: parents, guardian, parent link, weekly email, weekly update
 
-1. Open **People**, then **Parents**, and tap **Add a parent**.
-2. Find the learner, then type the parent's name - and their email for the weekly email.
-3. The link is copied for you: send it to the parent by SMS or email. No account or password is needed.
-4. Turn off a link at any time - it stops working at once.
+1. Open **People**, then **Parents**, and tap **Add a parent**. Only a super admin has this page.
+2. Find the learner, then type the parent's name, and their WhatsApp number or email.
+3. The link is copied for you. No account or password is needed to open it.
+4. To stop a parent's link, open the menu beside their name and choose **Turn off this link**. It stops working at once.
 
-Tip: **Send this week's now** emails every parent who hasn't had one today.
+Tip: To stop only the weekly message, choose **Edit** and untick **Send the weekly update**.
+
+## Importing parents' phone numbers and emails
+Q: How do I import parents' contacts?
+Q: How do I upload parents' numbers from Excel?
+Keywords: import parents, parent numbers, parent phone, parent contacts, excel, whatsapp numbers
+
+1. Open **People**, then **Parents**, and tap **Import from Excel**. Only a super admin can do this.
+2. Choose your Excel file. It needs a column for the learner's admission number, and one for the phone number or the email. Other columns can stay.
+3. Read what will happen: **New**, **Changed**, **No change** and **Problems**. Nothing is saved yet.
+4. Tap **Save**. Rows with problems are left out. **Download the problems** gives you a list to correct.
+
+Tip: Put the learner's name in the list too. Tusome then refuses a row where the admission number belongs to a different learner.
+Tip: Numbers can be written as 0772 123456 or +256 772 123456. A number without a country code is taken as Ugandan.
+
+## Sending reports to parents by WhatsApp or email
+Q: How do I send reports to parents on WhatsApp?
+Q: How do I send the weekly update to parents?
+Q: How do I tell parents the report card is ready?
+Keywords: whatsapp, send report, parents report, weekly report, term report, report card to parents, email parents
+
+1. Open **People**, then **Parents**. Only a super admin can send.
+2. When report cards are finished, choose **Weekly update** or **Report card** at the top of **Send to parents**.
+3. For email, tap **Send the emails**.
+4. For WhatsApp, tap **Open the WhatsApp list**, then **Open WhatsApp** beside a parent. The message is already written: press send in WhatsApp and come back for the next parent.
+5. If the message did not go, tap **Not sent**. If the number has no WhatsApp, tap **Not on WhatsApp** and it is not offered again.
+
+Tip: A parent with several children gets one WhatsApp message with a link for each child.
+Tip: The messages carry no marks, only the private link. If a parent replies STOP, turn off their weekly update.
+Tip: **Report card** shows only when the super admin has let parents see report cards and the school has made them for the term.
 
 ## Supervising departments and teachers
 Q: How do I supervise teachers?

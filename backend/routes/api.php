@@ -943,6 +943,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         // Parent links and the weekly parent digest
         Router::get('/parent-links', 'eSpace\App\Controllers\Admin\ParentLinkController@index');
         Router::get('/parent-links/students', 'eSpace\App\Controllers\Admin\ParentLinkController@students');
+        Router::post('/parent-links/import', 'eSpace\App\Controllers\Admin\ParentLinkController@import');
+        Router::post('/parent-links/whatsapp', 'eSpace\App\Controllers\Admin\ParentLinkController@whatsapp');
         Router::post('/parent-links/send', 'eSpace\App\Controllers\Admin\ParentLinkController@send');
         Router::post('/parent-links', 'eSpace\App\Controllers\Admin\ParentLinkController@store');
         Router::put('/parent-links/{id}', 'eSpace\App\Controllers\Admin\ParentLinkController@update');

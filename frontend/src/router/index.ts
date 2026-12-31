@@ -469,7 +469,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'voice-calls', name: 'AdminVoiceCalls', component: () => import('../pages/admin/VoiceCalls.vue') },
       { path: 'privacy-reports', name: 'AdminPrivacyReports', component: AdminPrivacyReports },
       { path: 'feedback', name: 'AdminFeedback', component: AdminFeedback },
-      { path: 'parent-links', name: 'AdminParentLinks', component: () => import('../pages/admin/ParentLinks.vue') },
+      { path: 'parent-links', name: 'AdminParentLinks', component: () => import('../pages/admin/ParentLinks.vue'), meta: { role: ['super_admin'] } },
       { path: 'cases', name: 'AdminCases', component: () => import('../pages/common/CaseRecords.vue') },
       { path: 'cases/new', name: 'AdminRecordCase', component: () => import('../pages/teacher/Cases.vue') },
       { path: 'notices', name: 'AdminNotices', component: () => import('../pages/common/Noticeboard.vue') },

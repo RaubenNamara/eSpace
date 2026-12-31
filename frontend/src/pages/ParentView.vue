@@ -193,7 +193,7 @@ const tip = computed(() => {
   return `${name} is keeping up well. Tell them you noticed - praise for effort keeps it going.`
 })
 
-// The demo school's parent page names its school (?school=demo); a real link never does
+// Every school but the home one names itself in the link (?school=kings)
 const schoolParam = () => (route.query.school ? { school: String(route.query.school) } : {})
 
 // The report card, opened term by term

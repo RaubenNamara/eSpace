@@ -590,8 +590,8 @@
               :class="[zoomLevel > MIN_ZOOM ? 'overflow-auto' : 'overflow-hidden', bookSettling ? 'opacity-0' : 'opacity-100 transition-opacity duration-200']"
             >
               <div
-                class="w-full h-full flex items-center justify-center transition-transform duration-200"
-                :style="{ transform: `scale(${zoomLevel})`, transformOrigin: 'top center' }"
+                class="w-full h-full flex items-center justify-center"
+                :style="{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }"
               >
               <BookFlipbook
                 ref="flipbookRef"
@@ -840,6 +840,7 @@
          the entire screen. Fixed (not absolute) so they stay put regardless of any scrolling
          inside the book area. -->
     <template v-if="readMode">
+      <ReadModeZoom :zoom="zoomLevel" @in="zoomIn" @out="zoomOut" @reset="resetZoom" />
       <button
         @click="handlePrevious"
         :disabled="!hasPreviousPage"
@@ -1128,6 +1129,8 @@ import { fastPictures, loadPictureFacts, pictureSrcs, onPictureLoaded, onPicture
 import { resolveAssetUrl } from '@/utils/url'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { useReadModeStore } from '@/stores/readMode'
+import { MAX_ZOOM, MIN_ZOOM, useBookZoom } from '@/composables/useBookZoom'
+import ReadModeZoom from '@/components/common/ReadModeZoom.vue'
 import NotesStylePicker from '@/components/enotes/NotesStylePicker.vue'
 import { READ_STYLES, useReadStyle, type NotesStyle } from '@/composables/useNotesStyle'
 import { applyHighlights, rangeToOffsets, removeHighlightMark, type StoredHighlight } from '@/utils/textHighlight'
@@ -1268,12 +1271,8 @@ const flipbookRef = ref<InstanceType<typeof BookFlipbook> | null>(null)
 // itself has no notion of zoom, so this scales the whole rendered book visually and lets the
 // wrapper's own scroll (enabled once zoomed past 1x) pan around the enlarged result, rather than
 // needing any cooperation from the flip engine.
-const MIN_ZOOM = 1
-const MAX_ZOOM = 2.5
-const ZOOM_STEP = 0.25
-const zoomLevel = ref(MIN_ZOOM)
-const zoomIn = () => { zoomLevel.value = Math.min(MAX_ZOOM, Math.round((zoomLevel.value + ZOOM_STEP) * 100) / 100) }
-const zoomOut = () => { zoomLevel.value = Math.max(MIN_ZOOM, Math.round((zoomLevel.value - ZOOM_STEP) * 100) / 100) }
+const bookWrapRef = ref<HTMLElement | null>(null)
+const { zoomLevel, zoomIn, zoomOut, resetZoom, zoomKey } = useBookZoom(bookWrapRef, () => currentPage.value?.id)
 
 // The book's own fixed 700x900 "notebook page" aspect ratio doesn't match whatever screen/window
 // shape it's actually being read in, so StPageFlip's aspect-preserving "stretch" sizing was
@@ -1287,7 +1286,6 @@ const zoomOut = () => { zoomLevel.value = Math.max(MIN_ZOOM, Math.round((zoomLev
 const MOBILE_QUERY = '(max-width: 1023px)'
 const mq = typeof window !== 'undefined' ? window.matchMedia(MOBILE_QUERY) : null
 const isMobileForAspect = ref(mq?.matches ?? false)
-const bookWrapRef = ref<HTMLElement | null>(null)
 
 // Simulations on the pages: the player code is fetched only for an eNote that has some, and each
 // simulation only when its page comes near the screen
@@ -2279,6 +2277,8 @@ const toggleFullscreen = () => {
 // book regardless of whether that succeeds.
 const readMode = ref(false)
 const readModeStore = useReadModeStore()
+// Phones have no zoom buttons outside Read Mode, so the book goes back to normal size on leaving it
+watch(readMode, on => { if (!on && window.innerWidth < 640) resetZoom() })
 
 // Going into (or out of) Read Mode changes the book's space twice - the reader's layout, then the
 // browser going full screen a moment later - so the book is hidden for that moment and shown once
@@ -2329,6 +2329,7 @@ const onFullscreenChange = () => {
 
 const onReadModeKeydown = (e: KeyboardEvent) => {
   if (!readMode.value) return
+  if (zoomKey(e)) return
   if (e.key === 'Escape') exitReadMode()
   else if (e.key === 'ArrowLeft') handlePrevious()
   else if (e.key === 'ArrowRight') handleNext()
