@@ -45,11 +45,21 @@ export const HUBS: Record<string, Hub[]> = {
       tabs: [
         { path: '/student/enotes', label: 'eNotes', icon: 'NoteIcon' },
         // the learner's own summaries, with Download PDF - only a dashboard tile led there before
+        { path: '/student/listen', label: 'Listen', icon: 'SpeakerIcon' },
         { path: '/student/my-notes', label: 'My summaries', icon: 'CloudArrowDownIcon' },
         { path: '/student/live-classes', label: 'Live Classes', icon: 'VideoCameraIcon' },
         { path: '/student/ask', label: 'Ask my notes', icon: 'ChatQuestionIcon' }
       ],
       also: ['/student/downloads', '/student/classes']
+    },
+    {
+      key: 'revise', label: 'Revise', icon: 'BoltIcon',
+      tabs: [
+        { path: '/student/revision', label: 'Daily 5', icon: 'BoltIcon' },
+        { path: '/student/mistakes', label: 'Mistakes book', icon: 'BookOpenIcon' },
+        { path: '/student/challenge', label: 'Class challenge', icon: 'TrophyIcon' },
+        { path: '/student/made-by-us', label: 'Made by us', icon: 'BulbIcon' }
+      ]
     },
     { key: 'assessments', label: 'Assessments', icon: 'DocumentTextIcon', tabs: [{ path: '/student/assignments', label: 'Assessments', icon: 'DocumentTextIcon' }] },
     {
@@ -87,6 +97,7 @@ export const HUBS: Record<string, Hub[]> = {
         { path: '/teacher/library', label: 'eLibrary', icon: 'LibraryIcon' },
         { path: '/teacher/videos', label: 'Videos', icon: 'VideoCameraIcon' },
         { path: '/teacher/itembank', label: 'Item Bank', icon: 'QuestionMarkCircleIcon' },
+        { path: '/teacher/made-by-us', label: 'Made by students', icon: 'BulbIcon' },
         { path: '/teacher/publications', label: 'Publications', icon: 'NewspaperIcon', gate: 'publications' }
       ],
       also: ['/teacher/enote-questions']
@@ -105,6 +116,7 @@ export const HUBS: Record<string, Hub[]> = {
     {
       key: 'insights', label: 'Insights', icon: 'ChartIcon',
       tabs: [
+        { path: '/teacher/teach-next', label: 'Teach next', icon: 'TargetIcon' },
         { path: '/teacher/class-map', label: 'Class Learning Map', icon: 'MapIcon' },
         { path: '/teacher/engagement', label: 'Engagement', icon: 'ChartIcon' },
         { path: '/teacher/coverage', label: 'Coverage', icon: 'ChartBarIcon' },

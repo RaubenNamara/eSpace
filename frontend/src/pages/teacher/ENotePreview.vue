@@ -754,7 +754,7 @@
             </template>
             <!-- A small AI Explainer (Tusome AI's tutor) in the top margin of each page on show:
                  the left page's at the far left, the right page's (and a single page's) at the far right -->
-            <template v-if="tusomeAiEnabled">
+            <template v-if="tusomeAiEnabled || isStudentMode">
               <div
                 v-for="slot in summarySlots"
                 :key="`explain-${slot.page.id}`"
@@ -762,9 +762,12 @@
                 :style="slot.side === 'left' ? { top: explainTop, left: `calc(${NOTE_GAP} + 12px)` } : { top: explainTop, right: `calc(${NOTE_GAP} + 12px)` }"
               >
                 <span class="inline-flex items-center gap-1">
-                  <PageExplainButton size="xs" :page="slot.number" :assistant="tusomeAiAssistant" @explain="explainPage(slot.page, slot.number)" />
+                  <!-- "I'm lost": first, where neither Prev / Next nor full screen's Exit can cover it -->
+                  <LostButton v-if="isStudentMode && topic" :topic-id="topic.id" :page-id="slot.page.id" />
+                  <PageExplainButton v-if="tusomeAiEnabled" size="xs" :page="slot.number" :assistant="tusomeAiAssistant" @explain="explainPage(slot.page, slot.number)" />
                   <!-- Listen: Tusome AI reads this page aloud, as written -->
                   <button
+                    v-if="tusomeAiEnabled"
                     type="button"
                     class="pointer-events-auto inline-flex items-center gap-1 rounded-full pl-1.5 pr-2 py-0 text-[10px] leading-4 font-semibold text-primary-700 bg-white/90 ring-1 ring-primary-600/40 hover:bg-primary-600 hover:text-white shadow-sm transition-colors dark:bg-slate-800/90 dark:text-primary-200"
                     :title="`Listen: ${tusomeAiAssistant} reads this page aloud`"
@@ -1116,6 +1119,7 @@ import OutcomesButton from '@/components/enotes/OutcomesButton.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import TopicQuestions from '@/components/enotes/TopicQuestions.vue'
 import ExplainItBack from '@/components/enotes/ExplainItBack.vue'
+import LostButton from '@/components/enotes/LostButton.vue'
 import PagePractice from '@/components/enotes/PagePractice.vue'
 import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'

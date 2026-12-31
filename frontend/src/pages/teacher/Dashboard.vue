@@ -406,7 +406,7 @@ const shortcuts = [
   { label: 'Assessments', to: '/teacher/assignments', icon: 'clipboard' },
   { label: 'eNotes', to: '/teacher/enotes', icon: 'book' },
   { label: 'Live classes', to: '/teacher/live-classes', icon: 'camera' },
-  { label: 'My week', to: '/teacher/planner', icon: 'clock' },
+  { label: 'Teach next', to: '/teacher/teach-next', icon: 'bulb' },
   { label: 'Marksheet', to: '/teacher/marksheet', icon: 'chart' },
   { label: 'Item Bank', to: '/teacher/itembank', icon: 'target' },
   { label: 'eLibrary', to: '/teacher/library', icon: 'document' },

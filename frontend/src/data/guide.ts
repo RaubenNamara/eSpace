@@ -125,6 +125,16 @@ export const GUIDE: GuidePart[] = [
         tips: ['Search or filter first to download just one subject.']
       },
       {
+        id: 's-revise', title: 'Revise: Daily 5, mistakes book and class challenge', icon: 'bulb',
+        steps: ['Open Revise in the menu, or press Start on the Today card on your dashboard.', 'Daily 5: answer five quick questions. A question you miss comes back tomorrow.', 'Mistakes book: every question you missed is kept here. Press Practise, or I understand it now for written work.', 'Class challenge: press Play for my class once a week. Everyone who plays lifts the class.', 'Made by us: write a question or an explanation. When a teacher approves it, your class sees it with your name.'],
+        tips: ['Your own score in the class challenge is never shown to other students.']
+      },
+      {
+        id: 's-listen', title: 'Listening to your eNotes', icon: 'speaker',
+        steps: ['Open Learn, then Listen, and choose a topic.', 'Press the round play button. It reads one page after another.', 'Press Simple English to hear the page in easier words.', 'Tap any sentence to hear it again. The button on the left changes the speed.'],
+        tips: ["Lost on a page? Tap I'm lost at the top of the eNote page. Your teacher sees how many learners are lost, not who."]
+      },
+      {
         id: 's-questions', title: 'Asking a question on an eNote', icon: 'chat',
         steps: ['While reading, tap the speech-bubble button at the top.', 'Write your question - tick "About page" to say which page.', 'Classmates and your teacher answer; the teacher can mark the best answer.', 'You get a notification when someone answers.'],
       },
@@ -215,6 +225,11 @@ export const GUIDE: GuidePart[] = [
       {
         id: 't-insight', title: 'Learning Map, coverage and engagement', icon: 'map',
         steps: ['Class Learning Map shows each outcome for a stream - "Reteach next" lists the ones most students need help with.', 'Create a support group from any outcome to send revision to the students who need it.', 'Coverage shows which topics still need an assessment, an AOI, EOCs or eNotes.', 'Engagement shows who is reading, watching and attending - message the quiet ones.'],
+      },
+      {
+        id: 't-next', title: 'Teach next: what to do this week', icon: 'target',
+        steps: ['Open Insights, then Teach next.', "Pages they are lost on: learners tapped I'm lost there. You see how many, not who. Press I have taught it again to clear a page.", 'Falling behind, questions most of them missed, and work waiting for you each have one button to act on.', 'Open Teaching, then Made by students, to approve questions your learners wrote or to add your own.'],
+        tips: ['Approved questions go into the Daily 5 and the class challenge of that class.']
       },
       {
         id: 't-warning', title: 'Early warning', icon: 'warning',

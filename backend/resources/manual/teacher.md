@@ -444,6 +444,34 @@ Keywords: coverage, engagement, quiet students, topics not covered
 1. **Insights > Coverage** shows which topics still need an assessment, an AOI, EOCs or eNotes.
 2. **Insights > Engagement** shows who is reading, watching and attending - message the quiet ones.
 
+## Teach next: what my learners need this week
+Q: What should I teach again?
+Q: Which pages do my students not understand?
+Q: Which questions did most students fail?
+Keywords: teach next, monday, this week, reteach, lost, don't understand, hard page, hard questions, waiting
+
+1. Open **Insights** in the menu. **Teach next** opens first.
+2. **Pages they are lost on**: learners pressed **I'm lost** at the top of that eNote page. You see how many, not who. Press **Open the page** to look at it.
+3. After you teach it again, press **I have taught it again** to clear it.
+4. **Falling behind**: learners who may be slipping, and why. Press **Help**.
+5. **Questions most of them missed**: questions where the average is below half. Press **Go over it**.
+6. **Waiting for you**: scripts to mark and questions written by students. Press **Mark** or **Check**.
+
+## Made by students: approving questions learners wrote
+Q: How do I approve a student's question?
+Q: How do I add questions to the Daily 5?
+Keywords: made by students, made by us, approve, student questions, daily 5, class challenge, practice questions, add question
+
+Learners write questions and short explanations for their class. They are published only when a teacher approves them.
+
+1. Open **Teaching** in the menu, then the **Made by students** tab.
+2. Read the question. The right answer is in green.
+3. Press **Approve** to publish it with the learner's name.
+4. If it needs a change, press **Send back**, write what to change, and press **Send back** again.
+5. To add your own, press **Add my own**, choose the subject and class, write it, and press **Publish**.
+
+Approved questions go into the **Daily 5** and the **Class challenge** of that class. Every teacher of the subject in that class sees the same list.
+
 ## Early warning
 Q: Which students are struggling?
 Q: What is Early warning?

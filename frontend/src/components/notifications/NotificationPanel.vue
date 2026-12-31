@@ -123,6 +123,8 @@ function routeForNotification(n: NotificationItem): { path: string; query?: Reco
     case 'chat_call':
     case 'chat_call_request':
       return { path: base === '/admin' ? '/admin/messages' : `${base}/chat`, query: { conversation: String(data.conversation_id || '') } }
+    case 'made_by_us':
+      return { path: `${base}/made-by-us` }
     case 'support_group':
       // The revision leads "What to do next" on the dashboard (it opens their own stream's notes)
       return { path: `${base}/dashboard` }

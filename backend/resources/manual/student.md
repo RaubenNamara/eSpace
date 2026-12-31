@@ -52,6 +52,102 @@ Keywords: voice, read aloud, audio, listen, narration
 1. Open the eNote.
 2. Tap **Voice** to listen to the page read aloud.
 
+## Listen: hearing a whole topic, and simple English
+Q: Can Tusome read all my notes to me?
+Q: How do I hear my notes in simple English?
+Q: Can I listen to my notes without internet?
+Keywords: listen, audio, read aloud, simple english, easy words, offline, speed, voice, revise while walking
+
+1. Open **Learn** in the menu, then the **Listen** tab.
+2. Press the topic you want.
+3. Press the round play button. Tusome reads the page, then goes on to the next page.
+4. Press **Simple English** at the top to hear the page in easier words. Press **As written** to go back.
+5. Press the button on the left, such as **1×**, to make it faster or slower.
+6. Tap any sentence to hear it again.
+7. Tusome remembers the page you stopped at.
+
+To listen without internet, press **Save for offline** under the topic while you have internet. A new simple English page needs the internet.
+
+Tip: If it says there is no English voice, turn on text-to-speech in your phone's settings, or open Tusome in Chrome.
+
+## I'm lost: telling my teacher a page is hard
+Q: I don't understand a page, how do I tell my teacher?
+Q: Will my teacher know it was me?
+Keywords: lost, don't understand, hard page, confused, help, teacher told, anonymous
+
+1. Open the eNote page you don't understand.
+2. At the top of the page, press **I'm lost**. It changes to **Teacher told**.
+3. When you understand the page, press it again to take it away.
+
+Your teacher sees how many learners are lost on the page. They do not see your name.
+
+## Today on my dashboard
+Q: What should I do today?
+Q: What is my streak?
+Keywords: today, streak, days in a row, what to do, home, daily
+
+The **Today** card on your dashboard shows three things to do now: your Daily 5, what to read, and your next assessment.
+
+1. Press the blue button on a line to start it.
+2. A green tick shows it is done.
+3. The number of days beside **Today** is your streak: how many days in a row you have finished your Daily 5.
+
+## Daily 5: five revision questions a day
+Q: How do I revise every day?
+Q: Why does a question come back?
+Q: Why is my Daily 5 empty?
+Keywords: daily 5, revision, revise, quiz, practice questions, streak, five questions
+
+1. Open **Revise** in the menu. **Daily 5** opens first.
+2. Pick your answer, then press **Check**. Tusome shows the right answer and why.
+3. Press **Next** until you finish.
+4. Press **5 more** if you want to keep going.
+
+A question you miss comes back tomorrow. One you know comes back after more and more days.
+
+The questions come from your own assessments that have closed, and from questions your class has written. If it is empty, there are none for you yet.
+
+## Mistakes book
+Q: Where can I see the questions I got wrong?
+Q: How do I remove a question from my mistakes book?
+Keywords: mistakes, wrong answers, failed questions, corrections, fix, practise
+
+1. Open **Revise** in the menu, then the **Mistakes book** tab.
+2. Press a subject to see only that subject.
+3. Press **Practise** to answer the choice questions again. Get one right twice in a row and it is fixed.
+4. For written work, read your teacher's words, then press **I understand it now**.
+5. Tick **Show fixed** to see the ones you have fixed.
+
+Questions appear here after your work is returned and you have no more tries on it.
+
+## Class challenge
+Q: How does my class win the challenge?
+Q: Will others see my score?
+Keywords: class challenge, competition, streams, points, weekly quiz, compete, class against class
+
+Every week, the streams of your class play each other.
+
+1. Open **Revise** in the menu, then the **Class challenge** tab.
+2. Press **Play for my class**. You get up to ten questions from work you have done.
+3. If you stop, open it again and press **Carry on**.
+4. See your class's place in the table.
+
+You have one go a week, and it ends on Sunday night. Points are everyone's scores shared over the whole class, so each person who plays lifts the class. Other students never see your own score.
+
+## Made by us: writing questions for my class
+Q: How do I write a question for my classmates?
+Q: Why was my question sent back?
+Keywords: made by us, write a question, explanation, student creator, publish, my name, approved
+
+1. Open **Revise** in the menu, then the **Made by us** tab.
+2. Press **Write one**.
+3. Choose **A question** or **An explanation**, then choose the subject.
+4. Write it. For a question, give at least two answers and tap the circle beside the right one.
+5. Press **Send to my teacher**.
+6. You get a notification when it is published or needs a change. If it needs a change, read the teacher's note, press **Change**, and send it again.
+
+When it is published, your class sees it with your name on it.
+
 ## Highlighting in eNotes
 Q: How do I highlight?
 Q: Can I mark important words?

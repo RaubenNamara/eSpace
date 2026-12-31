@@ -50,6 +50,9 @@
          work waiting can sit high up, in the order set on each card. -->
     <div class="sd-grid grid grid-cols-1 lg:grid-cols-5 min-[1800px]:grid-cols-3 gap-4 mb-8">
       <div class="contents lg:flex lg:col-span-3 min-[1800px]:col-span-2 lg:flex-col lg:gap-4 min-w-0 lg:[&>*:last-child]:flex-grow">
+        <!-- Today: the Daily 5, the reading and the work to do now -->
+        <TodayCard class="order-first lg:order-none" :reading="todayReading" :work="todayWork" :ready="topicsLoaded && !!data" />
+
         <!-- My Learning Overview -->
         <section class="sd-card order-1 lg:order-none">
           <header class="sd-card-head">
@@ -212,6 +215,7 @@ import NoticesTicker from '@/components/dashboard/NoticesTicker.vue'
 import ReportCelebration from '@/components/reportcard/ReportCelebration.vue'
 import { useRouter } from 'vue-router'
 import GeneralPerformance from '@/components/dashboard/GeneralPerformance.vue'
+import TodayCard from '@/components/dashboard/TodayCard.vue'
 import DaySky, { type DayPeriod } from '@/components/dashboard/DaySky.vue'
 import SubjectMonogram from '@/components/dashboard/SubjectMonogram.vue'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
@@ -365,6 +369,20 @@ const overview = computed(() => {
     { label: 'Assessments Pending', tile: 'sd-t-peach', ink: 'sd-i-peach', value: data.value?.stats.assignments_pending ?? 0, icon: 'document', to: '/student/assignments', color: 'linear-gradient(135deg,#fbab3c,#f0760f)', ring: 'rgba(240,118,15,.14)' },
     { label: 'Overall Progress', tile: 'sd-t-violet', ink: 'sd-i-violet', value: `${overall}%`, icon: 'star', to: '/student/learning-map', color: 'linear-gradient(135deg,#9a6bf5,#6d3fe0)', ring: 'rgba(109,63,224,.14)' }
   ]
+})
+
+// ---- Today: what was read last, and the assessment to do first
+const todayReading = computed(() => {
+  const t = nextTopic.value
+  if (!t) return null
+  const last = topics.value.map(x => String(x.progress_last_read_at || '')).sort().pop()
+  return { title: readableTitle(t.title), to: readerLink(t), progress: progressOf(t), doneToday: !!last && isToday(toDate(last)) }
+})
+const todayWork = computed(() => {
+  const w = todo.value.find(i => i.to.startsWith('/student/assignments'))
+  const pending = data.value?.stats.assignments_pending ?? 0
+  return w ? { title: w.title, line: w.meta, to: w.to, action: w.action.split(' ')[0], alert: w.alert }
+    : pending ? { title: 'Assessments', line: `${pending} not handed in`, to: '/student/assignments', action: 'Open', alert: false } : null
 })
 
 // ---- My Summaries

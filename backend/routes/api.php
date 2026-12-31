@@ -170,6 +170,19 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/revision', 'eSpace\App\Controllers\Student\RevisionController@index');
         Router::post('/revision/answer', 'eSpace\App\Controllers\Student\RevisionController@answer');
         Router::post('/revision/finish', 'eSpace\App\Controllers\Student\RevisionController@finish');
+        Router::get('/today', 'eSpace\App\Controllers\Student\RevisionController@today');
+        Router::get('/mistakes', 'eSpace\App\Controllers\Student\RevisionController@mistakes');
+        Router::post('/mistakes/fixed', 'eSpace\App\Controllers\Student\RevisionController@fixed');
+        // The weekly class challenge, questions made by students, and help with one eNote page
+        Router::get('/challenge', 'eSpace\App\Controllers\Student\ChallengeController@index');
+        Router::post('/challenge/start', 'eSpace\App\Controllers\Student\ChallengeController@start');
+        Router::post('/challenge/answer', 'eSpace\App\Controllers\Student\ChallengeController@answer');
+        Router::get('/made-by-us', 'eSpace\App\Controllers\PracticeItemController@mine');
+        Router::post('/made-by-us', 'eSpace\App\Controllers\PracticeItemController@store');
+        Router::delete('/made-by-us/{id}', 'eSpace\App\Controllers\PracticeItemController@deleteMine');
+        Router::get('/enotes/topics/{id}/lost', 'eSpace\App\Controllers\Student\PageHelpController@lostPages');
+        Router::put('/enotes/pages/{id}/lost', 'eSpace\App\Controllers\Student\PageHelpController@setLost');
+        Router::post('/enotes/pages/{id}/simple', 'eSpace\App\Controllers\Student\PageHelpController@simple');
         Router::post('/support-groups/{id}/revised', 'eSpace\App\Controllers\Student\NextStepsController@revised');
         Router::get('/growth', 'eSpace\App\Controllers\Student\GrowthController@index');
         Router::get('/competency-report', 'eSpace\App\Controllers\CompetencyReportController@mine');
@@ -610,6 +623,13 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/live-quizzes/{id}/advance', 'eSpace\App\Controllers\Teacher\LiveQuizController@advance');
         Router::post('/live-quizzes/{id}/save', 'eSpace\App\Controllers\Teacher\LiveQuizController@save');
         Router::get('/early-warning', 'eSpace\App\Controllers\Teacher\EarlyWarningController@index');
+        // Teach next: what to do this week; and the questions students write
+        Router::get('/teach-next', 'eSpace\App\Controllers\Teacher\TeachNextController@index');
+        Router::post('/lost-pages/{pageId}/taught', 'eSpace\App\Controllers\Teacher\TeachNextController@taught');
+        Router::get('/made-by-us', 'eSpace\App\Controllers\PracticeItemController@forTeacher');
+        Router::post('/made-by-us', 'eSpace\App\Controllers\PracticeItemController@storeByTeacher');
+        Router::put('/made-by-us/{id}/review', 'eSpace\App\Controllers\PracticeItemController@review');
+        Router::delete('/made-by-us/{id}', 'eSpace\App\Controllers\PracticeItemController@deleteByTeacher');
         // Comment bank for marking
         Router::get('/comment-bank', 'eSpace\App\Controllers\Teacher\CommentBankController@index');
         Router::post('/comment-bank', 'eSpace\App\Controllers\Teacher\CommentBankController@store');
