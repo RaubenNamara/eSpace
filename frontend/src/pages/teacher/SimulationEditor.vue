@@ -260,7 +260,7 @@
           <p v-if="publishError" class="text-sm text-red-600">{{ publishError }}</p>
           <div class="flex justify-end gap-2">
             <button type="button" class="px-3 py-2 text-sm font-semibold rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200" @click="publishOpen = false">Cancel</button>
-            <button type="button" class="px-4 py-2 text-sm font-bold rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-50" :disabled="publishing" @click="publish">{{ publishing ? 'Publishing...' : 'Publish' }}</button>
+            <button type="button" class="px-4 py-2 text-sm font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="publishing" @click="publish">{{ publishing ? 'Publishing...' : 'Publish' }}</button>
           </div>
         </template>
         <template v-else>
@@ -270,12 +270,12 @@
             <ul class="text-xs text-amber-900 dark:text-amber-200 list-disc pl-5">
               <li v-for="p in olderPlacements.slice(0, 6)" :key="p.id">Page {{ p.page_number }} of "{{ p.topic_title }}" (version {{ p.version_number }})</li>
             </ul>
-            <button type="button" class="px-3 py-1.5 text-sm font-bold rounded-lg bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50" :disabled="updatingVersions" @click="updateOlder">Show version {{ published.version_number }} on {{ olderPlacements.length === 1 ? 'that page' : 'all of them' }}</button>
+            <button type="button" class="px-3 py-1.5 text-sm font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="updatingVersions" @click="updateOlder">Show version {{ published.version_number }} on {{ olderPlacements.length === 1 ? 'that page' : 'all of them' }}</button>
           </div>
           <p class="text-sm text-gray-600 dark:text-gray-300">Put it on an eNote page: here with Add to eNote, or from the eNote builder with Insert Simulation (Sim on the page bar).</p>
           <div class="flex justify-end gap-2">
             <button type="button" class="px-3 py-2 text-sm font-semibold rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200" @click="publishOpen = false">Done</button>
-            <button type="button" class="px-4 py-2 text-sm font-bold rounded-lg bg-blue-600 text-white hover:bg-blue-700" @click="publishOpen = false; addToOpen = true">Add to eNote</button>
+            <button type="button" class="px-4 py-2 text-sm font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700" @click="publishOpen = false; addToOpen = true">Add to eNote</button>
           </div>
         </template>
       </div>
@@ -317,7 +317,7 @@
               <span class="font-semibold text-gray-900 dark:text-white w-20">Version {{ v.version_number }}</span>
               <span class="flex-1 min-w-0 truncate text-gray-600 dark:text-gray-400">{{ v.notes || '' }} <small class="text-gray-400">{{ timeAgo(v.published_at) }}</small></span>
               <span v-if="v.current" class="text-[11px] px-1.5 py-0.5 rounded bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">Latest</span>
-              <button type="button" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline" @click="viewVersion(v.id)">View</button>
+              <button type="button" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline" @click="viewVersion(v.id)">View</button>
               <button type="button" class="text-xs font-semibold text-gray-600 dark:text-gray-300 hover:underline" @click="restoreVersion(v)">Edit from this</button>
             </div>
           </section>
@@ -325,7 +325,7 @@
           <section>
             <div class="flex items-center justify-between mb-2">
               <h3 class="font-bold text-gray-900 dark:text-white">On eNote pages</h3>
-              <button v-if="meta.version_number" type="button" class="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline" @click="settingsOpen = false; addToOpen = true">+ Add to eNote</button>
+              <button v-if="meta.version_number" type="button" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline" @click="settingsOpen = false; addToOpen = true">+ Add to eNote</button>
             </div>
             <p v-if="!placements.length" class="text-gray-500 dark:text-gray-400">Not on any page yet.</p>
             <div v-for="p in placements" :key="p.id" class="flex flex-wrap items-center gap-2 py-1.5 border-b border-gray-100 dark:border-gray-700">
@@ -334,7 +334,7 @@
                 <small class="block text-gray-500 dark:text-gray-400">Shows version {{ p.version_number }}<template v-if="p.latest_version_number && p.version_number !== p.latest_version_number"> · version {{ p.latest_version_number }} is out</template></small>
               </span>
               <button v-if="p.latest_version_number && p.version_number !== p.latest_version_number" type="button" class="text-xs font-semibold text-green-700 dark:text-green-400 hover:underline" @click="placementToLatest(p)">Show latest</button>
-              <a :href="router.resolve(enoteHref(p.topic_id)).href" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">Open eNote</a>
+              <a :href="router.resolve(enoteHref(p.topic_id)).href" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Open eNote</a>
               <button type="button" class="text-xs font-semibold text-gray-700 dark:text-gray-300 hover:underline" @click="moveId = p.id; settingsOpen = false; addToOpen = true">Move</button>
               <button type="button" class="text-xs font-semibold text-red-600 dark:text-red-400 hover:underline" @click="removePlacement(p)">Take off</button>
             </div>

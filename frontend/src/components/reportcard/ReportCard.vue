@@ -361,7 +361,7 @@
       <div class="pdf-keep grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 text-[11px] sm:text-xs">
         <div class="border-2 border-gray-300 dark:border-gray-700 rounded-xl p-4 space-y-2 text-gray-600 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/40">
           <p class="text-xs font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wide mb-1">Definitions</p>
-          <p><strong class="text-gray-800 dark:text-gray-200">Construct:</strong> an assessed item (assignment) contributing to a subject's grade.</p>
+          <p><strong class="text-gray-800 dark:text-gray-200">Construct:</strong> an assessed item contributing to a subject's grade.</p>
           <p v-if="report.topic_descriptors?.length"><strong class="text-gray-800 dark:text-gray-200">Type:</strong> in Topics &amp; Descriptors, LOA is a Learning Outcome Assessment, AOI an Activity of Integration and EOC an End of Cycle assessment.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Weight:</strong> a 1-{{ report.max_weight }} competency rating derived from the score on that item{{ report.class_level ? ` (${report.class_level} scale)` : '' }}.</p>
           <p><strong class="text-gray-800 dark:text-gray-200">Av. Weight:</strong> the average of a subject's construct weights.</p>
@@ -1107,6 +1107,10 @@ watch(() => props.report, (r) => {
   font-size: 11px;
   color: #6b7280;
   margin: -2px 0 4px;
+}
+@media screen {
+  .dark .glance-note, .dark .focus-intro, .dark .focus-kind { color: #a3aec4; }
+  .dark .focus-missed { color: #fda4af; }
 }
 .focus-kind {
   color: #6b7280;

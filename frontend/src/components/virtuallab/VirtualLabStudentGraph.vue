@@ -128,7 +128,7 @@
         <div>
           <form class="flex items-center gap-2" @submit.prevent="checkGradient">
             <label class="text-sm font-semibold text-gray-700 dark:text-gray-200">Gradient s =</label>
-            <input v-model="state.gradientInput" type="number" step="any" :disabled="readOnly || state.gradientOk" class="input-field w-28 text-sm py-1">
+            <input aria-label="Gradient s =" v-model="state.gradientInput" type="number" step="any" :disabled="readOnly || state.gradientOk" class="input-field w-28 text-sm py-1">
             <span class="text-sm text-gray-500">{{ config.gradientUnit }}</span>
             <button v-if="!state.gradientOk" type="submit" :disabled="readOnly" class="ml-auto px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">Check</button>
           </form>

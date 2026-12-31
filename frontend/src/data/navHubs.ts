@@ -49,7 +49,7 @@ export const HUBS: Record<string, Hub[]> = {
         { path: '/student/live-classes', label: 'Live Classes', icon: 'VideoCameraIcon' },
         { path: '/student/ask', label: 'Ask my notes', icon: 'ChatQuestionIcon' }
       ],
-      also: ['/student/notes', '/student/downloads', '/student/classes']
+      also: ['/student/downloads', '/student/classes']
     },
     { key: 'assessments', label: 'Assessments', icon: 'DocumentTextIcon', tabs: [{ path: '/student/assignments', label: 'Assessments', icon: 'DocumentTextIcon' }] },
     {
@@ -89,7 +89,7 @@ export const HUBS: Record<string, Hub[]> = {
         { path: '/teacher/itembank', label: 'Item Bank', icon: 'QuestionMarkCircleIcon' },
         { path: '/teacher/publications', label: 'Publications', icon: 'NewspaperIcon', gate: 'publications' }
       ],
-      also: ['/teacher/notes', '/teacher/enote-questions']
+      also: ['/teacher/enote-questions']
     },
     // the Simulation Studio is the teacher's own (students meet simulations on eNote pages)
     { ...labs('teacher'), tabs: [...labs('teacher').tabs, { path: '/teacher/simulations', label: 'Simulation Studio', icon: 'FlaskIcon' }] },

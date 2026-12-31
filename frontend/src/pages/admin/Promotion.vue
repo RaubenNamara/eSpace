@@ -17,21 +17,21 @@
             <div class="space-y-3">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Academic Year</label>
-                <select v-model="fromAcademicYearId" @change="onFromChange" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+                <select aria-label="Academic Year" v-model="fromAcademicYearId" @change="onFromChange" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
                   <option value="">Select Academic Year</option>
                   <option v-for="year in academicYears" :key="year.id" :value="year.id">{{ year.name }}</option>
                 </select>
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Term</label>
-                <select v-model="termId" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+                <select aria-label="Term" v-model="termId" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
                   <option value="">No specific term</option>
                   <option v-for="term in filteredTerms" :key="term.id" :value="term.id">{{ term.name }}</option>
                 </select>
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Current Class</label>
-                <select v-model="fromClassId" @change="onFromChange" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+                <select aria-label="Current Class" v-model="fromClassId" @change="onFromChange" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
                   <option value="">Select Class</option>
                   <option v-for="cls in sortedClasses" :key="cls.id" :value="cls.id">{{ cls.name }} {{ cls.stream_name }} ({{ cls.level }})</option>
                 </select>
@@ -44,14 +44,14 @@
             <div class="space-y-3">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Academic Year</label>
-                <select v-model="toAcademicYearId" @change="resetPreview" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+                <select aria-label="Academic Year" v-model="toAcademicYearId" @change="resetPreview" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
                   <option value="">Select Academic Year</option>
                   <option v-for="year in academicYears" :key="year.id" :value="year.id">{{ year.name }}</option>
                 </select>
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Destination Class</label>
-                <select v-model="toClassId" @change="resetPreview" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+                <select aria-label="Destination Class" v-model="toClassId" @change="resetPreview" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
                   <option value="">Select Class</option>
                   <option v-for="cls in sortedClasses" :key="cls.id" :value="cls.id">{{ cls.name }} {{ cls.stream_name }} ({{ cls.level }})</option>
                 </select>

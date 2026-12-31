@@ -1,5 +1,5 @@
 <template>
-  <div class="ab-glass min-h-screen bg-gray-50 dark:bg-gray-950">
+  <div class="ab-glass min-h-screen">
     <!-- Toast Notification -->
     <transition name="toast">
       <div
@@ -22,7 +22,7 @@
           <p class="font-semibold text-gray-900 dark:text-white">{{ toast.type === 'success' ? 'Success' : 'Please check' }}</p>
           <p class="text-sm text-gray-600 dark:text-gray-400">{{ toast.message }}</p>
         </div>
-        <button
+        <button aria-label="Close"
           @click="toast = null"
           class="flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
         >
@@ -38,7 +38,7 @@
       <div class="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-16 py-3 sm:py-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
           <div class="flex items-center space-x-4 min-w-0">
-            <button
+            <button aria-label="Back to assessments"
               @click="router.push('/teacher/assignments')"
               class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0"
             >
@@ -47,8 +47,8 @@
               </svg>
             </button>
             <div class="min-w-0">
-              <h1 class="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white truncate">Preview Assignment</h1>
-              <p class="text-sm text-gray-600 dark:text-gray-400 truncate">View assignment details and questions</p>
+              <h1 class="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white truncate">Preview assessment</h1>
+              <p class="text-sm text-gray-600 dark:text-gray-400 truncate">Its details and questions</p>
             </div>
           </div>
           <div class="flex items-center flex-wrap gap-2 sm:gap-3">
@@ -59,7 +59,7 @@
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
               </svg>
-              <span>Edit Assignment</span>
+              <span>Edit assessment</span>
             </button>
           </div>
         </div>
@@ -92,7 +92,7 @@
               </svg>
             </button>
             <div class="min-w-0">
-              <h1 class="text-lg font-bold leading-snug text-gray-900 dark:text-white truncate">{{ isEdit ? 'Edit Assignment' : 'Create Assignment' }}</h1>
+              <h1 class="text-lg font-bold leading-snug text-gray-900 dark:text-white truncate">{{ isEdit ? 'Edit assessment' : 'New assessment' }}</h1>
               <p v-if="form.title" class="text-xs text-indigo-600 dark:text-indigo-400 truncate" :title="form.title">Title (auto): {{ form.title }}</p>
               <p v-else class="text-[11px] leading-snug text-gray-500 dark:text-gray-400">Choose a Topic (LOA) or Topic(s) (AOI/EOC) below.</p>
               <p v-if="saveState" class="text-xs mt-0.5 flex items-center gap-1.5" :class="saveState.tone">
@@ -134,11 +134,11 @@
             </div>
             <div class="ab-glass-tile min-w-0">
               <dt class="truncate text-[11px] font-medium text-gray-500 dark:text-gray-400">Questions</dt>
-              <dd class="mt-0.5 text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{{ questions.length }}</dd>
+              <dd class="mt-0.5 text-sm font-bold tabular-nums text-indigo-700 dark:text-indigo-300">{{ questions.length }}</dd>
             </div>
             <div class="ab-glass-tile min-w-0">
               <dt class="truncate text-[11px] font-medium text-gray-500 dark:text-gray-400">Marks</dt>
-              <dd class="mt-0.5 text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{{ form.total_marks || 0 }}</dd>
+              <dd class="mt-0.5 text-sm font-bold tabular-nums text-indigo-700 dark:text-indigo-300">{{ form.total_marks || 0 }}</dd>
             </div>
           </dl>
           <!-- Ready to publish? -->
@@ -176,7 +176,7 @@
             <div class="p-4 sm:p-6 space-y-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Academic Year</label>
-                <select
+                <select aria-label="Academic Year"
                   v-model="form.academic_year"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white transition-colors"
                   :disabled="loadingAcademicYears"
@@ -190,7 +190,7 @@
 
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Subject (Department) *</label>
-                <select
+                <select aria-label="Subject (Department)"
                   v-model="form.subject_id"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white transition-colors"
                   :disabled="loadingSubjects"
@@ -246,7 +246,7 @@
                   </div>
                 </template>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  Checked streams will all see this assignment once published.
+                  Checked streams will all see this assessment once published.
                   <template v-if="selectedClassIds.length && visibleClassGroups.length === 1 && classGroups.length > 1">
                     Uncheck all to pick a different class.
                   </template>
@@ -295,7 +295,7 @@
                 <div v-else class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Counts in</label>
-                    <select
+                    <select aria-label="Counts in"
                       v-model="countsInTermId"
                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm"
                     >
@@ -383,7 +383,7 @@
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Theme / Branch</label>
-                      <select
+                      <select aria-label="Theme / Branch"
                         v-model="curriculumSelection.theme_branch"
                         class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                         @change="onCurriculumStepChange('theme_branch')"
@@ -394,7 +394,7 @@
                     </div>
                     <div>
                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Topic</label>
-                      <select
+                      <select aria-label="Topic"
                         v-model="curriculumSelection.curriculum_topic_id"
                         :disabled="!curriculumSelection.theme_branch"
                         class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white disabled:opacity-50"
@@ -541,7 +541,7 @@
               <div class="max-w-md">
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deadline (optional)</label>
                 <div class="flex gap-2">
-                  <input
+                  <input aria-label="Deadline (optional)"
                     v-model="form.due_date"
                     type="datetime-local"
                     class="flex-1 w-full min-w-0 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white transition-colors"
@@ -570,7 +570,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Opens</label>
-                    <input
+                    <input aria-label="Opens"
                       v-model="form.open_at"
                       type="datetime-local"
                       class="w-full min-w-0 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white transition-colors"
@@ -579,7 +579,7 @@
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Time limit (min)</label>
-                    <input
+                    <input aria-label="Time limit (min)"
                       v-model.number="form.duration_minutes"
                       type="number"
                       min="1"
@@ -589,7 +589,7 @@
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Pass mark</label>
-                    <input
+                    <input aria-label="Pass mark"
                       v-model.number="form.pass_mark"
                       type="number"
                       min="0"
@@ -601,7 +601,7 @@
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Attempts</label>
-                    <input
+                    <input aria-label="Attempts"
                       v-model.number="form.attempts_allowed"
                       type="number"
                       min="1"
@@ -638,7 +638,7 @@
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Link to an eNote Topic (optional)</label>
                   <p class="text-xs text-gray-500 dark:text-gray-400 mb-1.5">
-                    When a student finishes reading the linked topic, they'll see a quick-link to attempt this assignment right away.
+                    When a student finishes reading the linked topic, they'll see a quick-link to attempt this assessment right away.
                   </p>
                   <div v-if="!form.subject_id" class="text-sm text-gray-400 dark:text-gray-500">Select a Subject above first.</div>
                   <select
@@ -967,7 +967,7 @@
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Question Type *</label>
             <div class="flex items-center gap-2">
-            <select
+            <select aria-label="Question Type"
               v-model="questionKind"
               class="flex-1 min-w-0 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
               :disabled="!!editingQuestion"
@@ -1077,7 +1077,7 @@
               <button v-if="hasPracticalStarter" type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20" @click="removePracticalStarter">Remove</button>
               <!-- Support files for this practical (a zip of files to work on, a starting workbook...):
                    learners view or download them with the question; uploaded when it is saved -->
-              <label class="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold bg-sky-600 text-white hover:bg-sky-700 cursor-pointer focus-within:ring-2 focus-within:ring-sky-500 focus-within:ring-offset-1" title="Files learners need for this practical, often a zip. Word, Excel, PowerPoint, Publisher, Access, PDF, pictures, text, zip/rar/7z. Up to 50 MB each.">
+              <label class="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer focus-within:ring-2 focus-within:ring-indigo-500 focus-within:ring-offset-1" title="Files learners need for this practical, often a zip. Word, Excel, PowerPoint, Publisher, Access, PDF, pictures, text, zip/rar/7z. Up to 50 MB each.">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" /></svg>
                 Support file
                 <input type="file" multiple class="sr-only" :accept="SUPPORT_ACCEPT" @change="onQuestionFilesPicked">
@@ -1116,7 +1116,7 @@
             <p class="flex-1 text-xs text-violet-900 dark:text-violet-100">
               <span class="font-semibold">Need a scenario?</span> Get three drafted from this topic's competency and learning outcomes, each with tasks and a marking guide.
             </p>
-            <button type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 flex-shrink-0" @click="showAoiSuggest = true">
+            <button type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 flex-shrink-0" @click="showAoiSuggest = true">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>
               Suggest scenarios
             </button>
@@ -1213,7 +1213,7 @@
           <div v-if="questionForm.question_type === 'scenario' && (!questionForm.sub_questions || questionForm.sub_questions.length === 0)" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Marks *</label>
-              <input
+              <input aria-label="Marks"
                 v-model.number="questionForm.marks"
                 type="number"
                 min="1"
@@ -1241,7 +1241,7 @@
           <div v-if="questionForm.question_type !== 'scenario'" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Marks *</label>
-              <input
+              <input aria-label="Marks"
                 v-model.number="questionForm.marks"
                 type="number"
                 min="1"
@@ -1311,7 +1311,7 @@
                   >
                   <span class="ml-1 text-sm text-gray-700 dark:text-gray-300">Correct</span>
                 </label>
-                <button
+                <button :aria-label="`Remove option ${index + 1}`"
                   @click="removeOption(index)"
                   class="order-4 p-2 min-w-[40px] min-h-[40px] flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                 >
@@ -1353,8 +1353,8 @@
     <div v-if="showPreviewModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-start justify-center z-50 overflow-y-auto p-0 sm:p-4">
       <div class="bg-white dark:bg-gray-800 rounded-none sm:rounded-2xl shadow-2xl p-4 sm:p-6 max-w-4xl w-full min-h-full sm:min-h-0 sm:my-8">
         <div class="flex items-center justify-between mb-4 sm:mb-6 gap-2">
-          <h2 class="text-lg sm:text-2xl font-semibold text-gray-900 dark:text-white break-words">Assignment Preview</h2>
-          <button
+          <h2 class="text-lg sm:text-2xl font-semibold text-gray-900 dark:text-white break-words">Assessment preview</h2>
+          <button aria-label="Close"
             @click="showPreviewModal = false"
             class="p-2 flex-shrink-0 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
           >
@@ -3935,93 +3935,41 @@ onMounted(async () => {
 .q-foot-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; height: 2.75rem; padding: 0 1rem; border-radius: 0.75rem; font-size: 0.875rem; font-weight: 600; white-space: nowrap; transition: background-color .15s, box-shadow .15s, transform .15s, color .15s; }
 .q-foot-btn:hover:not(:disabled) { transform: translateY(-1px); }
 .q-foot-btn:active:not(:disabled) { transform: translateY(0); }
-.q-foot-btn:focus-visible { outline: 2px solid #16a34a; outline-offset: 2px; }
+.q-foot-btn:focus-visible { outline: 2px solid #3358c4; outline-offset: 2px; }
 .q-foot-btn:disabled { opacity: .55; cursor: default; }
 .q-foot-plain { background: #fff; color: #374151; box-shadow: inset 0 0 0 1px #d1d5db, 0 1px 2px rgba(0,0,0,.05); }
 .q-foot-plain:hover:not(:disabled) { background: #f9fafb; box-shadow: inset 0 0 0 1px #9ca3af, 0 2px 6px rgba(0,0,0,.08); }
-.q-foot-soft { background: #ecfdf3; color: #15803d; box-shadow: inset 0 0 0 1px #bbf7d0; }
-.q-foot-soft:hover:not(:disabled) { background: #dcfce7; box-shadow: inset 0 0 0 1px #86efac, 0 2px 6px rgba(22,163,74,.15); }
-.q-foot-main { background: #15803d; color: #fff; box-shadow: 0 4px 12px rgba(21,128,61,.3); }
-.q-foot-main:hover:not(:disabled) { background: #166534; box-shadow: 0 6px 16px rgba(21,128,61,.38); }
+.q-foot-soft { background: #eaf0fc; color: #1b3fa0; box-shadow: inset 0 0 0 1px #c3d2f5; }
+.q-foot-soft:hover:not(:disabled) { background: #dde6fa; box-shadow: inset 0 0 0 1px #9db4ec, 0 2px 6px rgba(27,63,160,.15); }
+.q-foot-main { background: linear-gradient(160deg, #3358c4 0%, #1b3fa0 55%, #14307d 100%); color: #fff; box-shadow: 0 4px 12px rgba(20,48,125,.3); }
+.q-foot-main:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 6px 16px rgba(20,48,125,.38); }
 </style>
 
 <style>
 html.dark .q-foot-plain { background: #1f2937; color: #e5e7eb; box-shadow: inset 0 0 0 1px #4b5563; }
 html.dark .q-foot-plain:hover:not(:disabled) { background: #374151; box-shadow: inset 0 0 0 1px #6b7280; }
-html.dark .q-foot-soft { background: #14271c; color: #86efac; box-shadow: inset 0 0 0 1px #166534; }
-html.dark .q-foot-soft:hover:not(:disabled) { background: #1a3325; box-shadow: inset 0 0 0 1px #22c55e; }
+html.dark .q-foot-soft { background: #1c2b52; color: #c3d2f5; box-shadow: inset 0 0 0 1px #3358c4; }
+html.dark .q-foot-soft:hover:not(:disabled) { background: #24366a; box-shadow: inset 0 0 0 1px #6d8ce0; }
 </style>
 
 <style>
-/* Frosted glass for this page. The blur sits on a layer behind each card, never on the card itself:
-   a blur on the card would trap its dropdowns underneath the next card. */
-div.ab-glass {
-  background-image:
-    radial-gradient(closest-side at 76% 22rem, rgba(34, 197, 94, .20), transparent),
-    radial-gradient(closest-side at 22% 50%, rgba(20, 184, 166, .15), transparent),
-    radial-gradient(closest-side at 72% 82%, rgba(132, 204, 22, .13), transparent);
-}
-.ab-glass .ab-glass-card {
-  position: relative;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, .9);
-  border-radius: 1.125rem;
-  box-shadow: 0 0 0 1px rgba(21, 128, 61, .10), 0 12px 28px -18px rgba(15, 60, 35, .32);
-}
-.ab-glass .ab-glass-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(140deg, rgba(255, 255, 255, .82), rgba(255, 255, 255, .58));
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
-  backdrop-filter: blur(16px) saturate(165%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95);
-}
-.ab-glass .ab-glass-card > * { position: relative; }
-.ab-glass .ab-glass-card > .border-b { border-color: rgba(21, 128, 61, .12); }
-
+/* The panels here are Tusome's clay card. (No backdrop blur on them: a blur traps their dropdowns
+   underneath the next card.) */
+.ab-glass .ab-glass-card,
 .ab-glass .ab-glass-strip {
-  background: linear-gradient(140deg, rgba(255, 255, 255, .86), rgba(255, 255, 255, .66));
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
-  backdrop-filter: blur(18px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, .9);
-  border-radius: 1.125rem;
-  box-shadow: 0 0 0 1px rgba(21, 128, 61, .12), 0 14px 30px -18px rgba(15, 60, 35, .38), inset 0 1px 0 rgba(255, 255, 255, .95);
+  position: relative;
+  background: var(--tc-clay);
+  border: 1px solid var(--tc-line);
+  border-radius: 1.15rem;
+  box-shadow: var(--tc-shadow);
 }
+.ab-glass .ab-glass-card > .border-b { border-color: rgba(20, 48, 125, .1); }
+html.dark .ab-glass .ab-glass-card > .border-b { border-color: rgba(255, 255, 255, .08); }
+@media (min-width: 1024px) { .ab-glass .ab-glass-strip { position: sticky; } }
 .ab-glass .ab-glass-tile {
   padding: .3rem .55rem;
   border-radius: .7rem;
-  background: rgba(255, 255, 255, .55);
-  border: 1px solid rgba(255, 255, 255, .95);
-  box-shadow: 0 0 0 1px rgba(21, 128, 61, .09), 0 2px 6px -3px rgba(15, 60, 35, .18);
-}
-
-html.dark div.ab-glass {
-  background-image:
-    radial-gradient(closest-side at 76% 22rem, rgba(34, 197, 94, .15), transparent),
-    radial-gradient(closest-side at 22% 50%, rgba(20, 184, 166, .11), transparent),
-    radial-gradient(closest-side at 72% 82%, rgba(16, 185, 129, .09), transparent);
-}
-html.dark .ab-glass .ab-glass-card {
-  background: transparent;
-  border-color: rgba(255, 255, 255, .11);
-  box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .8);
-}
-html.dark .ab-glass .ab-glass-card::before {
-  background: linear-gradient(140deg, rgba(31, 41, 55, .78), rgba(17, 24, 39, .58));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
-}
-html.dark .ab-glass .ab-glass-card > .border-b { border-color: rgba(255, 255, 255, .09); }
-html.dark .ab-glass .ab-glass-strip {
-  background: linear-gradient(140deg, rgba(31, 41, 55, .86), rgba(17, 24, 39, .70));
-  border-color: rgba(255, 255, 255, .12);
-  box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .06);
-}
-html.dark .ab-glass .ab-glass-tile {
-  background: rgba(255, 255, 255, .045);
-  border-color: rgba(255, 255, 255, .09);
-  box-shadow: none;
+  background: var(--tc-well);
+  border: 1px solid var(--tc-well-line);
 }
 </style>

@@ -18,11 +18,11 @@
           @click="activeSubjectId = group.id"
           class="text-left bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 p-6"
         >
-          <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-bold text-base shadow-sm bg-amber-600 mb-4">
+          <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-bold text-base shadow-sm bg-indigo-600 mb-4">
             {{ subjectInitials(group) }}
           </div>
           <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2 line-clamp-1">{{ group.name }}</h3>
-          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">
             {{ group.topics.length }} {{ group.topics.length === 1 ? 'topic' : 'topics' }}
           </span>
         </button>
@@ -37,7 +37,7 @@
           :to="`/teacher/preview/enotes/${route.params.classId}/topics/${topic.id}`"
           class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md hover:-translate-y-0.5 transition-all p-5"
         >
-          <div class="w-10 h-10 rounded-lg bg-amber-600 flex items-center justify-center mb-3">
+          <div class="w-10 h-10 rounded-lg bg-indigo-600 flex items-center justify-center mb-3">
             <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
             </svg>
@@ -52,6 +52,7 @@
 </template>
 
 <script setup lang="ts">
+import { subjectTag } from '@/utils/subjectTag'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -71,10 +72,7 @@ const topics = ref<ENoteTopic[]>([])
 const loading = ref(false)
 const activeSubjectId = ref<number | null>(null)
 
-const subjectInitials = (subj: { name: string; code?: string }) => {
-  if (subj.code) return subj.code.slice(0, 3).toUpperCase()
-  return subj.name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 3).toUpperCase() || '?'
-}
+const subjectInitials = (subj: { name: string; code?: string }) => subjectTag(subj.name, subj.code, 3)
 
 const subjectGroups = computed<SubjectGroup[]>(() => {
   const map = new Map<number, SubjectGroup>()

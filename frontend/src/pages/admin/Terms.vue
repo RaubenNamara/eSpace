@@ -33,7 +33,7 @@
         <form @submit.prevent="saveTerm">
           <div class="mb-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Term Name</label>
-            <select
+            <select aria-label="Term Name"
               v-model="termForm.name"
               required
               class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -46,7 +46,7 @@
           </div>
           <div class="mb-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Academic Year</label>
-            <select
+            <select aria-label="Academic Year"
               v-model="termForm.academic_year_id"
               required
               class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -59,7 +59,7 @@
           </div>
           <div class="mb-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Start Date</label>
-            <input
+            <input aria-label="Start Date"
               v-model="termForm.start_date"
               type="date"
               required
@@ -68,7 +68,7 @@
           </div>
           <div class="mb-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">End Date</label>
-            <input
+            <input aria-label="End Date"
               v-model="termForm.end_date"
               type="date"
               required

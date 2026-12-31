@@ -10,7 +10,7 @@
     <!-- Curriculum mastery across the school (or one department) - moved here from the dashboard -->
     <MasteryOverviewCard v-if="reportTab === 'mastery'" class="!rounded-2xl" endpoint="/api/admin/mastery-overview" :params="masteryDepartment ? { department_id: masteryDepartment } : {}" show-department>
       <template #filter>
-        <select v-model="masteryDepartment" class="px-2.5 py-1.5 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 dark:text-white">
+        <select aria-label="Filter by departments" v-model="masteryDepartment" class="px-2.5 py-1.5 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 dark:text-white">
           <option :value="0">All departments</option>
           <option v-for="dept in masteryDepartments" :key="dept.id" :value="dept.id">{{ dept.name }}</option>
         </select>
@@ -28,19 +28,19 @@
         <div class="flex flex-wrap items-end gap-4">
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Academic Year</label>
-            <select v-model="fYearId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[140px]">
+            <select aria-label="Academic Year" v-model="fYearId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[140px]">
               <option v-for="y in academicYears" :key="y.id" :value="y.id">{{ y.name }}</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Term</label>
-            <select v-model="fTermId" :disabled="!fTerms.length" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[150px] disabled:opacity-50">
+            <select aria-label="Term" v-model="fTermId" :disabled="!fTerms.length" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[150px] disabled:opacity-50">
               <option v-for="t in fTerms" :key="t.id" :value="t.id">{{ t.name }}{{ t.is_current ? ' (Current)' : '' }}</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Class</label>
-            <select v-model="fClassId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[170px]">
+            <select aria-label="Class" v-model="fClassId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[170px]">
               <option :value="null">Choose a class</option>
               <option v-for="cls in classes" :key="cls.id" :value="cls.id">{{ cls.name }}{{ cls.stream_name ? ` - ${cls.stream_name}` : '' }}</option>
             </select>
@@ -92,28 +92,28 @@
         <div class="flex flex-wrap items-end gap-4">
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Academic Year</label>
-            <select v-model="cSelectedYearId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[160px]">
+            <select aria-label="Academic Year" v-model="cSelectedYearId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[160px]">
               <option :value="null">Select year...</option>
               <option v-for="y in academicYears" :key="y.id" :value="y.id">{{ y.name }}</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Term</label>
-            <select v-model="cSelectedTermId" :disabled="!cSelectedYearId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[160px] disabled:opacity-50">
+            <select aria-label="Term" v-model="cSelectedTermId" :disabled="!cSelectedYearId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[160px] disabled:opacity-50">
               <option :value="null">Select term...</option>
               <option v-for="t in cTermsForYear" :key="t.id" :value="t.id">{{ t.name }}{{ t.is_current ? ' (Current)' : '' }}</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Class / Stream</label>
-            <select v-model="cSelectedClassId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[200px]">
+            <select aria-label="Class / Stream" v-model="cSelectedClassId" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[200px]">
               <option :value="null">Select class...</option>
               <option v-for="cls in classes" :key="cls.id" :value="cls.id">{{ cls.name }}{{ cls.stream_name ? ` - ${cls.stream_name}` : '' }}</option>
             </select>
           </div>
           <div class="flex-1 min-w-[200px]">
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Search learner</label>
-            <input v-model="cSearch" type="text" placeholder="Name or admission number..." class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm">
+            <input aria-label="Search learner" v-model="cSearch" type="text" placeholder="Name or admission number..." class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm">
           </div>
         </div>
       </div>
@@ -206,7 +206,7 @@
                 {{ overview.student.admission_number }} &middot; {{ overview.student.class_name }}{{ overview.student.stream_name ? ' - ' + overview.student.stream_name : '' }} &middot; {{ overview.term.name }}{{ overview.term.academic_year ? ' - ' + overview.term.academic_year : '' }}
               </p>
             </div>
-            <button @click="overview = null" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 flex-shrink-0">
+            <button aria-label="Close" @click="overview = null" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 flex-shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
             </button>
           </div>
@@ -256,7 +256,7 @@
           <p class="text-xs text-gray-500 dark:text-gray-400">Admins always see every report. Choose which reports students, teachers and HODs can see, for {{ releaseTermLabel || 'the term chosen above' }}. Students are told when a report is released to them. Teachers and HODs see only learners in their department.</p>
         </div>
         <label v-if="visibility" class="inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200" :class="visibility.can_change ? 'cursor-pointer' : 'opacity-70'">
-          <button type="button" role="switch" :aria-checked="visibility.parents" :disabled="!visibility.can_change || savingVis" class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors disabled:cursor-not-allowed" :class="visibility.parents ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'" @click="toggleVisibility('parents')">
+          <button aria-label="Let parents see report cards" type="button" role="switch" :aria-checked="visibility.parents" :disabled="!visibility.can_change || savingVis" class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors disabled:cursor-not-allowed" :class="visibility.parents ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'" @click="toggleVisibility('parents')">
             <span class="absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform" :class="visibility.parents ? 'translate-x-5' : ''"></span>
           </button>
           <span><b>Parents</b><span class="block text-[11px] text-gray-500 dark:text-gray-400">report card on the parent page</span></span>
@@ -264,20 +264,20 @@
       </div>
 
       <div class="grid gap-3 md:grid-cols-3">
-        <fieldset class="rel-box">
+        <fieldset class="rel-box clay-well">
           <legend class="rel-legend">1. Who can see them</legend>
           <label v-for="a in AUDIENCES" :key="a" class="rel-check"><input v-model="relAudiences" type="checkbox" :value="a"> {{ AUDIENCE_LABEL[a] }}</label>
         </fieldset>
-        <fieldset class="rel-box">
+        <fieldset class="rel-box clay-well">
           <legend class="rel-legend">2. Which reports</legend>
           <label class="rel-check font-semibold"><input type="checkbox" :checked="relTypes.length === REPORT_TYPES.length" @change="relTypes = ($event.target as HTMLInputElement).checked ? [...REPORT_TYPES] : []"> All five</label>
           <label v-for="t in REPORT_TYPES" :key="t" class="rel-check"><input v-model="relTypes" type="checkbox" :value="t"> {{ t === 'card' ? 'Report card' : t === 'yearly' ? `Yearly report${releaseYearLabel ? ` (${releaseYearLabel})` : ''}` : `${t} report` }}</label>
         </fieldset>
-        <fieldset class="rel-box">
+        <fieldset class="rel-box clay-well">
           <legend class="rel-legend">3. For whom</legend>
           <label class="rel-check"><input v-model="relScope" type="radio" value="school"> The whole school</label>
           <label class="rel-check"><input v-model="relScope" type="radio" value="class"> A class</label>
-          <select v-if="relScope === 'class'" v-model="relClassId" class="ml-6 mt-1 px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+          <select aria-label="A class" v-if="relScope === 'class'" v-model="relClassId" class="ml-6 mt-1 px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
             <option :value="null">Choose a class</option>
             <option v-for="cls in classes" :key="cls.id" :value="cls.id">{{ cls.name }}{{ cls.stream_name ? ` - ${cls.stream_name}` : '' }}</option>
           </select>
@@ -1118,10 +1118,9 @@ onUnmounted(() => {
 .find-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 /* the learner has marked work for this report */
 .find-btn-done { border-color: #86efac; }
-.rel-box { border: 1px solid #e5e7eb; border-radius: 0.75rem; padding: 0.6rem 0.8rem 0.7rem; }
+.rel-box { padding: 0.6rem 0.8rem 0.7rem; }
 .rel-legend { padding: 0 0.3rem; font-size: 12px; font-weight: 700; color: #374151; }
 .rel-check { display: flex; align-items: center; gap: 0.45rem; font-size: 13px; color: #1f2937; padding: 2px 0; cursor: pointer; }
-.dark .rel-box { border-color: #374151; }
 .dark .rel-legend { color: #d1d5db; }
 .dark .rel-check { color: #e5e7eb; }
 .find-btn-done:hover:not(:disabled) { background: #f0fdf4; }

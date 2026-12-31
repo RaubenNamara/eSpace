@@ -27,7 +27,7 @@
         <button v-for="f in FILTERS" :key="f.key" type="button" @click="filter = f.key" class="px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors" :class="filter === f.key ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'">{{ f.label }}</button>
       </div>
       <input v-model="search" type="text" placeholder="Search a student..." class="input-field text-sm flex-1 min-w-[10rem]">
-      <select v-if="classOptions.length > 1" v-model="classFilter" class="input-field text-sm w-auto">
+      <select aria-label="Filter by classes" v-if="classOptions.length > 1" v-model="classFilter" class="input-field text-sm w-auto">
         <option value="">All classes</option>
         <option v-for="c in classOptions" :key="c" :value="c">{{ c }}</option>
       </select>

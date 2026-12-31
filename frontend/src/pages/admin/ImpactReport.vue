@@ -2,23 +2,19 @@
   <!-- "Tusome at your school": one month of learning on Tusome for the head teacher and the board,
        against the month before. Prints on A4 (menus and buttons don't print). Online only. -->
   <div class="impact w-full max-w-5xl">
-    <div class="print:hidden flex flex-wrap items-center gap-3 mb-5">
-      <div>
-        <h1 class="text-xl font-bold text-gray-900 dark:text-white">School impact report</h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400">A month of learning on Tusome, for the head teacher and the board. Print it or save it as a PDF.</p>
-      </div>
-      <div class="ml-auto flex items-center gap-2">
+    <PageHeader class="print:hidden" title="School impact report" icon="chart" description="A month of learning on Tusome, for the head teacher and the board. Print it or save it as a PDF.">
+      <template #actions>
         <select v-if="data" v-model="month" class="py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white" aria-label="Month">
           <option v-for="m in data.months" :key="m" :value="m">{{ monthName(m) }}{{ m === thisMonth ? ' (so far)' : '' }}</option>
         </select>
         <button type="button" class="btn-primary" :disabled="!data" @click="print">Print / save PDF</button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div v-if="loading && !data" class="h-[40rem] rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 animate-pulse"></div>
     <p v-else-if="error" class="rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 text-sm p-4">{{ error }}</p>
 
-    <article v-else-if="data" class="sheet">
+    <article v-else-if="data" class="sheet clay-card">
       <!-- Masthead -->
       <header class="mast print-color-exact">
         <div class="flex items-center gap-4 min-w-0">
@@ -120,6 +116,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { apiService } from '@/services/api'
 import { resolveAssetUrl } from '@/utils/url'
@@ -225,7 +222,7 @@ onMounted(load)
 </script>
 
 <style scoped>
-.sheet { @apply bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden; }
+.sheet { @apply overflow-hidden; }
 .mast { background-color: #001f4d; color: #fff; padding: 20px 24px; border-bottom: 4px solid #d9a520; }
 .mast-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #edc95a; font-weight: 600; }
 .mast-school { font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; font-weight: 600; line-height: 1.2; text-transform: capitalize; }
@@ -246,6 +243,8 @@ onMounted(load)
 .fig-change.up { color: #1b3fa0; }
 .fig-change.down { color: #b45309; }
 .dark .fig-change.up { color: #a5b4fc; }
+.dark .fig-change.down { color: #fbbf24; }
+.dark .brand { color: #a5b4fc; }
 .tbl { @apply w-full text-sm; border-collapse: collapse; }
 .tbl th { @apply text-[11px] uppercase tracking-wide font-semibold text-gray-500 dark:text-gray-400 py-1.5 px-2 text-center; border-bottom: 2px solid #e5e7eb; }
 .tbl td { @apply py-1.5 px-2 text-center tabular-nums text-gray-800 dark:text-gray-200; border-bottom: 1px solid #f1f5f9; }

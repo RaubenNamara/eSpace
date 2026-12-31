@@ -1,15 +1,13 @@
 <template>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-    <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div>
-      <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Simulations</h1>
-      <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">Every teacher's Simulation Studio work, in all departments and subjects, and the ready-made templates teachers start from. Open one to try it.</p>
-      </div>
-      <button type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 text-white font-bold text-sm hover:bg-blue-700 shadow-sm" @click="openCreate()">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
-        Create New
-      </button>
-    </div>
+  <div class="w-full">
+    <PageHeader title="Simulations" icon="beaker" description="Every teacher's Simulation Studio work, and the ready-made templates teachers start from. Open one to try it.">
+      <template #actions>
+        <button type="button" class="btn-primary inline-flex items-center gap-1.5" @click="openCreate()">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
+          New simulation
+        </button>
+      </template>
+    </PageHeader>
 
     <div class="flex gap-1 border-b border-gray-200 dark:border-gray-700 mb-4" role="tablist">
       <button
@@ -19,7 +17,7 @@
         role="tab"
         :aria-selected="tab === t.key"
         class="px-3.5 py-2 text-sm font-semibold border-b-2 -mb-px"
-        :class="tab === t.key ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
+        :class="tab === t.key ? 'border-indigo-600 text-indigo-700 dark:text-indigo-300' : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
         @click="tab = t.key as 'all' | 'teachers' | 'templates'"
       >{{ t.label }}<span v-if="t.n !== null" class="ml-1.5 text-xs font-medium text-gray-400">{{ t.n }}</span></button>
     </div>
@@ -53,7 +51,7 @@
         v-for="s in sims"
         :key="s.id"
         type="button"
-        class="group relative text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden flex flex-col hover:border-blue-400"
+        class="group relative text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden flex flex-col hover:border-indigo-400"
         @click="s.is_mine ? router.push(`/admin/simulations/${s.id}`) : open(s.id)"
       >
         <span
@@ -72,7 +70,7 @@
         </div>
         <div class="p-3">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ s.subject_name || s.department_name || 'No subject' }}</span>
+            <span class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">{{ s.subject_name || s.department_name || 'No subject' }}</span>
             <span v-if="s.status === 'published'" class="text-[11px] px-1.5 py-0.5 rounded bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">v{{ s.version_number }}</span>
             <span v-else class="text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Draft</span>
             <span v-if="s.by_school" class="text-[11px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300">School</span>
@@ -83,7 +81,7 @@
             <template v-if="s.placements"> · on {{ s.placements }} page{{ s.placements === 1 ? '' : 's' }}</template>
             · {{ timeAgo(s.updated_at) }}
           </p>
-          <span role="button" tabindex="0" class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg border border-green-600 text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20" title="Play it the way a student does on an eNote page" @click.stop="playSim(s.id)" @keydown.enter.stop.prevent="playSim(s.id)">
+          <span role="button" tabindex="0" class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg border border-indigo-600 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20" title="Play it the way a student does on an eNote page" @click.stop="playSim(s.id)" @keydown.enter.stop.prevent="playSim(s.id)">
             <svg viewBox="0 0 20 20" width="11" height="11" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor" /></svg>{{ playLoading === s.id ? 'Opening...' : 'Play as student' }}
           </span>
         </div>
@@ -96,14 +94,14 @@
     <div v-if="tab !== 'teachers'" :class="tab === 'all' ? 'mt-10' : ''">
       <h2 v-if="tab === 'all'" class="text-lg font-bold text-gray-900 dark:text-white mb-1">Templates <span class="text-sm font-medium text-gray-400">{{ shownTemplates.length }}</span></h2>
       <p v-if="tab === 'all'" class="text-sm text-gray-600 dark:text-gray-400 mb-3">Ready-made simulations teachers copy and change. Click one to try it.<template v-if="templateKeys"> Showing only those for {{ filterLabel }}.</template></p>
-      <p v-if="templateKeys && !shownTemplates.length" class="text-center py-10 rounded-xl border border-dashed border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 text-sm">There are no ready-made templates for {{ filterLabel }} yet. Use Create New to build one.</p>
+      <p v-if="templateKeys && !shownTemplates.length" class="text-center py-10 rounded-xl border border-dashed border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 text-sm">There are no ready-made templates for {{ filterLabel }} yet. Use New simulation to build one.</p>
       <div v-if="templateSubjects.length > 2" class="flex flex-wrap gap-2 mb-4">
         <button
           v-for="s in templateSubjects"
           :key="s.key"
           type="button"
           class="px-3 py-1.5 rounded-full text-sm font-semibold border"
-          :class="templateSubject === s.key ? 'bg-blue-600 border-blue-600 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-blue-400'"
+          :class="templateSubject === s.key ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-indigo-400'"
           @click="templateSubject = s.key"
         >{{ s.label }}</button>
       </div>
@@ -114,15 +112,15 @@
           v-for="t in grp.items"
           :key="t.key"
           type="button"
-          class="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden flex flex-col hover:border-blue-400"
+          class="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden flex flex-col hover:border-indigo-400"
           @click="openTemplate(t)"
         >
           <div class="aspect-[16/9] bg-gray-100 dark:bg-gray-900 w-full"><img :src="templateThumb(t.key, t.build)" alt="" class="w-full h-full object-cover" loading="lazy" /></div>
           <div class="p-3">
-            <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ subjectLabel(t.subject) }}<template v-if="t.topic"> · {{ t.topic }}</template> · template</div>
+            <div class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">{{ subjectLabel(t.subject) }}<template v-if="t.topic"> · {{ t.topic }}</template> · template</div>
             <div class="font-bold text-gray-900 dark:text-white">{{ t.title }}</div>
             <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">{{ t.description }}</p>
-            <span class="mt-2 inline-block px-3 py-1 text-xs font-bold rounded-lg bg-blue-600 text-white" @click.stop="useTemplate(t)">Use template</span>
+            <span class="mt-2 inline-block px-3 py-1 text-xs font-bold rounded-lg bg-indigo-600 text-white" @click.stop="useTemplate(t)">Use template</span>
           </div>
         </button>
       </div>
@@ -135,7 +133,7 @@
       <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-5xl p-4 flex flex-col gap-3">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ subjectLabel(templateView.t.subject) }}<template v-if="templateView.t.topic"> · {{ templateView.t.topic }}</template> template</div>
+            <div class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">{{ subjectLabel(templateView.t.subject) }}<template v-if="templateView.t.topic"> · {{ templateView.t.topic }}</template> template</div>
             <h2 class="text-lg font-bold text-gray-900 dark:text-white">{{ templateView.t.title }}</h2>
             <p class="text-sm text-gray-600 dark:text-gray-400">{{ templateView.t.description }}</p>
           </div>
@@ -144,8 +142,8 @@
           </button>
         </div>
         <div class="flex justify-end -mt-1">
-          <button type="button" class="mr-2 px-3 py-2 text-sm font-bold rounded-lg border border-green-600 text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20" @click="playing = { doc: templateView.t.build(), title: templateView.t.title, subject: subjectLabel(templateView.t.subject), note: 'A template. Use it to make a school copy, then publish it and put it on an eNote page for students.' }">Play as student</button>
-          <button type="button" class="px-4 py-2 text-sm font-bold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50" :disabled="creating" @click="useTemplate(templateView.t)">Use this template</button>
+          <button type="button" class="mr-2 px-3 py-2 text-sm font-bold rounded-lg border border-indigo-600 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20" @click="playing = { doc: templateView.t.build(), title: templateView.t.title, subject: subjectLabel(templateView.t.subject), note: 'A template. Use it to make a school copy, then publish it and put it on an eNote page for students.' }">Play as student</button>
+          <button type="button" class="px-4 py-2 text-sm font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="creating" @click="useTemplate(templateView.t)">Use this template</button>
         </div>
         <div class="h-[min(62vh,560px)]"><SimPlayer :key="templateView.t.key" :doc="templateView.doc" :title="templateView.t.title" :show-title="false" always-run /></div>
       </div>
@@ -168,7 +166,7 @@
         </label>
         <div class="flex justify-end gap-2 pt-1">
           <button type="button" class="px-3 py-2 text-sm font-semibold rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200" @click="createOpen = false">Cancel</button>
-          <button type="submit" class="px-4 py-2 text-sm font-bold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50" :disabled="creating || !createForm.title.trim() || !createForm.subject_id">{{ creating ? 'Creating...' : 'Create and open the Studio' }}</button>
+          <button type="submit" class="px-4 py-2 text-sm font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="creating || !createForm.title.trim() || !createForm.subject_id">{{ creating ? 'Creating...' : 'Create and open the Studio' }}</button>
         </div>
       </form>
     </div>
@@ -185,7 +183,7 @@
             </p>
           </div>
           <button type="button" class="px-3 py-1.5 text-sm font-bold rounded-lg border border-green-600 text-green-700 dark:text-green-400 whitespace-nowrap" title="Play it the way a student does on an eNote page" @click="playing = { doc: detail.doc, title: detail.simulation.title, subject: detail.simulation.subject_name || '', note: detail.simulation.showing === 'published' ? '' : 'Not published yet: students see it only after it is published and put on an eNote page.' }">Play as student</button>
-          <button type="button" class="px-3 py-1.5 text-sm font-semibold rounded-lg border border-blue-400 text-blue-700 dark:text-blue-300 whitespace-nowrap" title="A school copy you can change and place on eNote pages" @click="copyToSchool(detail.simulation.id)">Copy to edit</button>
+          <button type="button" class="px-3 py-1.5 text-sm font-semibold rounded-lg border border-indigo-400 text-indigo-700 dark:text-indigo-300 whitespace-nowrap" title="A school copy you can change and place on eNote pages" @click="copyToSchool(detail.simulation.id)">Copy to edit</button>
           <button type="button" class="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" aria-label="Close" @click="detail = null">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
@@ -218,6 +216,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { emptyDoc } from '@/simulation/types'

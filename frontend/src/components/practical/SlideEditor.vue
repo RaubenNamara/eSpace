@@ -207,7 +207,7 @@
               <p class="text-[11px] mb-1">{{ tableHover.r && tableHover.c ? `${tableHover.c}x${tableHover.r} Table` : 'Insert Table' }}</p>
               <div class="grid grid-cols-8 gap-0.5" @mouseleave="tableHover = { r: 0, c: 0 }">
                 <template v-for="r in 6" :key="r">
-                  <button v-for="c in 8" :key="c" type="button" class="w-4 h-4 border" :class="r <= tableHover.r && c <= tableHover.c ? 'bg-orange-200 border-[#b7472a]' : 'border-gray-300 dark:border-gray-500'" @mouseenter="tableHover = { r, c }" @click="insertTable(r, c)"></button>
+                  <button :aria-label="`Insert a table, ${r} by ${c}`" v-for="c in 8" :key="c" type="button" class="w-4 h-4 border" :class="r <= tableHover.r && c <= tableHover.c ? 'bg-orange-200 border-[#b7472a]' : 'border-gray-300 dark:border-gray-500'" @mouseenter="tableHover = { r, c }" @click="insertTable(r, c)"></button>
                 </template>
               </div>
             </div>
@@ -276,7 +276,7 @@
         </RibbonGroup>
         <RibbonGroup label="Variants">
           <div class="flex gap-1">
-            <button v-for="(v, vi) in variants" :key="vi" type="button" class="w-[70px] h-[52px] rounded-sm border-2 overflow-hidden relative" :class="current?.background === v.bg ? 'border-[#b7472a]' : 'border-gray-300 dark:border-gray-600 hover:border-gray-500'" :style="{ background: v.bg }" @click="applyVariant(v)">
+            <button aria-label="Use this look" v-for="(v, vi) in variants" :key="vi" type="button" class="w-[70px] h-[52px] rounded-sm border-2 overflow-hidden relative" :class="current?.background === v.bg ? 'border-[#b7472a]' : 'border-gray-300 dark:border-gray-600 hover:border-gray-500'" :style="{ background: v.bg }" @click="applyVariant(v)">
               <span class="absolute left-2 bottom-1.5 flex gap-0.5"><span v-for="(c, ci) in [v.accent, v.accent2, v.text]" :key="ci" class="w-2.5 h-1.5" :style="{ background: c }"></span></span>
             </button>
           </div>
@@ -475,7 +475,7 @@
                 <span v-if="s.transition && s.transition.type !== 'none'" class="text-[9px]" title="Has a transition">✦</span>
                 <span v-if="s.comments?.length" class="text-[9px]" title="Has comments">💬</span>
               </span>
-              <button type="button" class="flex-1 overflow-hidden bg-white border-2" :class="[i === index ? 'border-[#b7472a]' : 'border-transparent hover:border-gray-400', { 'opacity-50': s.hidden }]" :style="{ aspectRatio: `${W} / ${H}` }" @click="goTo(i)">
+              <button :aria-label="`Go to slide ${i + 1}`" type="button" class="flex-1 overflow-hidden bg-white border-2" :class="[i === index ? 'border-[#b7472a]' : 'border-transparent hover:border-gray-400', { 'opacity-50': s.hidden }]" :style="{ aspectRatio: `${W} / ${H}` }" @click="goTo(i)">
                 <img v-if="thumbs[s.id]" :src="thumbs[s.id]" alt="" class="w-full h-full object-cover">
               </button>
             </div>
@@ -499,7 +499,7 @@
           <template v-for="(s, i) in slides" :key="s.id">
             <p v-if="s.section || i === 0" class="w-full text-xs font-semibold text-gray-700 dark:text-gray-200 mb-2" :class="{ 'mt-4': i > 0 }">{{ s.section || (slides.some(x => x.section) ? 'Default Section' : '') }}</p>
             <div class="inline-flex flex-col items-start mr-5 mb-5 align-top">
-              <button type="button" class="w-48 bg-white border-[3px] overflow-hidden" :class="[i === index ? 'border-[#b7472a]' : 'border-transparent hover:border-gray-400', { 'opacity-50': s.hidden }]" :style="{ aspectRatio: `${W} / ${H}` }" @click="goTo(i)" @dblclick="goTo(i); setView('normal')">
+              <button :aria-label="`Go to slide ${i + 1}`" type="button" class="w-48 bg-white border-[3px] overflow-hidden" :class="[i === index ? 'border-[#b7472a]' : 'border-transparent hover:border-gray-400', { 'opacity-50': s.hidden }]" :style="{ aspectRatio: `${W} / ${H}` }" @click="goTo(i)" @dblclick="goTo(i); setView('normal')">
                 <img v-if="thumbs[s.id]" :src="thumbs[s.id]" alt="" class="w-full h-full object-cover">
               </button>
               <span class="mt-1 text-[11px] text-gray-600 dark:text-gray-300 flex gap-2"><span :class="{ 'line-through': s.hidden }">{{ i + 1 }}</span><span v-if="s.transition && s.transition.type !== 'none'">✦</span><span v-if="s.advance?.after != null">{{ clock(s.advance.after) }}</span></span>
@@ -625,7 +625,7 @@
             </template>
             <div v-if="sel.image" class="space-y-1 pt-2 border-t border-gray-200 dark:border-gray-700">
               <label class="block text-xs font-semibold">Alt Text for the selected picture</label>
-              <textarea rows="2" class="w-full px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700" :value="sel.alt" placeholder="Describe the picture for someone who can't see it" @change="setProp('tusomeAlt', ($event.target as HTMLTextAreaElement).value)"></textarea>
+              <textarea aria-label="Alt Text for the selected picture" rows="2" class="w-full px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700" :value="sel.alt" placeholder="Describe the picture for someone who can't see it" @change="setProp('tusomeAlt', ($event.target as HTMLTextAreaElement).value)"></textarea>
             </div>
           </template>
 
@@ -726,7 +726,7 @@
             </div>
             <label class="flex items-center gap-2"><input v-model="hfForm.number" type="checkbox"> Slide number</label>
             <label class="flex items-center gap-2"><input v-model="hfForm.footer" type="checkbox"> Footer</label>
-            <input v-if="hfForm.footer" v-model="hfForm.footerText" class="ml-6 w-[calc(100%-1.5rem)] px-2 py-1 border rounded dark:bg-gray-700" placeholder="Footer text">
+            <input aria-label="Footer" v-if="hfForm.footer" v-model="hfForm.footerText" class="ml-6 w-[calc(100%-1.5rem)] px-2 py-1 border rounded dark:bg-gray-700" placeholder="Footer text">
             <label class="flex items-center gap-2"><input v-model="hfForm.notOnTitle" type="checkbox"> Don't show on title slide</label>
             <div class="flex justify-end gap-2">
               <button type="button" class="px-3 py-1.5 rounded border border-gray-300 dark:border-gray-600" @click="applyHf(false)">Apply</button>

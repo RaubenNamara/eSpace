@@ -18,13 +18,13 @@
 
     <template v-else-if="data">
       <!-- Nothing marked against outcomes yet: say why the map is empty, and what fills it -->
-      <div v-if="!assessedRows" class="mb-5 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-900/15 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
-        <span class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200 flex items-center justify-center flex-shrink-0">
+      <div v-if="!assessedRows" class="mb-5 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-900/15 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
+        <span class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200 flex items-center justify-center flex-shrink-0">
           <AppIcon name="map" class="w-5 h-5" />
         </span>
         <div class="flex-1 min-w-0">
-          <p class="text-sm font-bold text-emerald-900 dark:text-emerald-100">This map fills in as you mark</p>
-          <p class="text-xs text-emerald-800/80 dark:text-emerald-200/80">Link an assessment to its learning outcomes (in the assessment builder), then return the marked work - each outcome here turns green, amber or red for every student.</p>
+          <p class="text-sm font-bold text-indigo-900 dark:text-indigo-100">This map fills in as you mark</p>
+          <p class="text-xs text-indigo-800/80 dark:text-indigo-200/80">Link an assessment to its learning outcomes (in the assessment builder), then return the marked work - each outcome here turns green, amber or red for every student.</p>
         </div>
         <RouterLink to="/teacher/assignments/create" class="flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 text-center">New assessment</RouterLink>
       </div>
@@ -60,7 +60,7 @@
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span v-for="k in KEYS" :key="k" class="inline-flex items-center gap-1.5 text-[11px] text-gray-600 dark:text-gray-300"><span class="w-2.5 h-2.5 rounded-sm" :class="STYLE[k].bar"></span>{{ STYLE[k].label }}</span>
         </div>
-        <button v-if="view === 'outcomes' && data.topics.length" type="button" class="ml-auto text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline" @click="setAllTopics(!allExpanded)">{{ allExpanded ? 'Collapse all' : 'Expand all' }}</button>
+        <button v-if="view === 'outcomes' && data.topics.length" type="button" class="ml-auto text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline" @click="setAllTopics(!allExpanded)">{{ allExpanded ? 'Collapse all' : 'Expand all' }}</button>
       </div>
 
       <!-- By outcome: one card per topic, folded to a summary line until opened -->
@@ -157,7 +157,7 @@
             </span>
           </li>
         </ul>
-        <button v-if="studentRows.length > shownStudents.length" type="button" class="mt-3 w-full py-2 rounded-xl text-sm font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/20 hover:bg-emerald-100 dark:hover:bg-emerald-900/30" @click="studentLimit += 40">
+        <button v-if="studentRows.length > shownStudents.length" type="button" class="mt-3 w-full py-2 rounded-xl text-sm font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/30" @click="studentLimit += 40">
           Show more ({{ studentRows.length - shownStudents.length }} left)
         </button>
       </div>

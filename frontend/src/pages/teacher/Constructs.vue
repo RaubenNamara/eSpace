@@ -1,39 +1,22 @@
 <template>
-  <div class="p-4 sm:p-6">
-    <div class="mb-6 flex items-center gap-3">
-      <div class="hidden sm:flex w-11 h-11 rounded-xl bg-indigo-600 items-center justify-center shadow-lg shadow-indigo-500/30 flex-shrink-0">
-        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
-        </svg>
-      </div>
-      <div>
-        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">Constructs</h1>
-        <p class="text-sm text-gray-600 dark:text-gray-400 mt-0.5">
-          EOC building blocks defined by your school - browse and view what admin has saved.
-        </p>
-      </div>
-    </div>
-
-    <!-- Filters -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 mb-6">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <select v-model="filterLevel" class="filter-select">
-          <option value="">All Levels</option>
+  <div class="w-full">
+    <PageHeader title="Constructs" icon="collection" description="The building blocks of end-of-cycle (EOC) assessments your school has set for each subject." :active-filters="(filterSubjectId ? 1 : 0) + (filterLevel ? 1 : 0)">
+      <template #filters>
+        <input v-model="search" type="search" placeholder="Search name or description" aria-label="Search constructs" class="filter-select md:w-56" />
+        <select v-model="filterSubjectId" class="filter-select md:w-44" aria-label="Subject">
+          <option value="">All subjects</option>
+          <option v-for="s in subjectOptions" :key="s.id" :value="s.id">{{ s.name }}</option>
+        </select>
+        <select v-model="filterLevel" class="filter-select md:w-36" aria-label="Level">
+          <option value="">All levels</option>
           <option value="O Level">O Level</option>
           <option value="A Level">A Level</option>
         </select>
-        <select v-model="filterSubjectId" class="filter-select">
-          <option value="">All Subjects</option>
-          <option v-for="s in subjectOptions" :key="s.id" :value="s.id">{{ s.name }}</option>
-        </select>
-        <input v-model="search" type="text" placeholder="Search name or description..." class="filter-select" />
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
-    <div v-if="loading" class="text-center py-16 text-gray-400">Loading...</div>
-    <div v-else-if="constructs.length === 0" class="text-center py-16 bg-white dark:bg-gray-800 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 text-gray-400">
-      No constructs found for your department yet.
-    </div>
+    <Skeleton v-if="loading" variant="cards" :count="6" />
+    <EmptyState v-else-if="constructs.length === 0" icon="collection" :title="search || filterSubjectId || filterLevel ? 'No constructs match' : 'No constructs yet'" :message="search || filterSubjectId || filterLevel ? 'Try another subject, level or word.' : 'They show here once the school adds them for your subjects.'" />
     <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       <button
         v-for="c in constructs"
@@ -61,7 +44,7 @@
               <h3 class="text-xl sm:text-xl font-bold text-gray-900 dark:text-white truncate">{{ detail.name }}</h3>
               <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">{{ detail.assessment_objective }} &middot; {{ detail.level }} &middot; {{ detail.subject_name }}</p>
             </div>
-            <button @click="detail = null" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
+            <button aria-label="Close" @click="detail = null" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
               </svg>
@@ -110,6 +93,9 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
+import Skeleton from '@/components/ui/Skeleton.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import apiService from '@/services/api'
 import type { Construct } from '@/types/construct'

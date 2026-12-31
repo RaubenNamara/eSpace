@@ -49,7 +49,7 @@
               <div v-else-if="screenView === 'error'" class="h-full bg-black text-gray-200 p-3 sm:p-5">
                 <p>No Bootable Device -- insert boot disk and press any key</p><p class="mt-1 inline-block w-2 h-4 bg-gray-300 animate-pulse"></p>
               </div>
-              <div v-else class="h-full bg-black flex items-center justify-center text-gray-500 font-sans text-xs">Choose a check on the right to start.</div>
+              <div v-else class="h-full bg-black flex items-center justify-center text-gray-400 font-sans text-xs">Choose a check on the right to start.</div>
             </div>
           </div>
           <div class="mx-auto h-3 w-[104%] -ml-[2%] rounded-b-2xl bg-gray-300 dark:bg-gray-600"></div>

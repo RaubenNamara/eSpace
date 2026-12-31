@@ -84,11 +84,11 @@
           <div class="flex flex-wrap gap-2">
             <button v-for="a in options.audiences" :key="a" type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold border" :class="draft.audience === a ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200'" @click="draft.audience = a">{{ AUDIENCE[a] }}</button>
           </div>
-          <select v-if="draft.audience === 'class'" v-model.number="draft.class_id" class="mt-2 w-full py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-sm text-gray-900 dark:text-white">
+          <select aria-label="Choose the class" v-if="draft.audience === 'class'" v-model.number="draft.class_id" class="mt-2 w-full py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-sm text-gray-900 dark:text-white">
             <option :value="0" disabled>Choose the class</option>
             <option v-for="c in options.classes" :key="c.id" :value="c.id">{{ c.label }}</option>
           </select>
-          <select v-if="draft.audience === 'level'" v-model="draft.class_level" class="mt-2 w-full py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-sm text-gray-900 dark:text-white">
+          <select aria-label="Choose the class" v-if="draft.audience === 'level'" v-model="draft.class_level" class="mt-2 w-full py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-sm text-gray-900 dark:text-white">
             <option value="" disabled>Choose the class</option>
             <option v-for="l in options.levels" :key="l" :value="l">{{ l }} - all streams</option>
           </select>

@@ -50,31 +50,31 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="sm:col-span-2">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">School Name</label>
-            <input v-model="settings.school_name" type="text" class="input-field">
+            <input aria-label="School Name" v-model="settings.school_name" type="text" class="input-field">
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">P.O. Box</label>
-            <input v-model="settings.box_number" type="text" placeholder="P. O. Box, 212 Kampala" class="input-field">
+            <input aria-label="P.O. Box" v-model="settings.box_number" type="text" placeholder="P. O. Box, 212 Kampala" class="input-field">
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Website</label>
-            <input v-model="settings.website" type="text" placeholder="www.example.net" class="input-field">
+            <input aria-label="Website" v-model="settings.website" type="text" placeholder="www.example.net" class="input-field">
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
-            <input v-model="settings.email" type="email" class="input-field">
+            <input aria-label="Email" v-model="settings.email" type="email" class="input-field">
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Contact Phone</label>
-            <input v-model="settings.phone" type="text" placeholder="+256 776960740" class="input-field">
+            <input aria-label="Contact Phone" v-model="settings.phone" type="text" placeholder="+256 776960740" class="input-field">
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Motto</label>
-            <input v-model="settings.motto" type="text" placeholder="'Have to Give'" class="input-field">
+            <input aria-label="Motto" v-model="settings.motto" type="text" placeholder="'Have to Give'" class="input-field">
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Address</label>
-            <input v-model="settings.address" type="text" class="input-field">
+            <input aria-label="Address" v-model="settings.address" type="text" class="input-field">
           </div>
         </div>
 
@@ -83,7 +83,7 @@
           <p class="text-xs text-gray-400 dark:text-gray-500 mb-2">
             A student can earn more active badges than fit neatly on one report card. This caps how many appear on the printed report - the most prestigious ones are always kept.
           </p>
-          <select v-model.number="settings.max_awards_on_report_card" class="input-field max-w-[140px]">
+          <select v-model.number="settings.max_awards_on_report_card" aria-label="Awards shown on report card" class="input-field max-w-[140px]">
             <option :value="1">1 award</option>
             <option :value="2">2 awards</option>
             <option :value="3">3 awards</option>
@@ -125,7 +125,7 @@
         </button>
       </div>
       <label class="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300">Student Voice address</label>
-      <input v-model="settings.student_voice_url" type="url" placeholder="https://studentvoice.stmark.sc.ug" class="input-field mt-1" />
+      <input aria-label="Student Voice address" v-model="settings.student_voice_url" type="url" placeholder="https://studentvoice.stmark.sc.ug" class="input-field mt-1" />
       <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">
         Both systems also need the same secret key: STUDENT_VOICE_API_KEY in Tusome's backend/.env and TUSOME_API_KEY in Student Voice's.
       </p>

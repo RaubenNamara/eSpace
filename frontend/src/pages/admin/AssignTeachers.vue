@@ -19,7 +19,7 @@
             <p class="font-semibold text-gray-900 dark:text-white">Success!</p>
             <p class="text-sm text-gray-600 dark:text-gray-400">{{ successMessage }}</p>
           </div>
-          <button @click="successMessage = ''" class="flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+          <button aria-label="Close" @click="successMessage = ''" class="flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
@@ -42,7 +42,7 @@
         <!-- Step 1: Teacher -->
         <div>
           <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">1. Teacher</label>
-          <select
+          <select aria-label="1. Teacher"
             v-model="selectedTeacherId"
             @change="onTeacherChange"
             class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"

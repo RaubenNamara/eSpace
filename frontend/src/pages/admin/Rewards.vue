@@ -28,25 +28,25 @@
         <div class="flex flex-wrap items-end gap-3">
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Search Student</label>
-            <input v-model="filters.search" type="text" placeholder="Name or admission no." class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[180px]">
+            <input aria-label="Search Student" v-model="filters.search" type="text" placeholder="Name or admission no." class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[180px]">
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Class</label>
-            <select v-model="filters.class_id" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[140px]">
+            <select aria-label="Class" v-model="filters.class_id" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[140px]">
               <option value="">All</option>
               <option v-for="c in classes" :key="c.id" :value="c.id">{{ c.name }}{{ c.stream_name ? ' - ' + c.stream_name : '' }}</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Subject</label>
-            <select v-model="filters.subject_id" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[140px]">
+            <select aria-label="Subject" v-model="filters.subject_id" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[140px]">
               <option value="">All</option>
               <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.name }}</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Badge Level</label>
-            <select v-model="filters.badge_type" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[130px]">
+            <select aria-label="Badge Level" v-model="filters.badge_type" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[130px]">
               <option value="">All</option>
               <option value="platinum">Platinum</option>
               <option value="gold">Gold</option>
@@ -57,14 +57,14 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Term</label>
-            <select v-model="filters.term_id" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[140px]">
+            <select aria-label="Term" v-model="filters.term_id" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[140px]">
               <option value="">All</option>
               <option v-for="t in terms" :key="t.id" :value="t.id">{{ t.name }}{{ t.academic_year ? ' - ' + t.academic_year : '' }}</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Status</label>
-            <select v-model="filters.status" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[120px]">
+            <select aria-label="Status" v-model="filters.status" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[120px]">
               <option value="">All</option>
               <option value="active">Active</option>
               <option value="revoked">Revoked</option>
@@ -72,7 +72,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Source</label>
-            <select v-model="filters.award_source" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[130px]">
+            <select aria-label="Source" v-model="filters.award_source" class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white min-w-[130px]">
               <option value="">All</option>
               <option value="automatic">Automatic</option>
               <option value="manual">Manual</option>
@@ -204,7 +204,7 @@
       <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto">
         <div class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4 flex items-center justify-between sticky top-0">
           <h2 class="text-lg font-bold text-gray-900 dark:text-white"><BadgeIcon :type="activeAward.badge_type" class="w-4 h-4 inline-block align-[-2px]" /> {{ activeAward.award_title }}</h2>
-          <button @click="activeAward = null" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5">
+          <button aria-label="Close" @click="activeAward = null" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
           </button>
         </div>
@@ -252,7 +252,7 @@
           <div v-if="showOverrideForm" class="bg-gray-50 dark:bg-gray-950/40 rounded-lg p-4 space-y-3">
             <div>
               <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Badge Level</label>
-              <select v-model="overrideForm.badge_type" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+              <select aria-label="Badge Level" v-model="overrideForm.badge_type" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
                 <option value="platinum">Platinum</option>
                 <option value="gold">Gold</option>
                 <option value="silver">Silver</option>
@@ -262,11 +262,11 @@
             </div>
             <div>
               <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Award Title</label>
-              <input v-model="overrideForm.award_title" type="text" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+              <input aria-label="Award Title" v-model="overrideForm.award_title" type="text" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
             </div>
             <div>
               <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Note explaining override (required)</label>
-              <textarea v-model="overrideForm.admin_note" rows="2" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"></textarea>
+              <textarea aria-label="Note explaining override (required)" v-model="overrideForm.admin_note" rows="2" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"></textarea>
             </div>
             <button @click="doOverride" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Save Override</button>
           </div>
@@ -293,7 +293,7 @@
 
         <div>
           <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Badge Level</label>
-          <select v-model="ruleForm.badge_type" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+          <select aria-label="Badge Level" v-model="ruleForm.badge_type" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
             <option value="platinum">Platinum</option>
             <option value="gold">Gold</option>
             <option value="silver">Silver</option>
@@ -303,20 +303,20 @@
         </div>
         <div>
           <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Award Title</label>
-          <input v-model="ruleForm.award_title" type="text" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+          <input aria-label="Award Title" v-model="ruleForm.award_title" type="text" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
         </div>
         <div>
           <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Description</label>
-          <input v-model="ruleForm.description" type="text" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+          <input aria-label="Description" v-model="ruleForm.description" type="text" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Metric</label>
-            <select v-model="ruleForm.metric" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+            <select aria-label="Metric" v-model="ruleForm.metric" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
               <option value="overall_average">Overall Average</option>
               <option value="subject_average">Subject Average</option>
               <option value="login_count">Login Count</option>
-              <option value="assignments_completed">Assignments Completed</option>
+              <option value="assignments_completed">Assessments completed</option>
               <option value="improvement_delta">Improvement (vs. previous term)</option>
               <option value="lab_average">Virtual Lab Average (any subject)</option>
               <option value="lab_subject_average">Virtual Lab Average (specific subject)</option>
@@ -328,7 +328,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Scope</label>
-            <select v-model="ruleForm.scope" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+            <select aria-label="Scope" v-model="ruleForm.scope" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
               <option value="individual">Individual (threshold)</option>
               <option value="class_top">Top in Class</option>
               <option value="subject_top">Top in Subject</option>
@@ -337,7 +337,7 @@
         </div>
         <div v-if="ruleForm.metric === 'subject_average' || ruleForm.metric === 'lab_subject_average'">
           <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Subject</label>
-          <select v-model="ruleForm.subject_id" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+          <select aria-label="Subject" v-model="ruleForm.subject_id" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
             <option :value="null">Any subject (ranked per class)</option>
             <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>
@@ -345,11 +345,11 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Minimum Value</label>
-            <input v-model.number="ruleForm.min_value" type="number" step="0.01" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+            <input aria-label="Minimum Value" v-model.number="ruleForm.min_value" type="number" step="0.01" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Maximum Value</label>
-            <input v-model.number="ruleForm.max_value" type="number" step="0.01" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+            <input aria-label="Maximum Value" v-model.number="ruleForm.max_value" type="number" step="0.01" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
           </div>
         </div>
         <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">

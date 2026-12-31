@@ -29,7 +29,7 @@
           <div class="mt-2 flex items-center gap-1.5 text-xs">
             <span class="text-gray-500">Speed</span>
             <button v-for="s in SPEEDS" :key="s.bpm" type="button" class="px-2 py-1 rounded-md border font-semibold"
-              :class="bpm === s.bpm ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-gray-300 dark:border-gray-600'" :aria-pressed="bpm === s.bpm" @click="bpm = s.bpm">{{ s.l }}</button>
+              :class="bpm === s.bpm ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 dark:border-gray-600'" :aria-pressed="bpm === s.bpm" @click="bpm = s.bpm">{{ s.l }}</button>
           </div>
         </section>
 
@@ -50,7 +50,7 @@
           <ul class="mt-1.5 flex flex-wrap gap-1">
             <li v-for="k in PART_ORDER" :key="k">
               <button type="button" class="px-2 py-1 rounded-md border text-xs" :aria-pressed="selected === k"
-                :class="selected === k ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-gray-300 dark:border-gray-600 hover:border-emerald-400'"
+                :class="selected === k ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 dark:border-gray-600 hover:border-indigo-400'"
                 @click="selectPart(selected === k ? null : k)">{{ FROG_HEART_PARTS[k].name }}</button>
             </li>
           </ul>
@@ -75,7 +75,7 @@
         <button v-if="animated" type="button" :class="btn(playing)" :aria-pressed="playing" @click="playing = !playing">{{ playing ? '❚❚ Pause' : '▶ Play' }}</button>
         <span v-if="isHeart" class="inline-flex rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden bg-white/95 dark:bg-gray-900/95" role="radiogroup" aria-label="Heart view">
           <button v-for="o in VIEWS" :key="o.k" type="button" role="radio" :aria-checked="view === o.k" class="px-2.5 py-1.5 text-xs font-semibold"
-            :class="view === o.k ? 'bg-emerald-600 text-white' : 'hover:bg-gray-100 dark:hover:bg-gray-800'" @click="setView(o.k)">{{ o.l }}</button>
+            :class="view === o.k ? 'bg-indigo-600 text-white' : 'hover:bg-gray-100 dark:hover:bg-gray-800'" @click="setView(o.k)">{{ o.l }}</button>
         </span>
         <button v-if="isHeart" type="button" :class="btn(labelsOn)" :aria-pressed="labelsOn" @click="labelsOn = !labelsOn">Labels</button>
         <button type="button" :class="btn(false)" @click="resetView()">Reset view</button>
@@ -88,7 +88,7 @@
       <!-- labels follow the model -->
       <div v-if="labelsOn" class="absolute inset-0 pointer-events-none" aria-hidden="true">
         <div v-for="l in placed" :key="l.key" class="absolute -translate-x-1/2 -translate-y-full flex flex-col items-center" :style="{ left: l.x + 'px', top: l.y + 'px' }">
-          <span class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap shadow-sm" :class="l.key === selected ? 'bg-emerald-600 text-white' : 'bg-white/90 text-gray-800 dark:bg-gray-800/90 dark:text-gray-100'">{{ l.name }}</span>
+          <span class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap shadow-sm" :class="l.key === selected ? 'bg-indigo-600 text-white' : 'bg-white/90 text-gray-800 dark:bg-gray-800/90 dark:text-gray-100'">{{ l.name }}</span>
           <span class="w-px h-2 bg-gray-500/70"></span><span class="w-1.5 h-1.5 rounded-full bg-gray-700 -mt-0.5"></span>
         </div>
       </div>
@@ -128,7 +128,7 @@ const PART_ORDER: FrogHeartPart[] = ['sinus_venosus', 'venae_cavae', 'right_atri
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`
 const bold = (t: string) => t.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map(x => x.startsWith('**') ? { t: x.slice(2, -2), b: true } : { t: x, b: false })
 const btn = (on: boolean) => ['px-2.5 py-1.5 rounded-lg shadow-sm border text-xs font-semibold',
-  on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white/95 dark:bg-gray-900/95 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800']
+  on ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white/95 dark:bg-gray-900/95 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800']
 
 const host = ref<HTMLDivElement | null>(null)
 const studio = shallowRef<Studio | null>(null)

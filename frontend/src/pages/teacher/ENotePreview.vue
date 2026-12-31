@@ -14,7 +14,7 @@
       class="relative z-20 mx-2 sm:mx-3 mt-1.5 bg-[#f8f0dc]/95 dark:bg-gray-800/95 backdrop-blur ring-1 ring-[#ecdfbd] dark:ring-gray-700 shadow-xl shadow-black/20 rounded-2xl px-3 sm:px-4 flex items-center justify-between gap-2 flex-shrink-0"
       :class="headerHidden ? 'max-h-0 !py-0 !mt-0 opacity-0 overflow-hidden' : 'max-h-24 py-1 opacity-100 overflow-visible'">
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-        <button
+        <button aria-label="Back"
           @click="goBack"
           class="p-1.5 rounded-lg bg-white dark:bg-gray-700 ring-1 ring-[#ecdfbd] dark:ring-gray-600 hover:bg-[#fff8e8] dark:hover:bg-gray-600 transition-colors flex-shrink-0"
         >
@@ -271,6 +271,8 @@
         <div v-if="!isReadOnly" class="relative">
           <button
             @click="showVoicePanel = !showVoicePanel"
+            :aria-label="topic?.narration_voice ? `Voice: ${voiceLabel(topic.narration_voice)}` : 'Enable AI Voice'"
+            :aria-expanded="showVoicePanel"
             class="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 bg-white dark:bg-gray-700 ring-1 ring-[#ecdfbd] dark:ring-gray-600 hover:bg-[#fff8e8] dark:hover:bg-gray-600 text-[#061a55] dark:text-white font-medium text-sm sm:text-base rounded-lg transition-colors"
           >
             <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -287,7 +289,7 @@
           >
             <div class="flex items-center justify-between mb-1">
               <h3 class="text-sm font-semibold text-gray-900 dark:text-white">AI Voice Narration</h3>
-              <button @click="showVoicePanel = false" class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded">
+              <button aria-label="Close" @click="showVoicePanel = false" class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                 </svg>
@@ -332,6 +334,8 @@
         <button
           v-if="!isReadOnly && topic && !topic.linked_assignment"
           @click="showQuickAssessment = true"
+          aria-label="Create Assessment"
+          title="Create Assessment"
           class="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 bg-white dark:bg-gray-700 ring-1 ring-[#ecdfbd] dark:ring-gray-600 hover:bg-[#fff8e8] dark:hover:bg-gray-600 text-[#061a55] dark:text-white font-medium text-sm sm:text-base rounded-lg transition-colors"
         >
           <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -381,7 +385,7 @@
         <div class="p-5 space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deadline (optional)</label>
-            <input
+            <input aria-label="Deadline (optional)"
               v-model="quickAssessmentForm.due_date"
               type="date"
               class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -476,7 +480,7 @@
               </div>
             </div>
           </div>
-          <button @click="showToc = false" class="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors lg:hidden">
+          <button aria-label="Close" @click="showToc = false" class="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors lg:hidden">
             <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
@@ -793,7 +797,12 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
               </svg>
             </div>
-            <p class="text-gray-500 dark:text-gray-400">This topic has no pages yet.</p>
+            <template v-if="loadProblem">
+              <p class="font-semibold text-gray-900 dark:text-white">{{ loadProblem.title }}</p>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ loadProblem.message }}</p>
+              <button v-if="loadProblem.retry" type="button" class="mt-4 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium" @click="retryTopic">Try again</button>
+            </template>
+            <p v-else class="text-gray-500 dark:text-gray-400">This topic has no pages yet.</p>
           </div>
 
           <!-- Navigation Buttons - replaced by floating overlay arrows in Read Mode. The pill floats
@@ -1773,7 +1782,15 @@ const enableVoice = async (voice: string) => {
   }
 }
 
+// Why the topic did not open, in words the reader can act on
+const loadProblem = ref<{ title: string; message: string; retry: boolean } | null>(null)
+const retryTopic = () => {
+  topicLoading.value = true
+  void loadTopic()
+}
+
 const loadTopic = async () => {
+  loadProblem.value = null
   try {
     let url: string
     let config: { params: Record<string, unknown> } | undefined
@@ -1841,8 +1858,17 @@ const loadTopic = async () => {
         flipbookRef.value?.turnToPage(resumeIndex, { animate: false })
       }
     }
-  } catch (error) {
-    console.error('Failed to load topic:', error)
+  } catch (error: any) {
+    const status = error?.response?.status
+    loadProblem.value = status === 403 || status === 404
+      ? {
+          title: "This topic isn't open to you",
+          message: isStudentMode.value
+            ? 'It may have been taken down, or it belongs to another class. Ask your subject teacher if you need it.'
+            : 'It may have been deleted, or it belongs to another department.',
+          retry: false
+        }
+      : { title: 'The topic did not load', message: 'Check your internet, then try again.', retry: true }
   } finally {
     topicLoading.value = false
   }

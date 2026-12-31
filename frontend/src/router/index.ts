@@ -3,15 +3,11 @@ import { useAuthStore } from '../stores/auth'
 
 // Layouts
 const MainLayout = () => import('../layouts/MainLayout.vue')
-const AuthLayout = () => import('../layouts/AuthLayout.vue')
 
 // Pages
 const Landing = () => import('../pages/Landing.vue')
 const Guide = () => import('../pages/Guide.vue')
 const Login = () => import('../pages/auth/Login.vue')
-const Register = () => import('../pages/auth/Register.vue')
-const ForgotPassword = () => import('../pages/auth/ForgotPassword.vue')
-const ResetPassword = () => import('../pages/auth/ResetPassword.vue')
 
 // Student Pages
 const StudentDashboard = () => import('../pages/student/Dashboard.vue')
@@ -22,7 +18,6 @@ const StudentAssignmentAnswer = () => import('../pages/student/AssignmentAnswer.
 const StudentAssignmentResult = () => import('../pages/student/AssignmentResult.vue')
 const StudentLibrary = () => import('../pages/student/Library.vue')
 const StudentVideos = () => import('../pages/student/Videos.vue')
-const StudentNotes = () => import('../pages/student/Notes.vue')
 const StudentItemBank = () => import('../pages/student/ItemBank.vue')
 const StudentChat = () => import('../pages/student/Chat.vue')
 const StudentLearningMap = () => import('../pages/student/LearningMap.vue')
@@ -48,7 +43,6 @@ const TeacherPlanner = () => import('../pages/teacher/Planner.vue')
 const TermCopy = () => import('../pages/teacher/TermCopy.vue')
 const TeacherLibrary = () => import('../pages/teacher/Library.vue')
 const TeacherVideos = () => import('../pages/teacher/Videos.vue')
-const TeacherNotes = () => import('../pages/teacher/Notes.vue')
 const TeacherItemBank = () => import('../pages/teacher/ItemBank.vue')
 const TeacherChat = () => import('../pages/teacher/Chat.vue')
 const TeacherSearch = () => import('../pages/teacher/Search.vue')
@@ -219,39 +213,11 @@ const routes: RouteRecordRaw[] = [
       return { path: '/login' }
     }
   },
-  {
-    path: '/register',
-    component: AuthLayout,
-    children: [
-      {
-        path: '',
-        name: 'Register',
-        component: Register
-      }
-    ]
-  },
-  {
-    path: '/forgot-password',
-    component: AuthLayout,
-    children: [
-      {
-        path: '',
-        name: 'ForgotPassword',
-        component: ForgotPassword
-      }
-    ]
-  },
-  {
-    path: '/reset-password',
-    component: AuthLayout,
-    children: [
-      {
-        path: '',
-        name: 'ResetPassword',
-        component: ResetPassword
-      }
-    ]
-  },
+  // Accounts come from the school and passwords are reset by it, so these old addresses lead to
+  // the page that really helps
+  { path: '/register', redirect: '/join' },
+  { path: '/forgot-password', redirect: { path: '/login', query: { help: 'password' } } },
+  { path: '/reset-password', redirect: { path: '/login', query: { help: 'password' } } },
   {
     path: '/student',
     component: MainLayout,
@@ -268,7 +234,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'library', name: 'StudentLibrary', component: StudentLibrary },
       { path: 'publications', name: 'StudentPublications', component: () => import('../pages/student/Publications.vue') },
       { path: 'videos', name: 'StudentVideos', component: StudentVideos },
-      { path: 'notes', name: 'StudentNotes', component: StudentNotes },
+      { path: 'notes', redirect: '/student/enotes' },
       { path: 'enotes', name: 'StudentENotes', component: StudentENotes },
       { path: 'enotes/:id', name: 'StudentENoteTopic', component: ENotePreview, meta: { studentMode: true, immersiveReader: true } },
       { path: 'itembank', name: 'StudentItemBank', component: StudentItemBank },
@@ -312,7 +278,7 @@ const routes: RouteRecordRaw[] = [
     ]
   },
   {
-    // Standalone (renders its own plain-white page, not AuthLayout or the MainLayout sidebar) -
+    // Standalone (renders its own plain-white page, not the MainLayout sidebar) -
     // deliberately outside the /teacher route record below so it's never itself subject to the
     // must-change-password redirect it exists to satisfy. A teacher on a temporary password can
     // only reach this page and logout - see the router guard's mustChangePassword check.
@@ -364,7 +330,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'library', name: 'TeacherLibrary', component: TeacherLibrary },
       { path: 'publications', name: 'TeacherPublications', component: () => import('../pages/teacher/Publications.vue') },
       { path: 'videos', name: 'TeacherVideos', component: TeacherVideos },
-      { path: 'notes', name: 'TeacherNotes', component: TeacherNotes },
+      { path: 'notes', redirect: '/teacher/enotes' },
       { path: 'itembank', name: 'TeacherItemBank', component: TeacherItemBank },
       { path: 'chat', name: 'TeacherChat', component: TeacherChat, meta: { fullScreenChat: true } },
       // a class teacher reads their own stream's chats: the admin's monitor page, limited to that stream
@@ -658,7 +624,7 @@ router.beforeEach((to, from, next) => {
   }
 
   // If authenticated and trying to access the landing/auth pages, redirect to dashboard
-  if (authStore.isAuthenticated && (to.path === '/' || to.path === '/login' || to.path === '/register')) {
+  if (authStore.isAuthenticated && (to.path === '/' || to.path === '/login')) {
     const role = authStore.userRole
     if (role === 'student') next('/student/dashboard')
     else if (role === 'teacher') next('/teacher/dashboard')

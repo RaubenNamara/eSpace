@@ -19,7 +19,7 @@
       <div v-if="isPlaced(rayBoxKey)" class="bg-white/95 dark:bg-gray-800/95 backdrop-blur rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 p-2.5 w-full">
         <div class="flex items-center justify-between gap-3">
           <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400">Ray Box Power</p>
-          <LabToggle :model-value="rayBoxOn" :disabled="readOnly" @update:model-value="toggleRayBox" />
+          <LabToggle label="Ray box power" :model-value="rayBoxOn" :disabled="readOnly" @update:model-value="toggleRayBox" />
         </div>
       </div>
 

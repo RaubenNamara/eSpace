@@ -18,11 +18,11 @@
           @click="activeSubjectId = group.id"
           class="text-left bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 p-6"
         >
-          <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-bold text-base shadow-sm bg-emerald-600 mb-4">
+          <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-bold text-base shadow-sm bg-indigo-600 mb-4">
             {{ subjectInitials(group) }}
           </div>
           <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2 line-clamp-1">{{ group.name }}</h3>
-          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">
             {{ group.books.length }} {{ group.books.length === 1 ? 'book' : 'books' }}
           </span>
         </button>
@@ -33,7 +33,7 @@
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5 sm:gap-6">
         <button v-for="book in activeSubjectBooks" :key="book.id" @click="previewBook = book" class="group text-left">
           <BookCover :book="book" />
-          <h3 class="mt-3 text-sm font-semibold text-gray-900 dark:text-white line-clamp-2 leading-snug group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+          <h3 class="mt-3 text-sm font-semibold text-gray-900 dark:text-white line-clamp-2 leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
             {{ book.title }}
           </h3>
         </button>
@@ -45,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import { subjectTag } from '@/utils/subjectTag'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -67,10 +68,7 @@ const loading = ref(false)
 const activeSubjectId = ref<number | null>(null)
 const previewBook = ref<LibraryBook | null>(null)
 
-const subjectInitials = (subj: { name: string; code?: string }) => {
-  if (subj.code) return subj.code.slice(0, 3).toUpperCase()
-  return subj.name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 3).toUpperCase() || '?'
-}
+const subjectInitials = (subj: { name: string; code?: string }) => subjectTag(subj.name, subj.code, 3)
 
 const subjectGroups = computed<SubjectGroup[]>(() => {
   const map = new Map<number, SubjectGroup>()

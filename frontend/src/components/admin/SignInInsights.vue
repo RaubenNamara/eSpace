@@ -77,7 +77,7 @@
           </p>
           <ul class="space-y-1">
             <li v-for="c in data.classes" :key="c.name" class="rounded-lg" :class="openClasses.has(c.name) ? 'bg-gray-50 dark:bg-gray-900/30' : ''">
-              <button
+              <button :aria-label="`Show or hide ${c.name}`"
                 type="button"
                 class="w-full flex items-center gap-2 text-left rounded-lg px-1.5 py-1 hover:bg-gray-50 dark:hover:bg-gray-700/40"
                 :aria-expanded="openClasses.has(c.name)"

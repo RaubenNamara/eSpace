@@ -130,7 +130,7 @@
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
               </button>
               <span v-else-if="a.status === 'overdue'" class="xl:w-28 text-center px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">Closed</span>
-              <button v-else-if="a.status === 'marked'" type="button" class="xl:w-28 px-4 py-2 rounded-full text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition active:scale-95" @click="viewResult(a)">See result</button>
+              <button v-else-if="a.status === 'marked'" type="button" class="xl:w-28 px-4 py-2 rounded-full text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition active:scale-95" @click="viewResult(a)">See result</button>
               <button v-else-if="a.status === 'submitted'" type="button" class="xl:w-28 px-4 py-2 rounded-full text-xs font-semibold border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition" @click="viewSubmission(a)">Your answers</button>
             </div>
           </li>

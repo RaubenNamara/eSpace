@@ -2,7 +2,7 @@
   <div class="min-h-screen">
     <!-- Header: the assessment, and how its scripts stand -->
     <div class="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-16 pt-4 sm:pt-6">
-      <div class="sub-hero rounded-3xl p-4 sm:p-6">
+      <div class="sub-hero clay-card p-4 sm:p-6">
         <div class="flex items-center gap-3 sm:gap-4">
           <button
             type="button"
@@ -29,7 +29,7 @@
 
         <!-- the scripts at a glance -->
         <div v-if="!markingData && submissions.length" class="mt-4 sm:mt-5 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-          <div v-for="st in headerStats" :key="st.label" class="sub-stat rounded-2xl px-3.5 py-3">
+          <div v-for="st in headerStats" :key="st.label" class="sub-stat clay-well px-3.5 py-3">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ st.label }}</p>
             <p class="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums" :class="st.tone">{{ st.value }}</p>
             <p v-if="st.note" class="text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ st.note }}</p>
@@ -80,7 +80,7 @@
             <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
             <input v-model="listSearch" type="search" :placeholder="listTab === 'marked' ? 'Search marked students' : 'Search students'" class="w-full pl-9 pr-3 py-2.5 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400">
           </label>
-          <RouterLink to="/teacher/marksheet" class="flex-shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl text-sm font-semibold border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-gray-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/20">
+          <RouterLink to="/teacher/marksheet" class="flex-shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl text-sm font-semibold border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-gray-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M10 4v16M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1z" /></svg>
             Marksheet
           </RouterLink>
@@ -1111,8 +1111,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.sub-hero { background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 12px 32px -16px rgba(30, 41, 99, .18); border: 1px solid rgba(229, 231, 235, .8); }
-.sub-stat { background: #f8fafc; border: 1px solid #eef2f7; }
 .sub-tabs { background: #eef1f6; }
 .sub-row { transition: background-color .15s; }
 .sub-row:hover { background: #f8faff; }
@@ -1167,8 +1165,6 @@ onMounted(() => {
 </style>
 
 <style>
-html.dark .sub-hero { background: #1f2937; border-color: #374151; box-shadow: none; }
-html.dark .sub-stat { background: #111827; border-color: #374151; }
 html.dark .sub-tabs { background: #111827; }
 html.dark .sub-row:hover { background: rgba(55, 65, 81, .35); }
 html.dark .sub-pill-amber { background: rgba(180, 83, 9, .25); color: #fcd34d; }

@@ -25,7 +25,8 @@ class SearchController extends Controller
 
     private function allowedRole(): ?string
     {
-        $role = $this->getCurrentUserRole();
+        // the super admin searches what the admin does, from the same /admin pages
+        $role = $this->getCurrentUserRole() === 'super_admin' ? 'admin' : $this->getCurrentUserRole();
         return in_array($role, ['student', 'teacher', 'hod', 'admin'], true) ? $role : null;
     }
 

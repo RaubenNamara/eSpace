@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { collectClientInfo } from '@/utils/clientInfo'
 import { ref, computed } from 'vue'
-import type { User, LoginCredentials, RegisterData, AuthPayload, AuthApiResponse } from '../types'
+import type { User, LoginCredentials, AuthPayload, AuthApiResponse } from '../types'
 import api, { apiService } from '../services/api'
 import { detachPush } from '@/utils/push'
 import axios from 'axios'
@@ -264,35 +264,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function register(data: RegisterData) {
-    isLoading.value = true
-    error.value = null
-
-    try {
-      const response = await apiService.register(data)
-      const responseData = response.data as AuthApiResponse
-      const payload = getAuthPayload(responseData)
-      
-      if (responseData.success && payload.user) {
-        user.value = payload.user
-        isAuthenticated.value = true
-        
-        // Store user data
-        localStorage.setItem('user', JSON.stringify(payload.user))
-        
-        return { success: true, message: payload.message || 'Registration successful' }
-      } else {
-        error.value = payload.message || 'Registration failed'
-        return { success: false, message: error.value, errors: responseData.errors }
-      }
-    } catch (err: any) {
-      error.value = err.response?.data?.message || 'Registration failed'
-      return { success: false, message: error.value, errors: err.response?.data?.errors }
-    } finally {
-      isLoading.value = false
-    }
-  }
-
   async function logout() {
     isLoading.value = true
     error.value = null
@@ -427,52 +398,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function forgotPassword(email: string) {
-    isLoading.value = true
-    error.value = null
-
-    try {
-      const response = await apiService.forgotPassword(email)
-      const responseData = response.data as AuthApiResponse
-      const payload = getAuthPayload(responseData)
-      
-      if (responseData.success) {
-        return { success: true, message: payload.message || 'Password reset link sent' }
-      } else {
-        error.value = payload.message || 'Failed to send reset link'
-        return { success: false, message: error.value }
-      }
-    } catch (err: any) {
-      error.value = err.response?.data?.message || 'Failed to send reset link'
-      return { success: false, message: error.value }
-    } finally {
-      isLoading.value = false
-    }
-  }
-
-  async function resetPassword(token: string, newPassword: string) {
-    isLoading.value = true
-    error.value = null
-
-    try {
-      const response = await apiService.resetPassword(token, newPassword)
-      const responseData = response.data as AuthApiResponse
-      const payload = getAuthPayload(responseData)
-      
-      if (responseData.success) {
-        return { success: true, message: payload.message || 'Password reset successfully' }
-      } else {
-        error.value = payload.message || 'Failed to reset password'
-        return { success: false, message: error.value }
-      }
-    } catch (err: any) {
-      error.value = err.response?.data?.message || 'Failed to reset password'
-      return { success: false, message: error.value }
-    } finally {
-      isLoading.value = false
-    }
-  }
-
   function hasRole(role: string | string[]): boolean {
     if (!user.value) return false
 
@@ -532,14 +457,11 @@ export const useAuthStore = defineStore('auth', () => {
     enterDemo,
     impersonate,
     stopImpersonating,
-    register,
     logout,
     refresh,
     loadUser,
     updateProfile,
     changePassword,
-    forgotPassword,
-    resetPassword,
     hasRole,
     hasAnyRole,
     switchRole,

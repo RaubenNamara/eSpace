@@ -2,7 +2,7 @@
   <div class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-2 sm:p-4">
     <div class="bg-white dark:bg-gray-800 w-full h-full sm:h-[92vh] sm:max-w-4xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col">
       <!-- Header (mirrors LibraryPdfViewer's, so PDF/PPT/PPTX previews look like one consistent feature) -->
-      <div class="relative flex-shrink-0 bg-emerald-600 px-4 sm:px-8 py-4 sm:py-5">
+      <div class="relative flex-shrink-0 bg-indigo-700 px-4 sm:px-8 py-4 sm:py-5">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <h2 class="text-base sm:text-xl font-bold text-white leading-tight truncate">{{ book.title }}</h2>
@@ -24,7 +24,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
               </svg>
             </a>
-            <button
+            <button aria-label="Close"
               @click="$emit('close')"
               class="p-2 rounded-lg bg-white/10 hover:bg-white/25 transition-colors"
             >

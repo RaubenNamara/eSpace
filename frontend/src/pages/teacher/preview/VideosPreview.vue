@@ -18,11 +18,11 @@
           @click="activeSubjectId = group.id"
           class="text-left bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 p-6"
         >
-          <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-bold text-base shadow-sm bg-rose-600 mb-4">
+          <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-bold text-base shadow-sm bg-indigo-600 mb-4">
             {{ subjectInitials(group) }}
           </div>
           <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2 line-clamp-1">{{ group.name }}</h3>
-          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">
             {{ group.videos.length }} {{ group.videos.length === 1 ? 'video' : 'videos' }}
           </span>
         </button>
@@ -33,7 +33,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
         <button v-for="video in activeSubjectVideos" :key="video.id" @click="playVideo = video" class="group text-left">
           <VideoCover :video="video" />
-          <h3 class="mt-3 text-sm font-semibold text-gray-900 dark:text-white line-clamp-2 leading-snug group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
+          <h3 class="mt-3 text-sm font-semibold text-gray-900 dark:text-white line-clamp-2 leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
             {{ video.title }}
           </h3>
         </button>
@@ -45,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import { subjectTag } from '@/utils/subjectTag'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -67,10 +68,7 @@ const loading = ref(false)
 const activeSubjectId = ref<number | null>(null)
 const playVideo = ref<VideoResource | null>(null)
 
-const subjectInitials = (subj: { name: string; code?: string }) => {
-  if (subj.code) return subj.code.slice(0, 3).toUpperCase()
-  return subj.name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 3).toUpperCase() || '?'
-}
+const subjectInitials = (subj: { name: string; code?: string }) => subjectTag(subj.name, subj.code, 3)
 
 const subjectGroups = computed<SubjectGroup[]>(() => {
   const map = new Map<number, SubjectGroup>()

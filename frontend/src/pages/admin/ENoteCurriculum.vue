@@ -16,27 +16,27 @@
         Filters
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
-        <select v-model="filterDepartmentId" class="filter-select">
+        <select aria-label="Filter by departments" v-model="filterDepartmentId" class="filter-select">
           <option value="">All Departments</option>
           <option v-for="d in meta?.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
         </select>
-        <select v-model="filterSubjectId" class="filter-select">
+        <select aria-label="Filter by subjects" v-model="filterSubjectId" class="filter-select">
           <option value="">All Subjects</option>
           <option v-for="s in subjectsForFilter" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
-        <select v-model="filterAcademicYearId" class="filter-select">
+        <select aria-label="Filter by years" v-model="filterAcademicYearId" class="filter-select">
           <option value="">All Years</option>
           <option v-for="y in meta?.academic_years" :key="y.id" :value="y.id">{{ y.name }}</option>
         </select>
-        <select v-model="filterClassId" class="filter-select">
+        <select aria-label="Filter by class-streams" v-model="filterClassId" class="filter-select">
           <option value="">All Class-Streams</option>
           <option v-for="c in meta?.class_streams" :key="c.id" :value="c.id">{{ c.display_name }}</option>
         </select>
-        <select v-model="filterTermId" class="filter-select">
+        <select aria-label="Filter by terms" v-model="filterTermId" class="filter-select">
           <option value="">All Terms</option>
           <option v-for="t in termsForFilter" :key="t.id" :value="t.id">{{ t.name }}</option>
         </select>
-        <select v-model="filterThemeBranch" class="filter-select">
+        <select aria-label="Filter by themes/branches" v-model="filterThemeBranch" class="filter-select">
           <option value="">All Themes/Branches</option>
           <option v-for="theme in themeBranchOptions" :key="theme" :value="theme">{{ theme }}</option>
         </select>
@@ -180,7 +180,7 @@
                 Define the theme, topic, competence, and learning outcomes teachers pick from.
               </p>
             </div>
-            <button @click="closeFormModal" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
+            <button aria-label="Close" @click="closeFormModal" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
               </svg>
@@ -201,28 +201,28 @@
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label class="form-label">Department</label>
-                  <select v-model="formDepartmentId" @change="form.subject_id = ''" class="form-input">
+                  <select aria-label="Department" v-model="formDepartmentId" @change="form.subject_id = ''" class="form-input">
                     <option value="">Select Department</option>
                     <option v-for="d in meta?.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
                   </select>
                 </div>
                 <div>
                   <label class="form-label">Subject *</label>
-                  <select v-model="form.subject_id" required class="form-input" :disabled="!formDepartmentId">
+                  <select aria-label="Subject" v-model="form.subject_id" required class="form-input" :disabled="!formDepartmentId">
                     <option value="">Select Subject</option>
                     <option v-for="s in subjectsForForm" :key="s.id" :value="s.id">{{ s.name }}</option>
                   </select>
                 </div>
                 <div>
                   <label class="form-label">Academic Year *</label>
-                  <select v-model="form.academic_year_id" required class="form-input" @change="form.term_id = ''">
+                  <select aria-label="Academic Year" v-model="form.academic_year_id" required class="form-input" @change="form.term_id = ''">
                     <option value="">Select Academic Year</option>
                     <option v-for="y in meta?.academic_years" :key="y.id" :value="y.id">{{ y.name }}</option>
                   </select>
                 </div>
                 <div>
                   <label class="form-label">Term *</label>
-                  <select v-model="form.term_id" required class="form-input" :disabled="!form.academic_year_id">
+                  <select aria-label="Term" v-model="form.term_id" required class="form-input" :disabled="!form.academic_year_id">
                     <option value="">Select Term</option>
                     <option v-for="t in termsForForm" :key="t.id" :value="t.id">{{ t.name }}</option>
                   </select>
@@ -293,7 +293,7 @@
 
                 <div v-else class="md:col-span-2">
                   <label class="form-label">Class-Stream *</label>
-                  <select v-model="form.class_id" required class="form-input">
+                  <select aria-label="Class-Stream" v-model="form.class_id" required class="form-input">
                     <option value="">Select Class-Stream</option>
                     <option v-for="c in meta?.class_streams" :key="c.id" :value="c.id">{{ c.display_name }}</option>
                   </select>
@@ -312,11 +312,11 @@
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label class="form-label">Theme / Branch *</label>
-                  <input v-model="form.theme_branch" type="text" required placeholder="e.g. Computer Systems" class="form-input">
+                  <input aria-label="Theme / Branch" v-model="form.theme_branch" type="text" required placeholder="e.g. Computer Systems" class="form-input">
                 </div>
                 <div>
                   <label class="form-label">Topic *</label>
-                  <input v-model="form.topic" type="text" required placeholder="e.g. Computer Hardware" class="form-input">
+                  <input aria-label="Topic" v-model="form.topic" type="text" required placeholder="e.g. Computer Hardware" class="form-input">
                 </div>
                 <div class="md:col-span-2">
                   <label class="form-label">Competence *</label>
@@ -406,7 +406,7 @@
               <h3 class="text-xl sm:text-xl font-bold text-gray-900 dark:text-white truncate">{{ viewingGroup.topic }}</h3>
               <p class="text-gray-500 dark:text-gray-400 text-sm mt-1 truncate">{{ viewingGroup.theme_branch }}</p>
             </div>
-            <button @click="showViewModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
+            <button aria-label="Close" @click="showViewModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
               </svg>

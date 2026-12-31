@@ -2,7 +2,7 @@
   <div class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
     <div class="bg-white dark:bg-[rgb(31_41_55)] rounded-xl w-full max-w-md max-h-[80vh] overflow-hidden flex flex-col">
       <div class="p-5 border-b border-gray-200 dark:border-white/5 flex items-center gap-2">
-        <button v-if="mode === 'list'" @click="backToChooser" class="p-1.5 -ml-1.5 hover:bg-gray-100 dark:hover:bg-[rgb(55_65_81)] rounded-lg transition-colors flex-shrink-0">
+        <button aria-label="Back" v-if="mode === 'list'" @click="backToChooser" class="p-1.5 -ml-1.5 hover:bg-gray-100 dark:hover:bg-[rgb(55_65_81)] rounded-lg transition-colors flex-shrink-0">
           <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
           </svg>
@@ -10,7 +10,7 @@
         <h3 class="text-lg font-semibold text-gray-900 dark:text-white flex-1">
           {{ mode === 'choose' ? 'New Chat' : (tabs.find(t => t.key === activeTab)?.label || 'New Chat') }}
         </h3>
-        <button @click="$emit('close')" class="p-2 hover:bg-gray-100 dark:hover:bg-[rgb(55_65_81)] rounded-lg transition-colors">
+        <button aria-label="Close" @click="$emit('close')" class="p-2 hover:bg-gray-100 dark:hover:bg-[rgb(55_65_81)] rounded-lg transition-colors">
           <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
           </svg>
@@ -86,7 +86,7 @@
                 @click="$emit('select-whole-class', w)"
                 class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-50 dark:hover:bg-[rgb(55_65_81)] transition-colors text-left"
               >
-                <div class="w-10 h-10 rounded-full bg-amber-600 flex items-center justify-center text-white flex-shrink-0">
+                <div class="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white flex-shrink-0">
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
                 </div>
                 <div class="min-w-0">

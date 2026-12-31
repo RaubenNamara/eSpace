@@ -101,7 +101,7 @@
         <p class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1">Reading</p>
         <div class="flex items-center gap-2">
           <span class="flex-1 text-lg font-bold text-gray-900 dark:text-white">{{ measureReading }}<span class="text-xs font-medium text-gray-400 ml-1">{{ measureUnit }}</span></span>
-          <button @click="confirmMeasure" class="flex-shrink-0 px-2.5 py-1.5 sm:py-1 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">Record</button>
+          <button @click="confirmMeasure" class="flex-shrink-0 px-2.5 py-1.5 sm:py-1 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Record</button>
         </div>
       </div>
 
@@ -110,7 +110,7 @@
       <div v-if="measurePromptFor && measureMode === 'slider'" class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
         <p class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1">Reading: {{ Math.round(measureSliderValue) }}{{ measureUnit }}</p>
         <input v-model.number="measureSliderValue" type="range" min="0" :max="measureSliderMax" step="1" class="w-full accent-emerald-600">
-        <button @click="confirmMeasure" class="mt-2 w-full px-2.5 py-1.5 sm:py-1 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">Record</button>
+        <button @click="confirmMeasure" class="mt-2 w-full px-2.5 py-1.5 sm:py-1 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Record</button>
       </div>
 
       <!-- Battery voltage picker - a free, unscored adjustment purely for realism; not logged as
@@ -123,7 +123,7 @@
             :key="v"
             @click="pickBatteryVoltage(v)"
             class="px-2.5 py-1.5 sm:py-1 text-xs font-semibold rounded-lg border transition-colors"
-            :class="batteryVoltage === v ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600'"
+            :class="batteryVoltage === v ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600'"
           >{{ v }}V</button>
         </div>
       </div>
@@ -145,7 +145,7 @@
             <div class="flex gap-1.5">
               <button v-for="m in [40, 100, 400]" :key="m" @click="pickObjective(m)"
                 class="px-2.5 py-1.5 sm:py-1 text-xs font-semibold rounded-lg border transition-colors"
-                :class="microscopeObjectiveDisplay === m ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600'"
+                :class="microscopeObjectiveDisplay === m ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600'"
               >&times;{{ m }}</button>
             </div>
           </div>

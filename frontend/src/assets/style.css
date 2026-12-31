@@ -520,6 +520,11 @@ html.dark .dash-bar {
 .dark .data-table thead th { background-color: #172554; color: #e5e7eb; }
 .dark .data-table tbody tr:nth-child(even) > td { background-color: rgb(30 41 59 / 0.6); }
 .data-table-box { max-height: 70vh; overflow: auto; }
+/* phone card: a lone "..." menu sits in the card's corner, not on a line of its own */
+.data-card:has(.data-card-actions > [aria-haspopup="menu"]:only-child) { position: relative; padding-right: 3.25rem; }
+.data-card-actions:has(> [aria-haspopup="menu"]:only-child) { position: absolute; top: .4rem; right: .5rem; margin: 0; }
+/* smaller laptops: closer columns, so the buttons at the end of a row are not cut off */
+@media (max-width: 1439px) { .data-table th, .data-table td { padding-left: .6rem; padding-right: .6rem; } }
 
 /* Keyboard focus: a clear gold outline on whatever has focus - shown only for keyboard use, not
    for a mouse click or a tap. Overrides the focus:outline-none many controls carry. Not on a
@@ -587,7 +592,7 @@ html.dark .dash-bar {
   font-variant-numeric: lining-nums tabular-nums;
   color: #14307d;
 }
-.stat-num-zero { color: #b4bdd1; }
+.stat-num-zero { color: #7b86a0; }
 .stat-note { position: relative; font-size: 11px; line-height: 1.3; color: #6b7690; }
 
 /* the crest needs room, so a phone goes without */
@@ -612,7 +617,7 @@ html.dark .dash-bar {
 html.dark .stat-card:not(.stat-card-on) { background: linear-gradient(180deg, #1f2937 52%, #1b2333 100%); border-color: rgba(255, 255, 255, 0.09); box-shadow: none; }
 html.dark .stat-label { color: #a9b4cc; }
 html.dark .stat-num { color: #dce4f8; }
-html.dark .stat-num-zero { color: #566079; }
+html.dark .stat-num-zero { color: #8b97b3; }
 html.dark .stat-note { color: #8f9ab3; }
 html.dark .stat-crest { color: #fff; opacity: 0.06; }
 html.dark .stat-card-on .stat-label { color: rgba(255, 255, 255, 0.8); }
@@ -1611,3 +1616,29 @@ html.dark .app-look .sd-tiles .sd-tile[class*="sd-t-"]:hover {
 /* Equations are pictures (utils/equationImage.ts): level with the line of writing they are in */
 .ck-content .image-inline:has(> img[alt^="Equation: "]),
 img[alt^="Equation: "] { display: inline-block; vertical-align: middle; }
+
+/* ---- Quiet words that can still be read ----
+   Greys, ambers and greens picked for a white page were too faint on the clay cards (a "0", a dash,
+   "Nothing scheduled", "No department"), above all on a cheap phone in daylight. Lifted here once for
+   every page. :where() keeps each rule weaker than a page's own dark: colour. */
+:where(html:not(.dark)) .text-amber-600 { color: #b45309; }
+:where(html:not(.dark)) .text-green-600 { color: #15803d; }
+:where(html:not(.dark)) .text-emerald-600 { color: #047857; }
+:where(html:not(.dark)) .text-gray-300.dark\:text-gray-600 { color: #7b8496; }
+@media screen {
+:where(html.dark) .text-gray-500 { color: #9aa5bb; }
+html.dark .dark\:text-gray-500 { color: #97a2b8; }
+html.dark .dark\:text-gray-600 { color: #8b97b0; }
+}
+
+/* ---- Fingers, not a mouse ----
+   Small buttons grow to a size a thumb can hit; a mouse keeps the compact ones. */
+@media (pointer: coarse) {
+  main :is(button, a.inline-flex)[class*="px-"][class*="py-"]:not(.ck) { min-height: 34px; }
+  main button.p-1:not(.ck) { padding: 7px; }
+  main button.p-1\.5:not(.ck) { padding: 9px; }
+  main a.rounded-lg:is(.py-1, .py-1\.5):not(.inline-flex) { padding-top: 8px; padding-bottom: 8px; }
+  /* words that act as a button: the tap area reaches past the letters, the layout stays put */
+  :where(main) :where(a, button):where(.hover\:underline, .dash-bar-link) { position: relative; }
+  main :is(a, button):is(.hover\:underline, .dash-bar-link)::after { content: ''; position: absolute; inset: -7px -4px; }
+}

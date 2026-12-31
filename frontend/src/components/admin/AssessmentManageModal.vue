@@ -56,7 +56,7 @@
             </p>
             <div class="flex flex-wrap gap-2 mb-3">
               <input v-model="q" type="text" placeholder="Search a name or admission number..." class="flex-1 min-w-[12rem] px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
-              <select v-if="classOptions.length > 1" v-model="classFilter" class="px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+              <select aria-label="Filter by classes" v-if="classOptions.length > 1" v-model="classFilter" class="px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
                 <option value="">All classes</option>
                 <option v-for="c in classOptions" :key="c" :value="c">{{ c }}</option>
               </select>
@@ -83,25 +83,25 @@
           <form v-else-if="data && tab === 'settings'" class="space-y-4" @submit.prevent="save">
             <div>
               <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Title</label>
-              <input v-model="form.title" type="text" maxlength="200" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+              <input aria-label="Title" v-model="form.title" type="text" maxlength="200" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
               <p v-if="errors.title" class="mt-1 text-xs text-red-600">{{ errors.title }}</p>
             </div>
             <div>
               <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Instructions to students</label>
-              <textarea v-model="form.instructions" rows="3" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"></textarea>
+              <textarea aria-label="Instructions to students" v-model="form.instructions" rows="3" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"></textarea>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Opens to students</label>
-                <input v-model="form.open_at" type="datetime-local" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+                <input aria-label="Opens to students" v-model="form.open_at" type="datetime-local" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
                 <p class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">{{ form.open_at ? 'Students see it from this time.' : 'Empty: students see it as soon as it is published.' }}</p>
                 <button v-if="form.open_at" type="button" class="mt-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline" @click="form.open_at = ''">Open it now</button>
                 <p v-if="errors.open_at" class="mt-1 text-xs text-red-600">{{ errors.open_at }}</p>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Deadline</label>
-                <input v-model="form.due_date" type="datetime-local" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+                <input aria-label="Deadline" v-model="form.due_date" type="datetime-local" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
                 <div class="mt-1.5 flex flex-wrap gap-1.5">
                   <button v-for="d in [1, 3, 7]" :key="d" type="button" class="px-2 py-1 text-[11px] font-semibold rounded-lg border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30" @click="extend(d)">+{{ d === 7 ? '1 week' : d + (d === 1 ? ' day' : ' days') }}</button>
                   <button v-if="form.due_date" type="button" class="px-2 py-1 text-[11px] font-semibold rounded-lg border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20" @click="form.due_date = ''">Remove deadline</button>
@@ -119,7 +119,7 @@
             <div class="grid grid-cols-2 gap-4">
               <div>
                 <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Total marks</label>
-                <input v-model="form.total_marks" type="number" min="1" max="999" step="0.5" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+                <input aria-label="Total marks" v-model="form.total_marks" type="number" min="1" max="999" step="0.5" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
                 <p class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
                   <template v-if="data.assignment.highest_score !== null">Highest score so far: {{ fmtNum(data.assignment.highest_score) }}. </template>
                   Changing it changes each question's marks by the same ratio, and marked scripts' percentages are worked out again.
@@ -128,7 +128,7 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Pass mark (optional)</label>
-                <input v-model="form.pass_mark" type="number" min="0" step="0.5" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+                <input aria-label="Pass mark (optional)" v-model="form.pass_mark" type="number" min="0" step="0.5" class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
                 <p v-if="errors.pass_mark" class="mt-1 text-xs text-red-600">{{ errors.pass_mark }}</p>
               </div>
             </div>

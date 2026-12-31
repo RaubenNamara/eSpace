@@ -111,7 +111,7 @@
         <!-- One student at a time, A-Z: the same layout as marking a script, for this question only -->
         <div v-if="row" class="grid grid-cols-1 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6">
           <div class="lg:col-span-3 xl:col-span-4 space-y-4 sm:space-y-6">
-            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-6 flex flex-wrap items-start gap-3">
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-6 flex flex-col sm:flex-row items-start gap-2 sm:gap-3">
               <div class="min-w-0 flex-1">
                 <h3 class="text-base sm:text-lg font-semibold text-gray-900 dark:text-white mb-1 break-words">{{ niceName(row.student) }}</h3>
                 <p class="text-sm text-gray-500 dark:text-gray-400">

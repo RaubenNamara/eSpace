@@ -32,7 +32,7 @@
         <input type="range" min="0" max="12" step="0.5" class="w-full accent-indigo-600" :value="batteryVoltages.get(selectedKey) ?? 6" :disabled="readOnly" @input="e => setBatteryVoltage(Number((e.target as HTMLInputElement).value))">
         <div class="flex items-center justify-between">
           <span class="text-[11px] text-gray-500 dark:text-gray-400">Power</span>
-          <LabToggle :model-value="switchStates.get(selectedKey) !== 'off'" :disabled="readOnly" @update:model-value="v => setBatteryPower(v)" />
+          <LabToggle label="Battery power" :model-value="switchStates.get(selectedKey) !== 'off'" :disabled="readOnly" @update:model-value="v => setBatteryPower(v)" />
         </div>
       </div>
 

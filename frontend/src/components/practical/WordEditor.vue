@@ -370,11 +370,11 @@
           <button type="button" class="rb-big" :class="{ 'rb-on': preview.on }" :disabled="!page.merge.rows.length" @click="preview.on = !preview.on"><RibbonIcon name="preview" size="lg" class="text-[#185abd]" />Preview<br>Results</button>
           <div class="flex flex-col items-center gap-1 pt-1">
             <div class="flex items-center gap-0.5">
-              <button type="button" class="rb-ic" :disabled="!preview.on || preview.at === 0" @click="preview.at = 0"><RibbonIcon name="prev" /><RibbonIcon name="prev" /></button>
-              <button type="button" class="rb-ic" :disabled="!preview.on || preview.at === 0" @click="preview.at--"><RibbonIcon name="prev" /></button>
+              <button aria-label="First letter" type="button" class="rb-ic" :disabled="!preview.on || preview.at === 0" @click="preview.at = 0"><RibbonIcon name="prev" /><RibbonIcon name="prev" /></button>
+              <button aria-label="Previous letter" type="button" class="rb-ic" :disabled="!preview.on || preview.at === 0" @click="preview.at--"><RibbonIcon name="prev" /></button>
               <span class="w-10 h-6 text-center text-xs leading-6 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700">{{ preview.on ? preview.at + 1 : '' }}</span>
-              <button type="button" class="rb-ic" :disabled="!preview.on || preview.at >= page.merge.rows.length - 1" @click="preview.at++"><RibbonIcon name="next" /></button>
-              <button type="button" class="rb-ic" :disabled="!preview.on || preview.at >= page.merge.rows.length - 1" @click="preview.at = page.merge.rows.length - 1"><RibbonIcon name="next" /><RibbonIcon name="next" /></button>
+              <button aria-label="Next letter" type="button" class="rb-ic" :disabled="!preview.on || preview.at >= page.merge.rows.length - 1" @click="preview.at++"><RibbonIcon name="next" /></button>
+              <button aria-label="Last letter" type="button" class="rb-ic" :disabled="!preview.on || preview.at >= page.merge.rows.length - 1" @click="preview.at = page.merge.rows.length - 1"><RibbonIcon name="next" /><RibbonIcon name="next" /></button>
             </div>
           </div>
         </RibbonGroup>

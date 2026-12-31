@@ -43,7 +43,7 @@
           <div v-for="l in LETTERS" :key="'d' + l.key">
             <div class="flex items-center gap-2">
               <span class="w-6 h-6 flex-shrink-0 rounded-full border border-gray-400 dark:border-gray-500 text-xs font-bold flex items-center justify-center text-gray-800 dark:text-gray-100">{{ l.key }}</span>
-              <select v-model="state.labels[l.key]" :disabled="readOnly" class="input-field text-sm py-1 flex-1 min-w-0" :class="state.labels[l.key] ? (state.labels[l.key] === l.answer ? '!border-emerald-400' : '!border-red-400') : ''">
+              <select aria-label="Choose the organ" v-model="state.labels[l.key]" :disabled="readOnly" class="input-field text-sm py-1 flex-1 min-w-0" :class="state.labels[l.key] ? (state.labels[l.key] === l.answer ? '!border-emerald-400' : '!border-red-400') : ''">
                 <option value="">Choose the organ...</option>
                 <option v-for="o in ORGAN_OPTIONS" :key="o" :value="o">{{ o }}</option>
               </select>
@@ -76,7 +76,7 @@
               </td>
               <td class="border border-gray-300 dark:border-gray-600 px-2 py-1">
                 <div class="flex items-center gap-2">
-                  <select v-model="state.functions[o.key]" :disabled="readOnly" class="input-field text-sm py-1 flex-1 min-w-0">
+                  <select aria-label="Choose" v-model="state.functions[o.key]" :disabled="readOnly" class="input-field text-sm py-1 flex-1 min-w-0">
                     <option value="">Choose...</option>
                     <option v-for="f in FUNCTION_OPTIONS" :key="f.key" :value="f.key">{{ f.text }}</option>
                   </select>
@@ -131,7 +131,7 @@
     <section class="rounded-2xl border border-gray-200 dark:border-gray-700 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <h3 class="text-sm font-bold text-gray-900 dark:text-white">Assessment and final result</h3>
-        <button type="button" :disabled="readOnly || !!assessBlocker" @click="runAssessment" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50">{{ state.assessment ? 'Re-mark my practical' : 'Mark my practical' }}</button>
+        <button type="button" :disabled="readOnly || !!assessBlocker" @click="runAssessment" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">{{ state.assessment ? 'Re-mark my practical' : 'Mark my practical' }}</button>
       </div>
       <p v-if="assessBlocker && !state.assessment" class="text-xs text-gray-500 dark:text-gray-400">{{ assessBlocker }}</p>
       <template v-if="state.assessment">

@@ -151,7 +151,7 @@
         <div>
           <form class="flex items-center gap-2" @submit.prevent="checkGradient">
             <label class="text-sm font-semibold text-gray-700 dark:text-gray-200">Gradient s =</label>
-            <input v-model="state.gradientInput" type="number" step="any" :disabled="readOnly || state.gradientOk" class="input-field w-28 text-sm py-1">
+            <input aria-label="Gradient s =" v-model="state.gradientInput" type="number" step="any" :disabled="readOnly || state.gradientOk" class="input-field w-28 text-sm py-1">
             <span class="text-sm text-gray-500">A/V</span>
             <button v-if="!state.gradientOk" type="submit" :disabled="readOnly" class="ml-auto px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">Check</button>
           </form>
@@ -174,7 +174,7 @@
       </div>
       <form class="flex flex-wrap items-center gap-2" @submit.prevent="checkResistance">
         <label class="text-sm font-semibold text-gray-700 dark:text-gray-200">R = 1 / s =</label>
-        <input v-model="state.resistanceInput" type="number" step="any" :disabled="readOnly || state.resistanceOk" class="input-field w-28 text-sm py-1">
+        <input aria-label="R = 1 / s =" v-model="state.resistanceInput" type="number" step="any" :disabled="readOnly || state.resistanceOk" class="input-field w-28 text-sm py-1">
         <span class="text-sm text-gray-500">&Omega;</span>
         <button v-if="!state.resistanceOk" type="submit" :disabled="readOnly" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">Check</button>
       </form>
@@ -204,7 +204,7 @@
     <section class="rounded-2xl border border-gray-200 dark:border-gray-700 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <h3 class="text-sm font-bold text-gray-900 dark:text-white">6. Assessment and final results</h3>
-        <button type="button" :disabled="readOnly || !!assessBlocker" @click="runAssessment" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50">{{ state.assessment ? 'Re-mark my practical' : 'Mark my practical' }}</button>
+        <button type="button" :disabled="readOnly || !!assessBlocker" @click="runAssessment" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">{{ state.assessment ? 'Re-mark my practical' : 'Mark my practical' }}</button>
       </div>
       <p v-if="assessBlocker && !state.assessment" class="text-xs text-gray-500 dark:text-gray-400">{{ assessBlocker }}</p>
       <template v-if="state.assessment">

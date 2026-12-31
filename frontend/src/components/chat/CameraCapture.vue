@@ -22,7 +22,7 @@
       </div>
 
       <!-- Close -->
-      <button @click="close" class="absolute top-3 left-3 p-2.5 rounded-full bg-black/40 hover:bg-black/60 text-white">
+      <button aria-label="Close" @click="close" class="absolute top-3 left-3 p-2.5 rounded-full bg-black/40 hover:bg-black/60 text-white">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
         </svg>
@@ -44,7 +44,7 @@
     <!-- Controls -->
     <div class="flex-shrink-0 bg-black px-6 py-6 flex items-center justify-center gap-8">
       <template v-if="!capturedUrl">
-        <button
+        <button aria-label="Take the photo"
           :disabled="!ready"
           @click="takePhoto"
           class="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center disabled:opacity-40"

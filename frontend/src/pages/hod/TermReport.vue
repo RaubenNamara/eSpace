@@ -25,7 +25,7 @@
       <StatStrip class="mb-4" :items="figureItems" />
 
       <!-- Streams side by side -->
-      <section class="report-card">
+      <section class="report-card clay-card">
         <h2 class="report-title">Streams side by side</h2>
         <p class="report-sub">For each class: assessments set this term, how many scripts came in, the average on returned work, and eNote topics published. Streams behind the best-served stream of their class are marked.</p>
         <div v-for="lvl in levels" :key="lvl.level" class="mt-4 break-inside-avoid">
@@ -80,7 +80,7 @@
       </div>
 
       <!-- Who needs attention -->
-      <section v-if="warning" class="report-card break-inside-avoid">
+      <section v-if="warning" class="report-card clay-card break-inside-avoid">
         <h2 class="report-title">Learners who need attention</h2>
         <p class="report-sub">From the early-warning list right now.</p>
         <div class="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -93,7 +93,7 @@
       </section>
 
       <!-- Teachers -->
-      <section class="report-card break-inside-avoid">
+      <section class="report-card clay-card break-inside-avoid">
         <h2 class="report-title">Teachers this term</h2>
         <div class="mt-2 overflow-x-auto">
           <table class="w-full text-sm">
@@ -223,11 +223,10 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.report-card { @apply rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 sm:p-5 mb-4; }
+.report-card { @apply p-4 sm:p-5 mb-4; }
 .report-title { @apply text-base font-bold text-gray-900 dark:text-white; }
 .report-sub { @apply text-xs text-gray-500 dark:text-gray-400 mt-0.5; }
 @media print {
   .term-report { max-width: none; }
-  .report-card { border-color: #d1d5db; box-shadow: none; }
 }
 </style>

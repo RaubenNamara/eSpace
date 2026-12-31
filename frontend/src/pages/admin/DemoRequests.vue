@@ -49,7 +49,7 @@
               type="button"
               :disabled="busyId === r.id"
               class="px-3 py-1.5 rounded-lg text-xs font-semibold border disabled:opacity-50"
-              :class="s === 'contacted' ? 'bg-violet-600 border-violet-600 text-white hover:bg-violet-700' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'"
+              :class="s === 'contacted' ? 'bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-700' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'"
               @click="setStatus(r, s)"
             >{{ STATUS[s].action }}</button>
           </div>

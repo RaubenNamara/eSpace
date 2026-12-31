@@ -20,14 +20,14 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Class</label>
-          <select v-model="level" class="w-full py-2.5 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white">
+          <select aria-label="Class" v-model="level" class="w-full py-2.5 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white">
             <option value="" disabled>Choose…</option>
             <option v-for="l in options?.levels || []" :key="l" :value="l">{{ l }}</option>
           </select>
         </div>
         <div>
           <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Academic year</label>
-          <select v-model.number="yearId" class="w-full py-2.5 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white">
+          <select aria-label="Academic year" v-model.number="yearId" class="w-full py-2.5 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white">
             <option v-for="y in options?.academic_years || []" :key="y.id" :value="y.id">{{ y.name }}{{ y.is_current ? ' (current)' : '' }}</option>
           </select>
         </div>

@@ -64,7 +64,7 @@
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>
-          Back to Assignments
+          Back to assessments
         </router-link>
         <div class="flex flex-wrap items-center justify-end gap-3 ml-auto">
           <!-- Answering: the clock, and whether it is saved (the bottom bar says so when there is one) -->
@@ -115,7 +115,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
           </svg>
           <p class="text-indigo-800 dark:text-indigo-200 text-sm">
-            This is exactly what a student sees when taking this assignment. It's read-only - nothing you do here is saved or submitted.
+            This is exactly what a student sees when taking this assessment. It's read-only - nothing you do here is saved or submitted.
           </p>
         </div>
 
@@ -132,7 +132,7 @@
         <!-- Locked banner: attempt already submitted -->
         <div v-else-if="isLocked" class="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-lg p-4 mb-4">
           <p class="text-indigo-800 dark:text-indigo-200 text-sm">
-            You have already submitted this assignment. Your work is shown below in read-only mode.
+            You have already submitted this assessment. Your work is shown below in read-only mode.
             <span v-if="submissionStatus === 'returned' || submissionStatus === 'graded'">It has been marked by your teacher.</span>
           </p>
         </div>
@@ -330,7 +330,7 @@
             <!-- one at a time: how far through -->
             <div class="p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-              <span class="w-9 h-9 flex-shrink-0 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center justify-center shadow-sm shadow-emerald-600/30">{{ entryIndex + 1 }}</span>
+              <span class="w-9 h-9 flex-shrink-0 rounded-xl bg-indigo-600 text-white text-sm font-bold flex items-center justify-center shadow-sm shadow-indigo-600/30">{{ entryIndex + 1 }}</span>
               <p class="flex-1 min-w-0 text-sm font-semibold text-gray-500 dark:text-gray-400"><template v-if="!stepMode">Question {{ entryIndex + 1 }} <span class="font-normal">of {{ totalCount }}</span></template></p>
               <span class="flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:ring-emerald-800">{{ fmtMarks(entry.question.marks) }} {{ Number(entry.question.marks) === 1 ? 'mark' : 'marks' }}</span>
               <span v-if="isLocked" class="shrink-0 px-2.5 py-1 rounded-full text-xs font-medium border" :class="questionStatusBadgeClass">{{ questionStatusLabel }}</span>
@@ -584,7 +584,7 @@
           <button
             v-else-if="step === totalCount - 1 && answeredFlags[step]"
             type="button"
-            class="quiz-finish inline-flex items-center gap-2 px-6 py-3 rounded-full bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-lg shadow-emerald-600/30 disabled:opacity-60 transition"
+            class="quiz-finish inline-flex items-center gap-2 px-6 py-3 rounded-full bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 shadow-lg shadow-indigo-600/30 disabled:opacity-60 transition"
             :disabled="submitting"
             @click="submitAssignment"
           >
@@ -1481,7 +1481,7 @@ onUnmounted(() => {
 @media (hover: hover) { .ans-opt:hover:not(.ans-opt-locked):not(.ans-opt-on) .ans-opt-radio { box-shadow: inset 0 0 0 2px #94a3b8; } }
 .ans-opt-on .ans-opt-radio, .ans-opt-on:hover .ans-opt-radio { background: #16a34a; box-shadow: inset 0 0 0 2px #16a34a, 0 0 0 4px rgba(22, 163, 74, .18); }
 .ans-opt-on .ans-opt-radio::after, .ans-opt-on .ans-opt-radio.is-check svg { transform: scale(1); }
-.ans-opt-key { flex-shrink: 0; min-width: .9rem; font-size: .75rem; font-weight: 700; color: #94a3b8; transition: color .2s; }
+.ans-opt-key { flex-shrink: 0; min-width: .9rem; font-size: .75rem; font-weight: 700; color: #64748b; transition: color .2s; }
 .ans-opt-on .ans-opt-key { color: #15803d; }
 
 /* One question at a time (objectives): a centred card that slides, options that come in one by one */
@@ -1496,8 +1496,8 @@ onUnmounted(() => {
 .quiz-book { position: relative; z-index: 1; width: 100%; margin: 0 auto; }
 .quiz-book :deep(.book-board) { display: none; }
 .quiz-glow { position: absolute; z-index: 0; border-radius: 9999px; filter: blur(48px); opacity: .55; pointer-events: none; }
-.quiz-glow-a { width: 46%; height: 60%; left: -4%; top: 6%; background: #818cf8; }
-.quiz-glow-b { width: 40%; height: 55%; right: -4%; bottom: 0; background: #34d399; }
+.quiz-glow-a { width: 46%; height: 60%; left: -4%; top: 6%; background: #8fa9ef; }
+.quiz-glow-b { width: 40%; height: 55%; right: -4%; bottom: 0; background: #edc95a; }
 .quiz-page { border-radius: 22px; background: rgba(255, 255, 255, .78); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .75), inset 0 1px 0 rgba(255, 255, 255, .9), 0 20px 44px -18px rgba(30, 41, 99, .35); overflow: hidden; }
 .quiz-page-slot { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 .quiz-sheet { background: transparent; }
@@ -1509,7 +1509,7 @@ onUnmounted(() => {
 .quiz-pop-enter-active, .quiz-pop-leave-active { transition: opacity .22s ease, transform .26s cubic-bezier(.2, .8, .2, 1); }
 .quiz-pop-enter-from, .quiz-pop-leave-to { opacity: 0; transform: scale(.85) translateY(6px); }
 .quiz-finish { animation: quiz-glow 1.8s ease-in-out infinite; }
-@keyframes quiz-glow { 0%, 100% { box-shadow: 0 8px 20px -6px rgba(5, 150, 105, .45); } 50% { box-shadow: 0 8px 28px -2px rgba(5, 150, 105, .7); } }
+@keyframes quiz-glow { 0%, 100% { box-shadow: 0 8px 20px -6px rgba(20, 48, 125, .45); } 50% { box-shadow: 0 8px 28px -2px rgba(20, 48, 125, .7); } }
 
 .quiz-seg:not(:disabled) { cursor: pointer; }
 .quiz-seg:not(:disabled):hover { transform: scaleY(1.5); }
@@ -1531,7 +1531,7 @@ html.dark .ans-opt { background: #1f2937; box-shadow: inset 0 0 0 1.5px #374151;
 html.dark .ans-opt-radio { background: #111827; box-shadow: inset 0 0 0 2px #4b5563; }
 html.dark .ans-opt-on .ans-opt-radio { background: #22c55e; box-shadow: inset 0 0 0 2px #22c55e, 0 0 0 4px rgba(34, 197, 94, .2); color: #052e16; }
 html.dark .ans-opt-on .ans-opt-radio:not(.is-check)::after { background: #052e16; }
-html.dark .ans-opt-key { color: #6b7280; }
+html.dark .ans-opt-key { color: #9aa7c0; }
 html.dark .ans-opt-on .ans-opt-key { color: #4ade80; }
 html.dark .ans-opt-on, html.dark .ans-opt-on:hover { background: #14271c; }
 html.dark .quiz-page { background: rgba(17, 24, 39, .72); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), inset 0 1px 0 rgba(255, 255, 255, .1), 0 20px 44px -18px rgba(0, 0, 0, .7); }

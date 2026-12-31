@@ -126,7 +126,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">First Name *</label>
-                <input
+                <input aria-label="First Name"
                   v-model="formData.first_name"
                   type="text"
                   required
@@ -135,7 +135,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last Name *</label>
-                <input
+                <input aria-label="Last Name"
                   v-model="formData.last_name"
                   type="text"
                   required
@@ -144,7 +144,7 @@
               </div>
               <div v-if="!formData.is_content_only">
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Reg No *</label>
-                <input
+                <input aria-label="Reg No"
                   v-model="formData.admission_number"
                   type="text"
                   required
@@ -176,7 +176,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Gender</label>
-                <select
+                <select aria-label="Gender"
                   v-model="formData.gender"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                 >
@@ -188,7 +188,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Class</label>
-                <select
+                <select aria-label="Class"
                   v-model="formData.class_id"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                   :required="formData.is_content_only && !formData.all_classes_access"
@@ -242,7 +242,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">First Name *</label>
-                <input
+                <input aria-label="First Name"
                   v-model="editFormData.first_name"
                   type="text"
                   required
@@ -251,7 +251,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last Name *</label>
-                <input
+                <input aria-label="Last Name"
                   v-model="editFormData.last_name"
                   type="text"
                   required
@@ -260,7 +260,7 @@
               </div>
               <div v-if="!editFormData.is_content_only">
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Reg No *</label>
-                <input
+                <input aria-label="Reg No"
                   v-model="editFormData.admission_number"
                   type="text"
                   required
@@ -270,7 +270,7 @@
               <p v-else class="text-sm text-gray-500 dark:text-gray-400">Content-only accounts do not have an admission number.</p>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Gender</label>
-                <select
+                <select aria-label="Gender"
                   v-model="editFormData.gender"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                 >
@@ -281,7 +281,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Class</label>
-                <select
+                <select aria-label="Class"
                   v-model="editFormData.class_id"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                 >
@@ -293,7 +293,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Status</label>
-                <select
+                <select aria-label="Status"
                   v-model="editFormData.is_active"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                 >

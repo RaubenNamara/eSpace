@@ -7,7 +7,7 @@
     </PageHeader>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-      <section class="panel">
+      <section class="panel clay-card">
         <h3 class="panel-title">Average score, last 6 months</h3>
         <div class="h-60">
           <Skeleton v-if="loading.performance" class="h-full w-full rounded-xl" />
@@ -15,7 +15,7 @@
           <EmptyState v-else compact :card="false" icon="trend" tone="gray" title="No marked work yet" message="The trend starts once teachers return marked scripts." />
         </div>
       </section>
-      <section class="panel">
+      <section class="panel clay-card">
         <h3 class="panel-title">Where submissions stand</h3>
         <div class="h-60">
           <Skeleton v-if="loading.overview" class="h-full w-full rounded-xl" />
@@ -23,7 +23,7 @@
           <EmptyState v-else compact :card="false" icon="clipboard" tone="gray" title="No submissions yet" />
         </div>
       </section>
-      <section class="panel">
+      <section class="panel clay-card">
         <h3 class="panel-title">Average score by subject</h3>
         <div class="h-60">
           <Skeleton v-if="loading.assignments" class="h-full w-full rounded-xl" />
@@ -31,7 +31,7 @@
           <EmptyState v-else compact :card="false" icon="book" tone="gray" title="No marked work yet" />
         </div>
       </section>
-      <section class="panel">
+      <section class="panel clay-card">
         <h3 class="panel-title">Assessments set per teacher</h3>
         <div class="h-60">
           <Skeleton v-if="loading.teachers" class="h-full w-full rounded-xl" />
@@ -67,7 +67,7 @@
       </template>
     </DataTable>
 
-    <section class="panel">
+    <section class="panel clay-card">
       <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
         <h3 class="panel-title !mb-0">Library reading</h3>
         <p class="text-xs text-gray-500 dark:text-gray-400"><b class="text-gray-900 dark:text-white">{{ reading.books_count ?? 0 }}</b> books · <b class="text-gray-900 dark:text-white">{{ reading.readers_count ?? 0 }}</b> readers</p>
@@ -215,7 +215,7 @@ const subjectChartData = computed(() => ({
 const teacherChartData = computed(() => ({
   labels: teachers.value.map(t => niceName(`${t.first_name} ${t.last_name}`)),
   datasets: [{
-    label: 'Assignments',
+    label: 'Assessments',
     data: teachers.value.map(t => t.assignments_count),
     backgroundColor: '#818CF8',
     borderRadius: 6,
@@ -334,6 +334,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.panel { @apply rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 sm:p-5; }
+.panel { @apply p-4 sm:p-5; }
 .panel-title { @apply text-sm font-semibold text-gray-900 dark:text-white mb-3; }
 </style>

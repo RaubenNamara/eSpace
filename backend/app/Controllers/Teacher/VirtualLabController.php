@@ -405,6 +405,11 @@ class VirtualLabController extends Controller
             $this->unauthorized();
             return;
         }
+        $teacherId = (int) $this->getTeacherId();
+        if (!$teacherId || !$this->service()->teacherCanMarkAssignment((int) $id, $teacherId, $this->getActiveDepartmentId())) {
+            $this->notFound('Practical not found');
+            return;
+        }
         $this->success(['attempts' => $this->service()->listAttemptsForAssignment((int) $id)]);
     }
 
@@ -417,7 +422,9 @@ class VirtualLabController extends Controller
             $this->unauthorized();
             return;
         }
-        $attempt = $this->service()->getAttemptDetail((int) $id);
+        $teacherId = (int) $this->getTeacherId();
+        $attempt = $teacherId && $this->service()->teacherCanMarkAttempt((int) $id, $teacherId, $this->getActiveDepartmentId())
+            ? $this->service()->getAttemptDetail((int) $id) : null;
         if (!$attempt) {
             $this->notFound('Attempt not found');
             return;
@@ -447,6 +454,11 @@ class VirtualLabController extends Controller
             return;
         }
 
+        // Only the teacher who set the practical marks it (or the department, when the admin published it)
+        if (!$this->service()->teacherCanMarkAttempt((int) $id, (int) $teacherId, $this->getActiveDepartmentId())) {
+            $this->notFound('Attempt not found');
+            return;
+        }
         $ok = $this->service()->gradeAttempt((int) $id, (float) $this->input('score'), $this->input('feedback'), $teacherId);
         if (!$ok) {
             $this->notFound('Attempt not found');
@@ -518,8 +530,13 @@ class VirtualLabController extends Controller
             $this->unauthorized();
             return;
         }
-        if (!$this->getTeacherId()) {
+        $teacherId = (int) $this->getTeacherId();
+        if (!$teacherId) {
             $this->error('Teacher not found', 403);
+            return;
+        }
+        if (!$this->service()->teacherCanMarkAttempt((int) $id, $teacherId, $this->getActiveDepartmentId())) {
+            $this->notFound('Attempt not found');
             return;
         }
 

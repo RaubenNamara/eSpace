@@ -79,7 +79,7 @@
               <LabAnalogueMeter :value="voltDisplay" :max="VOLT_RANGE" :divisions="30" :label-every="5" unit="V" label="Voltmeter" />
               <form class="flex items-center gap-1.5 mt-1" @submit.prevent="recordReading('V')">
                 <label class="text-[11px] font-semibold text-gray-600 dark:text-gray-300">V =</label>
-                <input v-model="typedV" type="number" step="0.01" min="0" inputmode="decimal" :disabled="readOnly" class="input-field w-20 text-xs py-1" placeholder="0.00">
+                <input aria-label="V =" v-model="typedV" type="number" step="0.01" min="0" inputmode="decimal" :disabled="readOnly" class="input-field w-20 text-xs py-1" placeholder="0.00">
                 <span class="text-[11px] text-gray-500">V</span>
                 <LabButton size="sm" variant="success" class="ml-auto" :disabled="readOnly" @click="recordReading('V')">Record V</LabButton>
               </form>
@@ -88,7 +88,7 @@
               <LabAnalogueMeter :value="ampDisplay" :max="AMP_RANGE" :divisions="50" :label-every="10" unit="A" label="Ammeter" />
               <form class="flex items-center gap-1.5 mt-1" @submit.prevent="recordReading('I')">
                 <label class="text-[11px] font-semibold text-gray-600 dark:text-gray-300">I =</label>
-                <input v-model="typedI" type="number" step="0.01" min="0" inputmode="decimal" :disabled="readOnly" class="input-field w-20 text-xs py-1" placeholder="0.00">
+                <input aria-label="I =" v-model="typedI" type="number" step="0.01" min="0" inputmode="decimal" :disabled="readOnly" class="input-field w-20 text-xs py-1" placeholder="0.00">
                 <span class="text-[11px] text-gray-500">A</span>
                 <LabButton size="sm" variant="success" class="ml-auto" :disabled="readOnly" @click="recordReading('I')">Record I</LabButton>
               </form>

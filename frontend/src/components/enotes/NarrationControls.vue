@@ -8,7 +8,7 @@
     </h4>
 
     <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Voice (applies to every page in this topic)</label>
-    <select
+    <select aria-label="Voice (applies to every page in this topic)"
       v-model="selectedVoice"
       @change="saveVoice"
       :disabled="savingVoice"

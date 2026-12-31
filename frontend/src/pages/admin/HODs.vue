@@ -33,7 +33,7 @@
           <span class="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold flex items-center justify-center flex-shrink-0">{{ initials(row.name) }}</span>
           <span class="min-w-0">
             <span class="block font-semibold text-gray-900 dark:text-white truncate">{{ row.name }}</span>
-            <span class="block text-[11px] text-gray-400 truncate">{{ row.email || `@${row.username}` }}</span>
+            <span class="block text-[11px] text-gray-400 truncate">{{ row.email || (row.username ? `@${row.username}` : 'No email or username yet') }}</span>
           </span>
         </span>
       </template>
@@ -63,7 +63,7 @@
               <h2 class="text-xl font-bold text-gray-900 dark:text-white">Add New Head of Department</h2>
               <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">Create a new HOD account and assign department</p>
             </div>
-            <button @click="showCreateModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors">
+            <button aria-label="Close" @click="showCreateModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
               </svg>
@@ -87,7 +87,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">First Name <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="First Name"
                 v-model="formData.first_name"
                 type="text"
                 placeholder="Enter first name"
@@ -97,7 +97,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Last Name <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="Last Name"
                 v-model="formData.last_name"
                 type="text"
                 placeholder="Enter last name"
@@ -107,7 +107,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Username <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="Username"
                 v-model="formData.username"
                 type="text"
                 placeholder="Choose a username"
@@ -117,7 +117,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Email <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="Email"
                 v-model="formData.email"
                 type="email"
                 placeholder="email@example.com"
@@ -127,7 +127,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Phone</label>
-              <input
+              <input aria-label="Phone"
                 v-model="formData.phone"
                 type="tel"
                 placeholder="+1 234 567 8900"
@@ -137,7 +137,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Password <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="Password"
                 v-model="formData.password"
                 type="password"
                 placeholder="Minimum 8 characters"
@@ -157,7 +157,7 @@
 
             <div class="md:col-span-1">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Department <span class="text-red-500">*</span></label>
-              <select
+              <select aria-label="Department"
                 v-model="formData.department_id"
                 :disabled="loadingDepartments"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed"
@@ -174,7 +174,7 @@
 
             <div class="md:col-span-1">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Appointed Date <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="Appointed Date"
                 v-model="formData.appointed_date"
                 type="date"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all duration-200 dark:bg-gray-700 dark:text-white"
@@ -193,7 +193,7 @@
 
             <div class="md:col-span-2">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Link to Existing Teacher Account</label>
-              <select
+              <select aria-label="Link to Existing Teacher Account"
                 v-model="formData.teacher_id"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white"
               >
@@ -241,7 +241,7 @@
               <h2 class="text-xl font-bold text-gray-900 dark:text-white">Assign Teacher as HOD</h2>
               <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">Select a teacher to promote to Head of Department</p>
             </div>
-            <button @click="showAssignTeacherModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors">
+            <button aria-label="Close" @click="showAssignTeacherModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
               </svg>
@@ -256,7 +256,7 @@
             <!-- Teacher Selection -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Select Teacher <span class="text-red-500">*</span></label>
-              <select
+              <select aria-label="Select Teacher"
                 v-model="assignTeacherData.teacher_id"
                 :disabled="loadingTeachers"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed"
@@ -274,7 +274,7 @@
             <!-- Department Selection -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Department <span class="text-red-500">*</span></label>
-              <select
+              <select aria-label="Department"
                 v-model="assignTeacherData.department_id"
                 :disabled="loadingDepartments"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed"
@@ -291,7 +291,7 @@
             <!-- Appointment Date -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Appointment Date <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="Appointment Date"
                 v-model="assignTeacherData.appointed_date"
                 type="date"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200 dark:bg-gray-700 dark:text-white"
@@ -329,7 +329,7 @@
               <h2 class="text-xl font-bold text-gray-900 dark:text-white">Edit Head of Department</h2>
               <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">Update HOD information and department assignment</p>
             </div>
-            <button @click="showEditModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors">
+            <button aria-label="Close" @click="showEditModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
               </svg>
@@ -354,7 +354,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">First Name <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="First Name"
                 v-model="editFormData.first_name"
                 type="text"
                 placeholder="Enter first name"
@@ -364,7 +364,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Last Name <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="Last Name"
                 v-model="editFormData.last_name"
                 type="text"
                 placeholder="Enter last name"
@@ -374,7 +374,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Username <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="Username"
                 v-model="editFormData.username"
                 type="text"
                 placeholder="Choose a username"
@@ -384,7 +384,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Email <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="Email"
                 v-model="editFormData.email"
                 type="email"
                 placeholder="email@example.com"
@@ -394,7 +394,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Phone</label>
-              <input
+              <input aria-label="Phone"
                 v-model="editFormData.phone"
                 type="tel"
                 placeholder="+1 234 567 8900"
@@ -404,7 +404,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Password (leave blank to keep current)</label>
-              <input
+              <input aria-label="Password (leave blank to keep current)"
                 v-model="editFormData.password"
                 type="password"
                 placeholder="Minimum 8 characters"
@@ -424,7 +424,7 @@
 
             <div class="md:col-span-1">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Department <span class="text-red-500">*</span></label>
-              <select
+              <select aria-label="Department"
                 v-model="editFormData.department_id"
                 :disabled="loadingDepartments"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:cursor-not-allowed"
@@ -440,7 +440,7 @@
 
             <div class="md:col-span-1">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Appointed Date <span class="text-red-500">*</span></label>
-              <input
+              <input aria-label="Appointed Date"
                 v-model="editFormData.appointed_date"
                 type="date"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all duration-200 dark:bg-gray-700 dark:text-white"
@@ -449,7 +449,7 @@
 
             <div class="md:col-span-1">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Status</label>
-              <select
+              <select aria-label="Status"
                 v-model="editFormData.is_active"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white"
               >

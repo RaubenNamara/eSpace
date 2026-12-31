@@ -41,7 +41,7 @@
         <span class="mt-1.5 block h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden"><span class="block h-full rounded-full bg-violet-500 transition-all" :style="{ width: `${total ? (done / total) * 100 : 0}%` }"></span></span>
       </div>
       <div v-else-if="canMarkHere" class="mt-3 flex flex-wrap gap-2">
-        <button type="button" class="px-3 py-2 rounded-lg text-sm font-semibold bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50" :disabled="!scripts.length" @click="run(false)">{{ label }}</button>
+        <button type="button" class="px-3 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="!scripts.length" @click="run(false)">{{ label }}</button>
         <button v-if="hasAiMarks" type="button" class="px-3 py-2 rounded-lg text-sm font-semibold border border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-200 hover:bg-violet-50 dark:hover:bg-violet-900/20" title="For example after changing the marking guide. Marks you gave or confirmed are kept." @click="run(true)">Redo the AI's marks</button>
       </div>
       <div v-if="summary" class="mt-2 text-xs text-gray-700 dark:text-gray-200" role="status">

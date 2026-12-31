@@ -6,8 +6,10 @@
       </svg>
       <input
         v-model="query"
-        type="text"
-        placeholder="Search topics, notes, assignments, books..."
+        type="search"
+        aria-label="Search Tusome"
+        autocomplete="off"
+        placeholder="Search topics, notes, assessments, books..."
         class="w-full pl-9 pr-8 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:bg-white dark:focus:bg-gray-800 transition-colors"
         @input="onInput"
         @focus="onFocus"
@@ -16,6 +18,8 @@
       >
       <button
         v-if="query"
+        type="button"
+        aria-label="Clear the search"
         @click="clear"
         class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
       >
@@ -33,6 +37,7 @@
       <div v-if="loading" class="p-4 flex justify-center">
         <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-indigo-600"></div>
       </div>
+      <p v-else-if="failed" role="alert" class="p-4 text-center text-sm text-amber-700 dark:text-amber-300">The search did not go through. Check your internet and try again.</p>
       <div v-else-if="suggestions.length === 0" class="p-4 text-center text-sm text-gray-400 dark:text-gray-500">
         No matches for "{{ query }}"
       </div>
@@ -68,6 +73,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuthStore } from '@/stores/auth'
+import { consoleOf } from '@/utils/role'
 import { SEARCH_TYPE_LABELS } from '@/types/search'
 import type { SearchSuggestion } from '@/types/search'
 
@@ -78,6 +84,7 @@ const query = ref('')
 const suggestions = ref<SearchSuggestion[]>([])
 const loading = ref(false)
 const open = ref(false)
+const failed = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
@@ -85,10 +92,10 @@ let debounceTimer: ReturnType<typeof setTimeout> | null = null
 const typeBadgeClass = (type: string) => {
   const map: Record<string, string> = {
     enote: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
-    library: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300',
-    assignment: 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300',
-    item_bank: 'bg-slate-100 dark:bg-slate-900/40 text-slate-700 dark:text-slate-300',
-    video: 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300',
+    library: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
+    assignment: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
+    item_bank: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
+    video: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
     lesson: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
     subject: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
   }
@@ -98,16 +105,21 @@ const typeBadgeClass = (type: string) => {
 const ALLOWED_ROLES = ['student', 'teacher', 'hod', 'admin']
 
 const fetchSuggestions = async () => {
-  const role = authStore.userRole
-  if (!ALLOWED_ROLES.includes(role || '') || query.value.trim().length < 2) {
+  const role = consoleOf(authStore.userRole)
+  if (!ALLOWED_ROLES.includes(role) || query.value.trim().length < 2) {
     suggestions.value = []
     return
   }
   loading.value = true
+  failed.value = false
+  const asked = query.value.trim()
   try {
-    const res = await axios.get(`/api/${role}/search/suggestions`, { params: { q: query.value.trim() } })
+    const res = await axios.get(`/api/${role}/search/suggestions`, { params: { q: asked } })
+    // an answer to an older word must not replace the newer one's
+    if (asked !== query.value.trim()) return
     suggestions.value = res.data.data.suggestions
-  } catch (err) {
+  } catch {
+    failed.value = true
     suggestions.value = []
   } finally {
     loading.value = false
@@ -140,8 +152,8 @@ const clear = () => {
 const submit = () => {
   const term = query.value.trim()
   if (!term) return
-  const role = authStore.userRole
-  if (!role || !ALLOWED_ROLES.includes(role)) return
+  const role = consoleOf(authStore.userRole)
+  if (!ALLOWED_ROLES.includes(role)) return
   close()
   router.push({ path: `/${role}/search`, query: { q: term } })
 }

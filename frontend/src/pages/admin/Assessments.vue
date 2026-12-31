@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="Assessments" description="Every assignment in the school - who set it, where it went, and how far it has got." icon="clipboard" accent="indigo" :active-filters="(statusFilter ? 1 : 0) + (departmentFilter ? 1 : 0)">
+    <PageHeader title="Assessments" description="Every assessment in the school - who set it, where it went, and how far it has got." icon="clipboard" accent="indigo" :active-filters="(statusFilter ? 1 : 0) + (departmentFilter ? 1 : 0)">
       <template #actions>
         <span v-if="!loading && assignments.length > 0" class="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
           {{ filteredAssignments.length }} of {{ assignments.length }} shown

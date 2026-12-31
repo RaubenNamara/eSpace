@@ -200,7 +200,7 @@
               <h2 class="text-xl sm:text-xl font-bold text-gray-900 dark:text-white truncate">Enrolled Students in {{ analytics.department?.name }}</h2>
               <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">View students enrolled in your department</p>
             </div>
-            <button @click="showViewEnrolledModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
+            <button aria-label="Close" @click="showViewEnrolledModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
               </svg>
@@ -213,7 +213,7 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Academic Year</label>
-              <select
+              <select aria-label="Academic Year"
                 v-model="viewFilters.academic_year"
                 @change="fetchEnrolledStudents"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white"
@@ -226,7 +226,7 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Class</label>
-              <select
+              <select aria-label="Class"
                 v-model="viewFilters.class_id"
                 @change="fetchEnrolledStudents"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white"
@@ -239,7 +239,7 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Stream</label>
-              <select
+              <select aria-label="Stream"
                 v-model="viewFilters.stream_name"
                 @change="fetchEnrolledStudents"
                 class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-200 bg-white dark:bg-gray-700 dark:text-white"

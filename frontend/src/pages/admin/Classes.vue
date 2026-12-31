@@ -59,7 +59,7 @@
         <form @submit.prevent="saveClass">
           <div class="mb-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Class Name</label>
-            <input
+            <input aria-label="Class Name"
               v-model="classForm.name"
               type="text"
               required
@@ -68,7 +68,7 @@
           </div>
           <div class="mb-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Level</label>
-            <select
+            <select aria-label="Level"
               v-model="classForm.level"
               required
               class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -80,7 +80,7 @@
           </div>
           <div class="mb-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Academic Year</label>
-            <select
+            <select aria-label="Academic Year"
               v-model="classForm.academic_year_id"
               required
               class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -93,7 +93,7 @@
           </div>
           <div class="mb-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Stream Name</label>
-            <input
+            <input aria-label="Stream Name"
               v-model="classForm.stream_name"
               type="text"
               required

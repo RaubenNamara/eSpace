@@ -165,12 +165,13 @@
                     Password
                   </label>
 
-                  <router-link
-                    to="/forgot-password"
+                  <button
+                    type="button"
                     class="text-sm font-semibold text-indigo-600 transition hover:text-indigo-700 hover:underline dark:text-indigo-400 dark:hover:text-indigo-300"
+                    @click="openLoginHelp('I forgot my password')"
                   >
                     Forgot password?
-                  </router-link>
+                  </button>
                 </div>
 
                 <div
@@ -323,7 +324,7 @@
               <button
                 type="button"
                 class="mb-3 inline-flex items-center gap-2 rounded-xl border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-900/20"
-                @click="showLoginHelp = true"
+                @click="openLoginHelp()"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6 1.5-4.5A8 8 0 1 1 8.5 19.4L4 20Z" />
@@ -376,13 +377,13 @@
       class="fixed z-40 right-4 bottom-4 hidden h-12 w-12 items-center justify-center rounded-full bg-indigo-700 text-white shadow-lg shadow-indigo-900/30 transition-colors hover:bg-indigo-800 sm:flex"
       title="Message the super admin"
       aria-label="Message the super admin"
-      @click="showLoginHelp = true"
+      @click="openLoginHelp()"
     >
       <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6 1.5-4.5A8 8 0 1 1 8.5 19.4L4 20Z" />
       </svg>
     </button>
-    <LoginHelpDialog v-if="showLoginHelp" :login="form.identifier" @close="showLoginHelp = false" />
+    <LoginHelpDialog v-if="showLoginHelp" :login="form.identifier" :message="helpMessage" @close="showLoginHelp = false" />
   </main>
 </template>
 
@@ -419,6 +420,13 @@ let loginSlideTimer: number | undefined
 
 // "Message the super admin" (LoginHelpDialog)
 const showLoginHelp = ref(false)
+// "Forgot password?" opens the same form with the reason already written: no reset link is ever
+// emailed (it can't be done safely for learners who share an email), the school resets it
+const helpMessage = ref('')
+const openLoginHelp = (message = '') => {
+  helpMessage.value = message
+  showLoginHelp.value = true
+}
 
 const form = reactive({
   identifier: '',
@@ -500,6 +508,7 @@ function toggleLoginSlideRotation(): void {
 onMounted(async () => {
   prefersReducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   startLoginSlideRotation()
+  if (router.currentRoute.value.query.help === 'password') openLoginHelp('I forgot my password')
   void axios.get('/api/login-slides').then((response) => {
     const slides = response.data?.data?.slides
     if (Array.isArray(slides)) {

@@ -216,7 +216,7 @@ class SearchService
             case 'enote':
                 if ($role === 'teacher') return "/teacher/enotes/preview/{$id}";
                 if ($role === 'hod') return "/hod/enotes/{$id}";
-                if ($role === 'admin') return "/admin/dashboard"; // no admin eNotes browsing page exists yet
+                if ($role === 'admin') return "/admin/notes/{$id}";
                 return "/student/enotes/{$id}";
             case 'assignment':
                 if ($role === 'teacher') return "/teacher/assignments/{$id}";
@@ -258,13 +258,15 @@ class SearchService
                 WHERE et.status = 'published' AND et.deleted_at IS NULL
                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde
                               WHERE sde.student_id = {$p} AND sde.department_id = et.department_id
-                                AND sde.deleted_at IS NULL AND (
-                                    et.class_id IS NULL
+                                AND sde.deleted_at IS NULL AND " . \eSpace\App\Support\StudentAccess::keptEnrollmentSql() . "
+                                AND COALESCE(et.published_at, et.created_at) <= COALESCE(sde.end_date, NOW())
+                                AND (
+                                    (et.class_id IS NULL AND et.class_group_name IS NULL)
                                     OR sde.class_id = et.class_id
                                     OR (et.class_group_name IS NOT NULL AND EXISTS (SELECT 1 FROM classes content_search_class WHERE content_search_class.id = sde.class_id AND content_search_class.name = et.class_group_name))
                                     {$classAccessOverride}
                                 )
-                                AND " . \eSpace\App\Support\StudentAccess::contentClassScopeSql($this->getDb(), 'et') . ")";
+                                AND " . \eSpace\App\Support\StudentAccess::contentClassScopeSql($this->getDb(), 'et') . ")" . $this->notWithdrawnFrom($studentId, 'et.teacher_id', 'et.department_id');
         }
 
         if ($want('library')) {
@@ -290,8 +292,16 @@ class SearchService
                 FROM assignments a
                 LEFT JOIN subjects s ON a.subject_id = s.id
                 LEFT JOIN classes c ON a.class_id = c.id
-                WHERE a.status = 'published' AND a.deleted_at IS NULL
-                  AND a.class_id IN (SELECT class_id FROM student_department_enrollments WHERE student_id = {$p} AND deleted_at IS NULL)";
+                WHERE a.status = 'published' AND a.deleted_at IS NULL"
+                . \eSpace\App\Support\AssignmentRemoval::openOrSubmitted((string) $studentId) . "
+                  AND (a.open_at IS NULL OR a.open_at <= NOW())
+                  AND EXISTS (SELECT 1 FROM student_department_enrollments sde
+                              LEFT JOIN classes sde_c ON sde_c.id = sde.class_id
+                              WHERE sde.student_id = {$p} AND sde.department_id = s.department_id
+                                AND sde.deleted_at IS NULL AND " . \eSpace\App\Support\StudentAccess::keptEnrollmentSql() . "
+                                AND COALESCE(a.published_at, a.created_at) <= COALESCE(sde.end_date, NOW())
+                                AND " . \eSpace\App\Support\StudentAccess::assignmentClassScopeSql($this->getDb()) . ")"
+                . $this->notWithdrawnFrom($studentId, 'a.teacher_id', 's.department_id');
         }
 
         if ($want('item_bank')) {
@@ -305,8 +315,10 @@ class SearchService
                 WHERE ibq.status = 'published' AND ibq.deleted_at IS NULL
                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde
                               WHERE sde.student_id = {$p} AND sde.department_id = ibq.department_id
-                                AND sde.deleted_at IS NULL AND (
-                                    ibq.class_id IS NULL
+                                AND sde.deleted_at IS NULL AND " . \eSpace\App\Support\StudentAccess::keptEnrollmentSql() . "
+                                AND COALESCE(ibq.published_at, ibq.created_at) <= COALESCE(sde.end_date, NOW())
+                                AND (
+                                    (ibq.class_id IS NULL AND ibq.class_group_name IS NULL)
                                     OR sde.class_id = ibq.class_id
                                     OR (ibq.class_group_name IS NOT NULL AND EXISTS (SELECT 1 FROM classes content_search_class WHERE content_search_class.id = sde.class_id AND content_search_class.name = ibq.class_group_name))
                                     {$classAccessOverride}
@@ -324,13 +336,15 @@ class SearchService
                 WHERE v.status = 'published' AND v.deleted_at IS NULL
                   AND EXISTS (SELECT 1 FROM student_department_enrollments sde
                               WHERE sde.student_id = {$p} AND sde.department_id = v.department_id
-                                AND sde.deleted_at IS NULL AND (
-                                    v.class_id IS NULL
+                                AND sde.deleted_at IS NULL AND " . \eSpace\App\Support\StudentAccess::keptEnrollmentSql() . "
+                                AND COALESCE(v.published_at, v.created_at) <= COALESCE(sde.end_date, NOW())
+                                AND (
+                                    (v.class_id IS NULL AND v.class_group_name IS NULL)
                                     OR sde.class_id = v.class_id
                                     OR (v.class_group_name IS NOT NULL AND EXISTS (SELECT 1 FROM classes content_search_class WHERE content_search_class.id = sde.class_id AND content_search_class.name = v.class_group_name))
                                     {$classAccessOverride}
                                 )
-                                AND " . \eSpace\App\Support\StudentAccess::contentClassScopeSql($this->getDb(), 'v') . ")";
+                                AND " . \eSpace\App\Support\StudentAccess::contentClassScopeSql($this->getDb(), 'v') . ")" . $this->notWithdrawnFrom($studentId, 'v.teacher_id', 'v.department_id');
         }
 
         if ($want('lesson')) {
@@ -357,6 +371,15 @@ class SearchService
         }
 
         return $branches;
+    }
+
+    /** A learner taken off one teacher's subject no longer finds that teacher's work */
+    private function notWithdrawnFrom(int $studentId, string $teacherColumn, string $departmentColumn): string
+    {
+        $p = $this->bind((string) $studentId);
+        return " AND NOT EXISTS (SELECT 1 FROM student_teacher_enrollments ste
+                     WHERE ste.student_id = {$p} AND ste.teacher_id = {$teacherColumn}
+                       AND ste.department_id = {$departmentColumn} AND ste.status = 'withdrawn')";
     }
 
     private function getTeacherDepartmentId(int $teacherId): ?int
@@ -562,14 +585,21 @@ class SearchService
      * @return string[] SQL branches, one per content type, already parameter-bound via bind()
      *
      * Admin scope: school-wide, every status, no department restriction - admin already sees
-     * everything through each module's own admin list page. eNotes is intentionally omitted:
-     * Admin\ENoteController exists on the backend but no admin frontend page browses individual
-     * eNote topics yet, so a search result there would have nowhere useful to link to.
+     * everything through each module's own admin list page.
      */
     private function adminBranches(string $type): array
     {
         $branches = [];
         $want = fn(string $t) => $type === 'all' || $type === $t;
+
+        if ($want('enote')) {
+            $branches[] = "SELECT 'enote' as type, et.id, et.title, et.description, et.subject_id, s.name as subject_name,
+                    et.class_id, c.name as class_name, NULL as file_path, COALESCE(et.published_at, et.created_at) as published_at
+                FROM enote_topics et
+                LEFT JOIN subjects s ON et.subject_id = s.id
+                LEFT JOIN classes c ON et.class_id = c.id
+                WHERE et.deleted_at IS NULL";
+        }
 
         if ($want('library')) {
             $branches[] = "SELECT 'library' as type, lb.id, lb.title, lb.description, lb.subject_id, s.name as subject_name,

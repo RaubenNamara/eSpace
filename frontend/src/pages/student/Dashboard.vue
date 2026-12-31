@@ -37,7 +37,7 @@
           <p class="font-semibold text-gray-900 dark:text-white">{{ readyLow ? 'Your report is here' : 'Congratulations' }}{{ greetingName ? `, ${greetingName}` : '' }}! {{ readyTitle }}</p>
           <p class="text-sm text-gray-600 dark:text-gray-300">{{ readyLine }}</p>
         </div>
-        <RouterLink v-if="readyCard.term_id" :to="{ path: '/student/report-card', query: { term: String(readyCard.term_id), type: readyCard.types[0] } }" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold" @click="markReadySeen">{{ readyCard.types.length > 1 ? 'Open my reports' : `Open my ${readyNames[0]}` }}</RouterLink>
+        <RouterLink v-if="readyCard.term_id" :to="{ path: '/student/report-card', query: { term: String(readyCard.term_id), type: readyCard.types[0] } }" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold" @click="markReadySeen">{{ readyCard.types.length > 1 ? 'Open my reports' : `Open my ${readyNames[0]}` }}</RouterLink>
         <button type="button" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-white/60 dark:hover:bg-gray-800" aria-label="Close" @click="markReadySeen">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
         </button>

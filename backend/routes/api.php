@@ -206,12 +206,6 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/videos/{id}', 'eSpace\App\Controllers\Student\VideoController@show');
         Router::post('/videos/{id}/watch-progress', 'eSpace\App\Controllers\Student\VideoController@recordWatchProgress');
 
-        // eNotes
-        Router::get('/notes', 'eSpace\App\Controllers\Student\NoteController@index');
-        Router::get('/notes/{id}', 'eSpace\App\Controllers\Student\NoteController@show');
-        Router::post('/notes/{id}/progress', 'eSpace\App\Controllers\Student\NoteController@updateProgress');
-        Router::post('/notes/{id}/bookmark', 'eSpace\App\Controllers\Student\NoteController@toggleBookmark');
-
         // eNotes Module (Professional - topics and pages)
         Router::get('/enotes/topics', 'eSpace\App\Controllers\Student\ENoteController@index');
         // ICT Lab - best scores, linked notes, finished attempts
@@ -498,17 +492,6 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/videos/{id}', 'eSpace\App\Controllers\Teacher\VideoController@show');
         Router::put('/videos/{id}', 'eSpace\App\Controllers\Teacher\VideoController@update');
         Router::delete('/videos/{id}', 'eSpace\App\Controllers\Teacher\VideoController@delete');
-
-        // eNotes (Legacy - simple notes)
-        Router::get('/notes', 'eSpace\App\Controllers\Teacher\NoteController@index');
-        Router::post('/notes', 'eSpace\App\Controllers\Teacher\NoteController@create');
-        Router::get('/notes/{id}', 'eSpace\App\Controllers\Teacher\NoteController@show');
-        Router::put('/notes/{id}', 'eSpace\App\Controllers\Teacher\NoteController@update');
-        Router::delete('/notes/{id}', 'eSpace\App\Controllers\Teacher\NoteController@delete');
-        Router::post('/notes/upload', 'eSpace\App\Controllers\Teacher\NoteController@upload');
-        Router::get('/notes/subjects', 'eSpace\App\Controllers\Teacher\NoteController@subjects');
-        Router::get('/notes/topics/{subject_id}', 'eSpace\App\Controllers\Teacher\NoteController@topics');
-        Router::get('/notes/subtopics/{topic_id}', 'eSpace\App\Controllers\Teacher\NoteController@subtopics');
 
         // eNotes Module (Professional - topics and pages)
         Router::get('/enotes/dashboard', 'eSpace\App\Controllers\Teacher\ENoteController@dashboard');

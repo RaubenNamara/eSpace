@@ -35,7 +35,7 @@ export const SEARCH_TYPE_LABELS: Record<string, string> = {
   all: 'All',
   enote: 'eNotes',
   library: 'eLibrary',
-  assignment: 'Assignments',
+  assignment: 'Assessments',
   item_bank: 'Item Bank',
   video: 'Videos',
   lesson: 'Lessons',

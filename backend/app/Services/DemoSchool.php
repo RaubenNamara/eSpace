@@ -247,6 +247,8 @@ final class DemoSchool
             }
             $this->subjects[$code] ??= ['id' => (int) $r['id'], 'department_id' => (int) $r['department_id'], 'name' => $r['name'], 'teacher_id' => 0];
         }
+        // a teacher's trial pages ("... - delete me") are not something to show a visitor
+        $this->exec("UPDATE enote_topics SET deleted_at = NOW() WHERE deleted_at IS NULL AND (title LIKE '%delete me%' OR title LIKE '% test - %')");
         if (!$this->subjects) {
             throw new \RuntimeException('No subjects came across from the master school.');
         }
@@ -283,6 +285,11 @@ final class DemoSchool
                  'DEMO-T' . ($i + 1), $first, $last, $gender, $this->subjects[$code]['department_id'], $this->subjects[$code]['name']]
             );
             $this->subjects[$code]['teacher_id'] = $id;
+            // the head of department's pages list a teacher by this row, not by teachers.department_id
+            $this->exec(
+                'INSERT INTO teacher_department_assignments (teacher_id, department_id, is_primary, created_at, updated_at) VALUES (?, ?, 1, NOW(), NOW())',
+                [$id, $this->subjects[$code]['department_id']]
+            );
             if ($isDemo) {
                 $this->demoTeacher = $id;
             }
@@ -590,7 +597,7 @@ final class DemoSchool
                 if ($this->rand() < $l['engagement'] * 0.55) {
                     $at = $this->at($d, 15, 21);
                     $this->exec('INSERT INTO student_logins (student_id, logged_in_at) VALUES (?, ?)', [$sid, $at]);
-                    $this->exec("INSERT INTO login_logs (user_id, role, username, full_name, ip_address, user_agent, logged_in_at) VALUES (?, 'student', '', NULL, '127.0.0.1', 'demo', ?)", [$sid, $at]);
+                    $this->exec("INSERT INTO login_logs (user_id, role, username, full_name, ip_address, user_agent, logged_in_at) SELECT id, 'student', COALESCE(username, ''), CONCAT(first_name, ' ', last_name), '127.0.0.1', 'demo', ? FROM students WHERE id = ?", [$at, $sid]);
                     if ($this->rand() < $l['engagement'] * 0.6) {
                         $this->exec('INSERT IGNORE INTO revision_days (student_id, day, right_count, card_count) VALUES (?, ?, ?, 5)', [$sid, substr($at, 0, 10), mt_rand(2, 5)]);
                     }
@@ -605,7 +612,7 @@ final class DemoSchool
         foreach ($this->subjects as $s) {
             for ($d = $span; $d >= 0; $d -= mt_rand(1, 3)) {
                 $at = $this->at($d, 7, 18);
-                $this->exec("INSERT INTO login_logs (user_id, role, username, full_name, ip_address, user_agent, logged_in_at) VALUES (?, 'teacher', '', NULL, '127.0.0.1', 'demo', ?)", [$s['teacher_id'], $at]);
+                $this->exec("INSERT INTO login_logs (user_id, role, username, full_name, ip_address, user_agent, logged_in_at) SELECT id, 'teacher', COALESCE(username, email, ''), CONCAT(first_name, ' ', last_name), '127.0.0.1', 'demo', ? FROM teachers WHERE id = ?", [$at, $s['teacher_id']]);
                 $this->exec('UPDATE teachers SET last_login_at = ?, last_active_at = ? WHERE id = ?', [$at, $at, $s['teacher_id']]);
             }
         }

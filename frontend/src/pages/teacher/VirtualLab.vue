@@ -42,7 +42,7 @@
           @click="activeTab = 'assignments'"
           class="px-3.5 sm:px-4 py-2 text-sm font-semibold rounded-lg transition-colors"
           :class="activeTab === 'assignments' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
-        >Published Assignments</button>
+        >Published practicals</button>
         <button
           @click="activeTab = 'skills'"
           class="px-3.5 sm:px-4 py-2 text-sm font-semibold rounded-lg transition-colors"
@@ -62,17 +62,17 @@
 
           <div class="flex flex-wrap items-center gap-2 mb-3.5">
             <input v-model="catalogueSearch" type="text" placeholder="Search my experiments and the library..." class="input-field flex-1 min-w-[10rem] text-sm">
-            <select v-model="catalogueSubject" class="input-field text-sm w-auto">
+            <select aria-label="Filter by subjects" v-model="catalogueSubject" class="input-field text-sm w-auto">
               <option value="">All Subjects</option>
               <option v-for="s in catalogueSubjects" :key="s" :value="s">{{ s }}</option>
             </select>
-            <select v-model="catalogueDifficulty" class="input-field text-sm w-auto">
+            <select aria-label="Filter by difficulties" v-model="catalogueDifficulty" class="input-field text-sm w-auto">
               <option value="">All Difficulties</option>
               <option value="beginner">Beginner</option>
               <option value="intermediate">Intermediate</option>
               <option value="advanced">Advanced</option>
             </select>
-            <select v-model="catalogueSkill" class="input-field text-sm w-auto">
+            <select aria-label="Filter by skills" v-model="catalogueSkill" class="input-field text-sm w-auto">
               <option value="">All Skills</option>
               <option v-for="sk in catalogueSkills" :key="sk" :value="sk">{{ humanizeSkill(sk) }}</option>
             </select>
@@ -363,11 +363,11 @@
       <!-- ===================== STUDENT SKILLS TAB ===================== -->
       <div v-else>
         <div class="flex flex-wrap items-center gap-2 mb-5">
-          <select v-model="skillsClassId" class="input-field text-sm w-auto">
+          <select aria-label="Select a class" v-model="skillsClassId" class="input-field text-sm w-auto">
             <option :value="null">Select a class...</option>
             <option v-for="c in classes" :key="c.id" :value="c.id">{{ c.name }}{{ c.stream_name ? ' - ' + c.stream_name : '' }}</option>
           </select>
-          <select v-model="skillsStudentId" class="input-field text-sm w-auto" :disabled="!skillsClassId">
+          <select aria-label="Select a student" v-model="skillsStudentId" class="input-field text-sm w-auto" :disabled="!skillsClassId">
             <option :value="null">Select a student...</option>
             <option v-for="s in skillsClassStudents" :key="s.student_id" :value="s.student_id">{{ s.first_name }} {{ s.last_name }} ({{ s.admission_number }})</option>
           </select>
@@ -428,35 +428,35 @@
 
         <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            <div class="sm:col-span-2 xl:col-span-3"><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Title</label><input v-model="form.title" class="input-field w-full mt-1"></div>
+            <div class="sm:col-span-2 xl:col-span-3"><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Title</label><input aria-label="Title" v-model="form.title" class="input-field w-full mt-1"></div>
             <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Category</label>
-              <select v-model="form.category" class="input-field w-full mt-1">
+              <select aria-label="Category" v-model="form.category" class="input-field w-full mt-1">
                 <option value="physics">Physics</option><option value="chemistry">Chemistry</option><option value="biology">Biology</option><option value="agriculture">Agriculture</option>
               </select>
             </div>
             <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Subject</label>
-              <select v-model="form.subject_id" class="input-field w-full mt-1">
+              <select aria-label="Subject" v-model="form.subject_id" class="input-field w-full mt-1">
                 <option :value="null">None</option>
                 <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.name }}</option>
               </select>
             </div>
-            <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Topic</label><input v-model="form.topic" class="input-field w-full mt-1"></div>
-            <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Marks</label><input v-model.number="form.marks" type="number" class="input-field w-full mt-1"></div>
+            <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Topic</label><input aria-label="Topic" v-model="form.topic" class="input-field w-full mt-1"></div>
+            <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Marks</label><input aria-label="Marks" v-model.number="form.marks" type="number" class="input-field w-full mt-1"></div>
             <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Difficulty</label>
-              <select v-model="form.difficulty" class="input-field w-full mt-1">
+              <select aria-label="Difficulty" v-model="form.difficulty" class="input-field w-full mt-1">
                 <option value="beginner">Beginner - more guidance</option>
                 <option value="intermediate">Intermediate</option>
                 <option value="advanced">Advanced - minimal guidance</option>
               </select>
             </div>
             <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Rendering</label>
-              <select v-model="form.render_mode" class="input-field w-full mt-1" @change="onRenderModeChange">
+              <select aria-label="Rendering" v-model="form.render_mode" class="input-field w-full mt-1" @change="onRenderModeChange">
                 <option value="3d">3D free layout (place your own apparatus)</option>
                 <option value="2d">3D guided experiment (ready-made apparatus)</option>
               </select>
             </div>
             <div v-if="form.render_mode === '2d'"><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Guided Experiment</label>
-              <select v-model="form.render_component" class="input-field w-full mt-1">
+              <select aria-label="Guided Experiment" v-model="form.render_component" class="input-field w-full mt-1">
                 <option :value="null">Choose one...</option>
                 <option v-for="c in GUIDED_EXPERIMENT_SLUGS" :key="c" :value="c">{{ c }}</option>
               </select>
@@ -464,14 +464,14 @@
             </div>
           </div>
 
-          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Objective</label><textarea v-model="form.objective" rows="2" class="input-field w-full mt-1"></textarea></div>
-          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Introduction</label><textarea v-model="form.introduction" rows="2" class="input-field w-full mt-1"></textarea></div>
+          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Objective</label><textarea aria-label="Objective" v-model="form.objective" rows="2" class="input-field w-full mt-1"></textarea></div>
+          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Introduction</label><textarea aria-label="Introduction" v-model="form.introduction" rows="2" class="input-field w-full mt-1"></textarea></div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Apparatus</label><textarea v-model="form.apparatus" rows="2" class="input-field w-full mt-1"></textarea></div>
-            <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Materials</label><textarea v-model="form.materials" rows="2" class="input-field w-full mt-1"></textarea></div>
+            <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Apparatus</label><textarea aria-label="Apparatus" v-model="form.apparatus" rows="2" class="input-field w-full mt-1"></textarea></div>
+            <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Materials</label><textarea aria-label="Materials" v-model="form.materials" rows="2" class="input-field w-full mt-1"></textarea></div>
           </div>
-          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Safety Precautions</label><textarea v-model="form.safety_precautions" rows="2" class="input-field w-full mt-1"></textarea></div>
-          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Conclusion Prompt</label><input v-model="form.conclusion_prompt" class="input-field w-full mt-1"></div>
+          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Safety Precautions</label><textarea aria-label="Safety Precautions" v-model="form.safety_precautions" rows="2" class="input-field w-full mt-1"></textarea></div>
+          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Conclusion Prompt</label><input aria-label="Conclusion Prompt" v-model="form.conclusion_prompt" class="input-field w-full mt-1"></div>
 
           <!-- Scene objects -->
           <div class="border-t border-gray-100 dark:border-gray-700 pt-4">
@@ -639,14 +639,14 @@
           <TeacherClassSelector v-model="publishForm.classTarget" class="mt-1" />
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Due Date</label><input v-model="publishForm.due_date" type="date" class="input-field w-full mt-1"></div>
-          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Marks</label><input v-model.number="publishForm.marks" type="number" class="input-field w-full mt-1"></div>
+          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Due Date</label><input aria-label="Due Date" v-model="publishForm.due_date" type="date" class="input-field w-full mt-1"></div>
+          <div><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Marks</label><input aria-label="Marks" v-model.number="publishForm.marks" type="number" class="input-field w-full mt-1"></div>
         </div>
         <p v-if="!publishTarget.subject_id" class="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">This experiment has no subject yet. Edit it and choose a subject first, otherwise students in the class will not see it.</p>
         <p v-if="error" class="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2">{{ error }}</p>
         <div class="flex justify-end gap-2 pt-2">
           <button @click="publishTarget = null" class="px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300">Cancel</button>
-          <button @click="confirmPublish" :disabled="publishing" class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm disabled:opacity-50">{{ publishing ? 'Publishing...' : 'Publish' }}</button>
+          <button @click="confirmPublish" :disabled="publishing" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm disabled:opacity-50">{{ publishing ? 'Publishing...' : 'Publish' }}</button>
         </div>
       </div>
     </div>
@@ -852,7 +852,7 @@
 
         <div class="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-900/40 px-4 sm:px-6 lg:px-7 py-3 sm:py-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] grid grid-cols-[1fr_auto] sm:grid-cols-[9rem_1fr_auto] gap-x-3 gap-y-2 items-end">
           <div class="order-1"><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Score (out of {{ gradingAttempt.max_marks }})</label><input v-model.number="gradeScore" type="number" min="0" :max="gradingAttempt.max_marks" class="input-field w-full mt-1"></div>
-          <div class="order-3 col-span-2 sm:order-2 sm:col-span-1"><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Feedback</label><textarea v-model="gradeFeedback" rows="1" class="input-field w-full mt-1 sm:min-h-[2.625rem] resize-y"></textarea></div>
+          <div class="order-3 col-span-2 sm:order-2 sm:col-span-1"><label class="text-xs font-medium text-gray-500 dark:text-gray-400">Feedback</label><textarea aria-label="Feedback" v-model="gradeFeedback" rows="1" class="input-field w-full mt-1 sm:min-h-[2.625rem] resize-y"></textarea></div>
           <button @click="submitGrade" :disabled="submittingGrade" class="order-2 sm:order-3 w-full sm:w-auto min-w-[8rem] sm:min-w-[10rem] px-5 py-2.5 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm disabled:opacity-50">{{ submittingGrade ? 'Saving...' : 'Save Grade' }}</button>
         </div>
       </div>

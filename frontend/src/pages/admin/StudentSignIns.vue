@@ -1,25 +1,23 @@
 <template>
   <!-- Every student who signed in during the period: the dashboard shows the latest 12 and links here -->
   <div class="w-full">
-    <header class="mb-4 flex flex-wrap items-end gap-3">
-      <div class="min-w-0 flex-1">
-        <RouterLink to="/admin/dashboard" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">← Dashboard</RouterLink>
-        <h1 class="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white">Student sign-ins</h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400">Who signed in {{ periodLabel }}, when they were last seen and on what device.</p>
-      </div>
-      <div class="inline-flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-white dark:bg-gray-800" role="radiogroup" aria-label="Period">
-        <button
-          v-for="p in PERIODS"
-          :key="p.days"
-          type="button"
-          role="radio"
-          :aria-checked="days === p.days"
-          class="px-3 py-1.5 text-sm font-semibold"
-          :class="days === p.days ? 'bg-indigo-600 text-white' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'"
-          @click="setDays(p.days)"
-        >{{ p.label }}</button>
-      </div>
-    </header>
+    <RouterLink to="/admin/dashboard" class="inline-block mb-1 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">← Dashboard</RouterLink>
+    <PageHeader title="Student sign-ins" icon="users" :description="`Who signed in ${periodLabel}, when they were last seen and on what device.`">
+      <template #actions>
+        <div class="inline-flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-white dark:bg-gray-800" role="radiogroup" aria-label="Period">
+          <button
+            v-for="p in PERIODS"
+            :key="p.days"
+            type="button"
+            role="radio"
+            :aria-checked="days === p.days"
+            class="px-3 py-1.5 text-sm font-semibold"
+            :class="days === p.days ? 'bg-indigo-600 text-white' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'"
+            @click="setDays(p.days)"
+          >{{ p.label }}</button>
+        </div>
+      </template>
+    </PageHeader>
 
     <section class="dash-box">
       <div class="p-3 space-y-3">
@@ -68,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import apiService from '@/services/api'

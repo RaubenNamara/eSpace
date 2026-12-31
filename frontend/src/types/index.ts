@@ -53,13 +53,6 @@ export interface LoginCredentials {
   remember?: boolean
 }
 
-export interface RegisterData {
-  username: string
-  email: string
-  password: string
-  role: UserRole
-}
-
 // API Response Types
 export interface ApiResponse<T = any> {
   success: boolean

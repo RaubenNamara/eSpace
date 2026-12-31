@@ -27,7 +27,7 @@
       <ul v-if="showRemoved" class="divide-y divide-amber-200/70 dark:divide-amber-900/40 border-t border-amber-200/70 dark:border-amber-900/40">
         <li v-for="r in removedTeachers" :key="r.id" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div class="min-w-0">
-            <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ r.teacher_name }} <span class="font-normal text-gray-500 dark:text-gray-400">@{{ r.teacher_username }}</span></p>
+            <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ r.teacher_name }} <span v-if="r.teacher_username" class="font-normal text-gray-500 dark:text-gray-400">@{{ r.teacher_username }}</span></p>
             <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">Deleted {{ formatDate(r.removed_at) }} - {{ r.summary }}</p>
             <p class="text-xs font-medium mt-0.5" :class="Number(r.days_left) <= 5 ? 'text-red-600 dark:text-red-400' : 'text-amber-800 dark:text-amber-300'">
               {{ Number(r.days_left) === 1 ? '1 day' : `${r.days_left} days` }} left to restore, then removed for good
@@ -75,7 +75,7 @@
           <span class="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold flex items-center justify-center flex-shrink-0">{{ initials(row.name) }}</span>
           <button type="button" class="min-w-0 text-left" @click.stop="viewTeacher(row)">
             <span class="block font-semibold text-gray-900 dark:text-white truncate hover:text-indigo-600 dark:hover:text-indigo-300">{{ row.name }}</span>
-            <span class="block text-[11px] text-gray-400 truncate">{{ row.email || `@${row.username}` }}</span>
+            <span class="block text-[11px] text-gray-400 truncate">{{ row.email || (row.username ? `@${row.username}` : 'No email or username yet') }}</span>
           </button>
         </span>
       </template>
@@ -108,15 +108,15 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">First Name *</label>
-                <input v-model="formData.first_name" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="First Name" v-model="formData.first_name" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Last Name *</label>
-                <input v-model="formData.last_name" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="Last Name" v-model="formData.last_name" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Gender *</label>
-                <select v-model="formData.gender" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <select aria-label="Gender" v-model="formData.gender" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
                   <option value="">Select Gender</option>
                   <option value="male">Male</option>
                   <option value="female">Female</option>
@@ -125,7 +125,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Phone</label>
-                <input v-model="formData.phone" type="text" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="Phone" v-model="formData.phone" type="text" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
             </div>
           </div>
@@ -136,19 +136,19 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Username *</label>
-                <input v-model="formData.username" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="Username" v-model="formData.username" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Email *</label>
-                <input v-model="formData.email" type="email" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="Email" v-model="formData.email" type="email" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Password *</label>
-                <input v-model="formData.password" type="password" required minlength="8" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="Password" v-model="formData.password" type="password" required minlength="8" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Confirm Password *</label>
-                <input v-model="formData.password_confirmation" type="password" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="Confirm Password" v-model="formData.password_confirmation" type="password" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
             </div>
           </div>
@@ -158,7 +158,7 @@
             <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">Department Assignment</h3>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Department</label>
-              <select v-model="formData.department_id" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+              <select aria-label="Department" v-model="formData.department_id" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
                 <option value="">Select Department</option>
                 <option v-for="department in departments" :key="department.id" :value="department.id">
                   {{ department.name }}
@@ -196,11 +196,11 @@
         <form @submit.prevent="confirmResetPassword" class="p-6 space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">New Password *</label>
-            <input v-model="resetForm.password" type="password" required minlength="8" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+            <input aria-label="New Password" v-model="resetForm.password" type="password" required minlength="8" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Confirm Password *</label>
-            <input v-model="resetForm.password_confirmation" type="password" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+            <input aria-label="Confirm Password" v-model="resetForm.password_confirmation" type="password" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
           </div>
           <div class="flex justify-end gap-3 pt-4">
             <button
@@ -236,19 +236,19 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">First Name *</label>
-                <input v-model="editForm.first_name" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="First Name" v-model="editForm.first_name" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Middle Name</label>
-                <input v-model="editForm.middle_name" type="text" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="Middle Name" v-model="editForm.middle_name" type="text" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Last Name *</label>
-                <input v-model="editForm.last_name" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="Last Name" v-model="editForm.last_name" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Gender *</label>
-                <select v-model="editForm.gender" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <select aria-label="Gender" v-model="editForm.gender" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
                   <option value="">Select Gender</option>
                   <option value="male">Male</option>
                   <option value="female">Female</option>
@@ -257,7 +257,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Phone</label>
-                <input v-model="editForm.phone" type="text" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="Phone" v-model="editForm.phone" type="text" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
             </div>
           </div>
@@ -268,15 +268,15 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Username *</label>
-                <input v-model="editForm.username" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="Username" v-model="editForm.username" type="text" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Email *</label>
-                <input v-model="editForm.email" type="email" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <input aria-label="Email" v-model="editForm.email" type="email" required class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Account Status</label>
-                <select v-model="editForm.is_active" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
+                <select aria-label="Account Status" v-model="editForm.is_active" class="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white">
                   <option value="1">Active</option>
                   <option value="0">Suspended</option>
                 </select>
@@ -327,7 +327,7 @@
       <div class="absolute inset-y-0 right-0 max-w-md w-full bg-white dark:bg-gray-800 shadow-xl overflow-y-auto">
         <div class="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
           <h2 class="text-xl font-bold text-gray-900 dark:text-white">Teacher Details</h2>
-          <button @click="showViewDrawer = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+          <button aria-label="Close" @click="showViewDrawer = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>

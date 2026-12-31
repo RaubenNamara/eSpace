@@ -158,9 +158,9 @@ const counts = computed(() => ({
   out: stats.value ? Math.max(stats.value.not_submitted_count, submissions.value.filter(r => !r.submitted_at).length) : submissions.value.filter(r => !r.submitted_at).length
 }))
 const tabs = computed(() => [
-  { key: 'marked' as const, label: 'Marked & returned', count: counts.value.marked, dot: 'bg-emerald-500', on: 'bg-emerald-600 border-emerald-600 text-white' },
-  { key: 'waiting' as const, label: 'Handed in, not marked', count: counts.value.waiting, dot: 'bg-amber-500', on: 'bg-amber-500 border-amber-500 text-white' },
-  { key: 'out' as const, label: 'Not handed in', count: counts.value.out, dot: 'bg-gray-400', on: 'bg-gray-700 border-gray-700 text-white dark:bg-gray-600 dark:border-gray-600' }
+  { key: 'marked' as const, label: 'Marked & returned', count: counts.value.marked, dot: 'bg-emerald-500', on: 'bg-indigo-600 border-indigo-600 text-white' },
+  { key: 'waiting' as const, label: 'Handed in, not marked', count: counts.value.waiting, dot: 'bg-amber-500', on: 'bg-indigo-600 border-indigo-600 text-white' },
+  { key: 'out' as const, label: 'Not handed in', count: counts.value.out, dot: 'bg-gray-400', on: 'bg-indigo-600 border-indigo-600 text-white' }
 ])
 const emptyText = computed(() => category.value === 'marked'
   ? { title: 'No marked scripts yet', message: 'Scripts appear here once the teacher has marked them.' }

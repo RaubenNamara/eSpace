@@ -752,7 +752,7 @@ class AssignmentController extends Controller
         $assignment = $stmt->fetch();
 
         if (!$assignment) {
-            $this->notFound('Assignment not found');
+            $this->notFound('Assessment not found');
             return;
         }
 
@@ -832,7 +832,7 @@ class AssignmentController extends Controller
         $assignment = $service->getAssignmentMeta($assignmentId);
 
         if (!$assignment) {
-            $this->notFound('Assignment not found');
+            $this->notFound('Assessment not found');
             return;
         }
 
@@ -878,7 +878,7 @@ class AssignmentController extends Controller
         $subjectId = (isset($data['subject_id']) && $data['subject_id'] !== '') ? (int) $data['subject_id'] : null;
         $departmentId = $this->departmentForSubject($subjectId);
         if (!$departmentId) {
-            $this->error('Teacher must be assigned to a department to create assignments', 403);
+            $this->error('Teacher must be assigned to a department to create assessments', 403);
             return;
         }
 
@@ -1343,7 +1343,7 @@ class AssignmentController extends Controller
             $this->success(['deleted' => count($ids)], count($ids) . ' assignment(s) deleted');
         } catch (\PDOException $e) {
             error_log('Failed to bulk delete assignments: ' . $e->getMessage());
-            $this->error('Failed to delete assignments', 500);
+            $this->error('Failed to delete assessments', 500);
         }
     }
 
@@ -1575,7 +1575,7 @@ class AssignmentController extends Controller
 
             if (!$original) {
                 Database::rollback();
-                $this->error('Assignment not found', 404);
+                $this->error('Assessment not found', 404);
                 return;
             }
 
@@ -1722,7 +1722,7 @@ class AssignmentController extends Controller
         $stmt->execute([$assignmentId]);
         $original = $stmt->fetch();
         if (!$original) {
-            $this->error('Assignment not found', 404);
+            $this->error('Assessment not found', 404);
             return;
         }
         $level = null;

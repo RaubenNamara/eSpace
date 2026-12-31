@@ -122,7 +122,7 @@
           <!-- Short answer -->
           <div v-else-if="current.answer_type === 'short'" class="mt-3">
             <label class="block text-[11px] text-gray-500 dark:text-gray-400 mb-1">Answers to accept - one per line. Capitals, spaces and a full stop don't matter.</label>
-            <textarea :value="shortText" rows="3" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-sm dark:text-white" placeholder="ammeter&#10;an ammeter" @input="setShort(($event.target as HTMLTextAreaElement).value)"></textarea>
+            <textarea aria-label="Answers to accept - one per line. Capitals, spaces and a full stop don&#x27;t matter." :value="shortText" rows="3" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-sm dark:text-white" placeholder="ammeter&#10;an ammeter" @input="setShort(($event.target as HTMLTextAreaElement).value)"></textarea>
           </div>
 
           <!-- Model answer (written, and helpful for any type) -->

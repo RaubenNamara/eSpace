@@ -2774,7 +2774,7 @@ class ENoteController extends Controller
             ]);
         } catch (\PDOException $e) {
             error_log("ENote assignments error: " . $e->getMessage());
-            $this->error('Failed to load assignments: ' . $e->getMessage(), 500);
+            $this->error('Failed to load assessments: ' . $e->getMessage(), 500);
         }
     }
 

@@ -139,7 +139,7 @@
               <h2 class="text-lg sm:text-xl font-bold text-gray-900 dark:text-white truncate">View Enrolled Students</h2>
               <p class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm mt-1 hidden sm:block">View students enrolled by department and academic year</p>
             </div>
-            <button @click="showViewEnrolledModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
+            <button aria-label="Close" @click="showViewEnrolledModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
               </svg>
@@ -152,7 +152,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Department</label>
-              <select
+              <select aria-label="Department"
                 v-model="viewFilters.department_id"
                 @change="onViewFilterChange"
                 :disabled="loadingDepartments"
@@ -168,7 +168,7 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Academic Year</label>
-              <select
+              <select aria-label="Academic Year"
                 v-model="viewFilters.academic_year_id"
                 @change="onViewFilterChange"
                 :disabled="loadingAcademicYears"
@@ -184,7 +184,7 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Class</label>
-              <select
+              <select aria-label="Class"
                 v-model="viewFilters.class_id"
                 @change="onViewFilterChange"
                 :disabled="loadingClasses"
@@ -360,7 +360,7 @@
               <h2 class="text-lg sm:text-xl font-bold text-gray-900 dark:text-white truncate">Enroll Students in Departments</h2>
               <p class="text-gray-500 dark:text-gray-400 text-xs sm:text-sm mt-1 hidden md:block">Assign students to their respective departments, or de-enroll students already in one</p>
             </div>
-            <button @click="showEnrollModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
+            <button aria-label="Close" @click="showEnrollModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
               </svg>
@@ -377,7 +377,7 @@
             <!-- Department Selection -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Department <span class="text-red-500">*</span></label>
-              <select
+              <select aria-label="Department"
                 v-model="enrollData.department_id"
                 @change="filterStudentsByDepartment"
                 :disabled="loadingDepartments"
@@ -396,7 +396,7 @@
             <!-- Academic Year Selection -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Academic Year <span class="text-red-500">*</span></label>
-              <select
+              <select aria-label="Academic Year"
                 v-model="enrollData.academic_year_id"
                 @change="filterStudentsByDepartment"
                 :disabled="loadingAcademicYears"
@@ -414,7 +414,7 @@
             <!-- Class Selection -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Class <span class="text-red-500">*</span></label>
-              <select
+              <select aria-label="Class"
                 v-model="enrollData.class_id"
                 @change="filterStudentsByDepartment"
                 :disabled="loadingClasses"

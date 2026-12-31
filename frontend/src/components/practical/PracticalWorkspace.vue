@@ -143,7 +143,7 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Comment <span class="font-normal text-gray-400">(the learner sees it)</span></label>
-          <textarea v-model="commentValue" rows="4" :disabled="marking.locked" class="w-full px-2 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 dark:text-white" @input="touched"></textarea>
+          <textarea aria-label="Comment (the learner sees it)" v-model="commentValue" rows="4" :disabled="marking.locked" class="w-full px-2 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 dark:text-white" @input="touched"></textarea>
           <div class="mt-1 flex flex-wrap gap-1">
             <button v-for="c in COMMENTS[app]" :key="c" type="button" class="px-2 py-0.5 rounded-full text-[11px] bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200" :disabled="marking.locked" @click="commentValue = commentValue ? `${commentValue} ${c}` : c; touched()">{{ c }}</button>
           </div>

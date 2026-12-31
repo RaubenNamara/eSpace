@@ -32,7 +32,7 @@
           <span v-else class="w-9 h-9 flex-shrink-0 rounded-full flex items-center justify-center text-xs font-bold bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-200">{{ initials(row.name) }}</span>
           <span class="min-w-0">
             <span class="block font-semibold text-gray-900 dark:text-white truncate">{{ row.name }}</span>
-            <span class="block text-xs text-gray-500 dark:text-gray-400 truncate">@{{ row.username }}</span>
+            <span v-if="row.username" class="block text-xs text-gray-500 dark:text-gray-400 truncate">@{{ row.username }}</span>
           </span>
         </div>
       </template>

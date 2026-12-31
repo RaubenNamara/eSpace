@@ -37,9 +37,10 @@ Q: How do I reset my password?
 Q: I can't remember my password
 Keywords: forgot password, reset password, lost password, change password
 
-1. On the sign-in page, choose **Forgot password** and follow the email Tusome sends you (it comes from support@tusome.ug - check your spam folder too).
-2. No email on your account? On the sign-in page choose **Can't sign in? Message the super admin**, write your name, your Reg No or username, a phone number or email where you can be reached, and "forgot password", then press **Send**.
-3. Your school's Tusome administrator can also reset your password for you. Teachers then choose their own new password when they sign in.
+1. On the sign-in page, press **Forgot password?**. A form opens with "I forgot my password" already written in it.
+2. Write your name, your Reg No or username if you know it, and a phone number or email where you can be reached.
+3. Press **Send to the super admin**. Your school resets your password and gets back to you. Tusome does not email a reset link, so do not wait for one.
+4. At school, you can also ask your teacher, head of department or Tusome administrator to reset it on the spot. Teachers then choose their own new password when they sign in.
 
 Tip: Never send your password to anyone - Tusome support and the super admin will never ask for it.
 
@@ -237,7 +238,23 @@ Keywords: search, find, look for
 
 1. Use the search box at the top of every page.
 2. Type a few words of the title - notes, assessments and books that match show as you type.
-3. Tap a result to open it.
+3. Tap a result to open it, or press Enter to see every result.
+4. On the results page, press a kind (**eNotes**, **eLibrary**, **Assessments**...) or a subject to see only those.
+
+Learners find only what their teachers have opened to their class. An assessment that has not opened yet, or was removed, does not show.
+
+## The AI is not answering
+Q: Why is the AI not working?
+Q: It says the AI is not answering
+Q: Akili AI is not opening
+Q: Hekima AI is not opening
+Keywords: ai not answering, ai down, ai not working, ai not opening, akili, hekima, kiongozi, busara
+
+1. Check that your internet is working: open another page of Tusome.
+2. Press **Try again** on the card.
+3. If it still does not answer, wait a few minutes and try again. Your notes, books and assessments still work without it.
+4. Beside an eNote or a book, press **Close** to go back to your reading.
+5. If it goes on for more than a day, tell the super admin.
 
 ## Notices
 Q: Where are the school notices?

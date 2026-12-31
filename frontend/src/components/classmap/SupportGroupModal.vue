@@ -36,7 +36,7 @@
 
           <div>
             <label class="block text-xs font-semibold text-gray-700 dark:text-gray-200 mb-1">Note to the students <span class="font-normal text-gray-400">(optional)</span></label>
-            <textarea v-model="note" rows="2" maxlength="500" placeholder="e.g. Re-read the page on measuring length, then try the practice questions." class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"></textarea>
+            <textarea aria-label="Note to the students (optional)" v-model="note" rows="2" maxlength="500" placeholder="e.g. Re-read the page on measuring length, then try the practice questions." class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"></textarea>
           </div>
 
           <div>

@@ -1,5 +1,5 @@
 <template>
-  <!-- Standalone plain-white page (no AuthLayout gradient) - see the /teacher/change-password
+  <!-- Standalone plain-white page - see the /teacher/change-password
        route. Scales from phones up to 27" monitors via the min-[1920px]/min-[2400px] steps. -->
   <div class="min-h-screen bg-white text-gray-900 flex flex-col">
     <header class="border-b border-gray-200">

@@ -9,7 +9,7 @@
     </div>
 
     <div v-else-if="!submission" class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4 sm:p-6">
-      <p class="text-yellow-800 dark:text-yellow-200">No submission data was returned for this assignment.</p>
+      <p class="text-yellow-800 dark:text-yellow-200">We could not find your work for this assessment. Go back and open it again.</p>
     </div>
 
     <div v-else>

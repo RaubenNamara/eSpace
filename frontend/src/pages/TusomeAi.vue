@@ -9,6 +9,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useThemeStore } from '../stores/theme'
 import { useRouter } from 'vue-router'
+import AiNotAnswering from '../components/tusomeAi/AiNotAnswering.vue'
 import { keepAiQuestions, sendTusomeAiTheme, tusomeAiOrigin, tusomeAiSide } from '../utils/tusomeAi'
 
 const NAMES: Record<string, string> = { student: 'Akili AI', teacher: 'Hekima AI', hod: 'Kiongozi AI', admin: 'Busara AI', super_admin: 'Busara AI' }
@@ -27,14 +28,38 @@ const src = `/api/integrations/tusome-ai/sso?embed=1&theme=${themeStore.isDarkMo
 watch(() => themeStore.isDarkMode, (dark) => sendTusomeAiTheme(frame.value, dark))
 
 // The frame stays hidden behind "Opening..." until Tusome AI says the assistant is on screen, so
-// its sign-in steps are never seen. If that message never comes (an old Tusome AI, a problem
-// page), the frame is shown anyway after a while.
+// its sign-in steps are never seen. If that message never comes, a problem page written by Tusome
+// itself (readable: same address) is shown as it is; anything else (no internet, Tusome AI down)
+// gets the "not answering" card with Try again, never the browser's own error page.
 let fallback = 0
+const silent = ref(false)
+const attempt = ref(0)
+function waitFor(ms: number) {
+  clearTimeout(fallback)
+  fallback = window.setTimeout(() => {
+    if (loaded.value) return
+    let ownPage = false
+    try {
+      ownPage = !!frame.value?.contentDocument?.body?.innerText.trim()
+    } catch {
+      // another address: not ours to read
+    }
+    if (ownPage) loaded.value = true
+    else silent.value = true
+  }, ms)
+}
+function tryAgain() {
+  silent.value = false
+  attempt.value++ // a new frame: asks for a new sign-in pass
+  waitFor(30000)
+}
 function onMessage(e: MessageEvent) {
   const d = e.data as { source?: string; type?: string; title?: unknown; text?: unknown } | null
   if (e.origin !== tusomeAiOrigin || !d || d.source !== 'tusome-ai') return
   if (d.type === 'ready') {
     loaded.value = true
+    silent.value = false
+    clearTimeout(fallback)
     sendTusomeAiTheme(frame.value, themeStore.isDarkMode)
   } else if (d.type === 'send-questions' && typeof d.text === 'string' && d.text.trim() && canMakeAssessments.value) {
     // "Send to Tusome" on Tusome AI's Create page: a new assessment, its import box filled in
@@ -46,8 +71,7 @@ function onMessage(e: MessageEvent) {
 const canMakeAssessments = computed(() => authStore.hasRole('teacher'))
 function frameLoaded() {
   sendTusomeAiTheme(frame.value, themeStore.isDarkMode)
-  clearTimeout(fallback)
-  fallback = window.setTimeout(() => (loaded.value = true), 8000)
+  if (!loaded.value) waitFor(12000)
 }
 
 // The frame fills exactly the space between Tusome's top bar and, on a phone, the students' tab bar
@@ -68,6 +92,7 @@ function fit() {
 }
 
 onMounted(() => {
+  waitFor(30000) // nothing loads at all
   nextTick(fit)
   setTimeout(fit, 300) // after the top bar and tab bar have settled
   window.addEventListener('resize', fit)
@@ -90,8 +115,10 @@ onBeforeUnmount(() => {
       <span class="w-4 h-4 rounded-full border-2 border-indigo-200 border-t-indigo-600 animate-spin" aria-hidden="true"></span>
       Opening {{ name }}...
     </div>
+    <AiNotAnswering v-if="silent" :name="name" @retry="tryAgain" />
     <iframe
       ref="frame"
+      :key="attempt"
       :src="src"
       :title="name"
       class="block w-full h-full border-0 transition-opacity duration-300"

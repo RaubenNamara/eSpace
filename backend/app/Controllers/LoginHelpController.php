@@ -17,8 +17,9 @@ use eSpace\App\Services\WebPushService;
  */
 class LoginHelpController extends Controller
 {
-    // At most this many messages from one address per hour
-    private const HOURLY_LIMIT = 5;
+    // At most this many messages from one person per hour. A whole school shares one internet
+    // address, so the address itself only has a wide limit (RequestLimit, below).
+    private const HOURLY_LIMIT = 3;
 
     /** Makes the table if migration 182 hasn't run */
     public static function ensureSchema(\PDO $db): void
@@ -44,7 +45,7 @@ class LoginHelpController extends Controller
      */
     public function store(): void
     {
-        if ($wait = \eSpace\App\Support\RequestLimit::hit('login_help', 10)) {
+        if ($wait = \eSpace\App\Support\RequestLimit::hit('login_help', 60)) {
             $this->error(\eSpace\App\Support\RequestLimit::message($wait), 429);
             return;
         }
@@ -82,8 +83,9 @@ class LoginHelpController extends Controller
         self::ensureSchema($db);
 
         $ip = $_SERVER['REMOTE_ADDR'] ?? null;
-        $stmt = $db->prepare("SELECT COUNT(*) FROM login_help_messages WHERE ip_address = :ip AND created_at > (NOW() - INTERVAL 1 HOUR)");
-        $stmt->execute(['ip' => $ip]);
+        $stmt = $db->prepare("SELECT COUNT(*) FROM login_help_messages WHERE ip_address = :ip
+             AND (contact = :contact OR (login IS NOT NULL AND login = :login)) AND created_at > (NOW() - INTERVAL 1 HOUR)");
+        $stmt->execute(['ip' => $ip, 'contact' => $contact, 'login' => $login]);
         if ((int) $stmt->fetchColumn() >= self::HOURLY_LIMIT) {
             $this->error('The super admin already has your messages - please wait for a reply.', 429);
             return;

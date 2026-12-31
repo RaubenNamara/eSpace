@@ -13,15 +13,15 @@
     <!-- Filters -->
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 mb-6">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <select v-model="filterDepartmentId" class="filter-select">
+        <select aria-label="Filter by departments" v-model="filterDepartmentId" class="filter-select">
           <option value="">All Departments</option>
           <option v-for="d in meta?.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
         </select>
-        <select v-model="filterSubjectId" class="filter-select">
+        <select aria-label="Filter by subjects" v-model="filterSubjectId" class="filter-select">
           <option value="">All Subjects</option>
           <option v-for="s in subjectsForFilter" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
-        <select v-model="filterLevel" class="filter-select">
+        <select aria-label="Filter by levels" v-model="filterLevel" class="filter-select">
           <option value="">All Levels</option>
           <option v-for="lv in meta?.levels" :key="lv" :value="lv">{{ lv }}</option>
         </select>
@@ -76,7 +76,7 @@
               <h3 class="text-xl sm:text-xl font-bold text-gray-900 dark:text-white truncate">{{ editingConstruct ? 'Edit Construct' : 'New Construct' }}</h3>
               <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">Level and subject decide which curriculum topics are available to attach.</p>
             </div>
-            <button @click="closeFormModal" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
+            <button aria-label="Close" @click="closeFormModal" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
               </svg>
@@ -89,28 +89,28 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="form-label">Level *</label>
-                <select v-model="form.level" required class="form-input" @change="onLevelOrSubjectChange">
+                <select aria-label="Level" v-model="form.level" required class="form-input" @change="onLevelOrSubjectChange">
                   <option value="">Select Level</option>
                   <option v-for="lv in meta?.levels" :key="lv" :value="lv">{{ lv }}</option>
                 </select>
               </div>
               <div>
                 <label class="form-label">Department *</label>
-                <select v-model="form.department_id" required class="form-input" @change="form.subject_id = ''; onLevelOrSubjectChange()">
+                <select aria-label="Department" v-model="form.department_id" required class="form-input" @change="form.subject_id = ''; onLevelOrSubjectChange()">
                   <option value="">Select Department</option>
                   <option v-for="d in meta?.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
                 </select>
               </div>
               <div>
                 <label class="form-label">Subject *</label>
-                <select v-model="form.subject_id" required class="form-input" :disabled="!form.department_id" @change="onLevelOrSubjectChange">
+                <select aria-label="Subject" v-model="form.subject_id" required class="form-input" :disabled="!form.department_id" @change="onLevelOrSubjectChange">
                   <option value="">Select Subject</option>
                   <option v-for="s in subjectsForForm" :key="s.id" :value="s.id">{{ s.name }}</option>
                 </select>
               </div>
               <div>
                 <label class="form-label">Assessment Objective *</label>
-                <select v-model="form.assessment_objective" required class="form-input">
+                <select aria-label="Assessment Objective" v-model="form.assessment_objective" required class="form-input">
                   <option value="">Select AO</option>
                   <option v-for="ao in meta?.assessment_objectives" :key="ao" :value="ao">{{ ao }}</option>
                 </select>
@@ -119,12 +119,12 @@
 
             <div>
               <label class="form-label">Construct Name *</label>
-              <input v-model="form.name" type="text" required class="form-input" placeholder="e.g. Data Handling &amp; Interpretation" />
+              <input aria-label="Construct Name" v-model="form.name" type="text" required class="form-input" placeholder="e.g. Data Handling &amp; Interpretation" />
             </div>
 
             <div>
               <label class="form-label">Construct Description</label>
-              <textarea v-model="form.description" rows="3" class="form-input" placeholder="What this construct assesses..."></textarea>
+              <textarea aria-label="Construct Description" v-model="form.description" rows="3" class="form-input" placeholder="What this construct assesses..."></textarea>
             </div>
 
             <div ref="topicDropdownRef" class="relative">
@@ -213,7 +213,7 @@
               <h3 class="text-xl sm:text-xl font-bold text-gray-900 dark:text-white truncate">{{ detail.name }}</h3>
               <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">{{ detail.assessment_objective }} &middot; {{ detail.level }} &middot; {{ detail.department_name }} &middot; {{ detail.subject_name }}</p>
             </div>
-            <button @click="detail = null" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
+            <button aria-label="Close" @click="detail = null" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors flex-shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
               </svg>

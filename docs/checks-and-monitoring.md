@@ -95,7 +95,7 @@ The server cannot watch itself when it is down. Use a free outside monitor:
    - URL `https://tusome.ug/api/health`, keyword `"status":"ok"`, every 5 minutes.
    - Alert contacts: the team's email and phones.
    - Add a second, plain HTTP monitor for `https://tusome.ug/`.
-2. **SSL certificate.** The live certificate ends on **23 Feb 2027**. UptimeRobot's SSL expiry alert (on the HTTP monitor) warns 30, 14 and 7 days before. Cloudflare also renews its edge certificate itself. The origin certificate is the one to watch.
+2. **SSL certificate.** The live certificate ends on **21 Mar 2027** (checked 30 Dec 2026). UptimeRobot's SSL expiry alert (on the HTTP monitor) warns 30, 14 and 7 days before. Cloudflare also renews its edge certificate itself. The origin certificate is the one to watch.
 3. Optional: a UptimeRobot status page, to share with schools.
 
 ## 2. School data checks (admin: Reports, Data checks)

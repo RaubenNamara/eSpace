@@ -117,6 +117,20 @@
               <span class="block text-sm font-medium">User guide</span>
             </span>
           </a>
+          <!-- Learners and teachers can always reach the super admin: this opens (or starts) their chat -->
+          <RouterLink
+            v-if="canMessageSuperAdmin"
+            :to="`/${authStore.userRole}/chat?to=super_admin`"
+            :title="isIconOnly ? 'Message the super admin' : undefined"
+            aria-label="Message the super admin"
+            class="flex items-center gap-2.5 pl-3.5 pr-2.5 py-1.5 rounded-xl text-gray-600 hover:bg-indigo-50 hover:text-indigo-700 dark:text-white/90 dark:hover:bg-white/10 dark:hover:text-white w-full transition-colors duration-150"
+            :class="isIconOnly ? 'justify-center px-0' : ''"
+          >
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h8M8 14h5m-9 6 1.5-4.5A8 8 0 1 1 8.5 19.4L4 20Z" />
+            </svg>
+            <span v-if="!isIconOnly" class="text-sm font-medium leading-tight">Message super admin</span>
+          </RouterLink>
           <a
             :href="`mailto:${SUPPORT_EMAIL}`"
             :title="isIconOnly ? `Support: ${SUPPORT_EMAIL}` : undefined"
@@ -220,18 +234,18 @@
 
           <!-- Global Search: HODs and admins, and students on their dashboard only (not for teachers,
                and not where the section tabs take the top bar) -->
-          <GlobalSearchBar v-if="(route.path === '/student/dashboard' || userRole === 'hod' || userRole === 'admin') && route.name !== 'ENoteBuilder' && !tabsInTopBar" class="hidden md:block flex-1 mx-4" />
+          <GlobalSearchBar v-if="showSearchBox" class="hidden md:block flex-1 mx-4" />
           <!-- Teachers and the eNote builder: the section tabs (and a page's own buttons,
                #hub-tabs-end) sit up here, in the top bar, instead of in a row of their own -->
           <div v-else-if="tabsInTopBar" class="hidden md:flex flex-1 min-w-0 items-center mx-4 gap-2">
-            <div class="hub-tabs-scroll flex-1 min-w-0 font-nav flex items-center gap-2 overflow-x-auto py-1">
+            <div ref="topTabsEl" class="hub-tabs-scroll hub-tabs-top flex-1 min-w-0 font-nav flex items-center gap-2 overflow-x-auto py-1" :class="{ 'hub-tabs-many': hubTabs.length > 6 }">
               <router-link
                 v-for="tab in hubTabs"
                 :key="tab.path"
                 :to="tab.path"
                 class="hub-tab"
-                :class="isActive(tab.path) ? 'hub-tab-on' : (hubTabs.some(t => isActive(t.path)) ? 'hub-tab-dim' : '')"
-                :aria-current="isActive(tab.path) ? 'page' : undefined"
+                :class="tab.path === openTabPath ? 'hub-tab-on' : (openTabPath ? 'hub-tab-dim' : '')"
+                :aria-current="tab.path === openTabPath ? 'page' : undefined"
               >
                 <component :is="iconMap[tab.icon]" class="w-4 h-4 flex-shrink-0" />
                 <span>{{ tab.label }}</span>
@@ -243,11 +257,14 @@
           <div v-else class="flex-1"></div>
 
           <div class="flex items-center space-x-1 sm:space-x-4">
-            <!-- Mobile search shortcut -->
+            <!-- Search shortcut: on phones, and on laptops wherever the search box is not shown -->
             <router-link
-              v-if="userRole === 'student'"
-              :to="`/${userRole}/search`"
-              class="md:hidden p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+              v-if="userRole !== 'Guest'"
+              :to="`/${consoleOf(userRole)}/search`"
+              class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+              :class="[showSearchBox ? 'md:hidden' : '', userRole === 'student' ? '' : 'hidden sm:block']"
+              aria-label="Search Tusome"
+              title="Search Tusome"
             >
               <svg class="w-6 h-6 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
@@ -331,7 +348,8 @@
             <button
               @click="toggleTheme"
               class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-              :title="isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+              :title="isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+              :aria-label="isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'"
             >
               <svg v-if="isDarkMode" class="w-6 h-6 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
@@ -348,6 +366,7 @@
               class="relative p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               :class="showStudentTabs ? 'hidden lg:block' : ''"
               title="Messages"
+              :aria-label="chatBadge.unreadCount > 0 ? `Messages, ${chatBadge.unreadCount} unread` : 'Messages'"
             >
               <svg class="w-6 h-6 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
@@ -364,6 +383,10 @@
             <div class="relative" ref="notificationsContainer">
               <button
                 @click="showNotifications = !showNotifications"
+                type="button"
+                title="Notifications"
+                :aria-label="unreadNotificationCount > 0 ? `Notifications, ${unreadNotificationCount} new` : 'Notifications'"
+                :aria-expanded="showNotifications"
                 class="relative p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               >
                 <svg class="w-6 h-6 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -571,8 +594,8 @@
             :key="tab.path"
             :to="tab.path"
             class="hub-tab"
-            :class="isActive(tab.path) ? 'hub-tab-on' : (hubTabs.some(t => isActive(t.path)) ? 'hub-tab-dim' : '')"
-            :aria-current="isActive(tab.path) ? 'page' : undefined"
+            :class="tab.path === openTabPath ? 'hub-tab-on' : (openTabPath ? 'hub-tab-dim' : '')"
+            :aria-current="tab.path === openTabPath ? 'page' : undefined"
           >
             <component :is="iconMap[tab.icon]" class="w-4 h-4 flex-shrink-0" />
             <span>{{ tab.label }}</span>
@@ -601,16 +624,16 @@
       </main>
     </div>
 
-    <!-- Learners and teachers can always reach the super admin: this opens (or starts) their chat -->
+    <!-- The same "Message the super admin" when the menu is out of sight (phones): a slim tab on the
+         edge of the screen, so it never sits on top of what is being read -->
     <RouterLink
       v-if="showSuperAdminButton"
       :to="`/${authStore.userRole}/chat?to=super_admin`"
-      class="print:hidden fixed z-30 bottom-24 lg:bottom-6 w-11 h-11 rounded-full bg-indigo-700/90 hover:bg-indigo-800 text-white shadow-lg shadow-indigo-900/30 flex items-center justify-center transition-[background-color,left] duration-200"
-      :style="{ left: superAdminButtonLeft }"
+      class="print:hidden fixed z-30 left-0 bottom-24 lg:bottom-6 w-6 h-12 rounded-r-xl bg-indigo-700/90 hover:bg-indigo-800 text-white shadow-lg shadow-indigo-900/30 flex items-center justify-center transition-colors duration-200"
       title="Message the super admin"
       aria-label="Message the super admin"
     >
-      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6 1.5-4.5A8 8 0 1 1 8.5 19.4L4 20Z" />
       </svg>
     </RouterLink>
@@ -716,6 +739,8 @@ import ProfileSettingsModal from '../components/profile/ProfileSettingsModal.vue
 import NotificationPanel from '../components/notifications/NotificationPanel.vue'
 import AssistantPanel from '../components/help/AssistantPanel.vue'
 import GlobalSearchBar from '../components/search/GlobalSearchBar.vue'
+import { consoleOf } from '@/utils/role'
+import { activeTabPath } from '@/utils/activeTab'
 import CommandPalette, { type PaletteAction } from '../components/common/CommandPalette.vue'
 import { resolveAssetUrl } from '@/utils/url'
 import { offline } from '@/utils/offline/enotes'
@@ -760,14 +785,16 @@ const isImmersiveReader = computed(() => !!route.meta.immersiveReader)
 // route never carries immersiveReader meta, even though it should hide the shell's chrome the
 // same way eNotes' Read Mode does.
 const shouldHideAppChrome = computed(() => readModeStore.isActive)
-// The floating "Message the super admin" button (students and teachers; not on the chat itself,
-// in a reader, or in the demo school)
-const showSuperAdminButton = computed(() =>
+// "Message the super admin" is in the menu for students and teachers (not in the demo school). When
+// the menu is out of sight it is a slim tab on the screen's edge (not on the chat, or in a reader).
+const canMessageSuperAdmin = computed(() =>
   ['student', 'teacher'].includes(String(authStore.userRole)) &&
+  !(() => { try { return localStorage.getItem('tusome_demo') === '1' } catch { return false } })())
+const showSuperAdminButton = computed(() =>
+  canMessageSuperAdmin.value && !sidebarOpen.value &&
   !isFullScreenChat.value && !isImmersiveReader.value && !shouldHideAppChrome.value &&
   // not over Tusome AI's own page (pages/TusomeAi.vue), whose controls sit in that corner
-  !/\/ai$/.test(route.path) &&
-  !(() => { try { return localStorage.getItem('tusome_demo') === '1' } catch { return false } })())
+  !/\/ai$/.test(route.path))
 
 // Chat runs full screen like WhatsApp Web (route meta fullScreenChat): no top bar or tabs, and the
 // menu stays closed - on desktop too - until the chat's own menu button asks for it
@@ -783,9 +810,6 @@ const chatOverlay = computed(() => isFullScreenChat.value && !isDesktop.value)
 // which is 12px (the `lg:left-3` inset) plus the sidebar's own width - since the button is 24px
 // wide, centering it there means its own `left` equals the width exactly (the two 12s cancel).
 const sidebarToggleLeftPx = computed(() => (isIconOnly.value ? 64 : 224))
-// "Message the super admin" sits bottom-LEFT, just past the menu on laptops: on the right it sat
-// where readers turn pages and write their summaries
-const superAdminButtonLeft = computed(() => (sidebarOpen.value && !chatOverlay.value ? `${sidebarToggleLeftPx.value + 28}px` : '16px'))
 
 const applyResponsiveSidebar = () => {
   isDesktop.value = window.innerWidth >= DESKTOP_BREAKPOINT
@@ -1209,6 +1233,9 @@ const onWideResize = () => { isWide.value = window.innerWidth >= 768 }
 if (typeof window !== 'undefined') window.addEventListener('resize', onWideResize)
 onBeforeUnmount(() => window.removeEventListener('resize', onWideResize))
 const tabsInTopBar = computed(() => (route.name === 'ENoteBuilder' || authStore.userRole === 'teacher' || (authStore.userRole === 'student' && route.path !== '/student/dashboard')) && isWide.value && !!currentHub.value && hubTabs.value.length > 1)
+const showSearchBox = computed(() =>
+  (route.path === '/student/dashboard' || userRole.value === 'hod' || consoleOf(userRole.value) === 'admin') &&
+  route.name !== 'ENoteBuilder' && !tabsInTopBar.value)
 const hubActive = (hub: Hub) => currentHub.value?.key === hub.key
 const hubBadge = (hub: Hub) => hub.tabs.reduce((n, t) => n + badgeFor(t.path), 0)
 
@@ -1219,13 +1246,19 @@ const hubLink = (hub: Hub) => {
   return hub.tabs.some(t => t.path === last) ? last : hub.tabs[0].path
 }
 const hubTabsEl = ref<HTMLElement | null>(null)
+const topTabsEl = ref<HTMLElement | null>(null)
+// The tab that is lit: only the closest one to the open page
+const openTabPath = computed(() => hubTabs.value.find(t => t.path === '/student/chat' && isActive(t.path))?.path
+  ?? activeTabPath(route.path, hubTabs.value.map(t => t.path)))
 watch(() => route.path, async () => {
   const hub = currentHub.value
-  const tab = hub?.tabs.find(t => isActive(t.path))
+  const tab = hub?.tabs.find(t => t.path === openTabPath.value)
   if (hub && tab) lastTab.value = { ...lastTab.value, [`${menuRole.value}:${hub.key}`]: tab.path }
   // on a phone the tabs scroll sideways: bring the open one into view
   await nextTick()
-  hubTabsEl.value?.querySelector('.hub-tab-on')?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  for (const row of [hubTabsEl.value, topTabsEl.value]) {
+    row?.querySelector('.hub-tab-on')?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }
 }, { immediate: true })
 
 // The top bar's height, so the tab bar sits just beneath it
@@ -1511,6 +1544,17 @@ const iconMap: Record<string, any> = {
 .dark .hub-tab-on:hover { background: linear-gradient(180deg, #3a5fc4, #1b3fa0); border-color: #3a5fc4; color: #fff; }
 .hub-tabs-scroll { scrollbar-width: none; }
 .hub-tabs-scroll::-webkit-scrollbar { display: none; }
+/* Tabs in the top bar share it with the buttons on the right: on smaller laptops they draw closer
+   together, and where a section has many pages their icons give way to their names */
+@media (min-width: 768px) {
+  .hub-tabs-top { mask-image: linear-gradient(to right, transparent 0, #000 6px, #000 calc(100% - 18px), transparent 100%); padding-left: 6px; padding-right: 18px; }
+}
+@media (min-width: 768px) and (max-width: 1600px) {
+  .hub-tabs-top { gap: 0.3rem; }
+  .hub-tabs-top .hub-tab { padding: 0.45rem 0.65rem; font-size: 0.84rem; gap: 0.35rem; }
+  .hub-tabs-many .hub-tab { padding: 0.4rem 0.5rem; font-size: 0.8rem; }
+  .hub-tabs-many .hub-tab > :deep(svg) { display: none; }
+}
 /* on a phone the row scrolls sideways: its edges fade, so it shows there is more to swipe to */
 @media (max-width: 767px) {
   .hub-tabs-scroll { mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); }

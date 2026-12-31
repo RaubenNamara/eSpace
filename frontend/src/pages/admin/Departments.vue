@@ -69,7 +69,7 @@
             <div class="space-y-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Name</label>
-                <input
+                <input aria-label="Name"
                   v-model="formData.name"
                   type="text"
                   required
@@ -78,7 +78,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Code</label>
-                <input
+                <input aria-label="Code"
                   v-model="formData.code"
                   type="text"
                   required
@@ -87,7 +87,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>
-                <textarea
+                <textarea aria-label="Description"
                   v-model="formData.description"
                   rows="3"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -124,7 +124,7 @@
             <div class="space-y-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Name</label>
-                <input
+                <input aria-label="Name"
                   v-model="editFormData.name"
                   type="text"
                   required
@@ -133,7 +133,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Code</label>
-                <input
+                <input aria-label="Code"
                   v-model="editFormData.code"
                   type="text"
                   required
@@ -142,7 +142,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>
-                <textarea
+                <textarea aria-label="Description"
                   v-model="editFormData.description"
                   rows="3"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"

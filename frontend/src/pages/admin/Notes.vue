@@ -25,7 +25,7 @@
           type="button"
           class="flex-shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold border transition-colors"
           :class="activeClassName === g.name
-            ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm shadow-emerald-500/20'
+            ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm shadow-indigo-500/20'
             : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-emerald-300 dark:hover:border-emerald-700'"
           @click="activeClassName = g.name"
         >
@@ -98,7 +98,7 @@
                 <button
                   v-if="bookStatus(copies) === 'draft'"
                   type="button"
-                  class="ml-1.5 mr-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 disabled:opacity-60"
+                  class="ml-1.5 mr-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold hover:bg-indigo-700 disabled:opacity-60"
                   :disabled="statusBusy === topic.id"
                   @click.stop="setBookStatus(topic, copies, 'published')"
                 >

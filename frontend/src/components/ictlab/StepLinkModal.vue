@@ -16,14 +16,14 @@
       <div class="p-5 space-y-4 overflow-y-auto">
         <div>
           <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">eNote topic</label>
-          <select v-model.number="topicId" class="w-full py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white" :disabled="loading">
+          <select aria-label="eNote topic" v-model.number="topicId" class="w-full py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white" :disabled="loading">
             <option :value="0">{{ loading ? 'Loading your eNotes…' : topics.length ? 'Choose one of your eNotes' : 'You have no eNotes yet' }}</option>
             <option v-for="t in topics" :key="t.id" :value="t.id">{{ t.title }}{{ t.subject_name ? ` · ${t.subject_name}` : '' }}{{ t.status !== 'published' ? ' (draft)' : '' }}</option>
           </select>
         </div>
         <div v-if="topicId">
           <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Page</label>
-          <select v-model.number="pageId" class="w-full py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white" :disabled="pagesLoading">
+          <select aria-label="Page" v-model.number="pageId" class="w-full py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white" :disabled="pagesLoading">
             <option :value="0">The whole topic (from page 1)</option>
             <option v-for="(p, i) in pages" :key="p.id" :value="p.id">Page {{ i + 1 }}{{ p.title ? ` - ${p.title}` : '' }}</option>
           </select>

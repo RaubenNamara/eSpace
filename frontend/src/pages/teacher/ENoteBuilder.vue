@@ -54,7 +54,7 @@
     <!-- Header -->
     <div v-if="!headerHidden" class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-3 sm:px-6 py-3 sm:py-4 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3">
       <div class="flex items-center gap-2 sm:gap-4 min-w-0">
-        <button
+        <button aria-label="Back"
           @click="goBack"
           class="flex-shrink-0 p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
         >
@@ -545,7 +545,7 @@
         <div v-if="currentPage" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Page Order</label>
-            <input
+            <input aria-label="Page Order"
               :value="currentPage.order_number"
               type="number"
               disabled
@@ -747,7 +747,7 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Academic Year</label>
-              <select
+              <select aria-label="Academic Year"
                 v-model="curriculumLinkSelection.academic_year_id"
                 @change="onCurriculumLinkStepChange('academic_year_id')"
                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -758,7 +758,7 @@
             </div>
             <div>
               <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Term</label>
-              <select
+              <select aria-label="Term"
                 v-model="curriculumLinkSelection.term_id"
                 :disabled="!curriculumLinkSelection.academic_year_id"
                 @change="onCurriculumLinkStepChange('term_id')"
@@ -771,7 +771,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Theme / Branch</label>
-            <select
+            <select aria-label="Theme / Branch"
               v-model="curriculumLinkSelection.theme_branch"
               :disabled="!curriculumLinkSelection.term_id"
               @change="onCurriculumLinkStepChange('theme_branch')"
@@ -783,7 +783,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Topic</label>
-            <select
+            <select aria-label="Topic"
               v-model="curriculumLinkSelection.curriculum_topic_id"
               :disabled="!curriculumLinkSelection.theme_branch"
               class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white disabled:opacity-50"
@@ -844,14 +844,14 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Year *</label>
-              <select v-model="loaForm.academic_year" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+              <select aria-label="Year" v-model="loaForm.academic_year" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
                 <option value="">Select year</option>
                 <option v-for="y in academicYears" :key="y.academic_year" :value="y.academic_year">{{ y.academic_year }}</option>
               </select>
             </div>
             <div>
               <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Weight</label>
-              <input v-model="loaForm.weight" type="number" min="0" step="0.5" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+              <input aria-label="Weight" v-model="loaForm.weight" type="number" min="0" step="0.5" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
             </div>
           </div>
           <div>
@@ -875,7 +875,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Deadline (optional)</label>
-            <input v-model="loaForm.due_date" type="date" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+            <input aria-label="Deadline (optional)" v-model="loaForm.due_date" type="date" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
           </div>
           <p v-if="loaError" class="text-xs text-red-600 dark:text-red-400">{{ loaError }}</p>
         </div>
@@ -913,14 +913,14 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Year *</label>
-              <select v-model="aoiForm.academic_year" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+              <select aria-label="Year" v-model="aoiForm.academic_year" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
                 <option value="">Select year</option>
                 <option v-for="y in academicYears" :key="y.academic_year" :value="y.academic_year">{{ y.academic_year }}</option>
               </select>
             </div>
             <div>
               <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Weight</label>
-              <input v-model="aoiForm.weight" type="number" min="0" step="0.5" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+              <input aria-label="Weight" v-model="aoiForm.weight" type="number" min="0" step="0.5" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
             </div>
           </div>
           <div>
@@ -944,7 +944,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Deadline (optional)</label>
-            <input v-model="aoiForm.due_date" type="date" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+            <input aria-label="Deadline (optional)" v-model="aoiForm.due_date" type="date" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
           </div>
           <!-- Start from a suggested scenario (needs the topic's curriculum link: its competency
                and outcomes are what the scenarios are drafted from) -->
@@ -960,7 +960,7 @@
             </template>
             <template v-else>
               <p class="text-xs text-violet-900 dark:text-violet-100"><span class="font-semibold">Start from a suggested scenario?</span> Drafted from this topic's competency and outcomes, with tasks and a marking guide.</p>
-              <button type="button" class="mt-2 px-3 py-1.5 rounded-lg bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700" @click="showAoiSuggest = true">Suggest scenarios</button>
+              <button type="button" class="mt-2 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700" @click="showAoiSuggest = true">Suggest scenarios</button>
             </template>
           </div>
           <p v-if="aoiError" class="text-xs text-red-600 dark:text-red-400">{{ aoiError }}</p>

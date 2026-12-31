@@ -67,7 +67,7 @@
             <p class="text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Observation</p>
             <p class="text-gray-800 dark:text-gray-100">{{ current.observation }}</p>
             <p class="text-[10px] font-bold uppercase tracking-wide text-gray-400 pt-1">Deduction</p>
-            <select v-model="deduction" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-1.5 py-1">
+            <select aria-label="Choose what this shows" v-model="deduction" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-1.5 py-1">
               <option value="" disabled>Choose what this shows...</option>
               <option v-for="d in current.deductions" :key="d" :value="d">{{ d }}</option>
             </select>
@@ -79,7 +79,7 @@
         <div v-if="spotLook && spotLook.tube === selected" class="rounded-lg border border-emerald-300 bg-emerald-50/70 dark:bg-emerald-900/20 dark:border-emerald-700 p-2 space-y-1.5">
           <p class="text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Spot on the tile after {{ spotLook.secs }} s</p>
           <p class="text-gray-800 dark:text-gray-100">{{ spotLook.look.observation }}</p>
-          <select v-model="spotDeduction" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-1.5 py-1">
+          <select aria-label="Choose what this shows" v-model="spotDeduction" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-1.5 py-1">
             <option value="" disabled>Choose what this shows...</option>
             <option v-for="d in DEDUCTIONS.spot_starch" :key="d" :value="d">{{ d }}</option>
           </select>
@@ -106,7 +106,7 @@
           <template v-if="paperLook.observation">
             <p class="text-[10px] font-bold uppercase tracking-wide text-emerald-700">Observation (held against the light)</p>
             <p class="text-gray-800 dark:text-gray-100">{{ paperLook.observation }}</p>
-            <select v-model="deduction" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-1.5 py-1">
+            <select aria-label="Choose what this shows" v-model="deduction" class="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-1.5 py-1">
               <option value="" disabled>Choose what this shows...</option>
               <option v-for="d in DEDUCTIONS.lipid" :key="d" :value="d">{{ d }}</option>
             </select>

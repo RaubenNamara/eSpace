@@ -28,13 +28,13 @@
           <div v-else-if="error" class="py-8 text-center">
             <p class="text-sm font-semibold text-gray-900 dark:text-white">Couldn't draft scenarios</p>
             <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ error }}</p>
-            <button type="button" class="mt-3 px-4 py-2 text-sm font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700" @click="load">Try again</button>
+            <button type="button" class="mt-3 px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700" @click="load">Try again</button>
           </div>
 
           <div v-else class="space-y-3">
             <div v-for="(s, i) in suggestions" :key="i" class="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
               <div class="flex items-start gap-3 mb-2">
-                <span class="w-6 h-6 rounded-full bg-violet-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">{{ i + 1 }}</span>
+                <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">{{ i + 1 }}</span>
                 <p class="flex-1 min-w-0 text-sm font-bold text-gray-900 dark:text-white">{{ s.title }}</p>
                 <span class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex-shrink-0">{{ totalMarks(s) }} marks</span>
               </div>
@@ -61,7 +61,7 @@
                 <button type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50" :disabled="redrafting !== null" @click="redraft(i)">
                   {{ redrafting === i ? 'Redrafting…' : 'Redraft this one' }}
                 </button>
-                <button type="button" class="px-4 py-2 text-sm font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700" :disabled="redrafting === i" @click="$emit('use', s)">{{ useLabel }}</button>
+                <button type="button" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700" :disabled="redrafting === i" @click="$emit('use', s)">{{ useLabel }}</button>
               </div>
             </div>
           </div>

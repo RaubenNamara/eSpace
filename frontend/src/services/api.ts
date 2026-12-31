@@ -92,9 +92,6 @@ export const apiService = {
   login: (identifier: string, password: string, client?: unknown) =>
     api.post<ApiResponse>('/auth/login', { identifier, password, client }),
   
-  register: (data: any) =>
-    api.post<ApiResponse>('/auth/register', data),
-  
   logout: () =>
     api.post<ApiResponse>('/auth/logout'),
   
@@ -109,12 +106,6 @@ export const apiService = {
   
   changePassword: (currentPassword: string, newPassword: string, newPasswordConfirmation?: string) =>
     api.put<ApiResponse>('/auth/password', { current_password: currentPassword, new_password: newPassword, new_password_confirmation: newPasswordConfirmation }),
-  
-  forgotPassword: (email: string) =>
-    api.post<ApiResponse>('/auth/forgot-password', { email }),
-  
-  resetPassword: (token: string, newPassword: string) =>
-    api.post<ApiResponse>('/auth/reset-password', { token, password: newPassword, password_confirmation: newPassword }),
 
   // Generic CRUD
   get: <T = any>(url: string, params?: any, config?: AxiosRequestConfig) =>

@@ -55,7 +55,9 @@ abstract class Controller
         if (strpos($contentType, 'application/json') !== false || strpos($contentType, 'json') !== false) {
             $rawInput = file_get_contents('php://input');
             if (!empty($rawInput)) {
-                $this->requestData = json_decode($rawInput, true) ?? [];
+                // a body that isn't an object ("text", 5) is no fields at all, not a crash
+                $body = json_decode($rawInput, true);
+                $this->requestData = is_array($body) ? $body : [];
             } else {
                 $this->requestData = [];
             }
@@ -103,7 +105,8 @@ abstract class Controller
     {
         http_response_code($statusCode);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        // one badly encoded character (text pasted from an old Word file) must not blank the whole answer
+        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         exit;
     }
 
@@ -127,11 +130,24 @@ abstract class Controller
         fputcsv($out, array_keys($columns));
 
         foreach ($rows as $row) {
-            fputcsv($out, array_map(fn($key) => $row[$key] ?? '', array_values($columns)));
+            fputcsv($out, array_map(fn($key) => self::csvCell($row[$key] ?? ''), array_values($columns)));
         }
 
         fclose($out);
         exit;
+    }
+
+    /**
+     * Text that starts like a formula (=, +, -, @) runs as one when the file is opened in Excel, so
+     * someone could put a formula in a name and have it run on the computer of whoever downloads the
+     * list. A quote in front keeps it as text; real numbers, phone numbers included, stay as they are.
+     */
+    public static function csvCell(mixed $value): mixed
+    {
+        if (!is_string($value) || $value === '' || !str_contains("=+-@\t\r", $value[0])) {
+            return $value;
+        }
+        return preg_match('/^[+-]?[\d\s().,-]+%?$/', $value) ? $value : "'" . $value;
     }
 
     /**
@@ -161,8 +177,21 @@ abstract class Controller
         }
 
         // A database error names tables and columns - it goes to the log, not the browser
-        if ($statusCode >= 500 && !Config::isDebug() && ($hide || preg_match('/SQLSTATE|PDOException|\.php\b/', $message))) {
-            $message = 'An error occurred';
+        if (!Config::isDebug()) {
+            if (self::namesInternals($message)) {
+                if ($ref === null) {
+                    error_log("{$statusCode} answer hidden: {$message}");
+                }
+                $message = 'An error occurred';
+            } elseif ($statusCode >= 500 && $hide) {
+                $message = 'An error occurred';
+            }
+            array_walk_recursive($errors, static function (&$text): void {
+                if (is_string($text) && self::namesInternals($text)) {
+                    error_log("field error hidden: {$text}");
+                    $text = 'This could not be checked. Please try again.';
+                }
+            });
         }
 
         $response = [
@@ -178,6 +207,12 @@ abstract class Controller
         }
 
         $this->json($response, $statusCode);
+    }
+
+    /** Whether a message carries what only the log should: database wording or a file of ours */
+    public static function namesInternals(string $message): bool
+    {
+        return (bool) preg_match('/SQLSTATE|PDOException|\.php\b/', $message);
     }
 
     /**
@@ -304,9 +339,9 @@ abstract class Controller
         if (!isset($_SESSION['user_id']) || !isset($_SESSION['role'])) {
             return false;
         }
-        // A teacher suspended or deleted by an admin is signed out on their next request, not when
-        // their session happens to expire
-        if ($_SESSION['role'] === 'teacher' && !self::teacherCanUseAccount((int) $_SESSION['user_id'])) {
+        // An account suspended or deleted by an admin is signed out on its next request, not when the
+        // session happens to expire. (An admin looking at the system as somebody is let through.)
+        if (empty($_SESSION['impersonator']) && !self::accountStillOpen((string) $_SESSION['role'], (int) $_SESSION['user_id'])) {
             $_SESSION = [];
             if (session_status() === PHP_SESSION_ACTIVE) {
                 session_destroy();
@@ -316,21 +351,29 @@ abstract class Controller
         return true;
     }
 
-    /** @var array<int, bool> per request */
-    private static array $teacherAccountOk = [];
+    /** Where each role's account is kept */
+    private const ACCOUNT_TABLES = ['teacher' => 'teachers', 'student' => 'students', 'hod' => 'hods', 'admin' => 'users', 'super_admin' => 'users'];
 
-    private static function teacherCanUseAccount(int $teacherId): bool
+    /** @var array<string, bool> per request */
+    private static array $accountOpen = [];
+
+    private static function accountStillOpen(string $role, int $id): bool
     {
-        if (!isset(self::$teacherAccountOk[$teacherId])) {
+        $table = self::ACCOUNT_TABLES[$role] ?? null;
+        if ($table === null) {
+            return true;
+        }
+        $key = $table . ':' . $id;
+        if (!isset(self::$accountOpen[$key])) {
             try {
-                $stmt = \eSpace\Config\Database::getInstance()->prepare('SELECT 1 FROM teachers WHERE id = ? AND is_active = 1 AND deleted_at IS NULL');
-                $stmt->execute([$teacherId]);
-                self::$teacherAccountOk[$teacherId] = (bool) $stmt->fetchColumn();
+                $stmt = \eSpace\Config\Database::getInstance()->prepare("SELECT 1 FROM {$table} WHERE id = ? AND is_active = 1 AND deleted_at IS NULL");
+                $stmt->execute([$id]);
+                self::$accountOpen[$key] = (bool) $stmt->fetchColumn();
             } catch (\Throwable $e) {
-                self::$teacherAccountOk[$teacherId] = true; // never lock everyone out on a DB hiccup
+                self::$accountOpen[$key] = true; // never lock everyone out on a DB hiccup
             }
         }
-        return self::$teacherAccountOk[$teacherId];
+        return self::$accountOpen[$key];
     }
 
     /**

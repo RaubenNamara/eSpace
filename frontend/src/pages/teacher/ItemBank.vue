@@ -136,7 +136,7 @@
                 <button v-else type="button" class="mt-1.5 w-full text-left group/r" title="See who has opened it" @click.stop="readersFor = resource">
                   <span class="flex items-center gap-2">
                     <span class="flex-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
-                      <span class="block h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500" :style="{ width: reach(resource) + '%' }"></span>
+                      <span class="block h-full rounded-full bg-indigo-600" :style="{ width: reach(resource) + '%' }"></span>
                     </span>
                     <span class="text-[11px] font-semibold tabular-nums text-gray-500 dark:text-gray-400">{{ reach(resource) }}%</span>
                   </span>
@@ -183,7 +183,7 @@
               </p>
               <button v-if="resource.status === 'published' && resource.audience" type="button" class="mt-1 w-full max-w-sm flex items-center gap-2 group/r" title="See who has opened it" @click="readersFor = resource">
                 <span class="flex-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
-                  <span class="block h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500" :style="{ width: reach(resource) + '%' }"></span>
+                  <span class="block h-full rounded-full bg-indigo-600" :style="{ width: reach(resource) + '%' }"></span>
                 </span>
                 <span class="text-[11px] whitespace-nowrap text-gray-500 dark:text-gray-400 group-hover/r:text-indigo-600 dark:group-hover/r:text-indigo-300">{{ resource.readers || 0 }}/{{ resource.audience }} opened</span>
               </button>
@@ -216,7 +216,7 @@
           <h3 class="text-xl font-semibold text-gray-900 dark:text-white">
             {{ editingResource ? 'Edit Resource' : paperMode ? 'Write a paper' : 'Upload Item Bank' }}
           </h3>
-          <button @click="closeResourceModal" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
+          <button aria-label="Close" @click="closeResourceModal" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
             <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
@@ -227,7 +227,7 @@
           <form @submit.prevent="saveResource">
             <div class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Title *</label>
-              <input
+              <input aria-label="Title"
                 v-model="resourceForm.title"
                 type="text"
                 required
@@ -238,7 +238,7 @@
 
             <div class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Description</label>
-              <textarea
+              <textarea aria-label="Description"
                 v-model="resourceForm.description"
                 rows="3"
                 placeholder="Enter a short description..."
@@ -281,7 +281,7 @@
 
             <div v-if="contentRole === 'admin'" class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Department *</label>
-              <select
+              <select aria-label="Department"
                 v-model="resourceForm.department_id"
                 required
                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -294,7 +294,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Subject *</label>
-                <select
+                <select aria-label="Subject"
                   v-model="resourceForm.subject_id"
                   required
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -322,7 +322,7 @@
 
             <div class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Status</label>
-              <select
+              <select aria-label="Status"
                 v-model="resourceForm.status"
                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
               >

@@ -10,7 +10,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">First Name</label>
-            <input
+            <input aria-label="First Name"
               v-model="profile.first_name"
               type="text"
               disabled
@@ -19,7 +19,7 @@
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last Name</label>
-            <input
+            <input aria-label="Last Name"
               v-model="profile.last_name"
               type="text"
               disabled
@@ -28,7 +28,7 @@
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Reg No</label>
-            <input
+            <input aria-label="Reg No"
               v-model="profile.admission_number"
               type="text"
               disabled
@@ -37,7 +37,7 @@
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Class</label>
-            <input
+            <input aria-label="Class"
               v-model="profile.class_name"
               type="text"
               disabled
@@ -56,7 +56,7 @@
           <div class="space-y-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Username</label>
-              <input
+              <input aria-label="Username"
                 v-model="credentials.username"
                 type="text"
                 disabled
@@ -66,7 +66,7 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Current Password</label>
-              <input
+              <input aria-label="Current Password"
                 v-model="credentials.current_password"
                 type="password"
                 required
@@ -75,7 +75,7 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">New Password</label>
-              <input
+              <input aria-label="New Password"
                 v-model="credentials.new_password"
                 type="password"
                 required
@@ -86,7 +86,7 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Confirm New Password</label>
-              <input
+              <input aria-label="Confirm New Password"
                 v-model="credentials.confirm_password"
                 type="password"
                 required

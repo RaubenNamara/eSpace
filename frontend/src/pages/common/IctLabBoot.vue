@@ -32,7 +32,7 @@
         <div class="mx-auto max-w-3xl rounded-2xl bg-gray-900 p-2.5 sm:p-3 shadow-lg">
           <div class="relative aspect-[16/10] rounded-md overflow-hidden bg-black text-[11px] sm:text-sm leading-snug font-mono select-none">
             <!-- off -->
-            <div v-if="screen === 'off'" class="absolute inset-0 flex items-center justify-center text-gray-600 text-xs font-sans">{{ part === 'startup' ? 'Press the power button to start.' : 'The computer is off.' }}</div>
+            <div v-if="screen === 'off'" class="absolute inset-0 flex items-center justify-center text-gray-400 text-xs font-sans">{{ part === 'startup' ? 'Press the power button to start.' : 'The computer is off.' }}</div>
 
             <!-- POST -->
             <div v-else-if="screen === 'post'" class="absolute inset-0 p-3 sm:p-5 text-gray-200">

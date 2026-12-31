@@ -199,7 +199,7 @@ const durationLabel = computed(() => {
 const tag = computed(() => subjectTag(props.video.subject_name, props.video.subject_code, 8))
 const status = computed(() => (props.showStatus ? props.video.status : ''))
 const statusClass = computed(() => ({
-  published: 'bg-emerald-500 text-white',
+  published: 'bg-emerald-700 text-white',
   draft: 'bg-amber-400 text-amber-950',
   archived: 'bg-gray-500 text-white'
 }[props.video.status]))

@@ -97,7 +97,7 @@
         <template v-else-if="open.kind === 'table' && open.view === 'design'">
           <div class="mb-2 flex items-center gap-2">
             <label class="text-xs font-semibold text-gray-600 dark:text-gray-300">Table name</label>
-            <input v-model="design.name" :disabled="readonly" class="px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 w-56">
+            <input aria-label="Table name" v-model="design.name" :disabled="readonly" class="px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 w-56">
           </div>
           <table class="w-full max-w-3xl border border-gray-300 dark:border-gray-700 text-sm">
             <thead class="bg-gray-100 dark:bg-gray-800 text-left text-xs">

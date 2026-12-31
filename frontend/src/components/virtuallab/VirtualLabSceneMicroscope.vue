@@ -26,7 +26,7 @@
     <div v-if="isPlaced('microscope1')" class="absolute left-2 bottom-2 right-2 sm:left-3 sm:bottom-3 sm:right-auto sm:w-64 bg-white/95 dark:bg-gray-800/95 backdrop-blur rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 p-3 space-y-2.5 max-h-[55%] sm:max-h-[calc(100%-1.5rem)] overflow-y-auto">
       <div class="flex items-center justify-between">
         <p class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">Illumination</p>
-        <LabToggle :model-value="lightOn" :disabled="readOnly" @update:model-value="toggleLight" />
+        <LabToggle label="Lamp" :model-value="lightOn" :disabled="readOnly" @update:model-value="toggleLight" />
       </div>
       <div v-if="lightOn">
         <LabSlider label="Brightness" v-model="lightLevel" :min="0" :max="100" :step="5" :disabled="readOnly" />

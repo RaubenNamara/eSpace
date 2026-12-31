@@ -2,7 +2,7 @@
   <div>
     <!-- Header -->
     <div class="flex items-center gap-2 mb-1">
-      <div class="hidden sm:flex w-7 h-7 rounded-lg bg-emerald-600 items-center justify-center flex-shrink-0">
+      <div class="hidden sm:flex w-7 h-7 rounded-lg bg-indigo-600 items-center justify-center flex-shrink-0">
         <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
         </svg>
@@ -48,7 +48,7 @@
           :key="card.key"
           type="button"
           class="text-center sm:text-left bg-white dark:bg-gray-800 rounded-xl border shadow-sm px-2 py-2 sm:px-3 sm:py-2.5 flex flex-col sm:flex-row items-center gap-1 sm:gap-2.5 transition-all hover:-translate-y-0.5 min-w-0"
-          :class="view === card.key ? card.selected : 'border-gray-200 dark:border-gray-700 opacity-40 blur-[1px] hover:opacity-100 hover:blur-0'"
+          :class="view === card.key ? card.selected : 'border-gray-200 dark:border-gray-700 opacity-70 sm:opacity-40 sm:blur-[1px] hover:opacity-100 hover:blur-0'"
           :aria-pressed="view === card.key"
           @click="setView(card.key)"
         >
@@ -94,7 +94,7 @@
               type="button"
               :tabindex="copy === 2 ? -1 : undefined"
               class="flex-shrink-0 w-44 text-left bg-white dark:bg-gray-800 rounded-xl border p-3 transition-all hover:-translate-y-0.5"
-              :class="subject.id === activeSubjectId ? VIEW_SELECTED[view] : 'border-gray-200 dark:border-gray-700 opacity-40 blur-[1px] hover:opacity-100 hover:blur-0'"
+              :class="subject.id === activeSubjectId ? VIEW_SELECTED[view] : 'border-gray-200 dark:border-gray-700 opacity-70 sm:opacity-40 sm:blur-[1px] hover:opacity-100 hover:blur-0'"
               @click="selectSubject(subject.id)"
             >
               <div class="flex items-center gap-3">
@@ -129,7 +129,7 @@
             </button>
           </div>
           <label class="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300 cursor-pointer select-none">
-            <input v-model="onlyToDo" type="checkbox" class="w-3.5 h-3.5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500">
+            <input v-model="onlyToDo" type="checkbox" class="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
             Only what needs attention
           </label>
         </div>
@@ -152,7 +152,7 @@
               </ProgressRing>
             </div>
 
-            <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/30">
+            <div class="clay-card">
               <button type="button" class="w-full text-left p-3 sm:p-4 flex items-start gap-3" @click="toggle(topic.id)">
                 <div class="min-w-0 flex-1">
                   <p v-if="topic.theme" class="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 truncate">{{ topic.theme }}<template v-if="activeTerm === 'all' && topic.term_name"> · {{ topic.term_name }}</template></p>
@@ -211,7 +211,7 @@
                   </li>
                 </ul>
                 <div v-if="topic.enote || (topic.aoi && topicAction(topic)) || topic.practice.length" class="flex flex-wrap gap-2 mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
-                  <RouterLink v-if="topic.enote" :to="`/student/enotes/${topic.enote.id}`" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white hover:bg-violet-700">
+                  <RouterLink v-if="topic.enote" :to="`/student/enotes/${topic.enote.id}`" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700">
                     {{ topic.enote.opened ? 'Read the notes again' : 'Read the notes' }}
                   </RouterLink>
                   <RouterLink v-if="topic.aoi && topicAction(topic)" :to="topicAction(topic)!.to" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700">
@@ -240,7 +240,7 @@
               </ProgressRing>
             </div>
 
-            <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/30">
+            <div class="clay-card">
               <button type="button" class="w-full text-left p-3 sm:p-4 flex items-start gap-3" @click="toggle(topic.id)">
                 <div class="min-w-0 flex-1">
                   <p v-if="topic.theme" class="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 truncate">{{ topic.theme }}<template v-if="activeTerm === 'all' && topic.term_name"> · {{ topic.term_name }}</template></p>
@@ -311,13 +311,13 @@
                   <div class="flex gap-1 mb-1.5">
                     <span v-for="o in topic.outcomes" :key="o.id" class="h-1.5 flex-1 max-w-[42px] rounded-full" :class="statusStyle(o.status).bar" :title="o.text"></span>
                   </div>
-                  <button type="button" class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline" @click="showOutcomesOf(topic.id)">
+                  <button type="button" class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline" @click="showOutcomesOf(topic.id)">
                     See the {{ topic.outcomes.length }} {{ topic.outcomes.length === 1 ? 'outcome' : 'outcomes' }} ({{ topic.summary.achieved }} achieved) &rarr;
                   </button>
                 </div>
 
                 <div v-if="topic.enote || topic.practice.length" class="flex flex-wrap gap-2 pt-3 border-t border-gray-200 dark:border-gray-700">
-                  <RouterLink v-if="topic.enote" :to="`/student/enotes/${topic.enote.id}`" class="inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white hover:bg-violet-700">
+                  <RouterLink v-if="topic.enote" :to="`/student/enotes/${topic.enote.id}`" class="inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700">
                     {{ topic.enote.opened ? 'Read the notes again' : 'Read the notes' }}
                   </RouterLink>
                   <RouterLink v-for="item in topic.practice" :key="'p' + item.id" :to="`/student/itembank?open=${item.id}`" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-200 dark:border-amber-800">
@@ -344,7 +344,7 @@
               </ProgressRing>
             </div>
 
-            <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/30">
+            <div class="clay-card">
               <button type="button" class="w-full text-left p-3 sm:p-4 flex items-start gap-3" @click="toggleConstruct(c.id)">
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-1.5 mb-1">
@@ -557,11 +557,11 @@ const setView = (v: View) => {
   view.value = v
   router.replace({ query: { ...route.query, view: v === 'outcomes' ? undefined : v } })
 }
-const VIEW_COLOR: Record<View, string> = { outcomes: '#059669', competencies: '#7c3aed', constructs: '#d97706' }
+const VIEW_COLOR: Record<View, string> = { outcomes: '#1b3fa0', competencies: '#1b3fa0', constructs: '#1b3fa0' }
 const VIEW_SELECTED: Record<View, string> = {
-  outcomes: 'border-emerald-400 ring-2 ring-emerald-200 dark:ring-emerald-900',
-  competencies: 'border-violet-400 ring-2 ring-violet-200 dark:ring-violet-900',
-  constructs: 'border-amber-400 ring-2 ring-amber-200 dark:ring-amber-900'
+  outcomes: 'border-indigo-500 ring-2 ring-indigo-200 dark:ring-indigo-800',
+  competencies: 'border-indigo-500 ring-2 ring-indigo-200 dark:ring-indigo-800',
+  constructs: 'border-indigo-500 ring-2 ring-indigo-200 dark:ring-indigo-800'
 }
 const VIEW_UNIT: Record<View, string> = { outcomes: 'outcomes', competencies: 'competencies', constructs: 'constructs' }
 const viewColor = computed(() => VIEW_COLOR[view.value])
@@ -579,9 +579,9 @@ const viewCards = computed(() => {
   const d = data.value
   if (!d) return []
   return [
-    { key: 'outcomes' as View, title: 'Outcomes achieved', noun: 'learning outcomes', percent: d.overall.percent, achieved: d.overall.achieved, total: d.overall.outcomes, color: '#1b3fa0', accent: 'text-emerald-700 dark:text-emerald-300 font-semibold', selected: 'border-emerald-400 ring-2 ring-emerald-200 dark:ring-emerald-900' },
-    { key: 'competencies' as View, title: 'Competencies achieved', noun: 'topic competencies', percent: d.competencies.percent, achieved: d.competencies.achieved, total: d.competencies.competencies, color: '#1f2937', accent: 'text-violet-700 dark:text-violet-300 font-semibold', selected: VIEW_SELECTED.competencies },
-    { key: 'constructs' as View, title: 'Constructs achieved', noun: 'Elements of Construct', percent: d.constructs.percent, achieved: d.constructs.achieved, total: d.constructs.constructs, color: '#d97706', accent: 'text-amber-700 dark:text-amber-300 font-semibold', selected: VIEW_SELECTED.constructs }
+    { key: 'outcomes' as View, title: 'Outcomes achieved', noun: 'learning outcomes', percent: d.overall.percent, achieved: d.overall.achieved, total: d.overall.outcomes, color: '#1b3fa0', accent: 'text-indigo-700 dark:text-indigo-300 font-semibold', selected: VIEW_SELECTED.outcomes },
+    { key: 'competencies' as View, title: 'Competencies achieved', noun: 'topic competencies', percent: d.competencies.percent, achieved: d.competencies.achieved, total: d.competencies.competencies, color: '#1b3fa0', accent: 'text-indigo-700 dark:text-indigo-300 font-semibold', selected: VIEW_SELECTED.competencies },
+    { key: 'constructs' as View, title: 'Constructs achieved', noun: 'Elements of Construct', percent: d.constructs.percent, achieved: d.constructs.achieved, total: d.constructs.constructs, color: '#1b3fa0', accent: 'text-indigo-700 dark:text-indigo-300 font-semibold', selected: VIEW_SELECTED.constructs }
   ]
 })
 

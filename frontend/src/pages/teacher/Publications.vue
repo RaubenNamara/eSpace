@@ -12,7 +12,7 @@
       <template #filters>
         <div class="flex flex-col md:flex-row gap-2">
           <input v-model="search" type="search" placeholder="Search title or author" class="w-full md:w-60 px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
-          <select v-model="statusFilter" class="w-full md:w-40 px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white">
+          <select v-model="statusFilter" aria-label="Status" class="w-full md:w-40 px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white">
             <option value="">All</option>
             <option value="published">Published</option>
             <option value="draft">Drafts</option>

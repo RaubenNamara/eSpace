@@ -121,7 +121,7 @@
       </div>
       <p class="text-gray-700 dark:text-gray-200"><span class="font-semibold">What it does: </span>{{ info.fn }}</p>
       <p class="mt-1 text-gray-600 dark:text-gray-300"><span class="font-semibold">In the living frog: </span>{{ info.life }}</p>
-      <button v-if="closeUpKey" type="button" class="mt-2 w-full px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-[12px] font-semibold hover:bg-emerald-700" @click="closeUpOrgan = closeUpKey">
+      <button v-if="closeUpKey" type="button" class="mt-2 w-full px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-[12px] font-semibold hover:bg-indigo-700" @click="closeUpOrgan = closeUpKey">
         &#x1F50D; Close-up{{ closeUpKey === 'heart' ? ': heartbeat and blood flow' : '' }}
       </button>
     </div>

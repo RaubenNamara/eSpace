@@ -1316,13 +1316,25 @@ class VirtualLabService
         );
         $stmt->execute(['id' => $attemptId]);
         $row = $stmt->fetch();
-        if (!$row) {
-            return null;
+        return $row ? self::mayMark($row, $teacherId, $departmentId) : null;
+    }
+
+    /** The same rule for a whole published practical: who may see the learners' attempts at it */
+    public function teacherCanMarkAssignment(int $assignmentId, int $teacherId, ?int $departmentId): bool
+    {
+        $stmt = $this->getDb()->prepare('SELECT teacher_id, department_id FROM virtual_lab_assignments WHERE id = ?');
+        $stmt->execute([$assignmentId]);
+        $row = $stmt->fetch();
+        return $row && self::mayMark($row, $teacherId, $departmentId);
+    }
+
+    /** @param array{teacher_id: int|string|null, department_id: int|string|null} $assignment */
+    public static function mayMark(array $assignment, int $teacherId, ?int $departmentId): bool
+    {
+        if ($assignment['teacher_id'] !== null) {
+            return (int) $assignment['teacher_id'] === $teacherId;
         }
-        if ($row['teacher_id'] !== null) {
-            return (int) $row['teacher_id'] === $teacherId;
-        }
-        return $departmentId !== null && (int) $row['department_id'] === $departmentId;
+        return $departmentId !== null && (int) $assignment['department_id'] === $departmentId;
     }
 
     public function attemptBelongsToStudent(int $attemptId, int $studentId): bool

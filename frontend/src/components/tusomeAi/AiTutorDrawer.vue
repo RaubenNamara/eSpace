@@ -12,6 +12,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { sendTusomeAiTheme, tusomeAiName, tusomeAiOrigin, tusomeAiSide } from '@/utils/tusomeAi'
 import { useThemeStore } from '@/stores/theme'
+import AiNotAnswering from './AiNotAnswering.vue'
 
 export interface TutorRequest {
   // listen: read the page aloud as written, without explaining it
@@ -41,7 +42,29 @@ function explain(req: TutorRequest) {
   open.value = true
   started.value = true
   if (ready.value) send(req)
-  else pending = req // sent when the tutor says it is ready
+  else {
+    pending = req // sent when the tutor says it is ready
+    waitForTutor()
+  }
+}
+
+// No answer from Tusome AI: say so, with Try again and Close. The panel's own close button is inside
+// the frame, so without this a phone (the panel fills the screen) had no way back to the page.
+const silent = ref(false)
+const attempt = ref(0)
+let silentTimer = 0
+function waitForTutor() {
+  clearTimeout(silentTimer)
+  silent.value = false
+  silentTimer = window.setTimeout(() => (silent.value = !ready.value), 20000)
+}
+function tryAgain() {
+  attempt.value++
+  waitForTutor()
+}
+function closePanel() {
+  open.value = false
+  pending = null
 }
 
 // The panel follows Tusome's light or dark theme, now and when it is switched.
@@ -55,6 +78,8 @@ function onMessage(e: MessageEvent) {
   if (!d || d.source !== 'tusome-ai') return
   if (d.type === 'ready') {
     ready.value = true
+    silent.value = false
+    clearTimeout(silentTimer)
     sendTusomeAiTheme(frame.value, themeStore.isDarkMode)
     if (pending) {
       send(pending)
@@ -73,6 +98,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('message', onMessage)
   clearTimeout(preloadTimer)
+  clearTimeout(silentTimer)
 })
 
 defineExpose({ explain, close: () => (open.value = false) })
@@ -97,8 +123,19 @@ defineExpose({ explain, close: () => (open.value = false) })
       <span class="w-4 h-4 rounded-full border-2 border-indigo-200 border-t-indigo-600 animate-spin" aria-hidden="true"></span>
       Opening {{ name }}...
     </div>
+    <AiNotAnswering v-if="silent && !ready" :name="name" closable @retry="tryAgain" @close="closePanel" />
+    <button
+      v-if="!ready"
+      type="button"
+      class="absolute top-3 right-3 z-20 w-10 h-10 rounded-xl flex items-center justify-center text-gray-600 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+      :aria-label="`Close ${name}`"
+      @click="closePanel"
+    >
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
     <iframe
       ref="frame"
+      :key="attempt"
       :src="frameSrc"
       :title="name"
       class="block w-full h-full border-0"

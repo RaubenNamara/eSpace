@@ -146,8 +146,8 @@ class AssignmentController extends Controller
 
             $this->success($assignments, 'Assignments retrieved successfully');
         } catch (\Exception $e) {
-            error_log("Failed to fetch assignments: " . $e->getMessage());
-            $this->error('Failed to fetch assignments: ' . $e->getMessage(), 500);
+            error_log("Failed to fetch assessments: " . $e->getMessage());
+            $this->error('Failed to fetch assessments: ' . $e->getMessage(), 500);
         }
     }
 
@@ -253,7 +253,7 @@ class AssignmentController extends Controller
             $assignment = $stmt->fetch();
 
             if (!$assignment) {
-                $this->notFound('Assignment not found or access denied');
+                $this->notFound('Assessment not found or access denied');
                 return;
             }
             // the admin's "opened but not handed in" list
@@ -604,7 +604,7 @@ class AssignmentController extends Controller
 
             if (!$assignment) {
                 $this->pdo->rollBack();
-                $this->notFound('Assignment not found');
+                $this->notFound('Assessment not found');
                 return;
             }
 
@@ -1167,7 +1167,7 @@ class AssignmentController extends Controller
             $stmt->execute(['assignment_id' => $assignmentId, 'student_id' => $studentId, 'student_id_te' => $studentId]);
             if (!$stmt->fetch()) {
                 $this->pdo->rollBack();
-                $this->notFound('Assignment not found or access denied');
+                $this->notFound('Assessment not found or access denied');
                 return;
             }
 
@@ -1373,7 +1373,7 @@ class AssignmentController extends Controller
         $stmt->execute(['assignment_id' => $assignmentId, 'student_id' => $studentId, 'student_id_te' => $studentId]);
         if (!$stmt->fetch()) {
             $this->pdo->rollBack();
-            $this->notFound('Assignment not found or access denied');
+            $this->notFound('Assessment not found or access denied');
             return null;
         }
 

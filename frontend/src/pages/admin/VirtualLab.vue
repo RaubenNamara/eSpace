@@ -49,7 +49,7 @@
           </button>
         </div>
 
-        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-3">By subject</h2>
+        <h2 v-if="analytics.by_category?.length" class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-3">By subject</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <button
             v-for="c in analytics.by_category"
@@ -84,7 +84,7 @@
           <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
           <input v-model="search" type="text" placeholder="Search by title or topic..." class="input-field w-full pl-9 text-sm">
         </div>
-        <select v-model="expFilters.category" class="input-field text-sm w-auto">
+        <select aria-label="Filter by subjects" v-model="expFilters.category" class="input-field text-sm w-auto">
           <option value="">All subjects</option>
           <option v-for="(label, key) in CATEGORY_LABELS" :key="key" :value="key">{{ label }}</option>
         </select>
@@ -97,7 +97,7 @@
             :class="sourceFilter === o.key ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
           >{{ o.label }}</button>
         </div>
-        <select v-if="!isHod" v-model="expFilters.status" class="input-field text-sm w-auto">
+        <select aria-label="Filter by statuses" v-if="!isHod" v-model="expFilters.status" class="input-field text-sm w-auto">
           <option value="">All statuses</option>
           <option value="draft">Draft</option>
           <option value="published">Published</option>
@@ -114,8 +114,8 @@
       </div>
 
       <BulkActionBar :count="selected.size" @clear="selected.clear()">
-        <button v-if="selectedLibrary.length" @click="openShareMany" class="px-2.5 py-1 min-h-[32px] text-xs font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-700" :title="`Share ${selectedLibrary.length} library ${selectedLibrary.length === 1 ? 'experiment' : 'experiments'} with departments`">Share with departments</button>
-        <button v-if="selectedLibrary.length" @click="openPublishMany" class="px-2.5 py-1 min-h-[32px] text-xs font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700" :title="`Publish ${selectedLibrary.length} library ${selectedLibrary.length === 1 ? 'experiment' : 'experiments'} to classes`">Publish to classes</button>
+        <button v-if="selectedLibrary.length" @click="openShareMany" class="px-2.5 py-1 min-h-[32px] text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700" :title="`Share ${selectedLibrary.length} library ${selectedLibrary.length === 1 ? 'experiment' : 'experiments'} with departments`">Share with departments</button>
+        <button v-if="selectedLibrary.length" @click="openPublishMany" class="px-2.5 py-1 min-h-[32px] text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700" :title="`Publish ${selectedLibrary.length} library ${selectedLibrary.length === 1 ? 'experiment' : 'experiments'} to classes`">Publish to classes</button>
         <button @click="setStatusMany('disabled')" class="px-2.5 py-1 min-h-[32px] text-xs font-medium rounded-lg bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">Hide from students</button>
         <button @click="deleteMany" class="px-2.5 py-1 min-h-[32px] text-xs font-medium rounded-lg bg-red-600 text-white hover:bg-red-700">Delete</button>
       </BulkActionBar>
@@ -226,7 +226,7 @@
                   <button
                     v-if="e.is_template && !isHod"
                     @click="openShare(e)"
-                    class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-700"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
                     title="Choose which departments' teachers can use and publish this experiment"
                   >
                     <AppIcon name="users" class="w-3.5 h-3.5" /> Departments
@@ -234,7 +234,7 @@
                   <button
                     v-if="e.is_template"
                     @click="openPublish(e)"
-                    class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
                     title="Publish straight to a class of a department, so its students can do it"
                   >
                     <AppIcon name="send" class="w-3.5 h-3.5" /> Publish to class
@@ -273,7 +273,7 @@
           <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
           <input v-model="pubSearch" type="text" placeholder="Search an experiment or a class..." class="input-field w-full pl-9 text-sm">
         </div>
-        <select v-if="!isHod" v-model.number="pubDept" class="input-field text-sm w-auto">
+        <select aria-label="Filter by departments" v-if="!isHod" v-model.number="pubDept" class="input-field text-sm w-auto">
           <option :value="0">All departments</option>
           <option v-for="d in pubDeptOptions" :key="d.id" :value="d.id">{{ d.name }}</option>
         </select>
@@ -291,7 +291,7 @@
       <div v-else class="space-y-5">
         <section v-for="d in placementGroups" :key="d.key" class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
           <header class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-            <span class="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center flex-shrink-0"><AppIcon name="users" class="w-4 h-4" /></span>
+            <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center flex-shrink-0"><AppIcon name="users" class="w-4 h-4" /></span>
             <div class="min-w-0 flex-1">
               <h2 class="font-bold text-gray-900 dark:text-white leading-tight">{{ d.name }}</h2>
               <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ d.classCount }} {{ d.classCount === 1 ? 'class' : 'classes' }} &middot; {{ d.experimentCount }} {{ d.experimentCount === 1 ? 'experiment' : 'experiments' }}</p>
@@ -300,7 +300,7 @@
               v-if="d.id"
               type="button"
               @click="openPick({ department_id: d.id, department_name: d.name, label: d.name })"
-              class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
               title="Publish more experiments to classes of this department"
             ><AppIcon name="send" class="w-3.5 h-3.5" /> Publish more here</button>
           </header>
@@ -427,7 +427,7 @@
         </div>
         <div class="px-5 py-3 border-t border-gray-100 dark:border-gray-700 flex justify-end gap-2">
           <button @click="shareTarget = null" class="px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300">Cancel</button>
-          <button @click="saveShare" :disabled="savingShare" class="px-4 py-2 text-sm font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50">{{ savingShare ? 'Saving...' : 'Save' }}</button>
+          <button @click="saveShare" :disabled="savingShare" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">{{ savingShare ? 'Saving...' : 'Save' }}</button>
         </div>
       </div>
     </div>
@@ -457,7 +457,7 @@
         </div>
         <div class="px-5 py-3 border-t border-gray-100 dark:border-gray-700 flex justify-end gap-2">
           <button @click="shareMany = []" class="px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300">Cancel</button>
-          <button @click="saveShareMany" :disabled="savingShare || !shareManySelection.size" class="px-4 py-2 text-sm font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50">{{ savingShare ? 'Sharing...' : 'Share' }}</button>
+          <button @click="saveShareMany" :disabled="savingShare || !shareManySelection.size" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">{{ savingShare ? 'Sharing...' : 'Share' }}</button>
         </div>
       </div>
     </div>
@@ -490,7 +490,7 @@
         <div class="px-5 py-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-end gap-2">
           <span v-if="pickSelection.size" class="mr-auto text-xs font-semibold text-violet-600 dark:text-violet-400">{{ pickSelection.size }} selected</span>
           <button @click="pickFor = null" class="px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300">Cancel</button>
-          <button @click="pickNext" :disabled="!pickSelection.size" class="px-4 py-2 text-sm font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50">Next</button>
+          <button @click="pickNext" :disabled="!pickSelection.size" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">Next</button>
         </div>
       </div>
     </div>
@@ -521,7 +521,7 @@
                 type="button"
                 @click="toggleDept(d.id)"
                 class="px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors"
-                :class="publishDepts.has(d.id) ? 'bg-violet-600 border-violet-600 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'"
+                :class="publishDepts.has(d.id) ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'"
                 :aria-pressed="publishDepts.has(d.id)"
               >{{ d.name }}</button>
             </div>
@@ -551,7 +551,7 @@
               </div>
             </div>
           </div>
-          <p v-if="chosenDepts.length" class="text-[11px] text-gray-400">"All streams" publishes to the whole class level as one assignment, including any stream added to it later. It stays with the class across every term, and a class that already has an experiment is not given it again.</p>
+          <p v-if="chosenDepts.length" class="text-[11px] text-gray-400">"All streams" publishes to the whole class level as one assessment, including any stream added to it later. It stays with the class across every term, and a class that already has an experiment is not given it again.</p>
           <div class="grid grid-cols-2 gap-3">
             <label class="block">
               <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">Due date <span class="font-normal text-gray-400">(optional)</span></span>
@@ -565,7 +565,7 @@
         </div>
         <div class="px-5 py-3 border-t border-gray-100 dark:border-gray-700 flex justify-end gap-2">
           <button @click="publishTarget = null" class="px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300">Cancel</button>
-          <button @click="savePublish" :disabled="!canPublish || publishing" class="px-4 py-2 text-sm font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50">{{ publishing ? 'Publishing...' : 'Publish' }}</button>
+          <button @click="savePublish" :disabled="!canPublish || publishing" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">{{ publishing ? 'Publishing...' : 'Publish' }}</button>
         </div>
       </div>
     </div>

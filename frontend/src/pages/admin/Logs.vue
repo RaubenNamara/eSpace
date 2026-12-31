@@ -19,7 +19,7 @@
               @input="debouncedSearch"
             >
           </div>
-          <select
+          <select aria-label="Filter by roles"
             v-model="roleFilter"
             class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white"
             @change="fetchLogs(1)"
@@ -79,7 +79,7 @@
               <template v-for="d in days" :key="keyOf(d)">
                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors duration-150">
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="text-sm font-semibold text-gray-900 dark:text-white">{{ d.full_name || d.username }}</div>
+                    <div class="text-sm font-semibold text-gray-900 dark:text-white">{{ d.full_name || d.username || 'Name not kept' }}</div>
                     <div v-if="d.full_name" class="text-xs text-gray-500 dark:text-gray-400">{{ d.username }}</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">

@@ -69,7 +69,7 @@
 
       <!-- Phone: a card per record -->
       <ul class="md:hidden divide-y divide-gray-100 dark:divide-gray-700">
-        <li v-for="row in pageRows" :key="keyOf(row)" class="px-3 py-2.5" :class="rowClickable ? 'cursor-pointer active:bg-gray-50 dark:active:bg-gray-700/40' : ''" @click="rowClickable && $emit('row-click', row)">
+        <li v-for="row in pageRows" :key="keyOf(row)" class="data-card px-3 py-2.5" :class="rowClickable ? 'cursor-pointer active:bg-gray-50 dark:active:bg-gray-700/40' : ''" @click="rowClickable && $emit('row-click', row)">
           <div v-if="titleCol" class="text-sm font-semibold text-gray-900 dark:text-white leading-snug">
             <slot :name="`cell-${titleCol.key}`" :row="row" :value="valueOf(row, titleCol.key)">{{ display(row, titleCol.key) }}</slot>
           </div>
@@ -85,7 +85,7 @@
               </dd>
             </div>
           </dl>
-          <div v-if="$slots.actions" class="mt-2 flex flex-wrap items-center gap-1.5" @click.stop>
+          <div v-if="$slots.actions" class="data-card-actions mt-2 flex flex-wrap items-center gap-1.5" @click.stop>
             <slot name="actions" :row="row" />
           </div>
         </li>

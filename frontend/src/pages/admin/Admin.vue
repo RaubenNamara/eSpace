@@ -27,7 +27,7 @@
             <p class="font-semibold text-gray-900 dark:text-white">Success!</p>
             <p class="text-sm text-gray-600 dark:text-gray-400">{{ successMessage }}</p>
           </div>
-          <button
+          <button aria-label="Close"
             @click="successMessage = ''"
             class="flex-shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
           >
@@ -208,7 +208,7 @@
             <div class="space-y-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Username</label>
-                <input
+                <input aria-label="Username"
                   v-model="formData.username"
                   type="text"
                   required
@@ -217,7 +217,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
-                <input
+                <input aria-label="Email"
                   v-model="formData.email"
                   type="email"
                   required
@@ -226,7 +226,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Password</label>
-                <input
+                <input aria-label="Password"
                   v-model="formData.password"
                   type="password"
                   required
@@ -236,7 +236,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role</label>
-                <select
+                <select aria-label="Role"
                   v-model="formData.role"
                   required
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -280,7 +280,7 @@
             <div class="space-y-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Username</label>
-                <input
+                <input aria-label="Username"
                   v-model="editFormData.username"
                   type="text"
                   required
@@ -289,7 +289,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
-                <input
+                <input aria-label="Email"
                   v-model="editFormData.email"
                   type="email"
                   required
@@ -298,7 +298,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role</label>
-                <select
+                <select aria-label="Role"
                   v-model="editFormData.role"
                   required
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"

@@ -18,7 +18,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6 1.5-4.5A8 8 0 1 1 8.5 19.4L4 20Z" />
             </svg>
           </span>
-          <h2 id="login-help-title" class="mt-4 text-lg font-semibold text-slate-900 dark:text-white">Can't sign in?</h2>
+          <h2 id="login-help-title" class="mt-4 text-lg font-semibold text-slate-900 dark:text-white">{{ message ? 'Forgot your password?' : "Can't sign in?" }}</h2>
           <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Write to your school's super admin. They'll reset your password or fix your account and get back to you.</p>
         </div>
 
@@ -80,10 +80,10 @@
 import { reactive, ref } from 'vue'
 import axios from 'axios'
 
-const props = defineProps<{ login?: string }>()
+const props = defineProps<{ login?: string; message?: string }>()
 defineEmits<{ (e: 'close'): void }>()
 
-const form = reactive({ name: '', login: props.login || '', contact: '', message: '', website: '' })
+const form = reactive({ name: '', login: props.login || '', contact: '', message: props.message || '', website: '' })
 const sending = ref(false)
 const sent = ref(false)
 const error = ref('')

@@ -32,7 +32,7 @@
           </span>
           <span class="min-w-0">
             <span class="block font-semibold text-gray-900 dark:text-white truncate">{{ row.name }}</span>
-            <span class="block text-xs text-gray-500 dark:text-gray-400 truncate">{{ row.email || '@' + row.username }}</span>
+            <span class="block text-xs text-gray-500 dark:text-gray-400 truncate">{{ row.email || (row.username ? '@' + row.username : 'No email or username yet') }}</span>
           </span>
         </div>
       </template>

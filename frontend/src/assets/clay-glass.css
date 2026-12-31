@@ -204,8 +204,9 @@ html.dark .look-clay aside.app-frame-sidebar {
 }
 
 /* tables inside cards: a faint header instead of solid white */
-.look-clay table thead tr { background: rgba(250, 245, 232, 0.6); }
-html.dark .look-clay table thead tr { background: rgba(255, 255, 255, 0.04); }
+/* (a heading row with a colour of its own, such as the report card's blue one, keeps it) */
+.look-clay table thead tr:not([class*="bg-"]) { background: rgba(250, 245, 232, 0.6); }
+html.dark .look-clay table thead tr:not([class*="bg-"]) { background: rgba(255, 255, 255, 0.04); }
 
 @media (prefers-reduced-motion: reduce) {
   .look-clay::before { animation: none; }
@@ -232,6 +233,9 @@ html.dark .look-clay table thead tr { background: rgba(255, 255, 255, 0.04); }
 .app-look {
   --tc-clay: linear-gradient(150deg, #ffffff 0%, #f4f6fc 55%, #e8edf8 100%);
   --tc-line: rgba(255, 255, 255, 0.85);
+  --tc-well: rgba(255, 255, 255, 0.55);
+  --tc-well-line: rgba(23, 42, 89, 0.08);
+  --tc-shadow-note: 0 8px 18px -14px rgba(23, 42, 89, 0.4), inset 0 2px 3px rgba(255, 255, 255, 0.8), inset 0 -3px 6px rgba(23, 42, 89, 0.05);
   --tc-shadow:
     0 10px 22px -12px rgba(23, 42, 89, 0.36),
     0 2px 4px rgba(23, 42, 89, 0.06),
@@ -251,14 +255,19 @@ html.dark .look-clay table thead tr { background: rgba(255, 255, 255, 0.04); }
 html.dark .app-look {
   --tc-clay: linear-gradient(150deg, #2a3a5d 0%, #212f4d 55%, #1a263f 100%);
   --tc-line: rgba(255, 255, 255, 0.06);
+  --tc-well: rgba(8, 14, 30, 0.32);
+  --tc-well-line: rgba(255, 255, 255, 0.06);
+  --tc-shadow-note: 0 8px 18px -14px rgba(0, 0, 0, 0.8), inset 0 1px 2px rgba(255, 255, 255, 0.07);
   --tc-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.75), inset 0 2px 4px rgba(255, 255, 255, 0.08), inset 0 -4px 8px rgba(0, 0, 0, 0.3);
   --tc-shadow-hover: 0 22px 34px -16px rgba(0, 0, 0, 0.85), inset 0 2px 4px rgba(255, 255, 255, 0.1), inset 0 -4px 8px rgba(0, 0, 0, 0.3);
   --tc-shadow-press: 0 3px 8px -6px rgba(0, 0, 0, 0.7), inset 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 -1px 2px rgba(255, 255, 255, 0.06);
 }
 
 /* the surface: every card, panel and tile */
-.app-look :is(.card, .dash-box, .sd-card, .usage-card, .stat-card:not(.stat-card-on), .dash-chip:not(.dash-chip-alert)),
-.app-look :is(div, section, article, ul, ol, li, form, details, a, label, button).bg-white.border:is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]),
+/* (.clay-card is for a page's own panels; an "nothing here yet" box with a dashed edge is a card too) */
+.app-look :is(.card, .clay-card, .dash-box, .sd-card, .usage-card, .stat-card:not(.stat-card-on), .dash-chip:not(.dash-chip-alert)),
+.app-look :is(div, section, p).border-dashed.text-center:is(.rounded-lg, .rounded-xl, .rounded-2xl):not(.border-2, .cursor-pointer),
+.app-look :is(div, section, article, aside, fieldset, ul, ol, li, form, details, a, label, button).bg-white.border:is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]),
 .app-look :is(div, section, article, ul, ol, li, a).bg-white:is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.shadow, .shadow-sm, .shadow-md),
 html.dark .app-look :is(div, section, article, ul, ol, li, a, button).dark\:bg-gray-800:is(.rounded-xl, .rounded-2xl):is(.border, .shadow, .shadow-sm) {
   background-color: transparent !important;
@@ -267,7 +276,21 @@ html.dark .app-look :is(div, section, article, ul, ol, li, a, button).dark\:bg-g
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tc-shadow) !important;
   transition: transform 0.28s var(--tc-ease), box-shadow 0.22s ease, background 0.2s ease;
 }
-.app-look :is(.card, .dash-box, .sd-card, .usage-card) { border-radius: 1.15rem; }
+.app-look :is(.card, .clay-card, .dash-box, .sd-card, .usage-card) { border-radius: 1.15rem; }
+.clay-card { border-width: 1px; border-style: solid; }
+.app-look :is(div, section, p).border-dashed.text-center:is(.rounded-lg, .rounded-xl, .rounded-2xl):not(.border-2, .cursor-pointer) { border-style: solid; }
+/* a small box inside a card: pressed into it, so it does not compete with the card around it */
+.app-look .clay-well {
+  border: 1px solid var(--tc-well-line);
+  border-radius: 0.9rem;
+  background: var(--tc-well);
+  box-shadow: inset 0 2px 5px rgba(23, 42, 89, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.7);
+}
+html.dark .app-look .clay-well { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.04); }
+/* coloured notes (an amber warning, a green "well done", a blue tip): clay of that colour */
+.app-look main :is(div, section, p, aside).border:is(.rounded-xl, .rounded-2xl):is([class*="border-amber-"], [class*="border-emerald-"], [class*="border-indigo-"], [class*="border-rose-"], [class*="border-red-"]):is([class*="bg-amber-50"], [class*="bg-emerald-50"], [class*="bg-indigo-50"], [class*="bg-rose-50"], [class*="bg-red-50"]) {
+  box-shadow: var(--tc-shadow-note);
+}
 /* big panels: a deeper shadow under the pointer, no movement */
 .app-look :is(.card, .dash-box, .sd-card, .usage-card):hover,
 .app-look :is(div, section, article, ul, ol, li, form, details).bg-white.border:is(.rounded-xl, .rounded-2xl):is([class*="border-gray-"], [class*="border-slate-"]):hover {
@@ -330,4 +353,13 @@ html.dark .app-look :is(div, section, article, ul, ol, li, a, button).dark\:bg-g
 }
 @media (prefers-reduced-motion: reduce) {
   .app-look main :is(a, button):is(.rounded-xl, .rounded-2xl):hover { transform: none !important; }
+}
+
+/* on paper: plain white boxes with a thin line, no shading */
+@media print {
+  .app-look :is(.card, .clay-card, .clay-well, .stat-card) {
+    background: #fff !important;
+    border-color: #d1d5db !important;
+    box-shadow: none !important;
+  }
 }

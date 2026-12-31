@@ -2,7 +2,7 @@
   <div class="w-full">
     <PageHeader title="Videos" :description="COPY[contentRole]" icon="video" accent="violet" :active-filters="activeFilterCount">
       <template #actions>
-        <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold bg-amber-700 text-white hover:bg-amber-800 shadow-sm shadow-amber-700/20" @click="openCreateModal">
+        <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm shadow-indigo-700/20" @click="openCreateModal">
           <AppIcon name="upload" class="w-4 h-4" />
           <span class="hidden sm:inline">Upload video</span><span class="sm:hidden">Upload</span>
         </button>
@@ -10,7 +10,7 @@
       <template #filters>
         <div class="relative">
           <svg class="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"></path></svg>
-          <input v-model="search" type="search" placeholder="Search videos" class="w-full md:w-48 pl-8 pr-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+          <input v-model="search" type="search" placeholder="Search videos" class="w-full md:w-48 pl-8 pr-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
         </div>
         <PickerDropdown v-if="contentRole === 'admin'" v-model="departmentFilter" label="Department" :options="departmentOptions" align="right" />
         <PickerDropdown v-model="subjectFilter" label="Subject" :options="subjectOptions" align="right" />
@@ -25,7 +25,7 @@
     <Skeleton v-if="loading && !videos.length" variant="cards" :count="8" />
 
     <EmptyState v-else-if="!videos.length" icon="video" tone="violet" title="No videos yet" message="Upload a short lesson, a practical demo or a revision clip - students can watch it any time, even save it for offline.">
-      <button type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-amber-700 text-white hover:bg-amber-800" @click="openCreateModal">Upload your first video</button>
+      <button type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700" @click="openCreateModal">Upload your first video</button>
     </EmptyState>
 
     <template v-else>
@@ -38,11 +38,11 @@
           class="flex-shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all"
           :class="activeClassName === g.name
             ? 'vid-tab-on shadow-sm'
-            : 'text-stone-600 dark:text-stone-300 hover:text-amber-800 dark:hover:text-amber-300'"
+            : 'text-stone-600 dark:text-stone-300 hover:text-indigo-800 dark:hover:text-indigo-300'"
           @click="activeClassName = g.name"
         >
           {{ g.label }}
-          <span class="min-w-[1.4rem] px-1.5 rounded-full text-[11px] font-bold" :class="activeClassName === g.name ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200' : 'bg-stone-200/70 text-stone-600 dark:bg-gray-700 dark:text-gray-300'">{{ g.count }}</span>
+          <span class="min-w-[1.4rem] px-1.5 rounded-full text-[11px] font-bold" :class="activeClassName === g.name ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200' : 'bg-stone-200/70 text-stone-600 dark:bg-gray-700 dark:text-gray-300'">{{ g.count }}</span>
         </button>
       </nav>
 
@@ -51,7 +51,7 @@
           <input
             type="checkbox"
             :checked="bulk.allSelected(visibleIds)"
-            class="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-amber-700 focus:ring-amber-500"
+            class="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-indigo-700 focus:ring-indigo-500"
             @change="bulk.toggleAll(visibleIds)"
           >
           Select all
@@ -67,16 +67,16 @@
       </BulkActionBar>
 
       <EmptyState v-if="!activeClassSubjectShelves.length" compact icon="video" tone="gray" title="No videos match" message="Try another class, subject or status.">
-        <button type="button" class="text-sm font-semibold text-amber-700 dark:text-amber-300 hover:underline" @click="clearFilters">Clear filters</button>
+        <button type="button" class="text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:underline" @click="clearFilters">Clear filters</button>
       </EmptyState>
 
-      <section v-for="(shelf, i) in activeClassSubjectShelves" :key="shelf.name" class="vid-shelf mb-5 sm:mb-6 rounded-3xl p-3.5 sm:p-5">
+      <section v-for="(shelf, i) in activeClassSubjectShelves" :key="shelf.name" class="clay-card mb-5 sm:mb-6 p-3.5 sm:p-5">
         <div class="flex items-center gap-2.5 mb-3.5">
           <span class="w-8 h-8 rounded-xl flex items-center justify-center text-white shadow-sm" :class="sectionAccents[i % sectionAccents.length]">
             <AppIcon name="video" class="w-4 h-4" />
           </span>
           <h3 class="text-sm sm:text-base font-bold text-stone-800 dark:text-white">{{ shelf.name }}</h3>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{{ shelf.videos.length }} {{ shelf.videos.length === 1 ? 'video' : 'videos' }}</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200">{{ shelf.videos.length }} {{ shelf.videos.length === 1 ? 'video' : 'videos' }}</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-6">
           <VideoTile
@@ -105,17 +105,17 @@
               <button v-else-if="video.status === 'published'" type="button" class="mt-1.5 w-full text-left group/w" :title="'See who has watched'" @click="viewersFor = video">
                 <span class="flex items-center gap-2">
                   <span class="flex-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
-                    <span class="block h-full rounded-full bg-amber-600" :style="{ width: reach(video) + '%' }"></span>
+                    <span class="block h-full rounded-full bg-indigo-600" :style="{ width: reach(video) + '%' }"></span>
                   </span>
                   <span class="text-[11px] font-semibold tabular-nums text-gray-500 dark:text-gray-400">{{ reach(video) }}%</span>
                 </span>
-                <span class="block text-[11px] text-gray-500 dark:text-gray-400 group-hover/w:text-amber-700 dark:group-hover/w:text-amber-300">
+                <span class="block text-[11px] text-gray-500 dark:text-gray-400 group-hover/w:text-indigo-700 dark:group-hover/w:text-indigo-300">
                   {{ video.viewers || 0 }} of {{ video.audience || 0 }} watched<template v-if="video.completed"> · {{ video.completed }} finished</template>
                 </span>
               </button>
               <p v-else-if="video.status === 'draft'" class="mt-1.5 flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
                 Students can't see it yet
-                <button type="button" class="font-semibold text-amber-700 dark:text-amber-300 hover:underline" @click="publishOne(video)">Publish</button>
+                <button type="button" class="font-semibold text-indigo-700 dark:text-indigo-300 hover:underline" @click="publishOne(video)">Publish</button>
               </p>
             </template>
           </VideoTile>
@@ -133,7 +133,7 @@
           <h3 class="text-xl font-semibold text-gray-900 dark:text-white">
             {{ editingVideo ? 'Edit Video' : 'Upload Video' }}
           </h3>
-          <button @click="closeVideoModal" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
+          <button aria-label="Close" @click="closeVideoModal" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
             <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
@@ -144,7 +144,7 @@
           <form @submit.prevent="saveVideo">
             <div class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Title *</label>
-              <input
+              <input aria-label="Title"
                 v-model="videoForm.title"
                 type="text"
                 required
@@ -155,7 +155,7 @@
 
             <div class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Description</label>
-              <textarea
+              <textarea aria-label="Description"
                 v-model="videoForm.description"
                 rows="3"
                 placeholder="Enter a short description..."
@@ -165,7 +165,7 @@
 
             <div v-if="contentRole === 'admin'" class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Department *</label>
-              <select
+              <select aria-label="Department"
                 v-model="videoForm.department_id"
                 required
                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -178,7 +178,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Subject *</label>
-                <select
+                <select aria-label="Subject"
                   v-model="videoForm.subject_id"
                   required
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -206,7 +206,7 @@
 
             <div class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Status</label>
-              <select
+              <select aria-label="Status"
                 v-model="videoForm.status"
                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
               >
@@ -220,7 +220,7 @@
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Video file *</label>
               <label
                 class="flex flex-col items-center justify-center gap-2 px-4 py-6 rounded-xl border-2 border-dashed cursor-pointer text-center transition-colors"
-                :class="dragging ? 'border-amber-500 bg-violet-50 dark:bg-violet-900/20' : videoForm.file ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/60 dark:bg-emerald-900/10' : 'border-gray-300 dark:border-gray-600 hover:border-violet-400 dark:hover:border-amber-700'"
+                :class="dragging ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' : videoForm.file ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/60 dark:bg-emerald-900/10' : 'border-gray-300 dark:border-gray-600 hover:border-indigo-400 dark:hover:border-indigo-700'"
                 @dragover.prevent="dragging = true"
                 @dragleave.prevent="dragging = false"
                 @drop.prevent="onDrop"
@@ -425,7 +425,7 @@ const activeClassSubjectShelves = computed(() => {
 })
 
 // warm, solid shelf badges on the cream
-const sectionAccents = ['bg-amber-700', 'bg-orange-600', 'bg-emerald-700', 'bg-rose-700', 'bg-yellow-700', 'bg-stone-600']
+const sectionAccents = ['bg-indigo-600']
 
 const visibleIds = computed(() => activeClassVideos.value.map(v => v.id))
 
@@ -657,14 +657,12 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* Cream: the shelves, the class bar and their tiles */
-.vid-tabs { background: #f3ead6; }
-.vid-tab-on { background: #fffaf0; color: #92400e; }
-.vid-shelf { background: #fffaf0; border: 1px solid #efe3c8; box-shadow: 0 1px 2px rgba(120, 83, 30, .05), 0 14px 32px -22px rgba(120, 83, 30, .35); }
+/* The class bar */
+.vid-tabs { background: rgba(20, 48, 125, 0.07); }
+.vid-tab-on { background: #fff; color: #1b3fa0; }
 </style>
 
 <style>
-html.dark .vid-tabs { background: #1c1917; }
-html.dark .vid-tab-on { background: #292524; color: #fcd34d; }
-html.dark .vid-shelf { background: #1c1917; border-color: #3f3a33; box-shadow: none; }
+html.dark .vid-tabs { background: rgba(8, 14, 30, 0.4); }
+html.dark .vid-tab-on { background: #2f55c4; color: #fff; }
 </style>

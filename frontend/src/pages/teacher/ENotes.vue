@@ -346,7 +346,7 @@
                 {{ editingTopic ? 'Update this topic\'s details and learning outcomes.' : 'Pick the curriculum path this eNote covers.' }}
               </p>
             </div>
-            <button
+            <button aria-label="Close"
               @click="closeTopicModal"
               class="text-white/80 hover:text-white transition-colors flex-shrink-0"
             >
@@ -371,7 +371,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Subject *</label>
-                  <select
+                  <select aria-label="Subject"
                     v-model="curriculumSelection.subject_id"
                     required
                     class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all duration-200 dark:bg-gray-700 dark:text-white"
@@ -386,7 +386,7 @@
                 </div>
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Academic Year *</label>
-                  <select
+                  <select aria-label="Academic Year"
                     v-model="curriculumSelection.academic_year_id"
                     required
                     :disabled="!curriculumSelection.subject_id"
@@ -412,7 +412,7 @@
                 </div>
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Term *</label>
-                  <select
+                  <select aria-label="Term"
                     v-model="curriculumSelection.term_id"
                     required
                     :disabled="!curriculumSelection.class_id"
@@ -425,7 +425,7 @@
                 </div>
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Theme / Branch *</label>
-                  <select
+                  <select aria-label="Theme / Branch"
                     v-model="curriculumSelection.theme_branch"
                     required
                     :disabled="!curriculumSelection.term_id"
@@ -438,7 +438,7 @@
                 </div>
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Topic *</label>
-                  <select
+                  <select aria-label="Topic"
                     v-model="curriculumSelection.curriculum_topic_id"
                     required
                     :disabled="!curriculumSelection.theme_branch"
@@ -467,7 +467,7 @@
                 <div class="space-y-4">
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">eNote Title *</label>
-                    <input
+                    <input aria-label="eNote Title"
                       v-model="topicForm.title"
                       type="text"
                       required
@@ -504,7 +504,7 @@
 
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Status</label>
-                    <select
+                    <select aria-label="Status"
                       v-model="topicForm.status"
                       class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all duration-200 dark:bg-gray-700 dark:text-white"
                     >
@@ -569,7 +569,7 @@
               <div class="space-y-4">
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Topic *</label>
-                  <input
+                  <input aria-label="Topic"
                     v-model="topicForm.title"
                     type="text"
                     required
@@ -580,7 +580,7 @@
 
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Competency</label>
-                  <textarea
+                  <textarea aria-label="Competency"
                     v-model="topicForm.description"
                     rows="3"
                     placeholder="Enter competency..."
@@ -590,7 +590,7 @@
 
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Learning Outcomes</label>
-                  <input
+                  <input aria-label="Learning Outcomes"
                     v-model="learningOutcomeDraft"
                     type="text"
                     placeholder="Type an outcome and press Enter..."
@@ -624,7 +624,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Subject *</label>
-                    <select
+                    <select aria-label="Subject"
                       v-model="topicForm.subject_id"
                       required
                       class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all duration-200 dark:bg-gray-700 dark:text-white"
@@ -648,7 +648,7 @@
 
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Status</label>
-                  <select
+                  <select aria-label="Status"
                     v-model="topicForm.status"
                     class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all duration-200 dark:bg-gray-700 dark:text-white"
                   >
@@ -695,7 +695,7 @@
             <h3 class="text-xl font-semibold text-gray-900 dark:text-white">{{ copyingShared ? 'Copy to my classes' : 'Duplicate Topic' }}</h3>
             <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 truncate">{{ duplicatingTopic?.title }}</p>
           </div>
-          <button
+          <button aria-label="Close"
             @click="closeDuplicateModal"
             class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0"
           >

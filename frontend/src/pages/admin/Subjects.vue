@@ -61,7 +61,7 @@
             <div class="space-y-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Name</label>
-                <input
+                <input aria-label="Name"
                   v-model="formData.name"
                   type="text"
                   required
@@ -70,7 +70,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Department</label>
-                <select
+                <select aria-label="Department"
                   v-model="formData.department_id"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                 >
@@ -111,7 +111,7 @@
             <div class="space-y-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Name</label>
-                <input
+                <input aria-label="Name"
                   v-model="editFormData.name"
                   type="text"
                   required
@@ -120,7 +120,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Department</label>
-                <select
+                <select aria-label="Department"
                   v-model="editFormData.department_id"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                 >

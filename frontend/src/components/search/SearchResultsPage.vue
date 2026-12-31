@@ -1,12 +1,6 @@
 <template>
-  <div class="p-4 sm:p-6">
-    <div class="mb-6">
-      <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-1">Search</h1>
-      <p v-if="term" class="text-sm text-gray-500 dark:text-gray-400">
-        {{ total }} result{{ total === 1 ? '' : 's' }} for
-        <span class="font-medium text-gray-700 dark:text-gray-300">"{{ term }}"</span>
-      </p>
-    </div>
+  <div class="w-full">
+    <PageHeader title="Search" icon="search" :description="term ? `${total} result${total === 1 ? '' : 's'} for “${term}”` : 'Topics, notes, assessments, books, videos and lessons in one place.'" />
 
     <!-- Refine search -->
     <form @submit.prevent="onSearchSubmit" class="mb-5">
@@ -16,8 +10,9 @@
         </svg>
         <input
           v-model="inputTerm"
-          type="text"
-          placeholder="Search topics, notes, assignments, books..."
+          type="search"
+          aria-label="Search Tusome"
+          placeholder="Search topics, notes, assessments, books..."
           class="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
         >
       </div>
@@ -65,27 +60,15 @@
       </div>
     </div>
 
-    <!-- Loading -->
-    <div v-if="loading" class="flex justify-center py-16">
-      <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600"></div>
-    </div>
+    <Skeleton v-if="loading" variant="list" :count="5" />
 
-    <!-- Empty state: no search yet -->
-    <div v-else-if="!term" class="text-center py-16 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
-      <svg class="w-12 h-12 mx-auto text-gray-300 dark:text-gray-600 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-      </svg>
-      <p class="text-gray-500 dark:text-gray-400">Search across eNotes, eLibrary, assignments, item bank, videos and lessons.</p>
-    </div>
+    <EmptyState v-else-if="failed" icon="warning" tone="amber" title="The search did not go through" message="Check your internet, then try again. Nothing is wrong with what you typed.">
+      <button type="button" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium" @click="fetchResults">Try again</button>
+    </EmptyState>
 
-    <!-- No results -->
-    <div v-else-if="results.length === 0" class="text-center py-16 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
-      <svg class="w-12 h-12 mx-auto text-gray-300 dark:text-gray-600 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-      </svg>
-      <p class="text-gray-700 dark:text-gray-300 font-medium">No results found for "{{ term }}"</p>
-      <p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Try a different search term, or clear the filters above.</p>
-    </div>
+    <EmptyState v-else-if="!term" icon="search" title="What are you looking for?" message="Type a word above to search eNotes, the eLibrary, assessments, the item bank, videos and lessons." />
+
+    <EmptyState v-else-if="results.length === 0" icon="search" :title="`Nothing found for “${term}”`" message="Check the spelling, try a shorter word, or choose All above." />
 
     <!-- Results -->
     <div v-else class="space-y-3">
@@ -140,10 +123,14 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuthStore } from '@/stores/auth'
+import { consoleOf } from '@/utils/role'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import Skeleton from '@/components/ui/Skeleton.vue'
 import { highlightSegments } from '@/utils/highlight'
 import { SEARCH_TYPE_LABELS } from '@/types/search'
 import type { SearchResult, SearchResultType } from '@/types/search'
@@ -166,6 +153,7 @@ const total = ref(0)
 const counts = ref<Partial<Record<SearchResultType, number>>>({})
 const subjectCounts = ref<{ subject_id: number; subject_name: string; count: number }[]>([])
 const loading = ref(false)
+const failed = ref(false)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage)))
 
@@ -173,20 +161,20 @@ const TYPE_ORDER: SearchResultType[] = ['enote', 'library', 'assignment', 'item_
 
 // Admin has no eNotes browsing page yet (see SearchService::adminBranches), so that tab would
 // always read "eNotes (0)" - just omit it rather than show a permanently-dead filter.
-const visibleTypes = computed(() => role.value === 'admin' ? TYPE_ORDER.filter(t => t !== 'enote') : TYPE_ORDER)
+const visibleTypes = TYPE_ORDER
 
 const typeTabs = computed(() => [
   { value: 'all', label: 'All', count: total.value },
-  ...visibleTypes.value.map(t => ({ value: t, label: SEARCH_TYPE_LABELS[t], count: counts.value[t] ?? 0 })),
+  ...visibleTypes.map(t => ({ value: t, label: SEARCH_TYPE_LABELS[t], count: counts.value[t] ?? 0 })),
 ])
 
 const typeBadgeClass = (type: string) => {
   const map: Record<string, string> = {
     enote: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
-    library: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300',
-    assignment: 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300',
-    item_bank: 'bg-slate-100 dark:bg-slate-900/40 text-slate-700 dark:text-slate-300',
-    video: 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300',
+    library: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
+    assignment: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
+    item_bank: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
+    video: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
     lesson: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300',
     subject: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
   }
@@ -203,16 +191,18 @@ const fetchResults = async () => {
   }
 
   loading.value = true
+  failed.value = false
   try {
     const params: Record<string, string | number> = { q: term.value, type: activeType.value, page: page.value, per_page: perPage }
     if (activeSubjectId.value) params.subject_id = activeSubjectId.value
 
-    const res = await axios.get(`/api/${role.value}/search`, { params })
+    const res = await axios.get(`/api/${consoleOf(role.value)}/search`, { params })
     results.value = res.data.data.results
     total.value = res.data.data.total
     counts.value = res.data.data.counts || {}
     subjectCounts.value = res.data.data.subject_counts || []
-  } catch (err) {
+  } catch {
+    failed.value = true
     results.value = []
     total.value = 0
     counts.value = {}

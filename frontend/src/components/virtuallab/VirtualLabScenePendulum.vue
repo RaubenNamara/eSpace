@@ -21,7 +21,7 @@
         <p class="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1">Reading</p>
         <div class="flex items-center gap-2">
           <span class="flex-1 text-base font-bold text-gray-900 dark:text-white">{{ pendingReading.value }}<span class="text-xs font-medium text-gray-400 ml-1">{{ pendingReading.unit }}</span></span>
-          <button @click="confirmReading" class="flex-shrink-0 px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">Record</button>
+          <button @click="confirmReading" class="flex-shrink-0 px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Record</button>
         </div>
       </div>
 
@@ -41,7 +41,7 @@
         <p class="text-[9px] text-gray-400 dark:text-gray-500 leading-snug">One oscillation: from the centre, out and back, out the other way and back to the centre.</p>
       </div>
       <div class="grid grid-cols-2 gap-1.5">
-        <button v-if="!stopwatchRunning" @click="startStopwatch" :disabled="readOnly" class="px-2 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50">Start</button>
+        <button v-if="!stopwatchRunning" @click="startStopwatch" :disabled="readOnly" class="px-2 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">Start</button>
         <button v-else @click="stopStopwatch" class="px-2 py-1.5 text-xs font-semibold rounded-lg bg-red-500 text-white hover:bg-red-600">Stop</button>
         <button @click="resetStopwatch" :disabled="readOnly" class="px-2 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 disabled:opacity-50">Reset</button>
       </div>

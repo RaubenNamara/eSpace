@@ -88,7 +88,7 @@
     <div v-if="pourArmed" class="absolute left-1/2 -translate-x-1/2 bottom-14 w-48 bg-white/95 dark:bg-gray-800/95 backdrop-blur rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 p-2.5 text-center">
       <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400">Pour: {{ pourAmount.toFixed(1) }} {{ volUnit }}</p>
       <input v-model.number="pourAmount" type="range" min="0" :max="pourMax" step="0.5" class="w-full accent-indigo-600">
-      <button @click="confirmPour" class="mt-1 px-3 py-1 text-[11px] font-semibold rounded-lg bg-emerald-600 text-white">Pour</button>
+      <button @click="confirmPour" class="mt-1 px-3 py-1 text-[11px] font-semibold rounded-lg bg-indigo-600 text-white">Pour</button>
     </div>
 
     <button @click="room?.resetView()" class="absolute left-2 bottom-2 sm:left-3 sm:bottom-3 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/95 dark:bg-gray-800/95 shadow-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">Reset View</button>

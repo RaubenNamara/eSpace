@@ -63,7 +63,7 @@
            the dashboards all go by the marked one -->
       <div v-if="currentMismatch(y)" class="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-900 dark:text-amber-100">
         <span class="flex-1 min-w-[12rem]"><b>{{ currentMismatch(y)!.marked?.name || 'No term' }}</b> is marked as the current term, but today falls in <b>{{ currentMismatch(y)!.today.name }}</b>. Report cards and dashboards use the marked one.</span>
-        <button type="button" class="px-2.5 py-1 rounded-lg font-semibold bg-amber-600 text-white hover:bg-amber-700" @click="emit('edit-term', currentMismatch(y)!.today)">Make {{ currentMismatch(y)!.today.name }} current</button>
+        <button type="button" class="px-2.5 py-1 rounded-lg font-semibold bg-indigo-600 text-white hover:bg-indigo-700" @click="emit('edit-term', currentMismatch(y)!.today)">Make {{ currentMismatch(y)!.today.name }} current</button>
       </div>
 
       <!-- The terms as a list, for exact dates and actions -->

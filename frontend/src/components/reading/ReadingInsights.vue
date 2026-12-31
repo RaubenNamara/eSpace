@@ -19,7 +19,7 @@
       <div class="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 min-w-0">
         <h3 class="px-4 py-3 border-b border-gray-100 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white">Reading progress by subject</h3>
         <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3">
-          <li v-for="s in subjects" :key="s.name" class="rounded-xl border border-gray-100 dark:border-gray-700 px-3 py-2.5 min-w-0">
+          <li v-for="s in subjects" :key="s.name" class="clay-well px-3 py-2.5 min-w-0">
             <div class="flex items-center gap-2 min-w-0">
               <p class="flex-1 min-w-0 text-sm font-semibold text-gray-900 dark:text-white truncate">{{ s.name }}</p>
               <span class="flex-shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold" :class="VERDICT[s.verdict].chip">
@@ -38,15 +38,14 @@
 
       <div class="space-y-4 min-w-0">
         <!-- What needs reading next: a warm card, each topic a tile on it -->
-        <div class="relative overflow-hidden rounded-2xl border border-amber-200/70 dark:border-amber-900/50 bg-gradient-to-br from-amber-50 via-orange-50/60 to-white dark:from-amber-950/40 dark:via-gray-800 dark:to-gray-800 shadow-sm">
-          <span class="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-amber-200/40 dark:bg-amber-500/10 blur-2xl"></span>
+        <div class="clay-card relative overflow-hidden">
           <div class="relative flex items-center gap-3 px-4 py-3">
-            <span class="w-9 h-9 flex-shrink-0 rounded-xl flex items-center justify-center text-white bg-gradient-to-br from-amber-500 to-orange-500 shadow-md shadow-amber-500/30">
+            <span class="w-9 h-9 flex-shrink-0 rounded-xl flex items-center justify-center text-white bg-amber-500 shadow-sm">
               <AppIcon name="bolt" class="w-4 h-4" />
             </span>
             <div class="min-w-0 flex-1">
               <h3 class="text-sm font-bold text-gray-900 dark:text-white">Needs your attention</h3>
-              <p class="text-[11px] text-amber-800/80 dark:text-amber-200/70 truncate">{{ attention.length ? 'Pick these up first' : 'All caught up' }}</p>
+              <p class="text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ attention.length ? 'Pick these up first' : 'All caught up' }}</p>
             </div>
             <span v-if="attention.length" class="flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums bg-white/80 dark:bg-gray-900/50 text-amber-700 dark:text-amber-300 ring-1 ring-amber-200 dark:ring-amber-800">{{ attention.length }}</span>
           </div>

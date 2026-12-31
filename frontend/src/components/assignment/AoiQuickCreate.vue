@@ -14,18 +14,18 @@
         <div class="mt-4 space-y-3">
           <div>
             <label class="block text-xs font-semibold text-gray-700 dark:text-gray-200 mb-1">Title</label>
-            <input v-model="title" type="text" maxlength="200" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+            <input aria-label="Title" v-model="title" type="text" maxlength="200" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
           </div>
           <div>
             <label class="block text-xs font-semibold text-gray-700 dark:text-gray-200 mb-1">Due date</label>
-            <input v-model="dueDate" type="date" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+            <input aria-label="Due date" v-model="dueDate" type="date" class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
           </div>
           <p v-if="error" class="text-xs text-red-600 dark:text-red-400">{{ error }}</p>
         </div>
 
         <div class="mt-5 flex justify-between gap-2">
           <button type="button" class="px-3 py-2 text-sm font-semibold rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700" @click="chosen = null">Back to scenarios</button>
-          <button type="button" class="px-4 py-2 text-sm font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50" :disabled="creating || !title.trim() || !dueDate" @click="create">
+          <button type="button" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="creating || !title.trim() || !dueDate" @click="create">
             {{ creating ? 'Creating…' : 'Create & open' }}
           </button>
         </div>

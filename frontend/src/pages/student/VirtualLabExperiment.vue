@@ -108,7 +108,7 @@
                   ></textarea>
                   <div class="flex gap-2 mt-2.5">
                     <button v-if="pendingInterstitialQuestion.requirement === 'optional'" @click="skipInterstitial(pendingInterstitialQuestion.id)" class="flex-1 px-3 py-2 text-xs font-medium rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">Skip</button>
-                    <button :disabled="!answers[pendingInterstitialQuestion.id]?.trim()" @click="continueFromInterstitial(pendingInterstitialQuestion)" class="flex-1 px-3 py-2 text-xs font-semibold rounded-lg bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50">Continue</button>
+                    <button :disabled="!answers[pendingInterstitialQuestion.id]?.trim()" @click="continueFromInterstitial(pendingInterstitialQuestion)" class="flex-1 px-3 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">Continue</button>
                   </div>
                 </div>
               </template>
@@ -142,7 +142,7 @@
                 v-if="allStepsDone && !hasTeacherMarking"
                 type="button"
                 @click="viewResults"
-                class="mb-3 w-full px-3 py-2.5 text-sm font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm"
+                class="mb-3 w-full px-3 py-2.5 text-sm font-bold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm"
               >All steps done - View Results Table &darr;</button>
 
               <transition
@@ -162,7 +162,7 @@
                 <p class="text-xs text-emerald-800 dark:text-emerald-200 mb-2">Add <strong>{{ pendingNotebookEntry.label }}: {{ pendingNotebookEntry.value }}{{ pendingNotebookEntry.unit }}</strong> to your notebook?</p>
                 <div class="flex gap-2">
                   <button @click="dismissPendingNotebook" class="flex-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300">Skip</button>
-                  <button @click="addPendingToNotebook" class="flex-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">Add to Notebook</button>
+                  <button @click="addPendingToNotebook" class="flex-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Add to Notebook</button>
                 </div>
               </div>
 
@@ -217,14 +217,14 @@
               </span>
               <!-- Camera views of the room - same as the Apparatus Playground -->
               <LabCameraToggles v-if="roomCameraSupported" :cams="cams" compact class="hidden md:inline-flex flex-shrink-0" />
-              <button v-if="attempt.status === 'in_progress' && currentStep?.is_safety_check && !allStepsDone" @click="acknowledgeSafety" class="flex-shrink-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700">I Understand</button>
-              <button v-else-if="pendingInterstitialQuestion" @click="exitMaximize" class="flex-shrink-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 text-white hover:bg-purple-700">Answer Question</button>
+              <button v-if="attempt.status === 'in_progress' && currentStep?.is_safety_check && !allStepsDone" @click="acknowledgeSafety" class="flex-shrink-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">I Understand</button>
+              <button v-else-if="pendingInterstitialQuestion" @click="exitMaximize" class="flex-shrink-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Answer Question</button>
               <button
                 v-if="allStepsDone && !hasTeacherMarking"
                 @click="viewResults"
-                class="flex-shrink-0 inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm animate-pulse"
+                class="flex-shrink-0 inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm animate-pulse"
               >View Results Table &darr;</button>
-              <button v-if="pendingNotebookEntry" @click="addPendingToNotebook" class="flex-shrink-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700" :title="`Add ${pendingNotebookEntry.label}: ${pendingNotebookEntry.value}${pendingNotebookEntry.unit} to your notebook`">+ Notebook</button>
+              <button v-if="pendingNotebookEntry" @click="addPendingToNotebook" class="flex-shrink-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700" :title="`Add ${pendingNotebookEntry.label}: ${pendingNotebookEntry.value}${pendingNotebookEntry.unit} to your notebook`">+ Notebook</button>
               <button
                 v-if="attempt.status === 'in_progress'"
                 @click="stepsPanelOpen = !stepsPanelOpen"
@@ -645,7 +645,7 @@
           <div class="space-y-5 min-w-0" :class="isBulbExperiment || isMirrorExperiment || isGravityExperiment || isEmfExperiment || isRuleMassExperiment || isPlaneMirrorExperiment || isProjectileRangeExperiment || isFrogDissectionExperiment ? '' : 'lg:sticky lg:top-24 lg:border-l lg:border-gray-100 dark:lg:border-gray-700 lg:pl-8'">
           <div v-if="!hasOwnAnalysis">
             <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Observations</label>
-            <textarea
+            <textarea aria-label="Observations"
               v-model="observationText"
               :disabled="attempt.status !== 'in_progress'"
               @blur="saveObservation"
@@ -691,7 +691,7 @@
             <button
               :disabled="!allStepsDone || !!submitBlocker || submitting"
               @click="submitPractical"
-              class="w-full px-4 py-3 text-sm font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm hover:shadow-md disabled:opacity-50 transition-all print-color-exact"
+              class="w-full px-4 py-3 text-sm font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm hover:shadow-md disabled:opacity-50 transition-all print-color-exact"
             >
               {{ submitting ? 'Submitting...' : !allStepsDone ? 'Complete all steps to submit' : submitBlocker ? (hasOwnAnalysis ? 'Finish your analysis to submit' : 'Finish your graph to submit') : 'Submit Practical' }}
             </button>

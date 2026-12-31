@@ -45,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import { subjectTag } from '@/utils/subjectTag'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -67,10 +68,7 @@ const loading = ref(false)
 const activeSubjectId = ref<number | null>(null)
 const previewResource = ref<ItemBankResource | null>(null)
 
-const subjectInitials = (subj: { name: string; code?: string }) => {
-  if (subj.code) return subj.code.slice(0, 3).toUpperCase()
-  return subj.name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 3).toUpperCase() || '?'
-}
+const subjectInitials = (subj: { name: string; code?: string }) => subjectTag(subj.name, subj.code, 3)
 
 const subjectGroups = computed<SubjectGroup[]>(() => {
   const map = new Map<number, SubjectGroup>()

@@ -192,15 +192,15 @@
         <h2 class="text-base font-bold text-gray-900 dark:text-white">New physical exam</h2>
         <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">{{ classLabel }} · {{ subjectLabel }} · {{ termLabel }}</p>
         <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Title</label>
-        <input v-model="createForm.title" type="text" required placeholder="e.g. Mid-term CAT 1" class="w-full mb-3 px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 dark:text-white">
+        <input aria-label="Title" v-model="createForm.title" type="text" required placeholder="e.g. Mid-term CAT 1" class="w-full mb-3 px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 dark:text-white">
         <div class="grid grid-cols-2 gap-3 mb-3">
           <div>
             <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Out of</label>
-            <input v-model.number="createForm.max_score" type="number" min="1" step="0.5" required class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 dark:text-white">
+            <input aria-label="Out of" v-model.number="createForm.max_score" type="number" min="1" step="0.5" required class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 dark:text-white">
           </div>
           <div>
             <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">Date sat</label>
-            <input v-model="createForm.exam_date" type="date" required class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 dark:text-white">
+            <input aria-label="Date sat" v-model="createForm.exam_date" type="date" required class="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 dark:text-white">
           </div>
         </div>
         <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">What kind of work is it?</label>

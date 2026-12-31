@@ -80,7 +80,7 @@
           <p class="mt-1 text-sm text-emerald-900 dark:text-emerald-100">Login <b class="font-mono">{{ shown.login }}</b> · password <b class="font-mono">{{ shown.password }}</b></p>
           <p class="mt-1 text-xs text-emerald-800 dark:text-emerald-200">{{ shown.note }} The password is shown only now - copy it before closing.</p>
           <div class="mt-2 flex gap-2">
-            <button type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-emerald-600 text-white" @click="copyShown">{{ copied ? 'Copied' : 'Copy' }}</button>
+            <button type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white" @click="copyShown">{{ copied ? 'Copied' : 'Copy' }}</button>
             <button v-if="shown.request?.email" type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-emerald-600 text-emerald-800 dark:text-emerald-200" @click="emailLogin">Email the login to {{ shown.request.email }}</button>
             <button type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-emerald-900 dark:text-emerald-100" @click="shown = null">Close</button>
           </div>
@@ -220,7 +220,7 @@
                   <select v-if="spaces.length" v-model="spaceFor[r.id]" class="px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800" aria-label="Independent space">
                     <option v-for="sp in spaces" :key="sp.code" :value="sp.code">{{ sp.name }} (@{{ sp.code }})</option>
                   </select>
-                  <button type="button" :disabled="busy || !spaces.length" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white disabled:opacity-50" @click="activate(r)">Paid - activate</button>
+                  <button type="button" :disabled="busy || !spaces.length" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white disabled:opacity-50" @click="activate(r)">Paid - activate</button>
                   <button v-if="r.status !== 'contacted'" type="button" :disabled="busy" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 dark:border-gray-700" @click="setRequest(r, 'contacted')">Mark contacted</button>
                   <button v-if="r.status !== 'declined'" type="button" :disabled="busy" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-500" @click="setRequest(r, 'declined')">Decline</button>
                 </div>

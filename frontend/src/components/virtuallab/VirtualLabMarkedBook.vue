@@ -78,7 +78,7 @@
             Previous
           </button>
           <div class="flex items-center gap-1.5" aria-hidden="true">
-            <button
+            <button :aria-label="`Page ${n}`"
               v-for="n in spreadCount"
               :key="n"
               type="button"

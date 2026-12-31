@@ -52,7 +52,7 @@ Key: **✓** in place · **New** changed on 28 Dec 2026 · **To do** needs someo
 ### Roles and permissions
 - ✓ Every module's routes require a signed-in user with the right role: `role:student`, `role:teacher` (plus `must_change_password`), `role:hod`, `role:admin,super_admin` (routes/api.php). The developer portal checks its own separate sign-in on every action.
 - ✓ **Checked 28 Dec:** all 222 data pages refuse signed-out visitors (401). All 362 tries with the wrong role are refused (403), e.g. a learner opening teacher or admin pages.
-- Finer permissions are checked inside each feature: a teacher's own classes, an HOD's department, a learner's own work. Those can't be tested by a sweep. **When adding a feature that takes an id**, check the record belongs to the person asking, and add a test for "someone else's id → 403/404".
+- Finer permissions are checked inside each feature: a teacher's own classes, an HOD's department, a learner's own work. Those can't be tested by a sweep. See "Full pass of 30-31 Dec 2026" below for what was tried. **When adding a feature that takes an id**, check the record belongs to the person asking, and add a test for "someone else's id → 403/404".
 
 ### Password reset
 - ✓ No emailed reset links. A school admin (or the HOD for their department's learners) resets a password: `/admin/teachers/{id}/reset-password`, `/students/{id}/reset-password`. Teachers must then choose a new password.
@@ -65,6 +65,7 @@ Key: **✓** in place · **New** changed on 28 Dec 2026 · **To do** needs someo
   - 500 per address (high, because a whole school shares one address).
 
   The lockout is 15 minutes. A password reset by an admin lifts it at once. The devportal has its own limits (`LoginThrottle`).
+- "Can't sign in?" messages: 3 an hour per person (same contact or username) and 60 an hour per address.
 - **New:** the visitor's address is now only `REMOTE_ADDR` (`Support\ClientIp`). Before, the `X-Forwarded-For` header was believed, and any caller can write that, so they could dodge the per-address limit or put a stranger's address in the logs. Live's access logs show real visitor addresses, so the server already takes them from Cloudflare correctly.
 - **To do (optional):** a free Cloudflare rate-limiting rule on `/api/auth/login` (e.g. 30 requests a minute per IP) stops floods before they reach the server.
 
@@ -208,7 +209,20 @@ Done on 28 Dec 2026, from outside and on a local copy:
 - uploads;
 - the code searches above.
 
+**Full pass of 30-31 Dec 2026** (local copy, made-up school). Found and fixed:
+- **Tusome AI, schools kept apart.** A school's administrator could list every school's AI accounts and reset their passwords, the Tusome team's included. Now each school sees only its own people, feedback, documents and taught answers, and only the Tusome team manages accounts (`tusome-ai/backend/app/security.py`, `tests/test_schools_apart.py`). This works whatever is in `.env`. `TUSOME_SCHOOL` (the home school's code) only decides who gets that school's own website and staff facts; until it is set, everyone does.
+- **Virtual Lab marking** checks that the attempt belongs to the teacher marking it.
+- **Suspended accounts** of every role are signed out on their next request.
+- **CSV downloads** can't carry a spreadsheet formula (`Controller::csvCell`).
+- **Error messages** never show table names, file paths or SQL (`Controller::namesInternals`).
+- **Learner search** follows the same rules as the learner's own lists: nothing unopened, removed, from another class, or from a subject they were taken off.
+- **Forgot password** used to say a reset link was sent when none ever was. It now writes to the super admin.
+- The old, unused Notes module was removed.
+
+Tried and refused: 113 teacher and HOD, and 22 learner, write addresses called by the wrong person.
+
 **To do:**
+- a report-only `Content-Security-Policy` for the pages (needs a week of reports before it can be switched on);
 - run **OWASP ZAP**'s free "baseline scan" against the demo school once a term;
 - before a large roll-out, pay for an outside test of one school's copy (not live data).
 

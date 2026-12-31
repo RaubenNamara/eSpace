@@ -37,7 +37,7 @@
           type="button"
           class="flex-shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold border transition-colors"
           :class="activeClassName === g.name
-            ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm shadow-emerald-500/20'
+            ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm shadow-indigo-500/20'
             : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-emerald-300 dark:hover:border-emerald-700'"
           @click="activeClassName = g.name"
         >
@@ -215,7 +215,7 @@
           <h3 class="text-xl font-semibold text-gray-900 dark:text-white">
             {{ editingBook ? 'Edit Book' : 'Upload Resource' }}
           </h3>
-          <button @click="closeBookModal" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
+          <button aria-label="Close" @click="closeBookModal" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
             <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
@@ -226,7 +226,7 @@
           <form @submit.prevent="saveBook">
             <div class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Title *</label>
-              <input
+              <input aria-label="Title"
                 v-model="bookForm.title"
                 type="text"
                 required
@@ -237,7 +237,7 @@
 
             <div class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Description</label>
-              <textarea
+              <textarea aria-label="Description"
                 v-model="bookForm.description"
                 rows="3"
                 placeholder="Enter a short description..."
@@ -247,7 +247,7 @@
 
             <div class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Author</label>
-              <input
+              <input aria-label="Author"
                 v-model="bookForm.author"
                 type="text"
                 maxlength="100"
@@ -318,7 +318,7 @@
 
             <div v-if="role === 'admin'" class="mb-4">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Department *</label>
-              <select
+              <select aria-label="Department"
                 v-model="bookForm.department_id"
                 required
                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -331,7 +331,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Subject *</label>
-                <select
+                <select aria-label="Subject"
                   v-model="bookForm.subject_id"
                   required
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
@@ -361,7 +361,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Status</label>
-                <select
+                <select aria-label="Status"
                   v-model="bookForm.status"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
                 >

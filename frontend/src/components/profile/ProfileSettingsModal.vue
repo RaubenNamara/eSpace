@@ -7,7 +7,7 @@
           <h2 class="text-lg font-bold text-gray-900 dark:text-white">Account Settings</h2>
           <p class="text-xs text-gray-500 dark:text-gray-400">Update your photo and password</p>
         </div>
-        <button @click="$emit('close')" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors">
+        <button aria-label="Close" @click="$emit('close')" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-1.5 transition-colors">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
           </svg>
@@ -59,7 +59,7 @@
             <div>
               <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Current Password</label>
               <div class="relative">
-                <input
+                <input aria-label="Current Password"
                   v-model="passwordForm.current"
                   :type="showCurrent ? 'text' : 'password'"
                   required
@@ -74,7 +74,7 @@
             <div>
               <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">New Password</label>
               <div class="relative">
-                <input
+                <input aria-label="New Password"
                   v-model="passwordForm.new"
                   :type="showNew ? 'text' : 'password'"
                   required
@@ -91,7 +91,7 @@
             <div>
               <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Confirm New Password</label>
               <div class="relative">
-                <input
+                <input aria-label="Confirm New Password"
                   v-model="passwordForm.confirm"
                   :type="showConfirm ? 'text' : 'password'"
                   required

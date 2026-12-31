@@ -5,7 +5,7 @@
       <div class="vpm-head flex-shrink-0 px-4 sm:px-6 py-3.5 sm:py-4">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0 flex items-center gap-3">
-            <span class="hidden sm:flex w-10 h-10 flex-shrink-0 rounded-2xl bg-amber-700 text-white items-center justify-center shadow-sm" aria-hidden="true">
+            <span class="hidden sm:flex w-10 h-10 flex-shrink-0 rounded-2xl bg-indigo-700 text-white items-center justify-center shadow-sm" aria-hidden="true">
               <svg class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
             </span>
             <div class="min-w-0">
