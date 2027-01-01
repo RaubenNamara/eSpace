@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Controllers\Controller;
-use eSpace\App\Services\GeminiSimpleEnglishService;
+use eSpace\App\Services\AiEngine;
+use eSpace\App\Services\AiSimpleEnglishService;
 
 /**
  * Help with one eNote page: "I'm lost" (the teacher sees how many learners, never who), and the
@@ -72,7 +73,7 @@ class PageHelpController extends Controller
             $this->notFound('Page not found');
             return;
         }
-        $text = GeminiSimpleEnglishService::plain((string) $page['content']);
+        $text = AiSimpleEnglishService::plain((string) $page['content']);
         if (mb_strlen($text) < 40) {
             $this->success(['text' => $text]);
             return;
@@ -87,9 +88,30 @@ class PageHelpController extends Controller
             return;
         }
         $sid = (int) $this->getCurrentUserId();
-        $ai = new GeminiSimpleEnglishService();
+        $ai = new AiSimpleEnglishService();
         // 422, not 503: the app shows its own "Tusome is busy" for a 503
         if (!empty($_SESSION['demo']) || !$ai->isConfigured()) {
+            $this->error('Simple English is not available now. You can still listen to the page as it is written.', 422);
+            return;
+        }
+        // The page asked before and is looking again: {ticket} from the first answer
+        $purpose = "simple:{$sid}:{$page['id']}:{$hash}";
+        $job = AiEngine::opened($this->input('ticket'), $purpose);
+        if ($job !== null) {
+            session_write_close();
+            try {
+                $r = AiEngine::result($job, 15);
+                if (in_array($r['state'], ['waiting', 'working'], true)) {
+                    $this->success(['ticket' => $this->input('ticket'), 'ahead' => $r['ahead']]);
+                    return;
+                }
+                if ($r['state'] === 'done') {
+                    $this->keep((int) $page['id'], $hash, AiSimpleEnglishService::tidy((string) $r['text']), $sid);
+                    return;
+                }
+            } catch (\RuntimeException $e) {
+                error_log('Simple English: ' . $e->getMessage());
+            }
             $this->error('Simple English is not available now. You can still listen to the page as it is written.', 422);
             return;
         }
@@ -101,16 +123,30 @@ class PageHelpController extends Controller
         }
         session_write_close(); // the AI takes a few seconds: the student's other requests don't wait
         try {
+            if (AiEngine::own()) {
+                try {
+                    $this->success(['ticket' => AiEngine::ticket($ai->start((string) $page['topic'], $text), $purpose), 'ahead' => 0]);
+                    return;
+                } catch (\RuntimeException $e) {
+                    error_log('Simple English: ' . $e->getMessage()); // the spare is tried below
+                }
+            }
             $body = $ai->rewrite((string) $page['topic'], $text);
         } catch (\RuntimeException $e) {
             error_log('Simple English: ' . $e->getMessage());
             $this->error('Simple English is not available now. You can still listen to the page as it is written.', 422);
             return;
         }
-        $db->prepare(
+        $this->keep((int) $page['id'], $hash, $body, $sid);
+    }
+
+    /** One copy for every student who reads the page */
+    private function keep(int $pageId, string $hash, string $body, int $sid): void
+    {
+        $this->db()->prepare(
             "INSERT INTO enote_page_simple (page_id, content_hash, body, made_by) VALUES (?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE content_hash = VALUES(content_hash), body = VALUES(body), made_by = VALUES(made_by), created_at = NOW()"
-        )->execute([(int) $page['id'], $hash, $body, $sid]);
+        )->execute([$pageId, $hash, $body, $sid]);
         $this->success(['text' => $body]);
     }
 }

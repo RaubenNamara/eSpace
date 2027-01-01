@@ -33,12 +33,12 @@ class PracticeService
     /** @return array{0: string, 1: int}|null source and id of a card key */
     public static function parse(string $key): ?array
     {
-        return preg_match('/^([ap])([1-9]\d{0,9})$/', $key, $m) ? [$m[1] === 'a' ? 'assessment' : 'practice', (int) $m[2]] : null;
+        return preg_match('/^([apq])([1-9]\d{0,9})$/', $key, $m) ? [['a' => 'assessment', 'p' => 'practice', 'q' => 'paper'][$m[1]], (int) $m[2]] : null;
     }
 
     public static function key(string $source, int $id): string
     {
-        return ($source === 'assessment' ? 'a' : 'p') . $id;
+        return ['assessment' => 'a', 'practice' => 'p', 'paper' => 'q'][$source] . $id;
     }
 
     /**
@@ -266,8 +266,8 @@ class PracticeService
     }
 
     /**
-     * Everything the student got wrong, newest first: questions of returned work marked below half,
-     * and revision or challenge cards answered wrong.
+     * Everything the student got wrong, newest first: questions of returned work and past papers
+     * marked below half, and revision or challenge cards answered wrong.
      */
     public static function mistakes($db, int $studentId): array
     {
@@ -282,17 +282,20 @@ class PracticeService
 
         $stmt = $db->prepare(
             "SELECT q.id, q.question_type, q.question_text, q.marks, pq.question_text AS parent_text, pq.scenario_text,
-                    an.answer_text, an.answer_mode, an.teacher_feedback, COALESCE(an.manual_mark, an.auto_mark) AS mark,
+                    an.answer_text, an.answer_mode, COALESCE(NULLIF(qm.feedback, ''), an.teacher_feedback) AS teacher_feedback,
+                    COALESCE(qm.marks_awarded, an.manual_mark, an.auto_mark) AS mark, q.scenario_text AS own_scenario,
                     a.id AS assignment_id, a.title, a.assessment_category, s.name AS subject_name,
                     sb.id AS submission_id, COALESCE(sb.released_at, sb.marked_at, sb.submitted_at) AS marked_on
              FROM assignment_submissions sb
              INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL
              INNER JOIN subjects s ON s.id = a.subject_id
-             INNER JOIN assignment_answers an ON an.submission_id = sb.id
-             INNER JOIN assignment_questions q ON q.id = an.question_id AND q.deleted_at IS NULL AND q.marks > 0
+             INNER JOIN assignment_questions q ON q.assignment_id = a.id AND q.deleted_at IS NULL AND q.marks > 0
+             LEFT JOIN assignment_answers an ON an.submission_id = sb.id AND an.question_id = q.id
+             -- the teacher's mark for a question is kept here; a scenario is marked as a whole, on its first row
+             LEFT JOIN question_marks qm ON qm.submission_id = sb.id AND qm.question_id = q.id
              LEFT JOIN assignment_questions pq ON pq.id = q.parent_question_id
              WHERE sb.student_id = ? AND sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.released_at IS NOT NULL
-               AND COALESCE(an.manual_mark, an.auto_mark) IS NOT NULL
+               AND COALESCE(qm.marks_awarded, an.manual_mark, an.auto_mark) IS NOT NULL
              ORDER BY sb.attempt_number DESC, sb.id DESC, q.display_order, q.id
              LIMIT 1500"
         );
@@ -311,7 +314,7 @@ class PracticeService
             $out[$key] = [
                 'key' => $key,
                 'practise' => $choice && isset($pool[$key]),
-                'text' => ($r['parent_text'] ? $r['parent_text'] . '<br>' : ($r['scenario_text'] ? $r['scenario_text'] . '<br>' : '')) . $r['question_text'],
+                'text' => ($r['parent_text'] ? $r['parent_text'] . '<br>' : ($r['scenario_text'] ? $r['scenario_text'] . '<br>' : ($r['own_scenario'] ? $r['own_scenario'] . '<br>' : ''))) . $r['question_text'],
                 'subject' => $r['subject_name'],
                 'from' => trim(($r['assessment_category'] ? $r['assessment_category'] . ' · ' : '') . $r['title']),
                 'mark' => (float) $r['mark'],
@@ -322,6 +325,14 @@ class PracticeService
                 'when' => $r['marked_on'],
                 'fixed' => (int) ($cards[$key]['box'] ?? 0) >= self::FIXED_FROM,
             ];
+        }
+
+        // Questions missed in past papers against the clock
+        foreach (PaperSitting::missed($db, $studentId) as $m) {
+            $key = self::key('paper', $m['page_id']);
+            // missed again after it was fixed: it comes back
+            $fixed = (int) ($cards[$key]['box'] ?? 0) >= self::FIXED_FROM && $cards[$key]['last_seen_at'] >= $m['when'];
+            $out[$key] = ['key' => $key, 'practise' => false, 'feedback' => null, 'fixed' => $fixed] + array_diff_key($m, ['page_id' => 1]);
         }
 
         // Cards missed in the Daily 5 or the class challenge

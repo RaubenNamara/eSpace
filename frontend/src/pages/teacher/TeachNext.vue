@@ -77,6 +77,16 @@
         </section>
         </div>
 
+        <section v-if="data.helping.length" class="sd-card order-5 lg:order-none lg:col-span-2">
+          <header class="sd-card-head"><span class="sd-card-icon"><AppIcon name="users" class="w-4 h-4" /></span><h2 class="sd-card-title">Learners helping learners</h2></header>
+          <ul class="px-4 divide-y divide-gray-100 dark:divide-gray-700/60">
+            <li v-for="h in data.helping" :key="h.id" class="py-3">
+              <p class="text-sm font-bold text-[#061a55] dark:text-white break-words">{{ h.topic }} <span class="font-medium text-gray-600 dark:text-gray-300">{{ h.subject }}</span></p>
+              <p class="text-sm" :class="h.status === 'open' && h.days >= 2 ? 'font-semibold text-amber-800 dark:text-amber-200' : 'text-gray-600 dark:text-gray-300'">{{ h.status === 'open' ? `${h.asker} is waiting for a helper${h.days >= 2 ? `, ${h.days} days now: it may need you` : ''}` : h.status === 'helped' ? `${h.helper} helped ${h.asker}` : `${h.helper} is helping ${h.asker}` }}</p>
+            </li>
+          </ul>
+        </section>
+
         <section v-if="data.challenge.length" class="sd-card order-5 lg:order-none lg:col-span-2">
           <header class="sd-card-head"><span class="sd-card-icon"><AppIcon name="trophy" class="w-4 h-4" /></span><h2 class="sd-card-title">Class challenge this week</h2></header>
           <ul class="p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><li v-for="c in data.challenge" :key="c.level" class="text-sm text-gray-700 dark:text-gray-200"><p class="font-bold text-[#061a55] dark:text-white">{{ c.level }}</p><p v-for="r in c.table" :key="r.class_id" class="flex justify-between gap-2"><span>{{ r.played ? `${r.place}.` : '-' }} {{ r.label }}</span><span class="tabular-nums">{{ r.points }} · {{ r.played }}/{{ r.learners }} played</span></p></li></ul>
@@ -102,6 +112,7 @@ interface TeachNext {
   marking: { assignment_id: number; title: string; waiting: number; days: number }[]
   marking_total: number
   to_check: number
+  helping: { id: number; topic: string; subject: string; status: string; asker: string; helper: string | null; days: number }[]
   challenge: { level: string; table: { class_id: number; label: string; learners: number; played: number; points: number; place: number }[] }[]
 }
 interface Behind { id: number; name: string; class_id: number; class_label: string; needs_teacher: boolean; signals: { key: string; text: string }[] }

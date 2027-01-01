@@ -84,9 +84,10 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     id: 'services',
     title: 'Services we use',
-    paragraphs: ['A few features need another company\'s service. Each one gets only what that feature needs:'],
+    paragraphs: ['A few features need another service. Each one gets only what that feature needs:'],
     items: [
-      { label: 'Google Gemini', text: 'explains a page of notes aloud (AI Tutor), drafts Activity of Integration scenarios from the curriculum for teachers, and drafts report-card comments. For a report-card comment it is sent the learner\'s first name, subjects and grades - never the full name or admission number.' },
+      { label: 'Tusome AI', text: 'is our own, on a server we run, so nothing leaves Tusome for another company. It marks an answer against the teacher\'s guide and reads photos of handwritten answers, when the teacher turns this on; drafts practice questions from eNotes; and puts notes into simpler English. It is not given learners\' names, though a photo may show one if the learner wrote it on the page. For a report-card comment it gets the first name only.' },
+      { label: 'Google Gemini', text: 'only a spare, used when a school has kept it on and Tusome\'s own AI cannot answer. It then explains a page of notes, marks typed answers against the teacher\'s guide (without the learner\'s name), drafts Activity of Integration scenarios from the curriculum for teachers, and drafts report-card comments. For a report-card comment it is sent the learner\'s first name, subjects and grades - never the full name or admission number.' },
       { label: 'ElevenLabs', text: 'reads the text of eNotes aloud.' },
       { label: 'Microsoft Office viewer', text: 'shows a Word, Excel or PowerPoint file an ICT learner handed in to their teacher for marking. Microsoft is given the file\'s address to display it, only while the teacher has it open.' },
       { label: 'BigBlueButton', text: 'carries the sound and video of live classes, and the recording when a teacher records one.' },

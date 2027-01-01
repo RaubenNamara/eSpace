@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace eSpace\App\Controllers\Teacher;
 
 use eSpace\App\Controllers\Controller;
+use eSpace\App\Services\AiEngine;
 use eSpace\App\Services\AiMarking;
-use eSpace\App\Services\GeminiMarkingService;
+use eSpace\App\Services\AiMarkingService;
 use eSpace\Config\Database;
 use PDO;
 
@@ -77,10 +78,11 @@ class AiMarkingController extends Controller
             $questions[] = ['id' => $qid, 'number' => $q['number'], 'has_guide' => $q['has_guide'], 'markable' => AiMarking::markable($q)];
         }
         $this->success([
-            'available' => (new GeminiMarkingService())->isConfigured(),
+            'available' => (new AiMarkingService())->isConfigured(),
             'allowed' => (int) $a['ai_marking'] === 1,
             'owner' => $mine === null,
             'questions' => $questions,
+            'can_read' => AiEngine::own(),
         ]);
     }
 
@@ -147,6 +149,11 @@ class AiMarkingController extends Controller
             }
             $only = [$questionId];
         }
+        // marked a moment ago in the same run (a long script takes several requests)
+        $skip = array_map('intval', array_filter((array) $this->input('skip', []), 'is_numeric'));
+        if ($skip) {
+            $only = array_values(array_diff($only ?? array_keys(AiMarking::questions($db, (int) $a['id'])), $skip));
+        }
 
         // the AI takes some seconds: the teacher's other pages must not wait for it
         if (session_status() === PHP_SESSION_ACTIVE) {
@@ -154,7 +161,7 @@ class AiMarkingController extends Controller
         }
         @set_time_limit(150);
         try {
-            $ai = new GeminiMarkingService();
+            $ai = new AiMarkingService();
             $result = AiMarking::markScript(
                 $db,
                 $submission,
@@ -171,6 +178,190 @@ class AiMarkingController extends Controller
             $this->error($e->getMessage(), 503);
             return;
         }
-        $this->success($result);
+        // more is still being marked: the page asks again, and finds it
+        $this->success($result + ['working' => $ai->unfinished]);
+    }
+
+    // ---- Photos and scans: the school's own AI writes out what the learner wrote, the teacher checks it ----
+
+    private const MAX_FILE = 12_000_000;
+
+    /** The script and its photo answers this teacher may have read: [submission, question id => answer], or null (already answered) */
+    private function photoAnswers(): ?array
+    {
+        [$a, $mine] = $this->assessment();
+        if (!$a) {
+            return null;
+        }
+        $db = Database::getInstance();
+        if (!AiMarking::ready($db) || (int) $a['ai_marking'] !== 1) {
+            $this->forbidden('The teacher who set this assessment has not allowed the AI to mark it');
+            return null;
+        }
+        $stmt = $db->prepare('SELECT * FROM assignment_submissions WHERE id = ? AND assignment_id = ? AND deleted_at IS NULL');
+        $stmt->execute([(int) $this->routeParam('submissionId'), (int) $a['id']]);
+        $submission = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$submission) {
+            $this->notFound('Script not found');
+            return null;
+        }
+        $answers = AiMarking::answers($db, (int) $submission['id']);
+        $out = [];
+        foreach (AiMarking::questions($db, (int) $a['id']) as $qid => $q) {
+            if (!AiMarking::markable($q) || ($mine !== null && !in_array($qid, $mine, true))) {
+                continue;
+            }
+            foreach ($q['parts'] as $p) {
+                if (!empty($answers[$p['id']]['files'])) {
+                    $out[$p['id']] = $answers[$p['id']] + ['label' => "Q{$q['number']}{$p['label']}", 'root' => $qid];
+                }
+            }
+        }
+        return [$submission, $out];
+    }
+
+    private function purpose(int $submissionId, int $questionId, string $hash): string
+    {
+        return "read:{$submissionId}:{$questionId}:{$hash}";
+    }
+
+    /** GET .../readings  what was read on each photo answer, to check beside the photo */
+    public function readings(): void
+    {
+        $got = $this->photoAnswers();
+        if (!$got) {
+            return;
+        }
+        $stmt = Database::getInstance()->prepare('SELECT question_id, files, body, checked_by FROM answer_readings WHERE submission_id = ?');
+        $stmt->execute([(int) $got[0]['id']]);
+        $rows = array_column($stmt->fetchAll(PDO::FETCH_ASSOC), null, 'question_id');
+        $this->success(['answers' => array_map(fn ($qid, $a) => [
+            'question_id' => $qid, 'root_id' => $a['root'], 'label' => $a['label'], 'files' => $a['files'],
+            'body' => !empty($a['read']) ? $rows[$qid]['body'] : null, 'checked' => !empty($a['read']) && $rows[$qid]['checked_by'] !== null,
+        ], array_keys($got[1]), $got[1])]);
+    }
+
+    /** POST .../read  { question_id? }  hands the photos not read yet to the AI; tickets to look with */
+    public function read(): void
+    {
+        $got = $this->photoAnswers();
+        if (!$got) {
+            return;
+        }
+        if (!AiEngine::own()) {
+            $this->error('Photos can only be read by the school\'s own AI, and it is not set up on this server', 422);
+            return;
+        }
+        $only = (int) $this->input('question_id', 0);
+        session_write_close();
+        $work = [];
+        $left = [];
+        $group = 'read:' . bin2hex(random_bytes(8));
+        foreach ($got[1] as $qid => $a) {
+            if (!empty($a['read']) || ($only && $a['root'] !== $only)) {
+                continue;
+            }
+            $tickets = [];
+            foreach (array_values($a['files']) as $n => $f) {
+                $path = self::file($f);
+                if ($path === null) {
+                    $left[] = ['label' => $a['label'], 'reason' => 'file'];
+                    continue 2;
+                }
+                try {
+                    $r = AiEngine::read((string) file_get_contents($path), $group);
+                } catch (\RuntimeException $e) {
+                    error_log('Reading a photo answer: ' . $e->getMessage());
+                    if (!str_contains($e->getMessage(), '422')) {
+                        $this->error('The AI is busy just now. Please try again in a few minutes.', 422);
+                        return;
+                    }
+                    $left[] = ['label' => $a['label'], 'reason' => 'file'];
+                    continue 2;
+                }
+                if ($r['of'] > $r['pages']) {
+                    $left[] = ['label' => $a['label'], 'reason' => 'long'];
+                    continue 2;
+                }
+                $tickets[] = AiEngine::ticket($r['id'], $this->purpose((int) $got[0]['id'], $qid, $a['hash'] . $n));
+            }
+            $work[] = ['question_id' => $qid, 'label' => $a['label'], 'tickets' => $tickets];
+        }
+        $this->success(['work' => $work, 'left' => $left]);
+    }
+
+    /** POST .../read/{questionId}  { tickets }  waits a little; keeps the words when every page is read */
+    public function readResult(): void
+    {
+        $got = $this->photoAnswers();
+        if (!$got) {
+            return;
+        }
+        $qid = (int) $this->routeParam('questionId');
+        $a = $got[1][$qid] ?? null;
+        $tickets = $this->input('tickets');
+        $jobs = $a && is_array($tickets) ? array_map(fn ($t, $n) => AiEngine::opened($t, $this->purpose((int) $got[0]['id'], $qid, $a['hash'] . $n)), $tickets, array_keys($tickets)) : [];
+        if (!$a || count($jobs) !== count($a['files']) || in_array(null, $jobs, true)) {
+            $this->notFound('Not found');
+            return;
+        }
+        session_write_close();
+        $text = [];
+        $until = microtime(true) + 15;
+        foreach (array_unique($jobs) as $job) { // the same photo twice is read once
+            try {
+                $r = AiEngine::result($job, (int) max(0, $until - microtime(true)));
+            } catch (\RuntimeException $e) {
+                error_log('Reading a photo answer: ' . $e->getMessage());
+                $r = ['state' => 'failed', 'ahead' => 0];
+            }
+            if ($r['state'] !== 'done') {
+                $this->success(['state' => $r['state'], 'ahead' => (int) $r['ahead']]);
+                return;
+            }
+            $text[] = AiMarking::read((string) $r['text']);
+        }
+        $body = trim(implode("\n", array_filter($text)));
+        if ($body === '') {
+            $this->success(['state' => 'blank']);
+            return;
+        }
+        $this->keepReading((int) $got[0]['id'], $qid, $a['hash'], $body, null);
+        $this->success(['state' => 'done', 'body' => $body]);
+    }
+
+    /** PUT .../readings/{questionId}  { body }  the teacher's correction */
+    public function correctReading(): void
+    {
+        $got = $this->photoAnswers();
+        if (!$got) {
+            return;
+        }
+        $qid = (int) $this->routeParam('questionId');
+        $body = mb_substr(trim(is_scalar($b = $this->input('body', '')) ? (string) $b : ''), 0, 20000);
+        if (!isset($got[1][$qid]) || $body === '') {
+            $this->error('Write what the learner wrote', 422);
+            return;
+        }
+        $this->keepReading((int) $got[0]['id'], $qid, $got[1][$qid]['hash'], $body, $this->teacherId());
+        $this->success(['body' => $body]);
+    }
+
+    private function keepReading(int $submissionId, int $questionId, string $hash, string $body, ?int $by): void
+    {
+        Database::getInstance()->prepare(
+            'INSERT INTO answer_readings (submission_id, question_id, files, body, checked_by) VALUES (?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE files = VALUES(files), body = VALUES(body), checked_by = VALUES(checked_by), created_at = NOW()'
+        )->execute([$submissionId, $questionId, $hash, $body, $by]);
+    }
+
+    /** An uploaded file's place on the disk, or null when it is missing or too big to read */
+    private static function file(string $path): ?string
+    {
+        if (!str_starts_with($path, '/uploads/') || str_contains($path, '..')) {
+            return null;
+        }
+        $full = __DIR__ . '/../../../public' . $path;
+        return is_file($full) && filesize($full) <= self::MAX_FILE ? $full : null;
     }
 }

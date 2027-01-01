@@ -170,6 +170,13 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/revision', 'eSpace\App\Controllers\Student\RevisionController@index');
         Router::post('/revision/answer', 'eSpace\App\Controllers\Student\RevisionController@answer');
         Router::post('/revision/finish', 'eSpace\App\Controllers\Student\RevisionController@finish');
+        Router::get('/exam-plan', 'eSpace\App\Controllers\Student\ExamPlanController@index');
+        Router::post('/exam-plan/done', 'eSpace\App\Controllers\Student\ExamPlanController@done');
+        // Students helping students
+        Router::get('/helpers', 'eSpace\App\Controllers\Student\PeerHelpController@index');
+        Router::put('/helpers/subjects/{id}', 'eSpace\App\Controllers\Student\PeerHelpController@offer');
+        Router::post('/helpers/requests', 'eSpace\App\Controllers\Student\PeerHelpController@ask');
+        Router::post('/helpers/requests/{id}/{what}', 'eSpace\App\Controllers\Student\PeerHelpController@act');
         Router::get('/today', 'eSpace\App\Controllers\Student\RevisionController@today');
         Router::get('/mistakes', 'eSpace\App\Controllers\Student\RevisionController@mistakes');
         Router::post('/mistakes/fixed', 'eSpace\App\Controllers\Student\RevisionController@fixed');
@@ -249,6 +256,13 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/itembank/{id}/paper', 'eSpace\App\Controllers\ItemBankPaperController@studentPaper');
         Router::post('/itembank/{id}/pages/{n}/answer', 'eSpace\App\Controllers\ItemBankPaperController@answer');
         Router::get('/enotes/topics/{id}/practice', 'eSpace\App\Controllers\ItemBankPaperController@enotePractice');
+        // a written paper against the clock
+        Router::get('/itembank/{id}/sitting', 'eSpace\App\Controllers\Student\PaperSittingController@show');
+        Router::post('/itembank/{id}/sitting', 'eSpace\App\Controllers\Student\PaperSittingController@start');
+        Router::get('/paper-sittings/{id}', 'eSpace\App\Controllers\Student\PaperSittingController@review');
+        Router::put('/paper-sittings/{id}', 'eSpace\App\Controllers\Student\PaperSittingController@save');
+        Router::post('/paper-sittings/{id}/finish', 'eSpace\App\Controllers\Student\PaperSittingController@finish');
+        Router::put('/paper-sittings/{id}/marks', 'eSpace\App\Controllers\Student\PaperSittingController@marks');
         Router::get('/itembank/{id}/notes', 'eSpace\App\Controllers\Student\PageNoteController@listItemBankNotes');
         Router::get('/itembank/{id}/pages/{pageNumber}/note', 'eSpace\App\Controllers\Student\PageNoteController@getItemBankNote');
         Router::put('/itembank/{id}/pages/{pageNumber}/note', 'eSpace\App\Controllers\Student\PageNoteController@saveItemBankNote');
@@ -452,6 +466,10 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         // the AI marks against the teacher's marking guide, once the teacher allows it
         Router::get('/assignments/{id}/ai-marking', 'eSpace\App\Controllers\Teacher\AiMarkingController@status');
         Router::put('/assignments/{id}/ai-marking', 'eSpace\App\Controllers\Teacher\AiMarkingController@allow');
+        Router::get('/assignments/{id}/submissions/{submissionId}/readings', 'eSpace\App\Controllers\Teacher\AiMarkingController@readings');
+        Router::post('/assignments/{id}/submissions/{submissionId}/read', 'eSpace\App\Controllers\Teacher\AiMarkingController@read');
+        Router::post('/assignments/{id}/submissions/{submissionId}/read/{questionId}', 'eSpace\App\Controllers\Teacher\AiMarkingController@readResult');
+        Router::put('/assignments/{id}/submissions/{submissionId}/readings/{questionId}', 'eSpace\App\Controllers\Teacher\AiMarkingController@correctReading');
         Router::post('/assignments/{id}/submissions/{submissionId}/ai-mark', 'eSpace\App\Controllers\Teacher\AiMarkingController@mark');
         Router::post('/assignments/{id}/submissions/{submissionId}/collect', 'eSpace\App\Controllers\Teacher\AssignmentController@collectSubmission');
         Router::put('/assignments/{id}/submissions/{submissionId}/general-feedback', 'eSpace\App\Controllers\Teacher\MarkingController@saveGeneralFeedback');
@@ -628,6 +646,9 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::post('/lost-pages/{pageId}/taught', 'eSpace\App\Controllers\Teacher\TeachNextController@taught');
         Router::get('/made-by-us', 'eSpace\App\Controllers\PracticeItemController@forTeacher');
         Router::post('/made-by-us', 'eSpace\App\Controllers\PracticeItemController@storeByTeacher');
+        Router::get('/question-drafts/topics', 'eSpace\App\Controllers\Teacher\QuestionDraftController@topics');
+        Router::post('/question-drafts', 'eSpace\App\Controllers\Teacher\QuestionDraftController@start');
+        Router::get('/question-drafts/result', 'eSpace\App\Controllers\Teacher\QuestionDraftController@result');
         Router::put('/made-by-us/{id}/review', 'eSpace\App\Controllers\PracticeItemController@review');
         Router::delete('/made-by-us/{id}', 'eSpace\App\Controllers\PracticeItemController@deleteByTeacher');
         // Comment bank for marking

@@ -310,10 +310,13 @@ Keywords: end of term, close term, checklist
 
 ## School impact report
 Q: How do I show the board how Tusome is used?
-Keywords: school impact, monthly report, board report
+Q: How do I see how the school did this week?
+Keywords: school impact, monthly report, board report, weekly report, head teacher, this week, weekly page
 
-1. Open **Reports**, then **School impact** - a month of learning on Tusome against the month before.
-2. Pick the month and press **Print / save PDF**.
+1. Open **Reports**, then **School impact**. It opens on this week, against the week before.
+2. Look at the days, the subjects, and the teachers who may need support.
+3. Press **Month** to see a whole month against the month before.
+4. Pick another week or month from the list, and press **Print / save PDF**.
 
 ## Engagement and rewards
 Q: How do I see engagement across the school?

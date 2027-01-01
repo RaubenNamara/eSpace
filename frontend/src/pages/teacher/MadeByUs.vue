@@ -3,13 +3,18 @@
        teacher's own are published at once. Approved questions feed the Daily 5 and the challenge. -->
   <div class="w-full max-w-4xl">
     <PageHeader title="Made by students" description="Check what students wrote for your subjects. Approved questions go into the Daily 5 and the class challenge." icon="pencil" accent="indigo">
-      <template #actions><button v-if="!form && subjects.length" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700" @click="form = true"><AppIcon name="pencil" class="w-4 h-4" />Add my own</button></template>
+      <template #actions>
+        <button v-if="!drafting && subjects.length" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold border border-indigo-200 dark:border-gray-600 text-indigo-700 dark:text-indigo-200 bg-white dark:bg-gray-800 hover:bg-indigo-50 dark:hover:bg-gray-700" @click="drafting = true"><AppIcon name="bulb" class="w-4 h-4" />Draft from eNotes</button>
+        <button v-if="!form && subjects.length" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700" @click="form = true"><AppIcon name="pencil" class="w-4 h-4" />Add my own</button>
+      </template>
     </PageHeader>
 
     <section v-if="form" class="sd-card mb-4">
       <header class="sd-card-head"><span class="sd-card-icon"><AppIcon name="pencil" class="w-4 h-4" /></span><h2 class="sd-card-title">Add my own</h2></header>
       <PracticeItemForm url="/api/teacher/made-by-us" :subjects="subjects" :levels="levels" @close="form = false" @saved="saved" />
     </section>
+
+    <DraftQuestions v-if="drafting" @close="drafting = false" @published="refresh" />
 
     <div class="mb-4 inline-flex p-1 rounded-xl bg-gray-100 dark:bg-gray-800" role="tablist" aria-label="Which ones">
       <button v-for="t in TABS" :key="t.v" type="button" role="tab" :aria-selected="status === t.v" class="px-3 sm:px-4 py-1.5 rounded-lg text-sm font-semibold" :class="status === t.v ? 'bg-indigo-600 text-white' : 'text-gray-700 dark:text-gray-200'" @click="status = t.v">{{ t.l }} ({{ counts[t.v] }})</button>
@@ -48,12 +53,14 @@
 
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import axios from 'axios'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import PracticeItemForm from '@/components/revise/PracticeItemForm.vue'
+import DraftQuestions from '@/components/revise/DraftQuestions.vue'
 import type { PracticeItem } from '@/components/revise/practiceItem'
 import { useToastStore } from '@/stores/toast'
 
@@ -67,6 +74,7 @@ const levels = ref<string[]>([])
 const loading = ref(true)
 const failed = ref(false)
 const form = ref(false)
+const drafting = ref(useRoute().query.draft === '1')
 const returning = ref(0)
 const note = ref('')
 const busy = ref(false)
@@ -88,6 +96,7 @@ const act = async (fn: () => Promise<unknown>, said: string) => {
   busy.value = true
   try { await fn(); toast.success(said); returning.value = 0; await load() } catch (err: any) { toast.error(err.response?.data?.message || 'Could not save that. Try again.') } finally { busy.value = false }
 }
+const refresh = () => { void load() }
 const review = (p: PracticeItem, to: 'approved' | 'returned') => act(() => axios.put(`/api/teacher/made-by-us/${p.id}/review`, { status: to, note: to === 'returned' ? note.value : '' }), to === 'approved' ? `Published. ${p.author} has been told.` : `Sent back to ${p.author}`)
 const remove = (p: PracticeItem) => {
   if (sure.value !== p.id) { sure.value = p.id; return }

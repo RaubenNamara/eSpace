@@ -324,17 +324,35 @@ Q: How do I stop the AI from marking?
 Q: Why did the AI leave some answers?
 Keywords: ai marking, mark with ai, allow ai, automatic marking, ai mark, draft marks, artificial intelligence
 
-The AI can compare typed answers with your marking guide and give each a mark and a comment. It marks nothing until you allow it, and learners see nothing until you return the work.
+The AI can compare typed answers, and answers handed in as photos or scans, with your marking guide and give each a mark and a comment. It marks nothing until you allow it, and learners see nothing until you return the work.
 
 1. Write a marking guide on each question you want it to mark.
 2. Open the assessment's submissions. On the **AI marking** card, turn the switch on. It is off for every new assessment.
 3. Press **Mark the waiting scripts** for the whole class, or open one script and press **Mark this script**. In **Mark by question** you can have one question marked for everyone.
-4. Check the marks. Each one from the AI says **AI mark: check it**, and **not sure** where it wants you to look closely. Change any mark or comment as you like.
+4. Check the marks. Each one from the AI says **AI mark: check it**, and **not sure** where it wants you to look closely. Change any mark or comment as you like. It gives marks only for words the learner really wrote, so it can be a little strict.
 5. Finish and return the work as usual.
 
 Tip: The AI never changes a mark you gave. After changing a guide, press **Redo the AI's marks**: only marks you have not touched are done again.
-Tip: Answers that are drawn, photographed or uploaded, and Word, Excel or PowerPoint practicals, are left for you to mark. So are questions without a guide.
-Tip: Questions, guides and answers are sent to the AI, but not learners' names. The AI can be wrong, so always check before you return the work.
+Tip: Each answer can take up to a minute, so a whole class takes a while. Keep the page open until it says it has finished.
+Tip: Answers drawn on Tusome, and Word, Excel or PowerPoint practicals, are left for you to mark. So are questions without a guide.
+Tip: Tusome does not add learners' names to what the AI gets. The AI can be wrong, so always check before you return the work.
+
+## AI marking of handwritten work (photos and scans)
+Q: Can the AI mark handwritten work?
+Q: Can the AI read a photo of an answer?
+Q: The AI read the handwriting wrongly, what do I do?
+Keywords: handwriting, handwritten, photo answer, scan, read photo, marking photos, pdf answer, wrong reading
+
+Learners write in their books, take a photo and hand it in. The school's own AI reads the words, and then marks them with your guide.
+
+1. Write a marking guide on the question, and turn on the **AI marking** switch on the assessment's submissions.
+2. Open a script and press **Mark this script**. Photos are read first, about a minute a page.
+3. Look under **What the AI read on the photos**. Compare the words with the learner's photo.
+4. If a word was read wrongly, correct it there and press **Save and mark again**.
+5. Check the mark, then finish and return the work.
+
+Tip: Always compare the words with the photo. The AI can misread a word, and sometimes writes a spelling mistake correctly. **[?]** means it could not read something.
+Tip: It reads up to six pages in one file. Longer files, and pages with drawings that matter, are best marked by you.
 
 ## Own-work checks (pasted or copied answers)
 Q: What does Mostly pasted mean?
@@ -456,6 +474,7 @@ Keywords: teach next, monday, this week, reteach, lost, don't understand, hard p
 4. **Falling behind**: learners who may be slipping, and why. Press **Help**.
 5. **Questions most of them missed**: questions where the average is below half. Press **Go over it**.
 6. **Waiting for you**: scripts to mark and questions written by students. Press **Mark** or **Check**.
+7. **Learners helping learners**: who has asked a classmate for help in your subject, and who is helping. When nobody has taken a question for some days, help that learner yourself.
 
 ## Made by students: approving questions learners wrote
 Q: How do I approve a student's question?
@@ -471,6 +490,21 @@ Learners write questions and short explanations for their class. They are publis
 5. To add your own, press **Add my own**, choose the subject and class, write it, and press **Publish**.
 
 Approved questions go into the **Daily 5** and the **Class challenge** of that class. Every teacher of the subject in that class sees the same list.
+
+## Drafting questions from my eNotes with the AI
+Q: Can the AI write questions from my notes?
+Q: How do I get many practice questions quickly?
+Keywords: draft questions, ai questions, questions from enotes, generate questions, daily 5, practice questions, make questions
+
+The school's own AI reads one of your eNotes and drafts choice questions from it. Learners see nothing until you publish it.
+
+1. Open **Teaching** in the menu, then the **Made by students** tab.
+2. Press **Draft from eNotes** and choose the eNote.
+3. Wait a minute or two.
+4. Read each question. Check that the green answer is right, and change any words you like.
+5. Press **Publish** on the good ones and **Drop** on the others.
+
+Tip: The questions are only as right as the notes. If a question looks wrong, check the eNote too.
 
 ## Early warning
 Q: Which students are struggling?

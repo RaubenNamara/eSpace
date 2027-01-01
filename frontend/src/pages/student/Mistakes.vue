@@ -12,7 +12,7 @@
     <EmptyState v-else-if="failed" icon="warning" tone="amber" title="Your mistakes book could not load" message="Check your internet and try again.">
       <button type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700" @click="load">Try again</button>
     </EmptyState>
-    <EmptyState v-else-if="!all.length" icon="book" title="Nothing here yet" message="When marked work comes back, the questions you missed are kept here so you can fix them before the exam." />
+    <EmptyState v-else-if="!all.length" icon="book" title="Nothing here yet" message="When marked work comes back or you do a past paper, the questions you missed are kept here so you can fix them before the exam." />
 
     <template v-else>
       <div class="sd-card mb-4 px-4 py-3">
@@ -41,9 +41,10 @@
               <span v-else-if="m.marks" class="flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200 tabular-nums">{{ m.mark }} / {{ m.marks }}</span>
             </div>
             <div v-if="m.answer && open[m.key]" class="mt-3 text-sm text-gray-700 dark:text-gray-200"><b>You wrote:</b> <span class="whitespace-pre-line break-words">{{ m.answer }}</span></div>
+            <p v-if="m.model && open[m.key]" class="mt-3 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 px-3.5 py-2.5 text-sm text-gray-800 dark:text-gray-100 whitespace-pre-line break-words"><b>The guide:</b> {{ m.model }}</p>
             <p v-if="m.feedback" class="mt-3 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 px-3.5 py-2.5 text-sm text-gray-800 dark:text-gray-100 whitespace-pre-line break-words"><b>Your teacher:</b> {{ m.feedback }}</p>
             <div class="mt-3 flex flex-wrap items-center gap-2">
-              <button v-if="m.text.length > 180 || m.answer" type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20" :aria-expanded="!!open[m.key]" @click="open[m.key] = !open[m.key]">{{ open[m.key] ? 'Show less' : 'Show all' }}</button>
+              <button v-if="m.text.length > 180 || m.answer || m.model" type="button" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20" :aria-expanded="!!open[m.key]" @click="open[m.key] = !open[m.key]">{{ open[m.key] ? 'Show less' : 'Show all' }}</button>
               <RouterLink v-if="m.result" :to="m.result" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20">See my work</RouterLink>
               <span v-if="m.practise" class="ml-auto text-xs text-gray-600 dark:text-gray-300">{{ m.fixed ? '' : 'Comes back in your practice' }}</span>
               <button v-else type="button" :disabled="busy === m.key" class="ml-auto px-3.5 py-1.5 rounded-lg text-sm font-semibold border disabled:opacity-50" :class="m.fixed ? 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200' : 'border-emerald-600 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/20'" @click="setFixed(m)">{{ m.fixed ? 'Put it back' : 'I understand it now' }}</button>
@@ -66,7 +67,7 @@ import AppIcon from '@/components/common/AppIcon.vue'
 import { safeHtml } from '@/utils/safeHtml'
 import { useToastStore } from '@/stores/toast'
 
-interface Mistake { key: string; practise: boolean; text: string; subject: string; from: string; mark: number | null; marks: number | null; answer: string | null; feedback: string | null; result: string | null; fixed: boolean }
+interface Mistake { key: string; practise: boolean; text: string; subject: string; from: string; mark: number | null; marks: number | null; answer: string | null; feedback: string | null; model?: string | null; result: string | null; fixed: boolean }
 
 const toast = useToastStore()
 const all = ref<Mistake[]>([])

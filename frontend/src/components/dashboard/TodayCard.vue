@@ -9,6 +9,11 @@
         <span class="text-xs font-bold text-[#061a55] dark:text-white whitespace-nowrap">{{ d.streak }} {{ d.streak === 1 ? 'day' : 'days' }}</span>
       </span>
     </header>
+    <RouterLink v-if="d?.exam || d?.plan" to="/student/exam-plan" class="tc-exam">
+      <span v-if="d.exam" class="text-center flex-shrink-0"><b class="block text-xl font-extrabold font-brand leading-none tabular-nums">{{ d.exam.days }}</b><span class="text-[0.65rem] font-semibold">{{ d.exam.days === 1 ? 'day' : 'days' }}</span></span>
+      <span class="min-w-0 flex-1"><span class="block text-sm font-bold truncate">{{ planLine }}</span><span class="block text-xs text-blue-100 truncate">{{ d.exam ? `to ${d.exam.title}` : 'My exam plan' }}</span></span>
+      <span aria-hidden="true">→</span>
+    </RouterLink>
     <div v-if="!ready || (!d && !failed)" class="p-3 space-y-2"><div v-for="i in 3" :key="i" class="h-11 rounded-xl bg-gray-100 dark:bg-gray-700/50 animate-pulse"></div></div>
     <ul v-else class="px-3 py-1 divide-y divide-gray-100 dark:divide-gray-700/60">
       <li v-for="t in tasks" :key="t.key">
@@ -38,6 +43,8 @@ import { useLiveRefresh } from '@/composables/useLiveRefresh'
 
 interface Today {
   streak: number; done_today: boolean; week: WeekDay[]; ready: number; mistakes: number
+  exam: { title: string; days: number } | null
+  plan: { topic: string; done: boolean }[] | null
   challenge: { can_play: boolean; played: boolean; label: string; place: number | null; of: number } | null
 }
 const props = defineProps<{
@@ -69,6 +76,12 @@ const tasks = computed(() => {
   return [revise, read, work]
 })
 const first = computed(() => tasks.value.find(t => !t.done)?.key)
+const planLine = computed(() => {
+  const p = d.value?.plan
+  if (!p) return 'See what to study today'
+  const next = p.find(t => !t.done)
+  return next ? `Study today: ${next.topic}` : "Today's study is done"
+})
 const challengeLine = computed(() => {
   const c = d.value?.challenge
   if (!c) return ''
@@ -80,6 +93,8 @@ onMounted(load)
 </script>
 
 <style scoped>
+.tc-exam { @apply mx-3 mt-3 flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-white; background: #1b3fa0; }
+.tc-exam:hover { background: #16348a; }
 .tc-foot { @apply flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-[0.82rem] text-[#061a55] dark:text-gray-100 hover:bg-indigo-50 dark:hover:bg-gray-700 min-w-0; }
 .tc-foot svg { flex-shrink: 0; }
 </style>

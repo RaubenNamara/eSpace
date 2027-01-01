@@ -366,6 +366,7 @@ class WebPushService
             'ict_lab_task' => $base . '/ict-lab',
             'new_publication' => $base . '/publications?open=' . (int) ($data['publication_id'] ?? 0),
             'made_by_us' => $base . '/made-by-us',
+            'peer_help' => str_starts_with((string) ($data['link'] ?? ''), '/student/') ? (string) $data['link'] : '/student/helpers',
             'privacy_report' => '/admin/privacy-reports',
             'report_card_ready' => '/student/report-card?term=' . (int) ($data['term_id'] ?? 0),
             'report_ready' => '/student/report-card?term=' . (int) ($data['term_id'] ?? 0) . '&type=' . rawurlencode((string) ($data['types'][0] ?? 'card')),

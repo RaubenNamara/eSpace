@@ -139,7 +139,7 @@ final class AiMarking
     }
 
     /**
-     * Marks a script. $ask sends items to the AI (GeminiMarkingService::mark).
+     * Marks a script. $ask sends items to the AI (AiMarkingService::mark).
      *
      * @param array<int, int>|null $only the questions to mark (null: all)
      * @param bool $again also mark again what the AI marked and no teacher has touched
@@ -170,8 +170,8 @@ final class AiMarking
             } else {
                 foreach ($q['parts'] as $p) {
                     $a = $answers[$p['id']] ?? ['text' => '', 'other' => false];
-                    if ($a['other']) {
-                        $reason = 'not_typed';
+                    if ($a['other'] || ($q['parts'][0]['id'] !== $qid && !empty($answers[$qid]['other']))) {
+                        $reason = empty($a['files']) ? 'not_typed' : 'not_read';
                     } elseif (mb_strlen($a['text']) > self::MAX_ANSWER) {
                         $reason = 'too_long';
                     } elseif ($a['text'] === '') {
@@ -204,7 +204,7 @@ final class AiMarking
         $marks = [];
         foreach ($work as $qid => $w) {
             $total = 0.0;
-            $unsure = false;
+            $unsure = (bool) array_filter($w['q']['parts'], static fn ($p) => !empty($answers[$p['id']]['read']));
             $lines = [];
             foreach ($w['q']['parts'] as $p) {
                 $r = isset($w['blank'][$p['id']])
@@ -315,32 +315,63 @@ final class AiMarking
 
     /**
      * What the learner typed for each question, and whether there is work that isn't typed (a file,
-     * a photo, a drawing, writing on the page, a picture in the text).
+     * a photo, a drawing, writing on the page, a picture in the text). Photos and scans the AI has
+     * read (answer_readings) count as typed; `files` are those it could still read.
      *
-     * @return array<int, array{text: string, other: bool}>
+     * @return array<int, array{text: string, other: bool, files?: string[], hash?: string, read?: bool}>
      */
-    private static function answers(\PDO $db, int $submissionId): array
+    public static function answers(\PDO $db, int $submissionId): array
     {
         $out = [];
         $stmt = $db->prepare('SELECT * FROM assignment_answers WHERE submission_id = ?');
         $stmt->execute([$submissionId]);
         foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $a) {
             $html = (string) ($a['answer_text'] ?? '');
+            $drawn = !empty($a['drawing_path']) || ($a['answer_mode'] ?? '') === 'practical' || preg_match('/<(img|svg|canvas|video|audio|iframe)\b/i', $html) === 1;
             $out[(int) $a['question_id']] = [
                 'text' => self::plain($html),
-                'other' => !empty($a['student_attachment_path']) || !empty($a['drawing_path'])
-                    || ($a['answer_mode'] ?? '') === 'practical' || preg_match('/<(img|svg|canvas|video|audio|iframe)\b/i', $html) === 1,
+                'other' => !empty($a['student_attachment_path']) || $drawn,
+                'drawn' => $drawn,
+                'files' => array_values(array_filter([(string) ($a['student_attachment_path'] ?? '')])),
             ];
         }
         $stmt = $db->prepare(
-            "SELECT question_id FROM assignment_answer_attachments WHERE submission_id = ?
-             UNION SELECT question_id FROM student_answer_annotations
+            "SELECT question_id, file_path FROM assignment_answer_attachments WHERE submission_id = ?
+             UNION SELECT question_id, NULL FROM student_answer_annotations
                     WHERE submission_id = ? AND annotation_data IS NOT NULL AND TRIM(annotation_data) NOT IN ('', '[]', '{}', 'null')"
         );
         $stmt->execute([$submissionId, $submissionId]);
-        foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $qid) {
-            $out[(int) $qid] = ['text' => $out[(int) $qid]['text'] ?? '', 'other' => true];
+        foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $f) {
+            $a = $out[(int) $f['question_id']] ?? ['text' => '', 'drawn' => false, 'files' => []];
+            $a['other'] = true;
+            if ($f['file_path'] === null) {
+                $a['drawn'] = true;
+            } elseif (!in_array($f['file_path'], $a['files'], true)) {
+                $a['files'][] = (string) $f['file_path'];
+            }
+            $out[(int) $f['question_id']] = $a;
         }
+
+        $readings = [];
+        if (Schema::hasTable($db, 'answer_readings')) {
+            $stmt = $db->prepare('SELECT question_id, files, body FROM answer_readings WHERE submission_id = ?');
+            $stmt->execute([$submissionId]);
+            $readings = array_column($stmt->fetchAll(\PDO::FETCH_ASSOC), null, 'question_id');
+        }
+        foreach ($out as $qid => &$a) {
+            // only photos and PDFs can be read: a drawing or writing on the page is the teacher's to mark
+            $readable = !$a['drawn'] && $a['files'] && !array_filter($a['files'], static fn ($f) => !preg_match('/\.(pdf|jpe?g|png|webp)$/i', $f));
+            unset($a['drawn']);
+            if (!$readable) {
+                unset($a['files']);
+                continue;
+            }
+            $a['hash'] = hash('sha256', implode("\n", $a['files']));
+            if (($readings[$qid]['files'] ?? '') === $a['hash']) {
+                $a = ['text' => trim($a['text'] . "\n" . $readings[$qid]['body']), 'other' => false, 'read' => true] + $a;
+            }
+        }
+        unset($a);
         return $out;
     }
 
@@ -355,5 +386,22 @@ final class AiMarking
     private static function number(float $n): string
     {
         return rtrim(rtrim(number_format($n, 2, '.', ''), '0'), '.');
+    }
+
+    /** What the AI read on the pages (a JSON list), tidied: no empty pages, no line said over and over */
+    public static function read(string $json): string
+    {
+        $lines = [];
+        foreach ((array) json_decode($json, true) as $page) {
+            foreach (explode("\n", is_string($page) ? $page : '') as $line) {
+                $line = trim($line, " \t\r*#`");
+                // a small model that loses its place repeats itself
+                if ($line === '' || strcasecmp($line, '[blank]') === 0 || count(array_keys(array_slice($lines, -4), $line, true)) >= 2) {
+                    continue;
+                }
+                $lines[] = $line;
+            }
+        }
+        return mb_substr(implode("\n", $lines), 0, 20000);
     }
 }

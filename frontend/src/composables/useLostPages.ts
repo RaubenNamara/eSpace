@@ -20,7 +20,6 @@ export function useLostPages(topicId: number): Store {
       put(id, lost)
       try {
         await axios.put(`/api/student/enotes/pages/${id}/lost`, { lost })
-        if (lost) useToastStore().success('Your teacher will see that someone is lost here, not your name.')
       } catch (err: any) {
         put(id, !lost)
         useToastStore().error(err.response?.data?.message || 'Could not send that. Check your internet.')

@@ -63,7 +63,7 @@ class ENoteController extends Controller
 
     /**
      * TEMPORARY diagnostic logging for verifying AI Tutor's shared cache actually skips
-     * Gemini/ElevenLabs on a cache hit - remove once confirmed in production.
+     * the AI/ElevenLabs on a cache hit - remove once confirmed in production.
      */
     private function logTutorCacheEvent(string $line): void
     {
@@ -623,7 +623,7 @@ class ENoteController extends Controller
         }
 
         // Shared cache means many students can hit an uncached (or just-edited) page at once.
-        // Without a lock, all of them would call Gemini + ElevenLabs in parallel - wasteful and
+        // Without a lock, all of them would call the AI + ElevenLabs in parallel - wasteful and
         // expensive at 3,000+ students. GET_LOCK is a MySQL session-scoped advisory lock: the
         // first request to arrive generates the whole paragraph batch while everyone else blocks
         // here (up to $lockTimeout seconds) and, once released, re-checks the cache the first
@@ -662,7 +662,7 @@ class ENoteController extends Controller
 
         $this->logTutorCacheEvent("AI TUTOR: CACHE MISS - generating note_id {$pageId}");
 
-        $gemini = new \eSpace\App\Services\GeminiExplanationService();
+        $gemini = new \eSpace\App\Services\AiExplanationService();
         $tts = new \eSpace\App\Services\ElevenLabsTTSService();
 
         try {

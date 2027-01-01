@@ -12,7 +12,8 @@ Key: **✓** in place · **New** changed on 28 Dec 2026 · **To do** needs someo
 - ✓ **HTTPS only.** `http://` and the old `espace.stmark.sc.ug` address redirect to `https://tusome.ug` (frontend/public/.htaccess).
 - ✓ **HSTS** for one year, so browsers never try plain http again.
 - ✓ **Cloudflare** serves both `tusome.ug` and `ai.tusome.ug`. The origin server also has a valid certificate (checked: verify result 0).
-- ✓ Gemini, ElevenLabs, Tusome AI and BigBlueButton are all called over https. Mail uses TLS (`MAIL_ENCRYPTION=tls`). The database is on the same machine (`localhost`), so its traffic never crosses a network.
+- ✓ The AI work (marking, drafting, simple English, explanations) is done by our own Tusome AI, over https, signed with `TUSOME_AI_SSO_SECRET`. Learners' photos are only ever read there, never by another company.
+- ✓ Gemini (if it is kept as a spare), ElevenLabs, Tusome AI and BigBlueButton are all called over https. Mail uses TLS (`MAIL_ENCRYPTION=tls`). The database is on the same machine (`localhost`), so its traffic never crosses a network.
 - **To do:** in Cloudflare → SSL/TLS, check the mode is **Full (strict)**, not "Flexible". Flexible would send traffic between Cloudflare and the server unencrypted.
 - **Later:** HSTS `includeSubDomains; preload`. Only once every `*.tusome.ug` name (mail, cPanel, ai, …) works on https, because preload is hard to undo.
 
@@ -82,7 +83,8 @@ Every secret lives in `backend/.env` on the server (`~/public_html/eSpace/backen
 | `APP_KEY` | app secret |
 | `TUSOME_AI_SSO_SECRET` | signs the pass to Tusome AI (same value on the AI server) |
 | `STUDENT_VOICE_API_KEY` | lets Student Voice read who teaches whom (same value in Student Voice) |
-| `GEMINI_API_KEY`, `ELEVENLABS_API_KEY` | AI explanations, narration |
+| `GEMINI_API_KEY` | optional spare for when our own AI cannot answer; leave it empty to send nothing to Google |
+| `ELEVENLABS_API_KEY` | narration |
 | `BBB_SECRET` | BigBlueButton live classes |
 | `MAIL_PASSWORD` | outgoing mail |
 | `BIODIGITAL_DEVELOPER_KEY` | anatomy viewer |
@@ -99,7 +101,7 @@ Every secret lives in `backend/.env` on the server (`~/public_html/eSpace/backen
 Change a key when someone who knew it leaves, when it may have leaked, or once a year.
 
 - **Gemini / ElevenLabs / BioDigital:** make a new key in the provider's console → put it in the live `.env` → check the feature → delete the old key in the console.
-- **`TUSOME_AI_SSO_SECRET`:**
+- **`TUSOME_AI_SSO_SECRET`** (the pass for people and the signature on AI work):
   1. On the AI server, set `TUSOME_SSO_SECRET_PREVIOUS` to the old value and `TUSOME_SSO_SECRET` to the new one, then restart.
   2. Put the new value in Tusome's `.env`.
   3. Once both sides have the new value, empty `TUSOME_SSO_SECRET_PREVIOUS`.

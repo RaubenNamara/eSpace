@@ -125,6 +125,10 @@ function routeForNotification(n: NotificationItem): { path: string; query?: Reco
       return { path: base === '/admin' ? '/admin/messages' : `${base}/chat`, query: { conversation: String(data.conversation_id || '') } }
     case 'made_by_us':
       return { path: `${base}/made-by-us` }
+    case 'peer_help': {
+      const [path, q] = String(data.link || '/student/helpers').split('?')
+      return { path, query: Object.fromEntries(new URLSearchParams(q)) }
+    }
     case 'support_group':
       // The revision leads "What to do next" on the dashboard (it opens their own stream's notes)
       return { path: `${base}/dashboard` }

@@ -13,8 +13,8 @@ use RuntimeException;
  * (assignment_submissions.status = 'returned' - existence of a returned submission is itself
  * proof of legitimate visibility, already gated by the marking workflow, so no separate
  * class/enrollment join is needed for sourcing), computes CBC-style weighted grades via
- * ReportCardGradingService, writes one Gemini call for all subjects' descriptors via
- * GeminiReportDescriptorService, and persists the result.
+ * ReportCardGradingService, writes one AI call for all subjects' descriptors via
+ * AiReportDescriptorService, and persists the result.
  *
  * Locking is a plain try/finally around GET_LOCK/RELEASE_LOCK entirely inside this service -
  * unlike Student\ENoteController::tutorExplain() (where the lock lived directly in the
@@ -45,10 +45,10 @@ class ReportCardService
 
     /**
      * Generate (or reuse cached) the full report card for a student's term - every subject they
-     * have returned, graded work in, recomputed together with one batched Gemini call for all
+     * have returned, graded work in, recomputed together with one batched AI call for all
      * subjects' descriptors. Restricted (by the controller) to the class teacher or admin.
      *
-     * @throws RuntimeException On missing term/student, no graded work, or Gemini/lock failure.
+     * @throws RuntimeException On missing term/student, no graded work, or AI/lock failure.
      */
     public function generateFullReport(int $studentId, int $termId, int $actorId, string $actorRole, bool $force = false): array
     {
@@ -66,7 +66,7 @@ class ReportCardService
      * currently exists (not just this one) so a partial report's totals stay correct as more
      * subjects get added over time.
      *
-     * @throws RuntimeException On missing term/student, no graded work in this subject, or Gemini/lock failure.
+     * @throws RuntimeException On missing term/student, no graded work in this subject, or AI/lock failure.
      */
     public function generateSubjectReport(int $studentId, int $termId, int $subjectId, int $actorId, string $actorRole, bool $force = false): array
     {
@@ -196,7 +196,7 @@ class ReportCardService
 
         $descriptors = array_fill(0, count($subjectIds), null);
         try {
-            $descriptors = (new GeminiReportDescriptorService())->generateDescriptors($descriptorInput);
+            $descriptors = (new AiReportDescriptorService())->generateDescriptors($descriptorInput);
         } catch (RuntimeException $e) {
             // Deliberately swallowed: grades/weights are already computed and worth keeping even
             // if descriptor text couldn't be generated this time - see class docblock.
@@ -247,7 +247,7 @@ class ReportCardService
         ], array_values($computedSubjects));
 
         try {
-            $comments = (new GeminiReportDescriptorService())->generateSummaryComments([
+            $comments = (new AiReportDescriptorService())->generateSummaryComments([
                 'student_first_name' => $row['first_name'],
                 'total_points' => (int) $row['total_points'],
                 'overall_avg_weight' => (float) $row['overall_avg_weight'],

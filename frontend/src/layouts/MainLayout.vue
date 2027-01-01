@@ -1286,7 +1286,7 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty('--app-chrom
 // ---- Students' bottom tab bar on phones ----
 const STUDENT_TABS = [
   { path: '/student/dashboard', label: 'Home', icon: 'DashboardIcon', also: ['/student/notices'] },
-  { path: '/student/enotes', label: 'Learn', icon: 'NoteIcon', also: ['/student/library', '/student/videos', '/student/live-classes', '/student/my-notes', '/student/listen', '/student/revision', '/student/mistakes', '/student/challenge', '/student/made-by-us'] },
+  { path: '/student/enotes', label: 'Learn', icon: 'NoteIcon', also: ['/student/library', '/student/videos', '/student/live-classes', '/student/my-notes', '/student/listen', '/student/revision', '/student/mistakes', '/student/challenge', '/student/made-by-us', '/student/exam-plan', '/student/helpers'] },
   { path: '/student/assignments', label: 'Work', icon: 'DocumentTextIcon', also: ['/student/itembank'] },
   { path: '/student/chat', label: 'Chats', icon: 'ChatIcon', also: ['/student/study-groups'] }
 ]

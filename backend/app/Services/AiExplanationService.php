@@ -4,23 +4,20 @@ declare(strict_types=1);
 
 namespace eSpace\App\Services;
 
-use eSpace\Config\Config;
 use RuntimeException;
 
 /**
- * Google Gemini Explanation Client
+ * Explains a page of notes with the AI (AiEngine: our own first)
  *
  * Powers the eNotes "AI Tutor" feature: turns a page's raw notes into a natural, teacher-style
  * spoken explanation (as opposed to Read Aloud, which speaks the notes word-for-word via
  * ElevenLabsTTSService directly). Every public method throws \RuntimeException with a clear
- * message on failure (including when GEMINI_API_KEY hasn't been configured yet), so controllers
+ * message on failure (including when no AI is set up), so controllers
  * can catch it and surface a friendly error rather than crashing.
  */
-class GeminiExplanationService
+class AiExplanationService
 {
-    private const MODEL = 'gemini-3.6-flash';
-
-    /** Stay well within Gemini's context window while keeping the prompt focused. */
+    /** Stay well within the model's context window while keeping the prompt focused. */
     private const MAX_CONTENT_CHARS = 12000;
 
     private const SYSTEM_INSTRUCTION = 'You are an experienced secondary-school teacher walking a student through '
@@ -33,16 +30,9 @@ class GeminiExplanationService
         . 'they go - never say "paragraph one" or similar. Return a JSON array of strings, in the exact same '
         . 'order as the input paragraphs, with exactly one explanation string per paragraph.';
 
-    private string $apiKey;
-
-    public function __construct()
-    {
-        $this->apiKey = Config::getGeminiConfig()['api_key'];
-    }
-
     public function isConfigured(): bool
     {
-        return $this->apiKey !== '';
+        return AiEngine::isConfigured();
     }
 
     private function clampText(string $text): string
@@ -58,7 +48,7 @@ class GeminiExplanationService
 
     /**
      * Generate one short, spoken-style explanation per paragraph (same order as $paragraphs) for
-     * the AI Tutor walkthrough - a single batched Gemini call rather than one call per paragraph,
+     * the AI Tutor walkthrough - a single batched AI call rather than one call per paragraph,
      * grounded in the page's subject, topic, and (when known) the student's class level.
      *
      * @param string[] $paragraphs Plain-text paragraphs, in order (see HtmlBlockSplitter).
@@ -67,16 +57,12 @@ class GeminiExplanationService
     public function explainParagraphs(array $paragraphs, string $topicTitle, string $subjectName, ?string $classLevel): array
     {
         if (!$this->isConfigured()) {
-            throw new RuntimeException('AI Tutor is not configured yet. Set GEMINI_API_KEY in backend/.env.');
+            throw new RuntimeException('AI Tutor is not configured yet.');
         }
 
         $paragraphs = array_values(array_filter(array_map([$this, 'clampText'], $paragraphs), fn($p) => $p !== ''));
         if (empty($paragraphs)) {
             throw new RuntimeException('This page has no content for the AI Tutor to explain.');
-        }
-
-        if (!function_exists('curl_init')) {
-            throw new RuntimeException('The PHP curl extension is required for AI Tutor.');
         }
 
         $numbered = [];
@@ -87,62 +73,27 @@ class GeminiExplanationService
         $classContext = $classLevel ? "The student is at {$classLevel} level.\n" : '';
         $userPrompt = "Subject: {$subjectName}\nTopic: {$topicTitle}\n{$classContext}\nParagraphs:\n" . implode("\n", $numbered);
 
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . self::MODEL
-            . ':generateContent?key=' . urlencode($this->apiKey);
-
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST => true,
-            CURLOPT_TIMEOUT => 90,
-            CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json',
+        $text = AiEngine::ask([
+            'contents' => [
+                ['role' => 'user', 'parts' => [['text' => $userPrompt]]],
             ],
-            CURLOPT_POSTFIELDS => json_encode([
-                'contents' => [
-                    ['role' => 'user', 'parts' => [['text' => $userPrompt]]],
+            'systemInstruction' => [
+                'parts' => [['text' => self::SYSTEM_INSTRUCTION]],
+            ],
+            'generationConfig' => [
+                'temperature' => 0.7,
+                'maxOutputTokens' => 2000,
+                // Force a strict JSON array of strings back - removes any risk of the model
+                // wrapping its answer in prose or markdown fences that would need re-parsing.
+                'responseMimeType' => 'application/json',
+                'responseSchema' => [
+                    'type' => 'ARRAY',
+                    'minItems' => count($paragraphs),
+                    'maxItems' => count($paragraphs),
+                    'items' => ['type' => 'STRING'],
                 ],
-                'systemInstruction' => [
-                    'parts' => [['text' => self::SYSTEM_INSTRUCTION]],
-                ],
-                'generationConfig' => [
-                    'temperature' => 0.7,
-                    'maxOutputTokens' => 2000,
-                    // Keep reasoning minimal - this is a straightforward rewrite task, not one that
-                    // benefits from extended thinking, and "thinking" tokens draw from the same
-                    // maxOutputTokens budget as the visible answer (previously caused truncation).
-                    'thinkingConfig' => ['thinkingLevel' => 'minimal'],
-                    // Force a strict JSON array of strings back - removes any risk of the model
-                    // wrapping its answer in prose or markdown fences that would need re-parsing.
-                    'responseMimeType' => 'application/json',
-                    'responseSchema' => [
-                        'type' => 'ARRAY',
-                        'items' => ['type' => 'STRING'],
-                    ],
-                ],
-            ]),
-        ]);
-
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $error = curl_error($ch);
-        curl_close($ch);
-
-        if ($response === false) {
-            throw new RuntimeException("Could not reach Gemini: {$error}");
-        }
-
-        $decoded = json_decode((string) $response, true);
-
-        if ($httpCode !== 200) {
-            $message = 'AI Tutor explanation failed';
-            if (is_array($decoded) && isset($decoded['error']['message'])) {
-                $message = $decoded['error']['message'];
-            }
-            throw new RuntimeException($message);
-        }
-
-        $text = $decoded['candidates'][0]['content']['parts'][0]['text'] ?? null;
+            ],
+        ], 'careful', 90);
         $explanations = is_string($text) ? json_decode($text, true) : null;
 
         if (!is_array($explanations) || count($explanations) !== count($paragraphs)) {

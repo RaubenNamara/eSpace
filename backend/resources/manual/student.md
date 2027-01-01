@@ -81,12 +81,14 @@ Keywords: lost, don't understand, hard page, confused, help, teacher told, anony
 
 Your teacher sees how many learners are lost on the page. They do not see your name.
 
+Tusome may also ask if you would like a classmate to explain it. Press **Ask a classmate** to ask, or **No, thank you**.
+
 ## Today on my dashboard
 Q: What should I do today?
 Q: What is my streak?
 Keywords: today, streak, days in a row, what to do, home, daily
 
-The **Today** card on your dashboard shows three things to do now: your Daily 5, what to read, and your next assessment.
+The **Today** card on your dashboard shows three things to do now: your Daily 5, what to read, and your next assessment. When exams are near, it also counts the days left.
 
 1. Press the blue button on a line to start it.
 2. A green tick shows it is done.
@@ -119,6 +121,38 @@ Keywords: mistakes, wrong answers, failed questions, corrections, fix, practise
 5. Tick **Show fixed** to see the ones you have fixed.
 
 Questions appear here after your work is returned and you have no more tries on it.
+
+## My exam plan
+Q: What should I study before my exams?
+Q: How do I prepare for exams?
+Q: How many days are left to my exams?
+Keywords: exam plan, study plan, revision plan, timetable, exams, days left, prepare, what to study, countdown
+
+Tusome plans what you study each day before your exams. It starts with the topics you find hardest and changes subject so you do not tire.
+
+1. Open **Revise** in the menu, then the **Exam plan** tab.
+2. Look at **Study today**. Each topic says why it was chosen.
+3. Press **Read** or **Listen** to study it, or **My mistakes** to look at what you missed.
+4. When you have studied it, press **I studied it**.
+5. **Coming next** shows the topics after these.
+
+The plan changes as your work is marked. If no exam date shows, your school has not added one yet.
+
+## Helpers: asking a classmate or helping one
+Q: How do I ask a classmate for help?
+Q: How do I help other students?
+Q: Who sees my name when I ask for help?
+Keywords: helpers, help, classmate, explain to me, peer, tutor, stuck, ask a friend, help others
+
+1. Open **Revise** in the menu, then the **Helpers** tab.
+2. Press **Ask for help**, choose the subject and write what you are stuck on.
+3. Classmates see the question, not your name. The one who agrees to help sees your name.
+4. When somebody agrees, press **Open the chat** and talk in Chats.
+5. When you understand it, press **I understand it now** on the same page. Your helper is thanked.
+
+To help others, look under **What you can help in** and turn on a subject. Subjects you do well in show there. Questions from classmates show under **Classmates who are stuck**.
+
+Your teachers see who is asking and who is helping, and the school can see the chats.
 
 ## Class challenge
 Q: How does my class win the challenge?
@@ -272,6 +306,21 @@ Keywords: item bank, past papers, practice, exams, revision papers
 1. Open **Library** in the menu, then **Item Bank**.
 2. You see your department's past papers and practice packs.
 3. Tap one to open it in the reader. You can add notes on its pages too.
+
+## Doing a past paper against the clock
+Q: How do I practise a paper like in the real exam?
+Q: How do I mark my own past paper?
+Keywords: timed paper, against the clock, mock exam, exam practice, past paper, timer, mark myself
+
+1. Open **Library** in the menu, then **Item Bank**, and open a paper.
+2. Press **Do it against the clock**. If you do not see it, that paper is an uploaded file and can only be read.
+3. Choose how much time you want, then press **Start the clock**.
+4. Answer the questions. The clock keeps going even if you close the page.
+5. Press **Finish**. When the time ends, the paper finishes by itself.
+6. Choice questions are marked for you. For written answers, compare yours with the guide and choose your mark.
+7. Press **See my result**. What you missed goes into your **Mistakes book**.
+
+Only you see these marks. They do not count on your report card.
 
 ## Videos
 Q: Where are the videos?

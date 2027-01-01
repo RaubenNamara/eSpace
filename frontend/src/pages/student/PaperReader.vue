@@ -16,6 +16,7 @@
         <p v-if="data.paper.subject" class="text-[11px] font-bold uppercase tracking-widest text-amber-600 dark:text-amber-400">{{ data.paper.subject }}</p>
         <h1 class="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{{ data.paper.title }}</h1>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ answered }} of {{ data.pages.length }} answered<template v-if="checkable"> · {{ rightCount }} right</template></p>
+        <RouterLink v-if="!asTeacher" :to="`/student/itembank/${data.paper.id}/timed`" class="mt-3 flex items-center gap-3 rounded-xl px-4 py-3 text-white bg-indigo-600 hover:bg-indigo-700"><AppIcon name="clock" class="w-6 h-6 flex-shrink-0" /><span class="min-w-0"><b class="block text-sm">Do it against the clock</b><span class="block text-xs text-blue-100">Like the real exam: answer first, mark it after</span></span><span class="ml-auto" aria-hidden="true">→</span></RouterLink>
         <!-- Where you are, and how each went -->
         <div class="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Questions">
           <button
@@ -51,6 +52,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 import PracticeQuestion, { type PaperQuestion } from '@/components/itembank/PracticeQuestion.vue'
 
 type Page = PaperQuestion & { tried: boolean; was_right: boolean | null }

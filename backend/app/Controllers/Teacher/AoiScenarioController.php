@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace eSpace\App\Controllers\Teacher;
 
 use eSpace\App\Controllers\Controller;
-use eSpace\App\Services\GeminiAoiScenarioService;
+use eSpace\App\Services\AiAoiScenarioService;
 
 /**
  * Suggested Activity of Integration scenarios for the topic(s) an AOI assesses - drafted from the
- * topics' competency and learning outcomes (see GeminiAoiScenarioService). The teacher picks one
+ * topics' competency and learning outcomes (see AiAoiScenarioService). The teacher picks one
  * in the Assignment Builder, where it fills the scenario question and the marking guide.
  *
  * POST /teacher/aoi-scenarios  { curriculum_topic_ids: number[], count?: 1-3, avoid?: string[] (titles already shown) }
@@ -80,11 +80,11 @@ class AoiScenarioController extends Controller
 
         try {
             $avoid = array_values(array_filter(array_map(fn($t) => trim(strip_tags((string) $t)), (array) $this->input('avoid', []))));
-            $suggestions = (new GeminiAoiScenarioService())->suggest($context, (int) ($this->input('count') ?? 3), $avoid);
+            $suggestions = (new AiAoiScenarioService())->suggest($context, (int) ($this->input('count') ?? 3), $avoid);
         } catch (\RuntimeException $e) {
             $this->error($e->getMessage(), 503);
             return;
         }
-        $this->success(['suggestions' => $suggestions, 'criteria' => GeminiAoiScenarioService::CRITERIA]);
+        $this->success(['suggestions' => $suggestions, 'criteria' => AiAoiScenarioService::CRITERIA]);
     }
 }

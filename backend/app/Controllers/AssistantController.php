@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace eSpace\App\Controllers;
 
-use eSpace\App\Services\GeminiAssistantService;
+use eSpace\App\Services\AiAssistantService;
 use eSpace\App\Services\KnowledgeBase;
 
 /**
@@ -13,7 +13,7 @@ use eSpace\App\Services\KnowledgeBase;
  * help desk would.
  *
  * Each message: the manual entries for the asker's role that best match it are found here, and
- * only those go to the AI (GeminiAssistantService) with the last few messages of the chat. With no
+ * only those go to the AI (AiAssistantService) with the last few messages of the chat. With no
  * AI key, in the demo, past the day's limit or if the AI fails, it answers with the best entry as
  * written - so the assistant always answers. Every message is kept (assistant_questions), which
  * shows what people ask and what the manual is missing.
@@ -101,7 +101,7 @@ class AssistantController extends Controller
 
     private function aiAvailable(): bool
     {
-        return empty($_SESSION['demo']) && (new GeminiAssistantService())->isConfigured();
+        return empty($_SESSION['demo']) && (new AiAssistantService())->isConfigured();
     }
 
     private function knowledge(): KnowledgeBase
@@ -177,7 +177,7 @@ class AssistantController extends Controller
                 $numbered[$i + 1] = ['title' => $e['title'], 'answer' => $e['answer']];
             }
             try {
-                $res = (new GeminiAssistantService())->answer($question, $numbered, self::ROLE_LABEL[$role], $name, $history);
+                $res = (new AiAssistantService())->answer($question, $numbered, self::ROLE_LABEL[$role], $name, $history);
                 $answer = $res['answer'];
                 $ok = $res['found'];
                 $usedAi = true;

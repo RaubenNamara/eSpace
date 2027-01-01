@@ -2,9 +2,11 @@
   <!-- "Tusome at your school": one month of learning on Tusome for the head teacher and the board,
        against the month before. Prints on A4 (menus and buttons don't print). Online only. -->
   <div class="impact w-full max-w-5xl">
-    <PageHeader class="print:hidden" title="School impact report" icon="chart" description="A month of learning on Tusome, for the head teacher and the board. Print it or save it as a PDF.">
+    <PageHeader class="print:hidden" title="School impact report" icon="chart" description="A week or a month of learning on Tusome, for the head teacher and the board. Print it or save it as a PDF.">
       <template #actions>
-        <select v-if="data" v-model="month" class="py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white" aria-label="Month">
+        <span class="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-gray-800" role="tablist" aria-label="Week or month"><button v-for="s in (['week', 'month'] as const)" :key="s" type="button" role="tab" :aria-selected="span === s" class="px-3 py-1.5 rounded-lg text-sm font-semibold" :class="span === s ? 'bg-indigo-600 text-white' : 'text-gray-700 dark:text-gray-200'" @click="span = s">{{ s === 'week' ? 'Week' : 'Month' }}</button></span>
+        <select v-if="data && span === 'week'" v-model="week" class="py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white" aria-label="Week"><option v-for="(w, i) in weekList" :key="w" :value="w">{{ i === 0 ? 'This week' : i === 1 ? 'Last week' : `From ${shortDate(w)}` }}</option></select>
+        <select v-if="data && span === 'month'" v-model="month" class="py-2 pl-3 pr-8 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white" aria-label="Month">
           <option v-for="m in data.months" :key="m" :value="m">{{ monthName(m) }}{{ m === thisMonth ? ' (so far)' : '' }}</option>
         </select>
         <button type="button" class="btn-primary" :disabled="!data" @click="print">Print / save PDF</button>
@@ -20,7 +22,7 @@
         <div class="flex items-center gap-4 min-w-0">
           <img v-if="data.school.logo_path && !logoFailed" :src="resolveAssetUrl(data.school.logo_path)" alt="" class="w-14 h-14 rounded-lg bg-white object-contain p-1 flex-shrink-0" @error="logoFailed = true">
           <div class="min-w-0">
-            <p class="mast-kicker">Tusome at your school &middot; monthly impact report</p>
+            <p class="mast-kicker">Tusome at your school &middot; {{ data.week ? 'the week at a glance' : 'monthly impact report' }}</p>
             <h2 class="mast-school">{{ data.school.school_name || 'Our school' }}</h2>
             <p class="mast-month">{{ data.label }}<span v-if="data.is_current"> (so far)</span> <span class="opacity-70">&middot; compared with {{ data.previous_label }}</span></p>
           </div>
@@ -29,7 +31,7 @@
 
       <!-- The month in three sentences -->
       <section class="block">
-        <h3 class="block-title">The month in brief</h3>
+        <h3 class="block-title">The {{ unit }} in brief</h3>
         <ul class="story">
           <li v-for="(line, i) in story" :key="i">{{ line }}</li>
         </ul>
@@ -49,12 +51,12 @@
 
       <!-- Week by week -->
       <section class="block">
-        <h3 class="block-title">Week by week</h3>
+        <h3 class="block-title">{{ data.week ? 'Day by day' : 'Week by week' }}</h3>
         <table class="tbl">
-          <thead><tr><th class="text-left">Week</th><th>Learners active</th><th>Topics read</th><th>Work handed in</th></tr></thead>
+          <thead><tr><th class="text-left">{{ data.week ? 'Day' : 'Week' }}</th><th>Learners active</th><th>Topics read</th><th>Work handed in</th></tr></thead>
           <tbody>
             <tr v-for="w in data.weeks" :key="w.from">
-              <td class="text-left whitespace-nowrap">{{ w.from === w.to ? shortDate(w.from) : `${shortDate(w.from)} – ${shortDate(w.to)}` }}</td>
+              <td class="text-left whitespace-nowrap">{{ w.from === w.to ? (data.week ? dayName(w.from) : shortDate(w.from)) : `${shortDate(w.from)} – ${shortDate(w.to)}` }}</td>
               <td><span class="cellbar"><i :style="{ width: `${pct(w.active_learners, maxWeek.active)}%` }"></i></span>{{ w.active_learners }}</td>
               <td>{{ w.topics_read }}</td>
               <td>{{ w.handed_in }}</td>
@@ -66,9 +68,9 @@
       <!-- Classes -->
       <section class="block">
         <h3 class="block-title">Class by class</h3>
-        <p class="block-sub">Learners who signed in this month, out of the class, then reading, work handed in and the average on marked work. The most active classes first.</p>
+        <p class="block-sub">Learners who signed in this {{ unit }}, out of the class, then reading, work handed in and the average on marked work. The most active classes first.</p>
         <table class="tbl">
-          <thead><tr><th class="text-left">Class</th><th>Learners</th><th class="w-[32%]">Active this month</th><th>Topics read</th><th>Handed in</th><th>Average</th></tr></thead>
+          <thead><tr><th class="text-left">Class</th><th>Learners</th><th class="w-[32%]">Active this {{ unit }}</th><th>Topics read</th><th>Handed in</th><th>Average</th></tr></thead>
           <tbody>
             <tr v-for="c in classRows" :key="c.label">
               <td class="text-left font-semibold whitespace-nowrap">{{ c.label }}</td>
@@ -85,13 +87,31 @@
             </tr>
           </tbody>
         </table>
-        <p v-if="quietClasses" class="block-sub mt-2">{{ quietClasses }} other class{{ quietClasses === 1 ? '' : 'es' }} had no learner sign in this month.</p>
+        <p v-if="quietClasses" class="block-sub mt-2">{{ quietClasses }} other class{{ quietClasses === 1 ? '' : 'es' }} had no learner sign in this {{ unit }}.</p>
+      </section>
+
+      <!-- Subjects -->
+      <section v-if="data.subjects.length" class="block">
+        <h3 class="block-title">Subjects</h3>
+        <p class="block-sub">The average on work returned this {{ unit }}, and the change from {{ data.week ? 'the four weeks before' : data.previous_label }}. Those that fell come first. A change shows only where there are at least 5 results on each side.</p>
+        <table class="tbl">
+          <thead><tr><th class="text-left">Subject</th><th>Results</th><th>Average</th><th>Change</th></tr></thead>
+          <tbody><tr v-for="s in data.subjects" :key="s.name"><td class="text-left font-semibold">{{ s.name }}</td><td>{{ s.results }}</td><td :class="s.average < data.pass_from ? 'weak' : ''">{{ s.average }}%</td><td :class="s.change !== null && s.change <= -5 ? 'weak' : ''">{{ s.change === null ? '-' : s.change === 0 ? 'same' : `${s.change > 0 ? 'up' : 'down'} ${Math.abs(s.change)}` }}</td></tr></tbody>
+        </table>
+      </section>
+
+      <!-- Support -->
+      <section v-if="data.support.length" class="block">
+        <h3 class="block-title">Teachers who may need a hand</h3>
+        <p class="block-sub">As things stand today. A reason to ask how you can help, not a mark against anybody.</p>
+        <ul class="story"><li v-for="t in data.support" :key="t.name"><b>{{ t.name }}</b>: {{ t.why }}.</li></ul>
+        <p v-if="data.support_total > data.support.length" class="block-sub mt-2">And {{ data.support_total - data.support.length }} more.</p>
       </section>
 
       <!-- Teachers -->
       <section class="block">
         <h3 class="block-title">Teachers on Tusome</h3>
-        <p class="block-sub">What teachers put on Tusome this month: assessments set, eNote topics published, scripts marked and returned, live classes held.</p>
+        <p class="block-sub">What teachers put on Tusome this {{ unit }}: assessments set, eNote topics published, scripts marked and returned, live classes held.</p>
         <table v-if="data.teachers.length" class="tbl">
           <thead><tr><th class="text-left">Teacher</th><th>Assessments</th><th>eNote topics</th><th>Marked</th><th>Live classes</th></tr></thead>
           <tbody>
@@ -104,7 +124,7 @@
             </tr>
           </tbody>
         </table>
-        <p class="block-sub mt-2">{{ data.quiet_teachers }} of {{ data.roll.teachers }} teachers did not post or mark work on Tusome this month.</p>
+        <p class="block-sub mt-2">{{ data.quiet_teachers }} of {{ data.roll.teachers }} teachers did not post or mark work on Tusome this {{ unit }}.</p>
       </section>
 
       <footer class="foot">
@@ -137,6 +157,10 @@ interface Payload {
   quiet_teachers: number
   weeks: { from: string; to: string; active_learners: number; handed_in: number; topics_read: number }[]
   pass_from: number
+  week: string | null
+  subjects: { name: string; results: number; average: number; change: number | null }[]
+  support: { name: string; why: string }[]
+  support_total: number
 }
 
 const data = ref<Payload | null>(null)
@@ -145,6 +169,14 @@ const error = ref('')
 const logoFailed = ref(false)
 const thisMonth = new Date().toISOString().slice(0, 7)
 const month = ref(thisMonth)
+// the head teacher's weekly page: weeks start on Monday
+const span = ref<'week' | 'month'>('week')
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const weekList = Array.from({ length: 16 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - i * 7); return iso(d) })
+const week = ref(weekList[0])
+const unit = computed(() => (data.value?.week ? 'week' : 'month'))
+const prev = computed(() => (data.value!.week ? 'the week before' : data.value!.previous_label.split(' ')[0]))
+const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })
 
 const monthName = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
 const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
@@ -155,9 +187,9 @@ const n = (v: number) => v.toLocaleString()
 const printedAt = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
 const change = (now: number, before: number, unit = '') => {
-  if (now === before) return { up: true, text: `same as ${data.value!.previous_label.split(' ')[0]}` }
+  if (now === before) return { up: true, text: `same as ${prev.value}` }
   const d = now - before
-  return { up: d > 0, text: `${d > 0 ? 'up' : 'down'} ${n(Math.abs(d))}${unit} on ${data.value!.previous_label.split(' ')[0]}` }
+  return { up: d > 0, text: `${d > 0 ? 'up' : 'down'} ${n(Math.abs(d))}${unit} on ${prev.value}` }
 }
 
 const passRate = (m: Month) => (m.marked ? pct(m.passed, m.marked) : null)
@@ -174,7 +206,7 @@ const figures = computed(() => {
     { label: 'Work handed in', value: n(a.handed_in), note: `${n(a.assessments_set)} assessments set`, change: change(a.handed_in, b.handed_in) },
     { label: 'Marked & returned', value: n(a.marked), note: a.average !== null ? `average ${a.average}%` : 'no marked work yet', change: change(a.marked, b.marked) },
     { label: 'Pass rate', value: passRate(a) !== null ? `${passRate(a)}%` : '-', note: `${d.pass_from}% or more on marked work`, change: passRate(a) !== null && passRate(b) !== null ? change(passRate(a)!, passRate(b)!, ' pts') : null },
-    { label: 'Outcomes achieved', value: outcomes !== null ? `${outcomes}%` : '-', note: a.outcome_results ? `${n(a.outcomes_achieved || 0)} of ${n(a.outcome_results)} results at 60%+` : 'none assessed this month', change: null },
+    { label: 'Outcomes achieved', value: outcomes !== null ? `${outcomes}%` : '-', note: a.outcome_results ? `${n(a.outcomes_achieved || 0)} of ${n(a.outcome_results)} results at 60%+` : `none assessed this ${unit.value}`, change: null },
     { label: 'Teachers active', value: n(a.active_teachers), note: `of ${n(d.roll.teachers)} signed in`, change: change(a.active_teachers, b.active_teachers) },
     { label: 'Live classes', value: n(a.live_classes), note: `${n(a.live_attendances)} learner attendances`, change: change(a.live_classes, b.live_classes) },
     { label: 'eNote topics published', value: n(a.topics_published), note: 'new notes for learners', change: change(a.topics_published, b.topics_published) },
@@ -188,12 +220,14 @@ const story = computed(() => {
   const a = d.now
   const b = d.before
   const lines: string[] = []
-  lines.push(`${n(a.active_learners)} learners (${share(a.active_learners, d.roll.learners)} of the school) used Tusome in ${d.label}${b.active_learners ? `, ${a.active_learners >= b.active_learners ? 'up' : 'down'} from ${n(b.active_learners)} in ${d.previous_label}` : ''}.`)
+  lines.push(`${n(a.active_learners)} learners (${share(a.active_learners, d.roll.learners)} of the school) used Tusome ${d.week ? 'from' : 'in'} ${d.label}${b.active_learners ? `, ${a.active_learners >= b.active_learners ? 'up' : 'down'} from ${n(b.active_learners)} ${d.week ? '' : 'in '}${d.previous_label}` : ''}.`)
   lines.push(a.topics_read ? `They read ${n(a.topics_read)} eNote topics and finished ${n(a.topics_finished)}; ${n(a.handed_in)} pieces of work were handed in.` : `No eNote reading was recorded; ${n(a.handed_in)} pieces of work were handed in.`)
   if (a.marked) lines.push(`Teachers marked and returned ${n(a.marked)} scripts with an average of ${a.average}%, and ${passRate(a)}% passed.`)
-  else lines.push('No marked work was returned to learners this month.')
+  else lines.push(`No marked work was returned to learners this ${unit.value}.`)
   const top = classRows.value[0]
   if (top && top.active) lines.push(`Most active class: ${top.label}, with ${pct(top.active, top.learners)}% of its learners signing in.`)
+  const fell = d.subjects.filter(s => s.change !== null && s.change <= -5)
+  if (fell.length) lines.push(`Look at ${fell.slice(0, 3).map(s => `${s.name} (down ${Math.abs(s.change!)})`).join(', ')}: marks fell.`)
   return lines
 })
 
@@ -207,7 +241,7 @@ const load = async () => {
   loading.value = true
   error.value = ''
   try {
-    const res = await apiService.get('/admin/impact-report', { month: month.value })
+    const res = await apiService.get('/admin/impact-report', span.value === 'week' ? { week: week.value } : { month: month.value })
     data.value = res.data.data
   } catch (err: any) {
     error.value = err.response?.data?.message || 'Could not build the report'
@@ -217,7 +251,7 @@ const load = async () => {
 }
 const print = () => window.print()
 
-watch(month, () => load())
+watch([month, week, span], () => load())
 onMounted(load)
 </script>
 

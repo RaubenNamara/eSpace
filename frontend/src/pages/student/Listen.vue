@@ -24,7 +24,7 @@
         </div>
 
         <div ref="words" class="p-4 sm:p-6 h-[calc(100dvh-34.5rem)] min-h-[170px] sm:h-[46vh] sm:min-h-[240px] overflow-y-auto text-[1.05rem] leading-8 text-gray-700 dark:text-gray-200" aria-live="off">
-          <div v-if="preparing" class="space-y-3"><div v-for="i in 5" :key="i" class="h-5 rounded bg-gray-100 dark:bg-gray-700/50 animate-pulse"></div><p class="text-sm text-gray-600 dark:text-gray-300">Putting this page in simple English…</p></div>
+          <div v-if="preparing" class="space-y-3"><div v-for="i in 5" :key="i" class="h-5 rounded bg-gray-100 dark:bg-gray-700/50 animate-pulse"></div><p class="text-sm text-gray-600 dark:text-gray-300">{{ slow ? 'You are the first to ask for this page, so it takes a minute or two. After that it opens at once for everyone.' : 'Putting this page in simple English…' }}</p></div>
           <p v-else-if="!lines.length" class="text-gray-600 dark:text-gray-300">There are no words to read on this page.</p>
           <template v-else>
             <p v-if="fallback" class="mb-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 px-3.5 py-2.5 text-sm leading-6 text-gray-800 dark:text-gray-100">{{ fallback }}</p>
@@ -115,6 +115,7 @@ const line = ref(0)
 const playing = ref(false)
 const preparing = ref(false)
 const fallback = ref('')
+const slow = ref(false)
 const words = ref<HTMLElement | null>(null)
 const simple = new Map<number, string>()
 const simpleKey = (pageId: number) => `tusome:simple:${pageId}`
@@ -173,7 +174,16 @@ async function open(i: number) {
     if (text === undefined) {
       preparing.value = true
       try {
-        text = String((await axios.post(`/api/student/enotes/pages/${page.id}/simple`)).data.data.text || '')
+        // a page nobody has asked for yet takes the AI a minute or so: a ticket comes back to look again with
+        let ticket: string | undefined
+        do {
+          const d = (await axios.post(`/api/student/enotes/pages/${page.id}/simple`, ticket ? { ticket } : {})).data.data
+          if (mine !== opening) return
+          ticket = d.ticket
+          slow.value = !!ticket
+          text = d.text
+        } while (ticket)
+        text = String(text || '')
         simple.set(page.id, text)
         try { localStorage.setItem(simpleKey(page.id), text) } catch { /* the device is full: it is asked for again next time */ }
       } catch (err: any) {

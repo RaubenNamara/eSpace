@@ -141,14 +141,15 @@ class QuestionBankController extends Controller
         $allIds = array_merge(...array_map(fn($g) => $g['ids'], $groups));
         $stmt = $db->prepare(
             "SELECT COALESCE(q.parent_question_id, q.id) AS root,
-                    SUM(COALESCE(an.manual_mark, an.auto_mark)) AS got, SUM(q.marks) AS possible,
+                    SUM(COALESCE(qm.marks_awarded, an.manual_mark, an.auto_mark)) AS got, SUM(q.marks) AS possible,
                     COUNT(DISTINCT an.submission_id) AS answers
              FROM assignment_answers an
              INNER JOIN assignment_questions q ON q.id = an.question_id
              INNER JOIN assignment_submissions sb ON sb.id = an.submission_id AND sb.deleted_at IS NULL
                     AND sb.status IN ('graded', 'returned')
+             LEFT JOIN question_marks qm ON qm.submission_id = an.submission_id AND qm.question_id = an.question_id
              WHERE COALESCE(q.parent_question_id, q.id) IN (" . self::in($allIds) . ")
-               AND COALESCE(an.manual_mark, an.auto_mark) IS NOT NULL AND q.marks > 0
+               AND COALESCE(qm.marks_awarded, an.manual_mark, an.auto_mark) IS NOT NULL AND q.marks > 0
              GROUP BY root"
         );
         $stmt->execute($allIds);

@@ -56,9 +56,11 @@ export const HUBS: Record<string, Hub[]> = {
       key: 'revise', label: 'Revise', icon: 'BoltIcon',
       tabs: [
         { path: '/student/revision', label: 'Daily 5', icon: 'BoltIcon' },
+        { path: '/student/exam-plan', label: 'Exam plan', icon: 'TargetIcon' },
         { path: '/student/mistakes', label: 'Mistakes book', icon: 'BookOpenIcon' },
         { path: '/student/challenge', label: 'Class challenge', icon: 'TrophyIcon' },
-        { path: '/student/made-by-us', label: 'Made by us', icon: 'BulbIcon' }
+        { path: '/student/made-by-us', label: 'Made by us', icon: 'BulbIcon' },
+        { path: '/student/helpers', label: 'Helpers', icon: 'UserGroupIcon' }
       ]
     },
     { key: 'assessments', label: 'Assessments', icon: 'DocumentTextIcon', tabs: [{ path: '/student/assignments', label: 'Assessments', icon: 'DocumentTextIcon' }] },

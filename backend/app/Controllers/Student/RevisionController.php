@@ -6,6 +6,7 @@ namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Controllers\Controller;
 use eSpace\App\Services\ChallengeService;
+use eSpace\App\Services\ExamPlan;
 use eSpace\App\Services\PracticeService;
 
 /**
@@ -82,6 +83,8 @@ class RevisionController extends Controller
             'ready' => count($this->five($db, $studentId, $pool)),
             'mistakes' => count(array_filter($mistakes, fn ($m) => !$m['fixed'])),
             'challenge' => $challenge,
+            'exam' => ExamPlan::exam($db, $studentId),
+            'plan' => ExamPlan::today($db, $studentId),
         ]);
     }
 

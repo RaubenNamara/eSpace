@@ -14,7 +14,11 @@ use eSpace\App\Services\ClassHealthService;
  * live classes, then class by class, the teachers who did the most, and week by week.
  * Online learning only - nothing here comes from the school office.
  *
- * GET /admin/impact-report?month=YYYY-MM
+ * With ?week= it is the head teacher's weekly page: the same report for one week (Monday to
+ * Sunday) against the week before, day by day. Both say which subjects fell and which teachers
+ * may need a hand.
+ *
+ * GET /admin/impact-report?month=YYYY-MM   or   ?week=YYYY-MM-DD (any day of the week)
  */
 class ImpactReportController extends Controller
 {
@@ -37,6 +41,17 @@ class ImpactReportController extends Controller
         $to = date('Y-m-t 23:59:59', strtotime($from));
         $pFrom = date('Y-m-01 00:00:00', strtotime($from . ' -1 month'));
         $pTo = date('Y-m-t 23:59:59', strtotime($pFrom));
+        // subjects are compared with the month before; a week is compared with the four weeks before it
+        [$sFrom, $sTo] = [$pFrom, $pTo];
+        $week = (string) $this->query('week', '');
+        $week = preg_match('/^\d{4}-\d{2}-\d{2}$/', $week) && strtotime($week) ? date('Y-m-d', strtotime('monday this week', strtotime($week))) : null;
+        if ($week !== null) {
+            $from = $week . ' 00:00:00';
+            $to = date('Y-m-d 23:59:59', strtotime($week . ' +6 days'));
+            $pFrom = date('Y-m-d 00:00:00', strtotime($week . ' -7 days'));
+            $pTo = date('Y-m-d 23:59:59', strtotime($week . ' -1 day'));
+            [$sFrom, $sTo] = [date('Y-m-d 00:00:00', strtotime($week . ' -28 days')), $pTo];
+        }
 
         $one = function (string $sql, array $p) use ($db) {
             try {
@@ -169,7 +184,7 @@ class ImpactReportController extends Controller
         $end = strtotime($to);
         $cursor = $start;
         while ($cursor <= $end) {
-            $weekEnd = min($end, strtotime('sunday this week 23:59:59', $cursor));
+            $weekEnd = min($end, strtotime(($week !== null ? 'today' : 'sunday this week') . ' 23:59:59', $cursor));
             $wf = date('Y-m-d H:i:s', $cursor);
             $wt = date('Y-m-d H:i:s', $weekEnd);
             $weeks[] = [
@@ -182,6 +197,44 @@ class ImpactReportController extends Controller
             $cursor = $weekEnd + 1;
         }
 
+        // Subjects: the average on returned work against before. Few results say little, so both need five
+        $average = "SELECT s.name, COUNT(*) AS n, AVG(sb.percentage) AS average FROM assignment_submissions sb
+             INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL INNER JOIN subjects s ON s.id = a.subject_id
+             WHERE sb.deleted_at IS NULL AND sb.status = 'returned' AND sb.percentage IS NOT NULL AND sb.released_at BETWEEN ? AND ? GROUP BY s.id, s.name ORDER BY s.name";
+        $was = array_column($all($average, [$sFrom, $sTo]), null, 'name');
+        $subjects = array_map(function ($s) use ($was) {
+            $b = $was[$s['name']] ?? null;
+            return ['name' => $s['name'], 'results' => (int) $s['n'], 'average' => (int) round((float) $s['average']),
+                'change' => $b && (int) $b['n'] >= 5 && (int) $s['n'] >= 5 ? (int) round((float) $s['average']) - (int) round((float) $b['average']) : null];
+        }, $all($average, [$from, $to]));
+        usort($subjects, fn ($a, $b) => ($a['change'] ?? 0) <=> ($b['change'] ?? 0) ?: $a['average'] <=> $b['average']);
+
+        // Teachers who may need a hand, as things stand today: marking that has waited over a week,
+        // pages learners say they are lost on, no work set for three weeks in term time
+        $support = [];
+        $inTerm = (bool) $one('SELECT COUNT(*) FROM terms WHERE is_current = 1 AND start_date <= DATE_SUB(CURDATE(), INTERVAL 21 DAY) AND end_date >= CURDATE()', []);
+        foreach ($all(
+            "SELECT t.first_name, t.last_name,
+                    (SELECT COUNT(*) FROM assignment_submissions sb INNER JOIN assignments a ON a.id = sb.assignment_id AND a.deleted_at IS NULL
+                     WHERE a.teacher_id = t.id AND sb.deleted_at IS NULL AND sb.status IN ('submitted', 'marking') AND sb.submitted_at < DATE_SUB(NOW(), INTERVAL 7 DAY)) AS waiting,
+                    (SELECT COUNT(*) FROM enote_page_lost l INNER JOIN enote_topics et ON et.id = l.topic_id AND et.deleted_at IS NULL
+                     WHERE et.teacher_id = t.id AND l.cleared_at IS NULL AND l.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) AS lost,
+                    (SELECT COUNT(*) FROM assignments a WHERE a.teacher_id = t.id AND a.deleted_at IS NULL AND a.status = 'published') AS ever,
+                    (SELECT COUNT(*) FROM assignments a WHERE a.teacher_id = t.id AND a.deleted_at IS NULL AND a.status = 'published' AND COALESCE(a.published_at, a.created_at) >= DATE_SUB(NOW(), INTERVAL 21 DAY)) AS lately
+             FROM teachers t WHERE t.deleted_at IS NULL AND COALESCE(t.is_active, 1) = 1",
+            []
+        ) as $t) {
+            $why = array_values(array_filter([
+                (int) $t['waiting'] ? (int) $t['waiting'] . ((int) $t['waiting'] === 1 ? ' script has' : ' scripts have') . ' waited over a week for marking' : null,
+                (int) $t['lost'] >= 5 ? (int) $t['lost'] . ' learners say they are lost on their eNotes' : null,
+                $inTerm && (int) $t['ever'] && !(int) $t['lately'] ? 'no new work set for three weeks' : null,
+            ]));
+            if ($why) {
+                $support[] = ['name' => ucwords(strtolower(trim($t['first_name'] . ' ' . $t['last_name']))), 'why' => implode('; ', $why), 'weight' => (int) $t['waiting'] + 2 * (int) $t['lost']];
+            }
+        }
+        usort($support, fn ($a, $b) => $b['weight'] <=> $a['weight']);
+
         // The months that have any sign-in, for the month picker
         $months = array_column($all("SELECT DISTINCT DATE_FORMAT(logged_in_at, '%Y-%m') AS m FROM student_logins ORDER BY m DESC LIMIT 24", []), 'm');
         if (!in_array(date('Y-m'), $months, true)) {
@@ -192,9 +245,13 @@ class ImpactReportController extends Controller
 
         $this->success([
             'month' => $month,
-            'label' => date('F Y', strtotime($from)),
-            'previous_label' => date('F Y', strtotime($pFrom)),
-            'is_current' => $month === date('Y-m'),
+            'week' => $week,
+            'label' => $week !== null ? date('j M', strtotime($from)) . ' to ' . date('j M Y', strtotime($to)) : date('F Y', strtotime($from)),
+            'previous_label' => $week !== null ? 'the week before' : date('F Y', strtotime($pFrom)),
+            'is_current' => time() >= strtotime($from) && time() <= strtotime($to),
+            'subjects' => $subjects,
+            'support' => array_map(fn ($s) => ['name' => $s['name'], 'why' => $s['why']], array_slice($support, 0, 10)),
+            'support_total' => count($support),
             'months' => $months,
             'school' => $school,
             'roll' => ['learners' => $roll, 'teachers' => $teachersOnRoll],

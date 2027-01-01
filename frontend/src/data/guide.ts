@@ -125,8 +125,8 @@ export const GUIDE: GuidePart[] = [
         tips: ['Search or filter first to download just one subject.']
       },
       {
-        id: 's-revise', title: 'Revise: Daily 5, mistakes book and class challenge', icon: 'bulb',
-        steps: ['Open Revise in the menu, or press Start on the Today card on your dashboard.', 'Daily 5: answer five quick questions. A question you miss comes back tomorrow.', 'Mistakes book: every question you missed is kept here. Press Practise, or I understand it now for written work.', 'Class challenge: press Play for my class once a week. Everyone who plays lifts the class.', 'Made by us: write a question or an explanation. When a teacher approves it, your class sees it with your name.'],
+        id: 's-revise', title: 'Revise: Daily 5, exam plan, mistakes book and class challenge', icon: 'bulb',
+        steps: ['Open Revise in the menu, or press Start on the Today card on your dashboard.', 'Daily 5: answer five quick questions. A question you miss comes back tomorrow.', 'Mistakes book: every question you missed is kept here. Press Practise, or I understand it now for written work.', 'Exam plan: what to study each day before your exams, hardest topics first.', 'Helpers: ask a classmate to explain something, or help one.', 'Class challenge: press Play for my class once a week. Everyone who plays lifts the class.', 'Made by us: write a question or an explanation. When a teacher approves it, your class sees it with your name.'],
         tips: ['Your own score in the class challenge is never shown to other students.']
       },
       {
@@ -228,7 +228,7 @@ export const GUIDE: GuidePart[] = [
       },
       {
         id: 't-next', title: 'Teach next: what to do this week', icon: 'target',
-        steps: ['Open Insights, then Teach next.', "Pages they are lost on: learners tapped I'm lost there. You see how many, not who. Press I have taught it again to clear a page.", 'Falling behind, questions most of them missed, and work waiting for you each have one button to act on.', 'Open Teaching, then Made by students, to approve questions your learners wrote or to add your own.'],
+        steps: ['Open Insights, then Teach next.', "Pages they are lost on: learners tapped I'm lost there. You see how many, not who. Press I have taught it again to clear a page.", 'Falling behind, questions most of them missed, and work waiting for you each have one button to act on.', 'Open Teaching, then Made by students, to approve questions your learners wrote or to add your own.', 'Press Draft from eNotes there and the AI drafts questions from your notes. Check each one, then publish.'],
         tips: ['Approved questions go into the Daily 5 and the class challenge of that class.']
       },
       {

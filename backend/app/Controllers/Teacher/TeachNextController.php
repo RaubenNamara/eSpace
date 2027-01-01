@@ -59,14 +59,15 @@ class TeachNextController extends Controller
         // Questions most of the class got wrong, in work marked in the last 45 days
         $stmt = $db->prepare(
             "SELECT q.id, q.question_text, a.id AS assignment_id, a.title, s.name AS subject, COUNT(*) AS answers,
-                    AVG(COALESCE(an.manual_mark, an.auto_mark) / q.marks * 100) AS average
+                    AVG(LEAST(100, COALESCE(qm.marks_awarded, an.manual_mark, an.auto_mark) / q.marks * 100)) AS average
              FROM assignments a
              INNER JOIN subjects s ON s.id = a.subject_id
              INNER JOIN assignment_submissions sb ON sb.assignment_id = a.id AND sb.deleted_at IS NULL AND sb.status IN ('graded', 'returned')
                     AND sb.marked_at >= DATE_SUB(NOW(), INTERVAL 45 DAY)
-             INNER JOIN assignment_answers an ON an.submission_id = sb.id
-             INNER JOIN assignment_questions q ON q.id = an.question_id AND q.deleted_at IS NULL AND q.marks > 0
-             WHERE a.teacher_id = ? AND a.deleted_at IS NULL AND COALESCE(an.manual_mark, an.auto_mark) IS NOT NULL
+             INNER JOIN assignment_questions q ON q.assignment_id = a.id AND q.deleted_at IS NULL AND q.marks > 0
+             LEFT JOIN assignment_answers an ON an.submission_id = sb.id AND an.question_id = q.id
+             LEFT JOIN question_marks qm ON qm.submission_id = sb.id AND qm.question_id = q.id
+             WHERE a.teacher_id = ? AND a.deleted_at IS NULL AND COALESCE(qm.marks_awarded, an.manual_mark, an.auto_mark) IS NOT NULL
              GROUP BY q.id, q.question_text, a.id, a.title, s.name
              HAVING answers >= 3 AND average < 50
              ORDER BY average, answers DESC LIMIT 6"
@@ -117,7 +118,23 @@ class TeachNextController extends Controller
             }
         }
 
+        // Learners helping each other in this teacher's subjects and classes
+        $helping = [];
+        if ($departments && $classIds) {
+            $stmt = $db->prepare(
+                "SELECT r.id, r.topic, s.name AS subject, r.status, CONCAT(a.first_name, ' ', a.last_name) AS asker, CONCAT(h.first_name, ' ', h.last_name) AS helper, DATEDIFF(NOW(), r.created_at) AS days
+                 FROM peer_help_requests r INNER JOIN subjects s ON s.id = r.subject_id
+                 INNER JOIN students a ON a.id = r.student_id LEFT JOIN students h ON h.id = r.helper_id
+                 WHERE s.department_id IN (" . PracticeService::in($departments) . ") AND r.class_id IN (" . PracticeService::in($classIds) . ")
+                   AND r.status <> 'closed' AND r.created_at >= DATE_SUB(NOW(), INTERVAL 14 DAY)
+                 ORDER BY r.status = 'open' DESC, r.id DESC LIMIT 8"
+            );
+            $stmt->execute(array_merge($departments, array_map('intval', $classIds)));
+            $helping = array_map(fn ($r) => ['id' => (int) $r['id'], 'topic' => $r['topic'], 'subject' => $r['subject'], 'status' => $r['status'], 'asker' => $r['asker'], 'helper' => $r['helper'], 'days' => (int) $r['days']], $stmt->fetchAll());
+        }
+
         $this->success([
+            'helping' => $helping,
             'lost' => $lost,
             'hard' => $hard,
             'marking' => array_slice($marking, 0, 6),

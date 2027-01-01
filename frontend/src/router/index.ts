@@ -225,6 +225,9 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: '', redirect: '/student/dashboard' },
       { path: 'revision', name: 'StudentRevision', component: () => import('../pages/student/Revision.vue') },
+      { path: 'exam-plan', name: 'StudentExamPlan', component: () => import('../pages/student/ExamPlan.vue') },
+      { path: 'helpers', name: 'StudentHelpers', component: () => import('../pages/student/Helpers.vue') },
+      { path: 'itembank/:id/timed', name: 'StudentPaperTimed', component: () => import('../pages/student/PaperTimed.vue') },
       { path: 'mistakes', name: 'StudentMistakes', component: () => import('../pages/student/Mistakes.vue') },
       { path: 'challenge', name: 'StudentChallenge', component: () => import('../pages/student/Challenge.vue') },
       { path: 'made-by-us', name: 'StudentMadeByUs', component: () => import('../pages/student/MadeByUs.vue') },

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace eSpace\App\Controllers;
 
+use eSpace\App\Services\AiEngine;
 use eSpace\App\Services\NotificationService;
 use eSpace\App\Services\PracticeService;
+use eSpace\App\Support\Tenant;
 
 /**
  * "Made by us": questions and short explanations students write for their class level. A teacher of
@@ -225,7 +227,9 @@ class PracticeItemController extends Controller
             $this->error($wrong ?? ($subjectId ? 'Choose the class.' : 'Choose one of your subjects.'), 422);
             return;
         }
-        $this->success(['id' => $this->insert($f, 'teacher', (int) $this->getCurrentUserId(), $subjectId, $level, 'approved')]);
+        $id = $this->insert($f, 'teacher', (int) $this->getCurrentUserId(), $subjectId, $level, 'approved');
+        $this->teachAi($id);
+        $this->success(['id' => $id]);
     }
 
     public function review($id): void
@@ -257,7 +261,27 @@ class PracticeItemController extends Controller
                 $status === 'approved' ? 'Your classmates can now learn from it, with your name on it. Well done!' : $note
             );
         }
+        if ($status === 'approved') {
+            $this->teachAi((int) $id);
+        }
         $this->success(['status' => $status]);
+    }
+
+    /** An approved question goes to the school's own AI as something to learn from (never who wrote it) */
+    private function teachAi(int $id): void
+    {
+        if (!empty($_SESSION['demo']) || !AiEngine::own()) {
+            return;
+        }
+        $stmt = $this->db()->prepare("SELECT p.kind, p.title, p.body, p.options, p.correct_option, p.class_name, s.name AS subject FROM practice_items p INNER JOIN subjects s ON s.id = p.subject_id WHERE p.id = ? AND p.status = 'approved'");
+        $stmt->execute([$id]);
+        $r = $stmt->fetch();
+        if (!$r) {
+            return;
+        }
+        $right = (json_decode((string) $r['options'], true) ?: [])[(int) $r['correct_option'] - 1] ?? '';
+        $question = $r['kind'] === 'question' ? $r['title'] : "Explain: {$r['title']}";
+        AiEngine::teach(Tenant::sessionCode() ?? Tenant::homeCode(), $id, "{$r['subject']} {$r['class_name']}", $question, trim(($right !== '' ? rtrim($right, '.') . '. ' : '') . $r['body']));
     }
 
     public function deleteByTeacher($id): void

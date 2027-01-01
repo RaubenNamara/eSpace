@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace eSpace\App\Controllers\Student;
 
 use eSpace\App\Controllers\Controller;
-use eSpace\App\Services\GeminiNotesAnswerService;
+use eSpace\App\Services\AiNotesAnswerService;
 
 /**
  * Ask my notes: a learner types a question ("what is osmosis?") and gets a short answer drawn only
@@ -53,7 +53,7 @@ class AskNotesController extends Controller
 
     private function aiAvailable(): bool
     {
-        return empty($_SESSION['demo']) && (new GeminiNotesAnswerService())->isConfigured();
+        return empty($_SESSION['demo']) && (new AiNotesAnswerService())->isConfigured();
     }
 
     /** GET /student/ask-notes - recent questions and how many AI answers are left today */
@@ -250,7 +250,7 @@ class AskNotesController extends Controller
                 $extracts[$i + 1] = ['subject' => $r['subject'], 'topic' => $r['topic'] . ($r['title'] ? ' - ' . $r['title'] : ''), 'text' => mb_substr($r['text'], 0, self::EXTRACT_CHARS)];
             }
             try {
-                $res = (new GeminiNotesAnswerService())->answer($question, $extracts, $level->fetchColumn() ?: null);
+                $res = (new AiNotesAnswerService())->answer($question, $extracts, $level->fetchColumn() ?: null);
                 $usedAi = true;
                 $found = $res['found'];
                 $answer = $res['answer'];
