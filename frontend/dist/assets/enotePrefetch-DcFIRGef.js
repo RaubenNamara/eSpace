@@ -1,1 +1,0 @@
-import{c}from"./index-4eXUhm4S.js";const n=new Map;function s(e){let t=n.get(e);return t||(t=c.get(`/api/student/enotes/topics/${e}`),t.catch(()=>n.delete(e)),n.set(e,t)),t}function r(e){const t=n.get(e)??null;return n.delete(e),t}export{s as p,r as t};

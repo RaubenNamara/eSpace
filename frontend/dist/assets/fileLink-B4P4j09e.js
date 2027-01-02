@@ -1,1 +1,0 @@
-import{c as n}from"./index-4eXUhm4S.js";async function t(a){const i=await n.get("/api/files/link",{params:{path:new URL(a,window.location.origin).pathname}});return window.location.origin+i.data.data.url}export{t as s};

@@ -1,1 +1,0 @@
-import{c as i,r as o}from"./index-4eXUhm4S.js";const t=o(!1);let c="";function f(){return{allowed:t,check:e=>{const a=e==="student"||e==="teacher"?e:"";a!==c&&(c=a,t.value=!1,a&&i.get(`/api/${a}/publications/access`).then(r=>{var s,n;c===a&&(t.value=!!((n=(s=r.data)==null?void 0:s.data)!=null&&n.allowed))}).catch(()=>{}))}}}export{f as u};
