@@ -265,6 +265,7 @@ The shared host runs the firewall; we can't close ports ourselves. The AI server
 ### Voice calls (30 Dec 2026)
 - ✓ Sound goes from browser to browser, encrypted. The server passes on audio connection details only, between the two people of that call, and deletes them when it ends.
 - ✓ Off until the school turns it on. Hours, blocking, "own students only" and the student-to-student switch are all checked on the server, and each was tested by calling the API directly.
+- ✓ **What people use** (`module_use`, added 2 January 2027): one line a day per person and menu page, counts only, no addresses of records, no text. The server accepts only menu pages of the person's own role. The report shows totals, never names. "Log in as" and demo visits are not counted. Lines older than 400 days are deleted.
 - ✓ Recordings, where a school turns them on: both people are told first, files are encrypted (AES-256-GCM, key from `APP_KEY`), only administrators can listen, every listen is logged, and files are deleted after 30 days.
 - ✓ `GET /api/ring` needs no sign-in, but its key is a secret 40-character code per person, and it only answers yes or no.
 - Note: two people in a direct call can see each other's internet address, as in any browser call.

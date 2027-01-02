@@ -318,6 +318,23 @@ Keywords: school impact, monthly report, board report, weekly report, head teach
 3. Press **Month** to see a whole month against the month before.
 4. Pick another week or month from the list, and press **Print / save PDF**.
 
+## What people use
+Q: Which module is used most?
+Q: Which parts of Tusome are not used?
+Q: Which module is hard to use?
+Keywords: daily usage, weekly usage, monthly usage, system usage, usage report, what people use, modules, most used, not used, useless, hard to use, navigation
+
+1. Open **Reports**, then **What people use**.
+2. Choose whose use to see: **Students**, **Teachers**, **HODs** or **Admins**.
+3. Press **Daily**, **Weekly** or **Monthly**, then pick the day, week or month from the list. It is compared with the one before.
+4. Read **In short** first. It names what is used most, what is hard to use and what is not used.
+5. Look at **Worth looking at**. It says why each part is listed and what you can do.
+6. Press a box such as **Hard to use** or **Not used** to see only those.
+7. In a week, **Day by day** shows how many used Tusome each day and what they used most. In a month it is **Week by week**.
+8. Press **Print / save PDF** to share it.
+
+**Hard to use** means people often left at once, met an error, asked the Assistant for help, or kept tapping something that did nothing. **Needed sometimes** means it is used a few times a year, such as Promotion. The report needs about a week of normal school days before it is fair. It counts visits only and names nobody. Ask the people who use a part before you decide to drop it.
+
 ## Engagement and rewards
 Q: How do I see engagement across the school?
 Q: How do I set badges?

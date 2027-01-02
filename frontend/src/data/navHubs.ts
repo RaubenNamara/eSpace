@@ -245,6 +245,7 @@ export const HUBS: Record<string, Hub[]> = {
       tabs: [
         { path: '/admin/reports', label: 'Reports', icon: 'ChartBarIcon' },
         { path: '/admin/impact', label: 'School impact', icon: 'ChartIcon' },
+        { path: '/admin/module-use', label: 'What people use', icon: 'TargetIcon' },
         { path: '/admin/end-of-term', label: 'End of term', icon: 'CheckCircleIcon' },
         { path: '/admin/checks', label: 'Data checks', icon: 'CheckCircleIcon' },
         { path: '/admin/charts', label: 'Engagement', icon: 'ChartIcon' },

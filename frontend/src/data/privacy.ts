@@ -54,6 +54,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       { label: 'Voice calls', text: 'where a school turns calls on: who called whom, when and for how long. Where the school also records calls, both people are told on the screen before they talk, and the recording is kept for 30 days.' },
       { label: 'Staff work', text: 'the classes and subjects a teacher has, the work they set and mark, and the activity a school\'s supervision reports are built from.' },
       { label: 'Sign-in and safety', text: 'when an account signs in and from what internet address, and a log of important changes, so misuse can be traced.' },
+      { label: 'Which pages are used', text: 'how often each part of Tusome is opened, for how long, and whether something went wrong there, so the school and we can improve it. The report shows numbers only, never names, and the counts are deleted after about 13 months.' },
       { label: 'From this website', text: 'what you write in a demo request or a privacy report.' }
     ],
     after: 'We do not ask for more than the school needs to teach, assess and report.'

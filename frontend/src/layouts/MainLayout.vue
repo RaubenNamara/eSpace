@@ -718,6 +718,7 @@
 </template>
 
 <script setup lang="ts">
+import { useModuleUse } from '@/composables/useModuleUse'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { readerChromeHidden } from '@/composables/useReaderChrome'
 import { usePublicationsAccess } from '@/composables/usePublicationsAccess'
@@ -930,7 +931,9 @@ const PRESENCE_PING_INTERVAL_MS = 30000
 let presenceTimer: ReturnType<typeof setInterval> | null = null
 
 const sendPresencePing = () => {
-  axios.post('/api/presence/ping').catch(() => {
+  const use = moduleUse.take()
+  axios.post('/api/presence/ping', use.length ? { use } : undefined).catch(() => {
+    moduleUse.putBack(use)
     // Best-effort - a missed heartbeat just means this user briefly shows as offline.
   })
 }
@@ -1196,6 +1199,8 @@ const leaveDemo = async () => {
 
 // The sidebar and the tabs at the top of each page come from data/navHubs.ts
 const menuRole = computed(() => (authStore.userRole === 'super_admin' ? 'admin' : authStore.userRole || ''))
+// What people use: counted here, sent with the heartbeat (and when the tab is closed or hidden)
+const moduleUse = useModuleUse(() => menuRole.value, () => showHelp.value)
 // Tusome AI link in the sidebar (all roles), named after the person's own assistant there.
 const TUSOME_AI_ASSISTANTS: Record<string, string> = { student: 'Akili AI', teacher: 'Hekima AI', hod: 'Kiongozi AI', admin: 'Busara AI' }
 const tusomeAiName = computed(() => TUSOME_AI_ASSISTANTS[menuRole.value] ?? 'Tusome AI')

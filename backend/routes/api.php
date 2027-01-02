@@ -1363,6 +1363,8 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/logs/report', 'eSpace\App\Controllers\Admin\LogController@report');
         // Tusome at your school: the monthly impact report for the head teacher and board
         Router::get('/impact-report', 'eSpace\App\Controllers\Admin\ImpactReportController@index');
+        // What people use: the modules used most, hardly, or not at all, and where people get stuck
+        Router::get('/module-use', 'eSpace\App\Controllers\Admin\ModuleUseController@index');
         // what each teacher did on a day (or a range), ranked - printed as a PDF from the dashboard
         Router::get('/teacher-activity-report', 'eSpace\App\Controllers\Admin\TeacherActivityReportController@index');
 
