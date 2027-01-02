@@ -1,17 +1,17 @@
 <template>
   <!-- The class challenge: the streams of a class level play each other every week. A class's points
        are everybody's scores shared over the whole class, so every learner who plays helps. -->
-  <div class="w-full max-w-4xl mx-auto">
+  <div class="w-full">
     <PageHeader title="Class challenge" :description="data?.level ? `The ${data.level} classes play each other every week. Your score stays private.` : 'Your class plays the others every week.'" icon="trophy" accent="indigo" />
 
     <Skeleton v-if="loading" variant="cards" :count="1" />
     <EmptyState v-else-if="!data || !data.class_id" :icon="failed ? 'warning' : 'users'" :tone="failed ? 'amber' : 'indigo'" :title="failed ? 'The challenge could not load' : 'You are not in a class yet'" :message="failed ? 'Check your internet and try again.' : 'Ask the school office to put you in your class.'" />
 
-    <CardRun v-else-if="cards.length" :key="cards[0].key" :cards="cards" :before="before" url="/api/student/challenge/answer" @done="finish" />
+    <ReviseLayout v-else-if="cards.length"><CardRun :key="cards[0].key" :cards="cards" :before="before" url="/api/student/challenge/answer" @done="finish" /></ReviseLayout>
 
-    <template v-else>
+    <ReviseLayout v-else>
       <!-- My go -->
-      <section class="sd-card mb-4 p-4 sm:p-5 flex flex-wrap items-center gap-4">
+      <section class="sd-card p-4 sm:p-5 flex flex-wrap items-center gap-4">
         <span class="w-14 h-14 rounded-full flex items-center justify-center flex-shrink-0" :class="data.mine?.finished ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'sd-t-blue sd-i-blue'"><AppIcon :name="data.mine?.finished ? 'check' : 'bolt'" class="w-7 h-7" /></span>
         <div class="min-w-0 flex-1 basis-52">
           <p class="text-lg font-extrabold font-brand text-[#061a55] dark:text-white">{{ headline }}</p>
@@ -38,11 +38,19 @@
             </div>
           </li>
         </ol>
-        <p class="px-4 pb-4 text-xs text-gray-600 dark:text-gray-300">Points are everyone's scores shared over the whole class, so every person who plays lifts it, whatever they score.</p>
       </section>
 
-      <p v-if="data.last.length" class="mt-4 sd-card px-4 py-3 text-sm text-gray-700 dark:text-gray-200 flex items-center gap-2.5"><AppIcon name="medal" class="w-5 h-5 sd-i-peach flex-shrink-0" /><span>Last week: <b>{{ data.last.filter(r => r.place === 1).map(r => r.label).join(' and ') }}</b> won with {{ data.last[0].points }} points.</span></p>
-    </template>
+      <template #side>
+      <section v-if="data.last.length" class="sd-card">
+        <header class="sd-card-head"><span class="sd-card-icon"><AppIcon name="medal" class="w-4 h-4" /></span><h2 class="sd-card-title">Last week</h2></header>
+        <p class="p-4 text-sm leading-6 text-gray-700 dark:text-gray-200"><b>{{ data.last.filter(r => r.place === 1).map(r => r.label).join(' and ') }}</b> won with {{ data.last[0].points }} points.</p>
+      </section>
+      <section class="sd-card">
+        <header class="sd-card-head"><span class="sd-card-icon"><AppIcon name="bulb" class="w-4 h-4" /></span><h2 class="sd-card-title">How points work</h2></header>
+        <p class="p-4 text-sm leading-6 text-gray-700 dark:text-gray-200">Points are everyone's scores shared over the whole class, so every person who plays lifts it, whatever they score.</p>
+      </section>
+      </template>
+    </ReviseLayout>
   </div>
 </template>
 
@@ -53,6 +61,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
+import ReviseLayout from '@/components/revise/ReviseLayout.vue'
 import CardRun from '@/components/revise/CardRun.vue'
 import type { Card } from '@/components/revise/types'
 import { useToastStore } from '@/stores/toast'

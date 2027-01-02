@@ -38,7 +38,7 @@ A call rings for 45 seconds. If one side goes silent for 60 seconds (flat batter
 
 ## Recordings
 
-- Both people see "This call is recorded" while it rings and all through the call. Whether a call is recorded is fixed when it starts, so nobody is recorded without having been told.
+- Both people see a lock and "Protected call · recorded for safety" while it rings and all through the call; the full explanation is open on a person's first recorded call, and a tap opens it again. Whether a call is recorded is fixed when it starts, so nobody is recorded without having been told.
 - One of the two browsers mixes both voices and sends them every 5 seconds: the staff member's in a call with a student, otherwise the caller's. If that browser closes suddenly, the last few seconds are lost. A muted microphone is recorded as silence.
 - Files are in `backend/storage/call-recordings/<school database>/<call id>.rec`, outside the public folder. Every part is encrypted (AES-256-GCM) with a key made from `APP_KEY`. **If `APP_KEY` changes, older recordings can't be played.**
 - Only administrators can listen (Admin → Voice calls → **Listen**). Each time is kept in `chat_call_listens`.

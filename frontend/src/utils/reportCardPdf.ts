@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
+import { atNormalSize } from '@/stores/reading'
 
 export async function withLightMode<T>(fn: () => Promise<T>): Promise<T> {
   const root = document.documentElement
@@ -33,7 +34,11 @@ const PRINT_WIDTH_PX = 760
 const breakPoints = new WeakMap<HTMLCanvasElement, number[]>()
 const runningTitles = new WeakMap<HTMLCanvasElement, string>()
 
-export async function captureElement(el: HTMLElement): Promise<HTMLCanvasElement> {
+export function captureElement(el: HTMLElement): Promise<HTMLCanvasElement> {
+  return atNormalSize(() => draw(el))
+}
+
+async function draw(el: HTMLElement): Promise<HTMLCanvasElement> {
   if ('fonts' in document) {
     await (document as Document & { fonts: FontFaceSet }).fonts.ready
   }

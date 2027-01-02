@@ -580,7 +580,7 @@ Your school decides whether calls are on, between which hours, and whether stude
 
 Tip: No phone button in the chat? Calls are off at your school, or that person can't be called.
 Tip: To be told about calls when Tusome is closed, allow notifications. On an iPhone, add Tusome to your Home Screen first.
-Tip: Your school can see who called whom, when, and for how long. If your school records calls, the call screen says so before you talk. Recordings are deleted after 30 days.
+Tip: Your school can see who called whom, when, and for how long. If your school records calls, the call screen shows a small lock with **Protected call · recorded for safety**; tap it to read what that means. Recordings are deleted after 30 days.
 Tip: Calls use the internet, about 1 MB a minute.
 Tip: If someone's calls worry you, open the menu in their chat, tap **Block**, and tell your class teacher.
 

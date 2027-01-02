@@ -36,7 +36,7 @@ export const GUIDE: GuidePart[] = [
       {
         id: 'layout', title: 'Finding your way around', icon: 'map',
         intro: 'Everything you can use is in the menu on the left. Each item opens a group of pages, shown as tabs across the top - Teaching, for example, holds eNotes, Live Classes, the eLibrary, Videos and the Item Bank. On a phone, students have a bar at the bottom - Home, Learn, Work, Chats and More (More opens the full menu); everyone else taps the ☰ button.',
-        steps: ['The dashboard is your home page - what needs you today, in small cards. Each card shows a few things; tap "Show more" to open it up.', 'The search box at the top finds notes, assessments and books by name.', 'The bell shows notifications; the speech bubble opens your chats.', 'Tap your name (top right) for your profile, password and sign out.'],
+        steps: ['The dashboard is your home page - what needs you today, in small cards. Each card shows a few things; tap "Show more" to open it up.', 'The search box at the top finds notes, assessments and books by name.', 'The bell shows notifications; the speech bubble opens your chats.', 'Tap your name (top right) for your profile, password and sign out.', 'To make the words bigger, darker or further apart, tap your profile picture (top right), then Easy reading. Your choice is saved to your account.'],
         tips: ['The moon/sun button switches between dark and light mode.', 'Most lists remember the class and filters you last used.', 'User guide and Support are at the bottom of the menu, and in the menu under your name.']
       },
       {

@@ -98,6 +98,21 @@ Keywords: profile photo, picture, avatar, image
 
 Tip: The school's super admin can remove a wrong or unsuitable photo; your initials show until you upload a new one.
 
+## Easy reading: larger text, stronger contrast, more space
+Q: How do I make the text bigger?
+Q: The words are too small, what can I do?
+Q: How do I make Tusome easier to read?
+Q: How do I get stronger contrast?
+Keywords: easy reading, larger text, bigger words, font size, zoom, contrast, spacing, eyesight, dyslexia, small text
+
+1. Tap your profile picture (top right), then **Easy reading**.
+2. Under the text size, choose **Normal**, **Large** or **Largest**. The page changes at once.
+3. Switch on **Stronger contrast** for darker words and clearer edges.
+4. Switch on **More space** to put letters, words and lines further apart.
+5. Close the window. Your choice is saved to your account, so it is there on any phone or computer you sign in on.
+
+Tip: To go back, open **Easy reading** again and press **Back to normal**. Printed pages and PDFs, such as report cards, always keep the normal size.
+
 ## Signing out
 Q: How do I log out?
 Q: How do I sign out?

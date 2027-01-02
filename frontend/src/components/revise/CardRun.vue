@@ -1,6 +1,11 @@
 <template>
   <!-- A run of questions, one at a time, with a bar on top showing how it is going -->
   <section class="sd-card">
+    <header class="sd-card-head">
+      <span class="sd-card-icon"><AppIcon name="bulb" class="w-4 h-4" /></span>
+      <h2 class="sd-card-title">Question {{ index + before + 1 }} of {{ cards.length + before }}</h2>
+      <span v-if="results.length" class="ml-auto text-xs font-semibold text-gray-600 dark:text-gray-300">{{ results.filter(Boolean).length }} right so far</span>
+    </header>
     <div class="flex items-center gap-1.5 px-4 sm:px-6 pt-4" role="progressbar" :aria-valuenow="index + before + 1" :aria-valuemax="cards.length + before" aria-label="Question">
       <span v-for="n in before" :key="`b${n}`" class="h-1.5 flex-1 rounded-full bg-indigo-300 dark:bg-indigo-700"></span>
       <span v-for="(c, i) in cards" :key="c.key" class="h-1.5 flex-1 rounded-full" :class="i in results ? (results[i] ? 'bg-emerald-500' : 'bg-amber-400') : i === index ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-700'"></span>
@@ -15,6 +20,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AppIcon from '@/components/common/AppIcon.vue'
 import QuestionCard from './QuestionCard.vue'
 import type { Card } from './types'
 

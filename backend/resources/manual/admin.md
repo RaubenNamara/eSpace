@@ -404,7 +404,7 @@ Calls are off until you turn them on. Then teachers, HODs and the super admin ca
 1. Open **Settings** and find **Voice calls in Chats**.
 2. Turn the switch on and choose the hours in **From** and **To**. Nobody can start a call outside those hours.
 3. Tick **Students can call each other** if you want to allow it. It works only between students in the same class.
-4. Tick **Record calls** if you want recordings. Both people are told on the screen before they talk.
+4. Tick **Record calls** if you want recordings. Every call screen then shows a small lock with **Protected call · recorded for safety**, and a person's first recorded call explains what that means.
 5. Press **Save voice calls**.
 6. To see the calls made, open **Voice calls** in the menu. Each line says who called whom, when, and how long they talked.
 7. To hear a recorded call, press **Listen** on its line. Tusome keeps a note of who listened.

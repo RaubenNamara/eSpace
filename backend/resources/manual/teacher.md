@@ -570,7 +570,7 @@ An administrator turns calls on for the school and sets the hours. You can then 
 5. To stop students from calling you, open the menu (three dots) at the top of the chat list and press **Students can call me** so it reads **Off**. Press it again to turn it back on.
 
 Tip: No phone button? Calls are off at your school, or the student isn't in one of your subjects. A faint button tells you why when you press it.
-Tip: Administrators can see who called whom, when, and for how long. If your school records calls, the call screen says so before you talk, administrators can listen, and recordings are deleted after 30 days.
+Tip: Administrators can see who called whom, when, and for how long. If your school records calls, the call screen shows a small lock with **Protected call · recorded for safety**; tap it to read what that means, administrators can listen, and recordings are deleted after 30 days.
 Tip: To be told about calls when Tusome is closed, allow notifications. On an iPhone, add Tusome to your Home Screen first.
 
 ## Posting a notice to my class

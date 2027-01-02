@@ -1381,6 +1381,9 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
     // Presence heartbeat - shared across every role, see PresenceController
     Router::group(['middleware' => 'auth'], function () {
         Router::post('/presence/ping', 'eSpace\App\Controllers\PresenceController@ping');
+        // Easy reading: a person's own text size, contrast and spacing
+        Router::get('/reading-settings', 'eSpace\App\Controllers\ReadingSettingsController@show');
+        Router::put('/reading-settings', 'eSpace\App\Controllers\ReadingSettingsController@update');
     });
 
     // Anatomy Explorer settings (BioDigital licence configuration) - shared across every role

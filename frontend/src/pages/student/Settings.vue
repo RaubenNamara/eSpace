@@ -1,7 +1,7 @@
 <template>
   <div class="w-full">
     <div class="max-w-4xl">
-      <PageHeader title="Settings" description="Your details and your password." icon="wrench" />
+      <PageHeader title="Settings" description="Your details, easy reading and your password." icon="wrench" />
 
       <!-- Profile Section -->
       <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 sm:p-6 mb-5 border border-gray-200 dark:border-gray-700">
@@ -45,6 +45,11 @@
             >
           </div>
         </div>
+      </div>
+
+      <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 sm:p-6 mb-5 border border-gray-200 dark:border-gray-700">
+        <h2 class="text-base font-bold text-gray-900 dark:text-white mb-4">Easy reading</h2>
+        <ReadingPanel class="max-w-md" />
       </div>
 
       <!-- Account Credentials Section -->
@@ -111,6 +116,7 @@
 </template>
 
 <script setup lang="ts">
+import ReadingPanel from '@/components/common/ReadingPanel.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { ref, onMounted } from 'vue'
 import { apiService } from '../../services/api'

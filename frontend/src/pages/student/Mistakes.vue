@@ -1,7 +1,7 @@
 <template>
   <!-- The mistakes book: every question the student got wrong, with the teacher's words, until they
        have fixed it - by getting it right twice, or (written work) by saying they understand it now -->
-  <div class="w-full max-w-4xl mx-auto">
+  <div class="w-full">
     <PageHeader title="Mistakes book" description="Every question you missed, kept in one place until you have fixed it." icon="book" accent="indigo">
       <template v-if="canPractise" #actions>
         <RouterLink to="/student/revision?from=mistakes" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700"><AppIcon name="play" class="w-4 h-4" />Practise {{ canPractise }}</RouterLink>
@@ -12,30 +12,26 @@
     <EmptyState v-else-if="failed" icon="warning" tone="amber" title="Your mistakes book could not load" message="Check your internet and try again.">
       <button type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700" @click="load">Try again</button>
     </EmptyState>
-    <EmptyState v-else-if="!all.length" icon="book" title="Nothing here yet" message="When marked work comes back or you do a past paper, the questions you missed are kept here so you can fix them before the exam." />
+    <ReviseLayout v-else-if="!all.length"><EmptyState icon="book" title="Nothing here yet" message="When marked work comes back or you do a past paper, the questions you missed are kept here so you can fix them before the exam."><RouterLink to="/student/revision" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Do today's Daily 5</RouterLink></EmptyState></ReviseLayout>
 
     <template v-else>
-      <div class="sd-card mb-4 px-4 py-3">
-        <div class="flex items-center justify-between gap-3 text-sm">
-          <p class="font-semibold text-[#061a55] dark:text-white">{{ fixedCount }} of {{ all.length }} fixed</p>
-          <p class="text-gray-600 dark:text-gray-300">{{ all.length - fixedCount ? `${all.length - fixedCount} to go` : 'All fixed. Well done!' }}</p>
-        </div>
-        <div class="mt-2 h-2 rounded-full bg-blue-100 dark:bg-gray-700 overflow-hidden"><span class="block h-full rounded-full bg-emerald-500 transition-[width] duration-500" :style="{ width: `${(fixedCount / all.length) * 100}%` }"></span></div>
-      </div>
+      <StatStrip class="mb-3" :items="stats" />
+      <div class="mb-4 h-2 rounded-full bg-blue-100 dark:bg-gray-700 overflow-hidden" role="progressbar" aria-label="Mistakes fixed" :aria-valuenow="fixedCount" :aria-valuemax="all.length"><span class="block h-full rounded-full bg-emerald-500 transition-[width] duration-500" :style="{ width: `${(fixedCount / all.length) * 100}%` }"></span></div>
 
-      <div class="mb-3 flex flex-wrap items-center gap-2">
+      <ReviseLayout>
+      <div class="flex flex-wrap items-center gap-2">
         <button v-for="s in ['', ...subjects]" :key="s" type="button" class="px-3 py-1.5 rounded-full text-sm font-semibold border" :aria-pressed="subject === s" :class="subject === s ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:border-indigo-300'" @click="subject = s">{{ s || 'All subjects' }}</button>
         <label class="ml-auto inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200"><input v-model="showFixed" type="checkbox" class="w-4 h-4 rounded text-indigo-600">Show fixed</label>
       </div>
 
       <p v-if="!shown.length" class="sd-card p-6 text-center text-[0.95rem] text-gray-600 dark:text-gray-300">Nothing left to fix here.</p>
-      <TransitionGroup v-else tag="ul" name="dash-pop" class="space-y-3">
-        <li v-for="m in shown.slice(0, limit)" :key="m.key" class="sd-card">
+      <TransitionGroup v-else tag="ul" name="dash-pop" class="grid gap-3 xl:grid-cols-2">
+        <li v-for="m in shown.slice(0, limit)" :key="m.key" class="sd-card" :class="open[m.key] ? 'xl:col-span-2' : ''">
           <div class="p-4">
             <div class="flex items-start gap-3">
               <div class="min-w-0 flex-1">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400">{{ m.subject }} · {{ m.from }}</p>
-                <div class="mk-text mt-1 text-[0.95rem] font-semibold text-[#061a55] dark:text-white break-words" :class="open[m.key] ? '' : 'line-clamp-3'" v-html="safeHtml(m.text)"></div>
+                <p class="flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-300"><span class="px-2.5 py-1 rounded-full font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">{{ m.subject }}</span>{{ m.from }}</p>
+                <div class="mk-text mt-2 text-[0.95rem] font-semibold text-[#061a55] dark:text-white break-words" :class="open[m.key] ? '' : 'line-clamp-3'" v-html="safeHtml(m.text)"></div>
               </div>
               <span v-if="m.fixed" class="flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">Fixed</span>
               <span v-else-if="m.marks" class="flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200 tabular-nums">{{ m.mark }} / {{ m.marks }}</span>
@@ -52,7 +48,8 @@
           </div>
         </li>
       </TransitionGroup>
-      <button v-if="shown.length > limit" type="button" class="dash-more mt-3" @click="limit += 20">Show {{ Math.min(20, shown.length - limit) }} more</button>
+      <button v-if="shown.length > limit" type="button" class="dash-more" @click="limit += 20">Show {{ Math.min(20, shown.length - limit) }} more</button>
+      </ReviseLayout>
     </template>
   </div>
 </template>
@@ -64,6 +61,8 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
+import ReviseLayout from '@/components/revise/ReviseLayout.vue'
+import StatStrip from '@/components/ui/StatStrip.vue'
 import { safeHtml } from '@/utils/safeHtml'
 import { useToastStore } from '@/stores/toast'
 
@@ -82,6 +81,11 @@ const limit = ref(20)
 const subjects = computed(() => [...new Set(all.value.map(m => m.subject))].sort())
 const fixedCount = computed(() => all.value.filter(m => m.fixed).length)
 const canPractise = computed(() => all.value.filter(m => m.practise && !m.fixed).length)
+const stats = computed(() => [
+  { label: 'To fix', value: all.value.length - fixedCount.value, hint: all.value.length > fixedCount.value ? 'Still waiting for you' : 'All fixed. Well done!', tone: 'amber' as const },
+  { label: 'Fixed', value: fixedCount.value, hint: `of ${all.value.length} in your book`, tone: 'emerald' as const },
+  { label: 'To practise', value: canPractise.value, hint: 'Questions you can try again now' }
+])
 const shown = computed(() => all.value.filter(m => (!subject.value || m.subject === subject.value) && (showFixed.value || !m.fixed)))
 
 const load = async () => {

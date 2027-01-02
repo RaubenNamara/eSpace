@@ -329,7 +329,7 @@
           <div class="overflow-hidden" :class="stepMode ? 'quiz-sheet' : 'bg-white dark:bg-gray-800 rounded-2xl shadow-sm ring-1 ring-gray-200/80 dark:ring-gray-700'">
             <!-- one at a time: how far through -->
             <div class="p-4 sm:p-6">
-            <div class="flex items-center gap-3 mb-4">
+            <div class="flex flex-wrap items-center gap-3 mb-4">
               <span class="w-9 h-9 flex-shrink-0 rounded-xl bg-indigo-600 text-white text-sm font-bold flex items-center justify-center shadow-sm shadow-indigo-600/30">{{ entryIndex + 1 }}</span>
               <p class="flex-1 min-w-0 text-sm font-semibold text-gray-500 dark:text-gray-400"><template v-if="!stepMode">Question {{ entryIndex + 1 }} <span class="font-normal">of {{ totalCount }}</span></template></p>
               <span class="flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:ring-emerald-800">{{ fmtMarks(entry.question.marks) }} {{ Number(entry.question.marks) === 1 ? 'mark' : 'marks' }}</span>

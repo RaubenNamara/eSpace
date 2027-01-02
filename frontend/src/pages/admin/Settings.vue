@@ -17,6 +17,13 @@
       </div>
     </transition>
 
+    <!-- the admin's own view, not the school's -->
+    <div class="card max-w-3xl rounded-2xl mb-6">
+      <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-1">Easy reading</h2>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">How Tusome looks for you only.</p>
+      <ReadingPanel class="max-w-md" />
+    </div>
+
     <div class="card max-w-3xl rounded-2xl">
       <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-1">School Profile</h2>
       <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">
@@ -211,6 +218,7 @@
 </template>
 
 <script setup lang="ts">
+import ReadingPanel from '@/components/common/ReadingPanel.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'

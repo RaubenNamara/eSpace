@@ -1,6 +1,6 @@
 <template>
   <!-- My exam plan: the days left, today's topics with what to do for each, and the week ahead -->
-  <div class="w-full max-w-4xl mx-auto">
+  <div class="w-full">
     <PageHeader title="My exam plan" description="What to study each day before your exams, starting with what you find hardest." icon="target" accent="indigo" />
 
     <Skeleton v-if="loading" variant="list" :count="4" />
@@ -10,6 +10,7 @@
 
     <template v-else>
       <section class="ep-hero mb-4">
+        <span class="ep-crest" aria-hidden="true"><AppIcon name="target" class="w-full h-full" /></span>
         <template v-if="d.exam">
           <p class="flex items-baseline gap-2"><span class="text-5xl sm:text-6xl font-extrabold font-brand tabular-nums leading-none">{{ d.exam.days }}</span><span class="text-lg font-bold">{{ d.exam.days === 1 ? 'day left' : 'days left' }}</span></p>
           <p class="mt-1.5 text-[0.95rem] text-blue-100">to {{ d.exam.title }} · {{ day(d.exam.starts_on, true) }}</p>
@@ -19,15 +20,16 @@
           <p class="mt-1.5 text-[0.95rem] text-blue-100">No exam dates are set yet. When your school adds them, the days left show here.</p>
         </template>
         <p v-if="d.topics" class="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
-          <span class="ep-chip">{{ d.studied }} {{ d.studied === 1 ? 'topic' : 'topics' }} studied lately</span>
+          <span v-if="d.studied" class="ep-chip">{{ d.studied }} {{ d.studied === 1 ? 'topic' : 'topics' }} studied lately</span>
           <span v-if="d.weak" class="ep-chip">{{ d.weak }} weak {{ d.weak === 1 ? 'topic' : 'topics' }} first</span>
         </p>
       </section>
 
+      <ReviseLayout>
       <EmptyState v-if="!d.today.length" icon="book" title="Nothing to plan yet" message="Your plan is made from the topics set for your class, your eNotes and your marked work. It starts when your teachers add them." />
 
       <template v-else>
-        <section class="sd-card mb-4">
+        <section class="sd-card">
           <header class="sd-card-head"><span class="sd-card-icon"><AppIcon name="target" class="w-4 h-4" /></span><h2 class="sd-card-title">Study today</h2><span class="ml-auto text-xs font-bold text-gray-600 dark:text-gray-300">{{ doneCount }} of {{ d.today.length }} done</span></header>
           <ul class="divide-y divide-gray-100 dark:divide-gray-700/60">
             <li v-for="t in d.today" :key="t.id" class="p-4">
@@ -49,7 +51,9 @@
           <p v-if="doneCount === d.today.length" class="px-4 pb-4 text-sm font-semibold text-emerald-700 dark:text-emerald-300">Today's plan is done. Well done! New topics come tomorrow.</p>
         </section>
 
-        <section v-if="d.ahead.length" class="sd-card">
+      </template>
+      <template v-if="d.today.length && d.ahead.length" #side>
+        <section class="sd-card">
           <header class="sd-card-head"><span class="sd-card-icon"><AppIcon name="clock" class="w-4 h-4" /></span><h2 class="sd-card-title">Coming next</h2></header>
           <ol class="px-4 divide-y divide-gray-100 dark:divide-gray-700/60">
             <li v-for="a in d.ahead" :key="a.day" class="py-3 flex gap-4">
@@ -60,6 +64,7 @@
           <p class="px-4 pb-4 text-xs text-gray-600 dark:text-gray-300">{{ d.later ? `${d.later} more ${d.later === 1 ? 'topic' : 'topics'} after that. ` : '' }}The plan changes as your marks come in.</p>
         </section>
       </template>
+      </ReviseLayout>
     </template>
   </div>
 </template>
@@ -71,6 +76,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
+import ReviseLayout from '@/components/revise/ReviseLayout.vue'
 import { useToastStore } from '@/stores/toast'
 
 type Why = 'weak' | 'nearly' | 'new' | 'unfinished' | 'again'
@@ -112,7 +118,8 @@ onMounted(load)
 </script>
 
 <style scoped>
-.ep-hero { @apply rounded-2xl p-5 sm:p-6 text-white; background: #1b3fa0; border-bottom: 4px solid #d9a520; }
+.ep-hero { @apply relative overflow-hidden rounded-2xl p-5 sm:p-6 text-white; background: #1b3fa0; border-bottom: 4px solid #d9a520; }
+.ep-crest { @apply absolute -right-4 -bottom-6 w-36 h-36 sm:w-44 sm:h-44; color: rgba(255, 255, 255, 0.1); }
 .ep-chip { @apply px-3 py-1 rounded-full; background: rgba(255, 255, 255, 0.16); }
 .ep-do { @apply px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700; }
 .ep-quiet { @apply px-4 py-2 rounded-xl text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-200 dark:bg-indigo-900/40; }

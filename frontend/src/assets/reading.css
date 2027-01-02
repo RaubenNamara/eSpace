@@ -1,0 +1,61 @@
+/* Easy reading (stores/reading.ts): three choices a person makes for themselves, set on <html>.
+   Nearly all sizes are in rem, so the root size carries them; the fixed small labels follow
+   --text-scale (postcss.config.js). Paper and PDFs always keep the normal size. */
+@media screen {
+  /* (the normal root is 14.5px: style.css) */
+  html[data-text='large'] { font-size: 16.75px; --text-scale: 1.155; }
+  html[data-text='largest'] { font-size: 19px; --text-scale: 1.31; }
+
+  /* Larger words need more room: titles go on to another line instead of ending in "...",
+     and boxes made for one size grow. */
+  html:is([data-text], [data-spacing]) :is(main :is(h1, h2, h3, h4, p, li, a, span, div):not(table *, .enote-page-footer *), aside.app-frame-sidebar nav span).truncate { white-space: normal; overflow-wrap: break-word; hyphens: auto; }
+  html:is([data-text], [data-spacing]) main [class*='line-clamp']:not(table *) { -webkit-line-clamp: 6; overflow-wrap: break-word; hyphens: auto; }
+  /* (the menu is narrow: its one-word names stay whole) */
+  html:is([data-text], [data-spacing]) aside.app-frame-sidebar nav :is(a, button, span) { letter-spacing: 0 !important; }
+  html[data-text='largest'] aside.app-frame-sidebar nav span.truncate { font-size: 0.9em; }
+  @media (min-width: 640px) {
+    html[data-text] .ab-glass-strip dl { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  html:is([data-text], [data-spacing]) .sd-hero { height: auto; min-height: 108px; }
+  html:is([data-text], [data-spacing]) .sd-hero > div:last-child { height: auto; min-height: 108px; padding-block: 0.75rem; }
+  @media (max-width: 480px) {
+    html[data-text] header .p-2 { padding: 0.25rem; }
+    html[data-text] header :is(.w-10.h-10) { width: 2.1rem; height: 2.1rem; }
+    html[data-text='largest'] .sd-topic-art { width: 3rem; height: 2.5rem; }
+    html[data-text='largest'] .sd-topic-art + * { letter-spacing: 0; }
+    html[data-text='largest'] .sd-topic-art + * * { letter-spacing: 0 !important; }
+    html[data-text] .grid:has(> .stat-card) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  /* the small buttons at the top of an eNote page stay small, clear of the first line */
+  html[data-text] span:has(> .lost-btn) { --text-scale: 1; }
+  html[data-text] span:has(> .lost-btn) > * { line-height: 16px; letter-spacing: 0 !important; }
+
+  /* More space: letters, words and lines a little further apart. Not for maths, code or tables,
+     where the spacing has a meaning. */
+  html[data-spacing] :is(p, li, h1, h2, h3, h4, label, dd, dt, button, a, textarea, input):not(:is(.katex, pre, code, table, svg) *) { letter-spacing: 0.035em; word-spacing: 0.14em; }
+  html[data-spacing] :is(p, li, dd, textarea):not(:is(.katex, pre, code, table, nav, aside, .truncate) *):not(.truncate, [class*='line-clamp'], [class*='leading-[']) { line-height: 1.85; }
+
+  /* Stronger contrast: grey words become near black (or white), plain surfaces, clear edges. */
+  html[data-contrast] { --neo-canvas: #ffffff; --neo-surface: #ffffff; --neo-border: #4b5563; --neo-text: #111827; }
+  html.dark[data-contrast] { --neo-canvas: #05070d; --neo-surface: #0d1422; --neo-border: #94a3b8; --neo-text: #ffffff; }
+  html[data-contrast] .look-clay { --neo-surface: #ffffff; --neo-border: #4b5563; --frame-border: #4b5563; }
+  html[data-contrast] .app-look { --tc-clay: linear-gradient(#ffffff, #ffffff); --tc-line: #4b5563; --tc-well: #ffffff; --tc-well-line: #6b7280; }
+  html.dark[data-contrast] .look-clay { --neo-surface: #0d1422; --neo-border: #94a3b8; --frame-border: #94a3b8; }
+  html.dark[data-contrast] .app-look { --tc-clay: linear-gradient(#0d1422, #0d1422); --tc-line: #94a3b8; --tc-well: #05070d; --tc-well-line: #94a3b8; }
+  html[data-contrast] .look-clay::before { display: none; }
+  html[data-contrast] .look-clay, html[data-contrast] #app { background: var(--neo-canvas) !important; }
+  html.dark[data-contrast] .look-clay { background: #05070d !important; }
+
+  /* (dark boxes on a light page - video players, code - already carry light words) */
+  html:not(.dark)[data-contrast] :is(.text-gray-400, .text-gray-500, .text-gray-600, .text-slate-400, .text-slate-500, .text-slate-600, .stat-label, .stat-note):not(:is(.bg-gray-800, .bg-gray-900, .bg-gray-950, .bg-slate-900, .bg-black, .bg-indigo-600, .bg-indigo-700, .bg-indigo-800, .bg-indigo-900, .stat-card-on, aside.app-frame-sidebar) *) { color: #1f2937 !important; }
+  html.dark[data-contrast] :is([class*='dark:text-gray-3'], [class*='dark:text-gray-4'], [class*='dark:text-gray-5'], [class*='dark:text-slate-3'], [class*='dark:text-slate-4'], .text-gray-400, .text-gray-500, .stat-label, .stat-note) { color: #f8fafc !important; }
+  html:not(.dark)[data-contrast] :is(input, textarea)::placeholder { color: #4b5563 !important; opacity: 1; }
+  html.dark[data-contrast] :is(input, textarea)::placeholder { color: #cbd5e1 !important; opacity: 1; }
+
+  html:not(.dark)[data-contrast] :is(.border-gray-100, .border-gray-200, .border-gray-300, .divide-gray-100 > *, .divide-gray-200 > *) { border-color: #6b7280 !important; }
+  html.dark[data-contrast] :is([class*='dark:border-gray-6'], [class*='dark:border-gray-7'], [class*='dark:divide-gray-7'] > *) { border-color: #94a3b8 !important; }
+
+  /* where the keyboard is, always visible */
+  html[data-contrast] :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid #d9a520 !important; outline-offset: 2px; }
+}

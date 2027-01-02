@@ -1,7 +1,7 @@
 <template>
   <div class="w-full">
     <div class="max-w-4xl">
-      <PageHeader title="Settings" description="Your details and your password." icon="wrench" />
+      <PageHeader title="Settings" description="Your details, easy reading and your password." icon="wrench" />
 
       <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 sm:p-6 mb-5 border border-gray-200 dark:border-gray-700">
         <h2 class="text-base font-bold text-gray-900 dark:text-white mb-4">Profile Information</h2>
@@ -24,6 +24,11 @@
             <input aria-label="Department" v-model="profile.department_name" type="text" disabled class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-950 text-gray-500 dark:text-gray-400" />
           </div>
         </div>
+      </div>
+
+      <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 sm:p-6 mb-5 border border-gray-200 dark:border-gray-700">
+        <h2 class="text-base font-bold text-gray-900 dark:text-white mb-4">Easy reading</h2>
+        <ReadingPanel class="max-w-md" />
       </div>
 
       <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 sm:p-6 border border-gray-200 dark:border-gray-700">
@@ -72,6 +77,7 @@
 </template>
 
 <script setup lang="ts">
+import ReadingPanel from '@/components/common/ReadingPanel.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { ref, onMounted } from 'vue'
 import { apiService } from '../../services/api'

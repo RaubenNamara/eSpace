@@ -7,7 +7,7 @@
       <!-- small -->
       <section v-if="small" class="flex items-center gap-2 rounded-full bg-indigo-700 text-white pl-4 pr-1.5 py-1.5 shadow-lg" :aria-label="`Call with ${name}`">
         <button type="button" class="flex items-center gap-2 text-sm font-semibold max-w-[45vw]" title="Show the call" @click="small = false">
-          <span v-if="calls.call?.recorded" class="w-2 h-2 flex-shrink-0 rounded-full bg-rose-500" title="This call is recorded" role="img" aria-label="Recorded"></span>
+          <span v-if="calls.call?.recorded" class="flex-shrink-0" title="Protected call, recorded for safety" role="img" aria-label="Recorded for safety"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0v4M6 11h12a1 1 0 011 1v7a1 1 0 01-1 1H6a1 1 0 01-1-1v-7a1 1 0 011-1z" /></svg></span>
           <span class="truncate">{{ firstName }}</span>
           <span class="tabular-nums font-normal">{{ calls.phase === 'reconnecting' ? 'Reconnecting...' : clockText(calls.seconds) }}</span>
         </button>
@@ -50,10 +50,15 @@
         </div>
         <button v-else type="button" class="mt-6 text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:underline" @click="toIdle">Close</button>
 
-        <p v-if="calls.call?.recorded && calls.phase !== 'ended'" class="mt-6 flex items-start justify-center gap-2 text-[13px] text-gray-700 dark:text-gray-200">
-          <span class="mt-1.5 w-2 h-2 flex-shrink-0 rounded-full bg-rose-600" aria-hidden="true"></span>
-          <span>This call is recorded. The school can listen to it, and it is deleted after 30 days.</span>
-        </p>
+        <!-- Recorded calls: one calm line on every call, and what it means in full on a person's
+             first one (the line opens it again). Both people always know: never take the line away. -->
+        <div v-if="calls.call?.recorded && calls.phase !== 'ended'" class="mt-6">
+          <button type="button" class="inline-flex items-center justify-center gap-1.5 text-[13px] font-medium text-gray-600 dark:text-gray-300" :aria-expanded="explain" @click="explain = !explain">
+            <svg class="w-4 h-4 flex-shrink-0 text-indigo-700 dark:text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0v4M6 11h12a1 1 0 011 1v7a1 1 0 01-1 1H6a1 1 0 01-1-1v-7a1 1 0 011-1z" /></svg>
+            Protected call · recorded for safety
+          </button>
+          <p v-if="explain" class="mt-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 px-4 py-3 text-left text-[13px] leading-5 text-gray-700 dark:text-gray-200">Your school records calls to keep everyone safe. The recording is locked, only the school's administrators can listen to it, and it is deleted after 30 days.</p>
+        </div>
         <p v-else-if="calls.call && (calls.phase === 'incoming' || calls.phase === 'calling')" class="mt-6 text-xs text-gray-500 dark:text-gray-400">The school can see that this call took place. It is not recorded.</p>
       </section>
     </div>
@@ -64,6 +69,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import CallIcon from './CallIcon.vue'
 import { niceName } from '@/components/dashboard/teacher/time'
+import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { answerCall, calls, clockText, hangUp, hearNow, setQuiet, speakers, startListening, stopListening, toggleMute, toIdle, useSpeaker } from '@/composables/useCalls'
 
@@ -93,12 +99,22 @@ const title = computed(() => {
   }
 })
 
+// What recording means is open on a person's first recorded call, until one has connected
+const auth = useAuthStore()
+const explain = ref(false)
+const toldKey = () => `call-told:${auth.user?.role}:${auth.user?.id}`
+watch(() => !!calls.call?.recorded && calls.phase !== 'idle', on => {
+  if (!on) return
+  try { explain.value = !localStorage.getItem(toldKey()) } catch { explain.value = true }
+}, { immediate: true })
+
 const answer = async () => {
   const problem = await answerCall()
   if (problem) toast.error(problem)
 }
 
 watch(() => calls.phase, async (phase, before) => {
+  if (phase === 'connected' && calls.call?.recorded) try { localStorage.setItem(toldKey(), '1') } catch { /* private window: told again next time */ }
   if (phase === 'connected' && before !== 'reconnecting') outputs.value = await speakers().catch(() => [])
   if (!['connected', 'reconnecting'].includes(phase)) small.value = false
   if (before === 'idle') { await nextTick(); card.value?.focus() }

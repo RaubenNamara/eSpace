@@ -51,7 +51,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       { label: 'Account details', text: 'name, admission number, class and stream, username, and an email address, phone number or profile photo where one is given.' },
       { label: 'Learning', text: 'the notes and books opened and where you stopped, your highlights and page notes, answers, drawings and files handed in, marks and teachers\' comments, Learning Map progress, practicals, and attendance at live classes.' },
       { label: 'Messages', text: 'chats and study group messages, and noticeboard posts.' },
-      { label: 'Voice calls', text: 'where a school turns calls on: who called whom, when and for how long. Where the school also records calls, both people are told on the screen before they talk, and the recording is kept for 30 days.' },
+      { label: 'Voice calls', text: 'where a school turns calls on: who called whom, when and for how long. Where the school also records calls, the call screen says "recorded for safety" on every call and explains it in full on a person\'s first one. The recording is kept for 30 days.' },
       { label: 'Staff work', text: 'the classes and subjects a teacher has, the work they set and mark, and the activity a school\'s supervision reports are built from.' },
       { label: 'Sign-in and safety', text: 'when an account signs in and from what internet address, and a log of important changes, so misuse can be traced.' },
       { label: 'Which pages are used', text: 'how often each part of Tusome is opened, for how long, and whether something went wrong there, so the school and we can improve it. The report shows numbers only, never names, and the counts are deleted after about 13 months.' },
@@ -136,7 +136,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     id: 'cookies',
     title: 'Cookies and what your browser keeps',
     paragraphs: [
-      'Tusome uses one cookie, to keep you signed in. Your browser also keeps your settings (such as dark mode), where you stopped reading, and any notes or books you save to read offline - on your device only. There are no advertising or tracking cookies.'
+      'Tusome uses one cookie, to keep you signed in. Your browser also keeps your settings (such as dark mode and Easy reading, which is saved to your account as well), where you stopped reading, and any notes or books you save to read offline - on your device only. There are no advertising or tracking cookies.'
     ]
   },
   {

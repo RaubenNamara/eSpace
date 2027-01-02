@@ -2,12 +2,12 @@
   <!-- One question with its answers: pick, check, see which was right and why, go on. Used by the
        Daily 5, the class challenge and the questions made by students. -->
   <div>
-    <p class="text-xs font-semibold text-gray-500 dark:text-gray-400">{{ card.subject }} · {{ card.from }}</p>
-    <div class="qc-text mt-2 text-lg font-semibold leading-snug text-[#061a55] dark:text-white break-words" v-html="safeHtml(card.text)"></div>
+    <p class="flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-300"><span class="px-2.5 py-1 rounded-full font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">{{ card.subject }}</span>{{ card.from }}</p>
+    <div class="qc-text mt-3 text-lg sm:text-xl font-bold leading-snug text-[#061a55] dark:text-white break-words" v-html="safeHtml(card.text)"></div>
     <img v-if="card.image" :src="resolveAssetUrl(card.image)" alt="" class="mt-3 max-h-56 rounded-xl">
     <p v-if="card.multiple && !marked" class="mt-2 text-sm text-indigo-700 dark:text-indigo-300">Pick all that are right.</p>
 
-    <div class="mt-4 space-y-2.5" :role="card.multiple ? 'group' : 'radiogroup'" aria-label="Answers">
+    <div class="mt-5 grid gap-2.5" :class="short ? 'md:grid-cols-2' : ''" :role="card.multiple ? 'group' : 'radiogroup'" aria-label="Answers">
       <button
         v-for="(o, i) in card.options"
         :key="o.id"
@@ -15,7 +15,7 @@
         :role="card.multiple ? 'checkbox' : 'radio'"
         :aria-checked="chosen.includes(o.id)"
         :disabled="!!marked || sending"
-        class="w-full min-h-[48px] flex items-center gap-3 text-left px-3.5 py-2.5 rounded-xl border-2 text-[0.95rem] font-medium transition-colors"
+        class="w-full min-h-[3.5rem] flex items-center gap-3 text-left px-3.5 py-2.5 rounded-xl border-2 text-[0.95rem] font-medium transition-colors"
         :class="look(o.id)"
         @click="choose(o.id)"
       >
@@ -60,6 +60,9 @@ const chosen = ref<number[]>([])
 const marked = ref<Marked | null>(null)
 const sending = ref(false)
 const nextButton = ref<HTMLButtonElement | null>(null)
+
+// short answers sit two by two on a wide screen; long ones each get a line
+const short = computed(() => props.card.options.every(o => o.text.length <= 60))
 
 const line = computed(() => {
   if (!marked.value || !props.comesBack) return ''

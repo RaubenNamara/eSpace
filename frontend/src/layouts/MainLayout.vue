@@ -343,6 +343,7 @@
               </svg>
             </button>
             <AssistantPanel :open="showHelp" @close="showHelp = false" />
+            <ReadingDialog />
 
             <!-- Dark Mode toggle -->
             <button
@@ -450,6 +451,14 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
                   </svg>
                   Profile
+                </button>
+                <button
+                  role="menuitem"
+                  @click="reading.open = true; showProfileDropdown = false"
+                  class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
+                >
+                  <span class="w-4 text-center text-[13px] leading-none font-bold text-gray-500 dark:text-gray-300 flex-shrink-0" aria-hidden="true">Aa</span>
+                  <span class="min-w-0"><span class="block">Easy reading</span><span class="block text-[11px] text-gray-500 dark:text-gray-400">Larger text, stronger contrast</span></span>
                 </button>
                 <button
                   role="menuitem"
@@ -718,6 +727,8 @@
 </template>
 
 <script setup lang="ts">
+import { useReadingStore } from '@/stores/reading'
+import ReadingDialog from '@/components/common/ReadingDialog.vue'
 import { useModuleUse } from '@/composables/useModuleUse'
 import { usePersistedRef } from '@/composables/usePersistedRef'
 import { readerChromeHidden } from '@/composables/useReaderChrome'
@@ -754,6 +765,7 @@ const route = useRoute()
 const authStore = useAuthStore()
 const toast = useToastStore()
 const themeStore = useThemeStore()
+const reading = useReadingStore()
 const chatBadge = useChatBadgeStore()
 const readModeStore = useReadModeStore()
 
@@ -1300,7 +1312,7 @@ const showStudentTabs = computed(() => menuRole.value === 'student' && !shouldHi
 // ---- The command palette (Ctrl/Cmd + K) ----
 const paletteActions = computed<PaletteAction[]>(() => {
   const go = (path: string) => () => router.push(path)
-  const common: PaletteAction[] = [{ label: themeStore.isDarkMode ? 'Switch to light mode' : 'Switch to dark mode', hint: 'Appearance', run: () => themeStore.toggleTheme() }, { label: 'Ask the Tusome Assistant', hint: 'How do I...', run: () => { showHelp.value = true } }]
+  const common: PaletteAction[] = [{ label: themeStore.isDarkMode ? 'Switch to light mode' : 'Switch to dark mode', hint: 'Appearance', run: () => themeStore.toggleTheme() }, { label: 'Easy reading: larger text, stronger contrast', hint: 'Appearance', run: () => { reading.open = true } }, { label: 'Ask the Tusome Assistant', hint: 'How do I...', run: () => { showHelp.value = true } }]
   const byRole: Record<string, PaletteAction[]> = {
     student: [
       { label: 'Create a study group', hint: 'Chats', run: go('/student/chat?group=new') },

@@ -19,6 +19,7 @@ import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useThemeStore } from './stores/theme'
 import { useAuthStore } from './stores/auth'
+import { useReadingStore } from './stores/reading'
 import ToastContainer from './components/common/ToastContainer.vue'
 import ConfirmDialog from './components/common/ConfirmDialog.vue'
 import UpdateBanner from './components/common/UpdateBanner.vue'
@@ -29,6 +30,7 @@ import { maintenance, checkMaintenance } from './utils/maintenance'
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
 const route = useRoute()
+useReadingStore() // puts the person's easy reading choices on the page, and takes them off at sign-out
 
 // While Tusome is suspended for an update, the public website pages and the developer portal stay
 // open; everything else (sign-in included) is covered by the "being updated" screen.

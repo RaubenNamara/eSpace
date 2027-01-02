@@ -5,6 +5,7 @@
 // carries on onto further sheets. Teachers (the builder) and admins download it.
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
+import { atNormalSize } from '@/stores/reading'
 import { ENOTE_PAGE_W, ENOTE_PAGE_H, hasMeaningfulPageTitle } from './enotePage'
 import { withLightMode } from './reportCardPdf'
 
@@ -125,7 +126,9 @@ async function imagesLoaded(el: HTMLElement, timeout = 8000): Promise<void> {
   await Promise.race([Promise.all(waits), new Promise(res => setTimeout(res, timeout))])
 }
 
-export async function downloadENoteBookPdf(opts: BookPdfOptions): Promise<void> {
+export const downloadENoteBookPdf = (opts: BookPdfOptions): Promise<void> => atNormalSize(() => makeENoteBookPdf(opts))
+
+async function makeENoteBookPdf(opts: BookPdfOptions): Promise<void> {
   await withLightMode(async () => {
     if ('fonts' in document) await (document as Document & { fonts: FontFaceSet }).fonts.ready
     const host = document.createElement('div')
