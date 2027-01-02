@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-// A suggested Activity of Integration (Teacher\AoiScenarioController / GeminiAoiScenarioService)
+// A suggested Activity of Integration (Teacher\AoiScenarioController / AiAoiScenarioService)
 export interface AoiSuggestion {
   title: string
   scenario: string

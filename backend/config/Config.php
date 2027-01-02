@@ -70,7 +70,6 @@ class Config
             'BBB_SERVER_URL' => '',
             'BBB_SECRET' => '',
             'ELEVENLABS_API_KEY' => '',
-            'GEMINI_API_KEY' => '',
         ], self::$config);
 
         self::$loaded = true;
@@ -240,18 +239,6 @@ class Config
 
         return [
             'api_key' => self::get('ELEVENLABS_API_KEY'),
-        ];
-    }
-
-    /**
-     * Get Gemini configuration
-     */
-    public static function getGeminiConfig(): array
-    {
-        self::load();
-
-        return [
-            'api_key' => self::get('GEMINI_API_KEY'),
         ];
     }
 

@@ -13,24 +13,17 @@ use RuntimeException;
  * (tusome-ai: backend/app/routers/service.py), with a signature made from the secret both sides
  * already share for sign-in.
  *
- * Google Gemini is only the spare: used when GEMINI_API_KEY is set and Tusome AI is not set up or
- * does not answer. Leave the key out and nothing is ever sent to Google.
+ * There is no other AI behind it: nothing is ever sent to another company's.
  *
- * A request is written once, in Gemini's shape (contents, systemInstruction, generationConfig).
+ * A request is an array of contents, systemInstruction and generationConfig.
  */
 class AiEngine
 {
-    private const GEMINI_MODEL = 'gemini-3.6-flash';
     private const BUSY = 'The AI is busy just now. Please try again in a few minutes.';
-
-    public static function own(): bool
-    {
-        return strlen((string) Config::get('TUSOME_AI_SSO_SECRET', '')) >= 32 && self::url() !== '' && function_exists('curl_init');
-    }
 
     public static function isConfigured(): bool
     {
-        return self::own() || (self::geminiKey() !== '' && function_exists('curl_init'));
+        return strlen((string) Config::get('TUSOME_AI_SSO_SECRET', '')) >= 32 && self::url() !== '' && function_exists('curl_init');
     }
 
     /**
@@ -40,20 +33,15 @@ class AiEngine
      */
     public static function ask(array $request, string $quality = 'careful', int $seconds = 60): string
     {
-        if (self::own()) {
-            try {
-                return self::wait(self::start($request, $quality), $seconds);
-            } catch (RuntimeException $e) {
-                error_log('Tusome AI: ' . $e->getMessage());
-                if (self::geminiKey() === '') {
-                    throw new RuntimeException(self::BUSY);
-                }
-            }
-        }
-        if (self::geminiKey() === '') {
+        if (!self::isConfigured()) {
             throw new RuntimeException('The AI is not set up yet.');
         }
-        return self::gemini($request, $seconds);
+        try {
+            return self::wait(self::start($request, $quality), $seconds);
+        } catch (RuntimeException $e) {
+            error_log('Tusome AI: ' . $e->getMessage());
+            throw new RuntimeException(self::BUSY);
+        }
     }
 
     // ---- Tusome AI ---------------------------------------------------------------------------
@@ -116,7 +104,7 @@ class AiEngine
     /** A question a teacher approved, kept by Tusome AI to train its own model on. Never in the way: failures are only logged */
     public static function teach(string $school, int $id, string $title, string $question, string $answer): void
     {
-        if (!self::own()) {
+        if (!self::isConfigured()) {
             return;
         }
         try {
@@ -181,7 +169,7 @@ class AiEngine
         return implode("\n", array_column($content['parts'] ?? [], 'text'));
     }
 
-    /** Gemini writes types in capitals; JSON Schema, which Tusome AI uses, in small letters */
+    /** Requests write types in capitals; JSON Schema, which Tusome AI uses, in small letters */
     public static function schema(array $s): array
     {
         $out = [];
@@ -194,40 +182,5 @@ class AiEngine
             };
         }
         return $out;
-    }
-
-    // ---- Google Gemini, the spare ------------------------------------------------------------
-
-    private static function geminiKey(): string
-    {
-        return (string) (Config::getGeminiConfig()['api_key'] ?? '');
-    }
-
-    private static function gemini(array $request, int $seconds): string
-    {
-        // "thinking" shares maxOutputTokens with the answer and once cut answers short: kept small
-        $request['generationConfig']['thinkingConfig'] = ['thinkingLevel' => 'minimal'];
-        if (isset($request['generationConfig']['responseSchema'])) {
-            $request['generationConfig']['responseMimeType'] = 'application/json';
-        }
-        $ch = curl_init('https://generativelanguage.googleapis.com/v1beta/models/' . self::GEMINI_MODEL . ':generateContent');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST => true,
-            CURLOPT_TIMEOUT => $seconds,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-goog-api-key: ' . self::geminiKey()],
-            CURLOPT_POSTFIELDS => json_encode($request, JSON_INVALID_UTF8_SUBSTITUTE),
-        ]);
-        $response = curl_exec($ch);
-        $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $error = curl_error($ch);
-        curl_close($ch);
-        $decoded = json_decode((string) $response, true);
-        $text = $decoded['candidates'][0]['content']['parts'][0]['text'] ?? null;
-        if ($http !== 200 || !is_string($text) || ($decoded['candidates'][0]['finishReason'] ?? 'STOP') !== 'STOP') {
-            error_log("Gemini answered {$http}: " . ($decoded['error']['message'] ?? $error));
-            throw new RuntimeException(self::BUSY);
-        }
-        return $text;
     }
 }

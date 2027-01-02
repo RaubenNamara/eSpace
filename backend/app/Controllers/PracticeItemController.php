@@ -270,7 +270,7 @@ class PracticeItemController extends Controller
     /** An approved question goes to the school's own AI as something to learn from (never who wrote it) */
     private function teachAi(int $id): void
     {
-        if (!empty($_SESSION['demo']) || !AiEngine::own()) {
+        if (!empty($_SESSION['demo']) || !AiEngine::isConfigured()) {
             return;
         }
         $stmt = $this->db()->prepare("SELECT p.kind, p.title, p.body, p.options, p.correct_option, p.class_name, s.name AS subject FROM practice_items p INNER JOIN subjects s ON s.id = p.subject_id WHERE p.id = ? AND p.status = 'approved'");

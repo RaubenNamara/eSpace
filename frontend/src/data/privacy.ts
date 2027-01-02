@@ -7,7 +7,7 @@ import { SUPPORT_EMAIL } from '@/data/site'
 /** Where privacy questions and reports go by email */
 export const PRIVACY_EMAIL = SUPPORT_EMAIL
 
-export const PRIVACY_UPDATED = '30 December 2026'
+export const PRIVACY_UPDATED = '2 January 2027'
 
 export const PRIVACY_INTRO = 'Tusome holds the work and results of learners, many of them children. This page says what we keep, why, who can see it, and what you can do about it - and how to tell us at once if something is wrong.'
 
@@ -86,8 +86,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     title: 'Services we use',
     paragraphs: ['A few features need another service. Each one gets only what that feature needs:'],
     items: [
-      { label: 'Tusome AI', text: 'is our own, on a server we run, so nothing leaves Tusome for another company. It marks an answer against the teacher\'s guide and reads photos of handwritten answers, when the teacher turns this on; drafts practice questions from eNotes; and puts notes into simpler English. It is not given learners\' names, though a photo may show one if the learner wrote it on the page. For a report-card comment it gets the first name only.' },
-      { label: 'Google Gemini', text: 'only a spare, used when a school has kept it on and Tusome\'s own AI cannot answer. It then explains a page of notes, marks typed answers against the teacher\'s guide (without the learner\'s name), drafts Activity of Integration scenarios from the curriculum for teachers, and drafts report-card comments. For a report-card comment it is sent the learner\'s first name, subjects and grades - never the full name or admission number.' },
+      { label: 'Tusome AI', text: 'is our own, on a server we run, so nothing leaves Tusome for another company. It marks an answer against the teacher\'s guide and reads photos of handwritten answers, when the teacher turns this on; drafts practice questions from eNotes, Activity of Integration scenarios and report-card comments; explains notes and puts them into simpler English; and answers questions about the notes and about using Tusome. It is never given a full name, though a photo may show one if the learner wrote it on the page. The Assistant knows your first name. For a report-card comment it gets the learner\'s first name, subjects and grades, never the admission number.' },
       { label: 'ElevenLabs', text: 'reads the text of eNotes aloud.' },
       { label: 'Microsoft Office viewer', text: 'shows a Word, Excel or PowerPoint file an ICT learner handed in to their teacher for marking. Microsoft is given the file\'s address to display it, only while the teacher has it open.' },
       { label: 'BigBlueButton', text: 'carries the sound and video of live classes, and the recording when a teacher records one.' },

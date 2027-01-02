@@ -46,7 +46,7 @@ class QuestionDraftController extends Controller
 
     private function ready(): bool
     {
-        return empty($_SESSION['demo']) && AiEngine::own();
+        return empty($_SESSION['demo']) && AiEngine::isConfigured();
     }
 
     public function topics(): void

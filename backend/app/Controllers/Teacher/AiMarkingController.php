@@ -82,7 +82,7 @@ class AiMarkingController extends Controller
             'allowed' => (int) $a['ai_marking'] === 1,
             'owner' => $mine === null,
             'questions' => $questions,
-            'can_read' => AiEngine::own(),
+            'can_read' => AiEngine::isConfigured(),
         ]);
     }
 
@@ -248,7 +248,7 @@ class AiMarkingController extends Controller
         if (!$got) {
             return;
         }
-        if (!AiEngine::own()) {
+        if (!AiEngine::isConfigured()) {
             $this->error('Photos can only be read by the school\'s own AI, and it is not set up on this server', 422);
             return;
         }

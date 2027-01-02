@@ -17,21 +17,13 @@
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 py-4">
-          <div v-if="loading" class="space-y-3">
-            <p class="text-sm text-gray-600 dark:text-gray-300 flex items-center gap-2">
-              <svg class="w-4 h-4 animate-spin text-violet-600" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
-              Drafting three scenarios - this takes a few seconds…
-            </p>
-            <div v-for="i in 3" :key="i" class="h-32 rounded-xl bg-gray-100 dark:bg-gray-700/50 animate-pulse"></div>
-          </div>
-
-          <div v-else-if="error" class="py-8 text-center">
+          <div v-if="error && !suggestions.length" class="py-8 text-center">
             <p class="text-sm font-semibold text-gray-900 dark:text-white">Couldn't draft scenarios</p>
             <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ error }}</p>
             <button type="button" class="mt-3 px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700" @click="load">Try again</button>
           </div>
 
-          <div v-else class="space-y-3">
+          <div v-else-if="suggestions.length" class="space-y-3">
             <div v-for="(s, i) in suggestions" :key="i" class="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
               <div class="flex items-start gap-3 mb-2">
                 <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">{{ i + 1 }}</span>
@@ -58,18 +50,26 @@
                 </div>
               </dl>
               <div class="mt-3 flex items-center justify-end gap-2">
-                <button type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50" :disabled="redrafting !== null" @click="redraft(i)">
+                <button type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50" :disabled="loading || redrafting !== null" @click="redraft(i)">
                   {{ redrafting === i ? 'Redrafting…' : 'Redraft this one' }}
                 </button>
                 <button type="button" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700" :disabled="redrafting === i" @click="$emit('use', s)">{{ useLabel }}</button>
               </div>
             </div>
           </div>
+          <div v-if="loading" class="space-y-3" :class="suggestions.length ? 'mt-3' : ''" aria-live="polite">
+            <p class="text-sm text-gray-600 dark:text-gray-300 flex items-center gap-2">
+              <svg class="w-4 h-4 animate-spin text-violet-600" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
+              Writing scenario {{ suggestions.length + 1 }} of 3. Each one takes a minute or two…
+            </p>
+            <div class="h-32 rounded-xl bg-gray-100 dark:bg-gray-700/50 animate-pulse"></div>
+          </div>
+          <p v-if="error && suggestions.length" class="mt-3 text-xs text-gray-600 dark:text-gray-300">{{ error }}</p>
         </div>
 
-        <div v-if="!loading && !error" class="px-5 py-3 border-t border-gray-100 dark:border-gray-700 flex justify-between items-center gap-2">
+        <div v-if="!loading && suggestions.length" class="px-5 py-3 border-t border-gray-100 dark:border-gray-700 flex justify-between items-center gap-2">
           <p class="text-[11px] text-gray-500 dark:text-gray-400">Not quite right?</p>
-          <button type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700" @click="load">Draft three more</button>
+          <button type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50" :disabled="redrafting !== null" @click="load">Draft three more</button>
         </div>
       </div>
     </div>
@@ -77,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import axios from 'axios'
 import type { AoiSuggestion } from '@/utils/aoiDraft'
 import { useToastStore } from '@/stores/toast'
@@ -94,36 +94,54 @@ const redrafting = ref<number | null>(null)
 
 const totalMarks = (s: AoiSuggestion) => s.tasks.reduce((n, t) => n + t.marks, 0)
 
+const seen: string[] = []
+let gone = false
+onBeforeUnmount(() => { gone = true })
+
+// One new scenario, different from all shown so far. Null: closed meanwhile, or the AI could not write it
+const draft = async (): Promise<AoiSuggestion | null> => {
+  const { ticket } = (await axios.post('/api/teacher/aoi-scenarios', { curriculum_topic_ids: props.topicIds, avoid: seen.slice(-10) })).data.data
+  let d: { state: string; scenario: AoiSuggestion | null }
+  do {
+    if (gone) return null
+    d = (await axios.get('/api/teacher/aoi-scenarios/result', { params: { ticket } })).data.data
+  } while (d.state === 'waiting' || d.state === 'working')
+  if (d.scenario) seen.push(d.scenario.title)
+  return d.scenario
+}
+
 const load = async () => {
   loading.value = true
   error.value = ''
   openGuide.value = {}
+  suggestions.value = []
   try {
-    const response = await axios.post('/api/teacher/aoi-scenarios', { curriculum_topic_ids: props.topicIds, avoid: suggestions.value.map(s => s.title) })
-    suggestions.value = response.data.data.suggestions || []
-    if (!suggestions.value.length) error.value = 'No scenarios came back. Please try again.'
+    while (suggestions.value.length < 3) {
+      const fresh = await draft()
+      if (gone) return
+      if (!fresh) {
+        error.value = 'The AI could not write another one now. Please try again in a few minutes.'
+        break
+      }
+      suggestions.value.push(fresh)
+    }
   } catch (e: any) {
     error.value = e?.response?.data?.message || 'Please check your connection and try again.'
   } finally {
     loading.value = false
   }
 }
-// Replaces one suggestion with a fresh one, different from those on screen
+// Replaces one suggestion with a fresh one
 const redraft = async (i: number) => {
   redrafting.value = i
   try {
-    const response = await axios.post('/api/teacher/aoi-scenarios', {
-      curriculum_topic_ids: props.topicIds,
-      count: 1,
-      avoid: suggestions.value.map(s => s.title)
-    })
-    const fresh = response.data.data.suggestions?.[0]
+    const fresh = await draft()
     if (fresh) {
       suggestions.value.splice(i, 1, fresh)
       openGuide.value = { ...openGuide.value, [i]: false }
-    }
+    } else if (!gone) toast.error('Could not redraft it. Please try again')
   } catch (e: any) {
-    toast.error(e?.response?.data?.message || 'Could not redraft it - please try again')
+    toast.error(e?.response?.data?.message || 'Could not redraft it. Please try again')
   } finally {
     redrafting.value = null
   }

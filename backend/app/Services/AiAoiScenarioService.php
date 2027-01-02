@@ -47,13 +47,11 @@ class AiAoiScenarioService
 
     /**
      * @param array{subject: string, class_name: string, topic: string, theme: ?string, competence: ?string, outcomes: string[]} $topic
-     * @param int $count how many to draft (1 to redraft one, 3 for a set)
-     * @param string[] $avoid titles already shown, so new drafts differ from them
-     * @return array<int, array{title: string, scenario: string, support: string, tasks: array<int, array{text: string, marks: int}>, expected_answer: string, marking_guide: array<int, array{criterion: string, look_for: string}>}>
+     * @param string[] $avoid titles already shown, so the new draft differs from them
+     * @return string the AI's job number: clean(result) gives the scenario when it is ready
      */
-    public function suggest(array $topic, int $count = 3, array $avoid = []): array
+    public function start(array $topic, array $avoid = []): string
     {
-        $count = max(1, min(3, $count));
         if (!$this->isConfigured()) {
             throw new RuntimeException('AI suggestions are not set up yet.');
         }
@@ -69,22 +67,24 @@ class AiAoiScenarioService
             $lines[] = '- ' . $outcome;
         }
         $lines[] = '';
-        $lines[] = "Write {$count} AOI" . ($count === 1 ? '' : 's') . '.';
+        $lines[] = 'Write 1 AOI.';
         if ($avoid) {
-            $lines[] = 'Make them clearly different from these, already suggested: ' . implode('; ', array_slice($avoid, 0, 10));
+            $lines[] = 'Make it clearly different from these, already suggested: ' . implode('; ', array_slice($avoid, 0, 10));
         }
 
-        $text = AiEngine::ask([
+        return AiEngine::start([
             'contents' => [
                 ['role' => 'user', 'parts' => [['text' => implode("\n", $lines)]]],
             ],
             'systemInstruction' => ['parts' => [['text' => self::SYSTEM_INSTRUCTION]]],
             'generationConfig' => [
                 'temperature' => 0.9,
-                'maxOutputTokens' => 6000,
+                'maxOutputTokens' => 2000,
                 'responseMimeType' => 'application/json',
                 'responseSchema' => [
                     'type' => 'ARRAY',
+                    'minItems' => 1,
+                    'maxItems' => 1,
                     'items' => [
                         'type' => 'OBJECT',
                         'properties' => [
@@ -102,7 +102,7 @@ class AiAoiScenarioService
                                     'required' => ['text', 'marks'],
                                 ],
                             ],
-                            'expected_answer' => ['type' => 'STRING'],
+                            'expected_answer' => ['type' => 'STRING', 'minLength' => 40],
                             'marking_guide' => [
                                 'type' => 'ARRAY',
                                 'items' => [
@@ -115,17 +115,11 @@ class AiAoiScenarioService
                                 ],
                             ],
                         ],
-                        'required' => ['title', 'scenario', 'tasks', 'marking_guide'],
+                        'required' => ['title', 'scenario', 'support', 'tasks', 'expected_answer', 'marking_guide'],
                     ],
                 ],
             ],
-        ], 'careful', 90);
-        $items = is_string($text) ? json_decode($text, true) : null;
-        $clean = is_array($items) ? array_slice(self::clean($items), 0, $count) : [];
-        if (!$clean) {
-            throw new RuntimeException('Could not draft scenarios. Please try again.');
-        }
-        return $clean;
+        ]);
     }
 
     /** Keeps only well-formed suggestions, with sane marks and one guide line per criterion */
@@ -155,7 +149,7 @@ class AiAoiScenarioService
             // In the curriculum's order
             $guide = array_values(array_filter(array_map(fn($c) => $guide[$c] ?? null, self::CRITERIA)));
             $out[] = [
-                'title' => trim((string) ($item['title'] ?? '')) ?: 'Activity of Integration',
+                'title' => trim(preg_replace('/^AOI\s*\d*\s*[:.-]\s*/i', '', (string) ($item['title'] ?? '')) ?? '') ?: 'Activity of Integration',
                 'scenario' => $scenario,
                 'support' => trim((string) ($item['support'] ?? '')),
                 'tasks' => array_slice($tasks, 0, 4),

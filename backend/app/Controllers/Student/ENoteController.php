@@ -662,12 +662,12 @@ class ENoteController extends Controller
 
         $this->logTutorCacheEvent("AI TUTOR: CACHE MISS - generating note_id {$pageId}");
 
-        $gemini = new \eSpace\App\Services\AiExplanationService();
+        $explainer = new \eSpace\App\Services\AiExplanationService();
         $tts = new \eSpace\App\Services\ElevenLabsTTSService();
 
         try {
             $texts = array_column($blocks, 'text');
-            $explanations = $gemini->explainParagraphs($texts, $page['topic_title'], $page['subject_name'] ?? '', $classLevel);
+            $explanations = $explainer->explainParagraphs($texts, $page['topic_title'], $page['subject_name'] ?? '', $classLevel);
 
             $audioByIndex = [];
             foreach ($explanations as $i => $explanation) {

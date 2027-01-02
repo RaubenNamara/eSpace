@@ -121,23 +121,13 @@ class PageHelpController extends Controller
             $this->error('That is enough new pages for today. Listen to this one as it is written, or come back tomorrow.', 429);
             return;
         }
-        session_write_close(); // the AI takes a few seconds: the student's other requests don't wait
+        session_write_close(); // the student's other requests don't wait for the AI
         try {
-            if (AiEngine::own()) {
-                try {
-                    $this->success(['ticket' => AiEngine::ticket($ai->start((string) $page['topic'], $text), $purpose), 'ahead' => 0]);
-                    return;
-                } catch (\RuntimeException $e) {
-                    error_log('Simple English: ' . $e->getMessage()); // the spare is tried below
-                }
-            }
-            $body = $ai->rewrite((string) $page['topic'], $text);
+            $this->success(['ticket' => AiEngine::ticket($ai->start((string) $page['topic'], $text), $purpose), 'ahead' => 0]);
         } catch (\RuntimeException $e) {
             error_log('Simple English: ' . $e->getMessage());
             $this->error('Simple English is not available now. You can still listen to the page as it is written.', 422);
-            return;
         }
-        $this->keep((int) $page['id'], $hash, $body, $sid);
     }
 
     /** One copy for every student who reads the page */

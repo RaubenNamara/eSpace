@@ -25,7 +25,7 @@ final class DemoGuard
         '#/admin/(users|admins|teachers|students|hods|bulk-enrol|promotion|parent-links|settings|report-cards/visibility|academic-years|terms|classes|subjects|departments|backup|permissions)#',
         '#/chat/#',
         '#/(push|subscribe|notifications/push|send)#',
-        '#(generate|tutor|explain|narrat|tts|speech|gemini|/ai[-/])#',
+        '#(generate|tutor|explain|narrat|tts|speech|/ai[-/])#',
     ];
 
     /** 401 when the visit has ended (the app then signs out), else 403 */

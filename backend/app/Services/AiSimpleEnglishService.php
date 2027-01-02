@@ -44,7 +44,7 @@ class AiSimpleEnglishService
         return [
             'contents' => [['role' => 'user', 'parts' => [['text' => "Topic: {$topic}\n\nNotes:\n" . mb_substr($text, 0, self::MAX_CHARS)]]]],
             'systemInstruction' => ['parts' => [['text' => self::SYSTEM_INSTRUCTION]]],
-            'generationConfig' => ['temperature' => 0.3, 'maxOutputTokens' => 4000, 'thinkingConfig' => ['thinkingLevel' => 'minimal']],
+            'generationConfig' => ['temperature' => 0.3, 'maxOutputTokens' => 4000],
         ];
     }
 
@@ -52,11 +52,6 @@ class AiSimpleEnglishService
     public function start(string $topic, string $text): string
     {
         return AiEngine::start(self::request($topic, $text));
-    }
-
-    public function rewrite(string $topic, string $text): string
-    {
-        return self::tidy(AiEngine::ask(self::request($topic, $text), 'careful', 60));
     }
 
     public static function tidy(string $text): string

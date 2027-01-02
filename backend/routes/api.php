@@ -631,6 +631,7 @@ Router::group(['prefix' => '/api', 'middleware' => ['auth']], function () {
         Router::get('/class-map/options', 'eSpace\App\Controllers\Teacher\ClassMapController@options');
         Router::get('/class-map', 'eSpace\App\Controllers\Teacher\ClassMapController@index');
         Router::post('/aoi-scenarios', 'eSpace\App\Controllers\Teacher\AoiScenarioController@suggest');
+        Router::get('/aoi-scenarios/result', 'eSpace\App\Controllers\Teacher\AoiScenarioController@result');
         Router::get('/question-bank', 'eSpace\App\Controllers\Teacher\QuestionBankController@index');
         Router::get('/students/{id}/competency-report', 'eSpace\App\Controllers\CompetencyReportController@forStudent');
         Router::get('/support-groups', 'eSpace\App\Controllers\Teacher\SupportGroupController@index');
